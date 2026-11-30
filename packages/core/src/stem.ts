@@ -8,7 +8,7 @@
  * The Porter stemmer (Martin Porter, 1980), after the classic JavaScript
  * port. Measured on 2026-09-28 with the search eval's questions: stemming,
  * with title and description matches weighted up, took the right concept
- * first from 61% to 75% of the time, by words alone (BLOCKER.md).
+ * first from 61% to 75% of the time, by words alone (TODO.md).
  */
 
 const STEP2: Record<string, string> = {

@@ -108,7 +108,7 @@ export const FREE_LIBRARIES = 1;
 // opted into pay-as-you-go (INDEX_CREDIT_OVERAGE_CENTS per credit, metered
 // through Stripe), up to its monthly cap. A self-hosted librocat uses the Jev
 // its operator names (ai.ts). Free gets fewer than Individual: more on a paid
-// plan would cost more than it brings in (BLOCKER, "Is librocat profitable?"),
+// plan would cost more than it brings in (TODO.md, "Is librocat profitable?"),
 // and fewer on Free cost nothing and give a reason to upgrade.
 export const INDEX_CREDITS = { free: 200, individual: 500, team: 2_500 } as const;
 export const INDEX_CREDIT_OVERAGE_CENTS = 1;
@@ -1106,7 +1106,7 @@ const CATALOG_WEIGHT = 2;
  * as the indexes are ("deploying" finds "deploys"; Convex doesn't stem), and
  * two indexes rank it: the catalog records (on `concepts`), whose matches
  * weigh twice, and all the text (on `bodies`); reciprocal rank fusion joins
- * them. Measured on 2026-09-28 (BLOCKER.md): with an agent's searches, the
+ * them. Measured on 2026-09-28 (TODO.md): with an agent's searches, the
  * right concept came first 75% of the time, from 61% unstemmed and
  * unweighted.
  */
