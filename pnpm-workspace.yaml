@@ -8,14 +8,21 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
-# Security patches for transitive deps of shadcn's bundled MCP SDK (dev-only
-# tooling, not shipped code). The SDK's own ranges already allow these
-# patches; pnpm just hadn't picked them up.
+# Security patches for transitive deps: shadcn's bundled MCP SDK, the test
+# and build tools, and convex-helpers' hono. Each parent's own range already
+# allows the patch; pnpm just hadn't picked it up. A "pkg@<x" key replaces
+# only the vulnerable copies.
 overrides:
-  fast-uri: "^3.1.6" # GHSA-5jgf-p345-68v8, GHSA-f65p-4m7j-42xc, GHSA-fph4-wmhf-6fwf, GHSA-jqff-g426-hqxp
+  fast-uri: "^3.1.9" # GHSA-5jgf-p345-68v8, GHSA-f65p-4m7j-42xc, GHSA-fph4-wmhf-6fwf, GHSA-jqff-g426-hqxp, and Dependabot #21, #32 to #35
   js-yaml: "^4.3.2" # GHSA-2883-xcg3-v3hh
-  hono: "^4.13.5" # GHSA-crvj-82cr-hjcx, GHSA-g6gw-c38x-mqfc, GHSA-gqvv-2mrq-wpjv
+  hono: "^4.13.16" # GHSA-crvj-82cr-hjcx, GHSA-g6gw-c38x-mqfc, GHSA-gqvv-2mrq-wpjv, and Dependabot #23, #46 to #50
   qs: "^6.16.0" # GHSA-4mjr-xmp4-gh2g, GHSA-x5fp-wj9c-mxmx
+  ip-address: "^10.7.4" # Dependabot #14, #15, #19, #20, #30
+  "brace-expansion@5": "^5.0.12" # Dependabot #16 to #18
+  source-map-js: "^1.2.2" # Dependabot #22
+  "vite@<8.2.4": "^8.2.4" # Dependabot #24 to #29
+  "zod@<4.6.6": "^4.6.6" # Dependabot #31
+  systeminformation: "^5.33.16" # Dependabot #42 to #44
 
 patchedDependencies:
   "@convex-dev/better-auth@0.12.6": patches/@convex-dev__better-auth@0.12.6.patch
