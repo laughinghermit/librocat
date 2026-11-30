@@ -7,6 +7,16 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-11-30
+
+- What an agent is told at a limit or a pause says what the limit is and
+  what can be done: delete to make room, split a file, wait for the month
+  to refill, or ask the library's owner. It no longer points at plans or
+  the Billing page; the dashboard still does.
+- The Agent Plugin's own manifest, `plugin/plugin.json`, carries the
+  release's version, which GitHub Copilot's and OpenAI's directories ask
+  for. Claude Code's and Cursor's manifests still carry none, so those
+  agents pick up every commit to `main`.
 - Next.js 16.4.5, which fixes seven security advisories in 16.4.3: update
   a self-hosted copy. PDFs are read with unpdf 2, which needs Node.js 24
   where Convex runs librocat's Node actions (librocat.com's default).
@@ -46,5 +56,6 @@ agents, managed by Libro, an AI librarian.
 - Export and Import, in Settings, move a library between librocat.com and
   a self-hosted librocat, attached files included.
 
-[Unreleased]: https://github.com/laughinghermit/librocat/compare/v0.0.0...HEAD
+[Unreleased]: https://github.com/laughinghermit/librocat/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/laughinghermit/librocat/compare/v0.0.0...v0.0.1
 [0.0.0]: https://github.com/laughinghermit/librocat/releases/tag/v0.0.0

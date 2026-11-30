@@ -1,6 +1,6 @@
 {
   "name": "@librocat/core",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "author": "Laughing Hermit, Inc. <support@librocat.com>",
   "private": true,
   "type": "module",

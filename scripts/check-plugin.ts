@@ -1,8 +1,9 @@
 /**
  * Check the Agent Plugin before it ships: every manifest (Agent Plugins,
  * the plugins CLI's .plugin/ form, Claude Code's, Cursor's) names the same
- * plugin as plugin/plugin.json and none sets a version (agents then update
- * on every commit), every MCP entry (Antigravity's
+ * plugin as plugin/plugin.json, only plugin/plugin.json sets a version (the
+ * release's, which GitHub Copilot's and OpenAI's directories ask for; Claude
+ * Code and Cursor then still update on every commit), every MCP entry (Antigravity's
  * mcp_config.json too) points at the hosted endpoint, each skill is
  * well-formed, and every install path reaches the
  * plugin: the marketplaces of Claude Code, the plugins CLI, Cursor, and Codex
@@ -23,6 +24,9 @@ const read = (rel: string) => JSON.parse(fs.readFileSync(path.join(root, rel), "
 const check = (ok: boolean, message: string) => {
   if (!ok) problems.push(message);
 };
+const release = /PACKAGE_VERSION = "([^"]+)"/.exec(
+  fs.readFileSync(path.join(root, "packages/mcp/src/version.ts"), "utf8"),
+)?.[1];
 
 for (const rel of [
   "plugin/plugin.json",
@@ -32,8 +36,16 @@ for (const rel of [
 ]) {
   const m = read(rel);
   check(m.name === "librocat", `${rel}: name is ${m.name}`);
-  // A version pins agents to it: Claude Code updates only when it changes.
-  check(m.version === undefined, `${rel}: sets a version; agents update on every commit instead`);
+  if (rel === "plugin/plugin.json") {
+    // Copilot's directory compares its listing's version with this one.
+    check(
+      m.version === release,
+      `${rel}: version is ${m.version}, not the release's ${release} (packages/mcp/src/version.ts)`,
+    );
+  } else {
+    // A version pins agents to it: Claude Code updates only when it changes.
+    check(m.version === undefined, `${rel}: sets a version; agents update on every commit instead`);
+  }
 }
 
 const mcpEntries: [string, { type?: string; url?: string } | undefined][] = [
