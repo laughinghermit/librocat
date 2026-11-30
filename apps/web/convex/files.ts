@@ -154,8 +154,7 @@ export function transferUsed(ws: Doc<"workspaces">, retryAfter?: number): string
     "refilled day by day)" +
     (retryAfter === undefined
       ? ": the text is here, without file links, which come back as the allowance refills."
-      : `: more comes back in ${waitFor(retryAfter)}.`) +
-    (ws.plan === "team" ? "" : " A bigger plan allows more: see the Billing page.")
+      : `: more comes back in ${waitFor(retryAfter)}.`)
   );
 }
 

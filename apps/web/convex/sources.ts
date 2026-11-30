@@ -217,8 +217,7 @@ export async function addSource(
     throw new Error(
       `source text quota reached: this library keeps ${mb(used)} of ${mb(room.bytes)}` +
         `${model.sharedNote(room, mb(model.sourceQuota(ws.plan)))}, and this source is ` +
-        `${mb(bytes)}. Delete sources on the dashboard's Library › Sources, or upgrade on the ` +
-        "Billing page.",
+        `${mb(bytes)}. Delete sources on the dashboard's Library › Sources to make room.`,
     );
   }
   const freed = target?.bytes ?? 0;
@@ -982,7 +981,7 @@ function checkFileFits(ws: Doc<"workspaces">, room: model.Room, size: number) {
   if (size > max) {
     throw new Error(
       `this file is ${mb(size)}, and a library on ${ws.plan} attaches files of up to ` +
-        `${mb(max)}. Split it, or upgrade on the Billing page.`,
+        `${mb(max)}. Split it into smaller files.`,
     );
   }
   const used = ws.sourceBytes ?? 0;
@@ -990,8 +989,7 @@ function checkFileFits(ws: Doc<"workspaces">, room: model.Room, size: number) {
     throw new Error(
       `storage quota reached: this library keeps ${mb(used)} of ${mb(room.bytes)}` +
         `${model.sharedNote(room, mb(model.sourceQuota(ws.plan)))}, and this file is ` +
-        `${mb(size)}. Delete sources on the dashboard's Library › Sources, or upgrade on the ` +
-        "Billing page.",
+        `${mb(size)}. Delete sources on the dashboard's Library › Sources to make room.`,
     );
   }
 }
@@ -1013,8 +1011,8 @@ function textFull(ws: Doc<"workspaces">, room: model.Room, bytes: number): strin
     `${mb(room.textBytes)} its plan allows${model.sharedNote(room, mb(model.textQuota(ws.plan)))}, ` +
     `and this is ${mb(bytes)}. Text lives ` +
     "in the database, so it has its own room inside the storage quota; attached files still " +
-    "fit, kept without their text. Delete sources on the dashboard's Library › Sources, or " +
-    "upgrade on the Billing page."
+    "fit, kept without their text. Delete sources on the dashboard's Library › Sources to " +
+    "make room."
   );
 }
 
