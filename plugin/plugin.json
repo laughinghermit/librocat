@@ -32,6 +32,7 @@
         "websiteURL": "https://librocat.com",
         "privacyPolicyURL": "https://librocat.com/privacy",
         "termsOfServiceURL": "https://librocat.com/terms",
+        "supportURL": "https://librocat.com/about",
         "defaultPrompt": [
           "Search librocat for how we deploy to production",
           "Write down the decision we just made in librocat, with its reasons",

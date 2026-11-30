@@ -8,8 +8,8 @@ change a tool argument. A patch version never does.
 ## [Unreleased]
 
 - Next.js 16.4.5, which fixes seven security advisories in 16.4.3: update
-  a self-hosted copy. PDFs are read with unpdf 2, which needs Node.js 24,
-  as the self-host image already runs.
+  a self-hosted copy. PDFs are read with unpdf 2, which needs Node.js 24
+  where Convex runs librocat's Node actions (librocat.com's default).
 - When a Team ends, its libraries are its owner's alone: the other members
   are paused, with their roles kept, until the libraries are on Team again.
   Their agents stop with the reason, and their dashboard says so.
