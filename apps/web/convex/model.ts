@@ -1987,15 +1987,12 @@ export async function ingest(
   const room = existing ? null : await roomOf(ctx, ws);
   if (room && ws.conceptCount + 1 > room.concepts) {
     if (quotaFor(ws) === 0) {
-      throw new Error(
-        "this library has no room on its plan: choose one on the Billing page. " +
-          "Self-hosting librocat is free.",
-      );
+      throw new Error("this library has no room for concepts on its plan.");
     }
     throw new Error(
       `concept quota reached: the workspace has ${ws.conceptCount} of ` +
         `${room.concepts} concepts${sharedNote(room, quotaFor(ws).toLocaleString("en-US"))}. ` +
-        "Delete concepts or upgrade the plan.",
+        "Delete concepts to make room.",
     );
   }
   // A re-ingest replaces the record: a "see" reference from a past

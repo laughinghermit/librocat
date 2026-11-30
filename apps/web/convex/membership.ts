@@ -26,7 +26,7 @@ export const pausedIn = (ws: Doc<"workspaces">, userId: string): boolean =>
 /** What a paused teammate is told. */
 export const PAUSED =
   "This library is paused for you: it's no longer on Team, so only its owner can use it. " +
-  "Its owner can bring you back by choosing Team on its Billing page.";
+  "Its owner can bring you back.";
 
 async function membershipsOf(ctx: QueryCtx, userId: string) {
   return await ctx.db
@@ -250,7 +250,7 @@ export async function roleIn(
 /** What anyone who'd use a library paused past its owner's one Free library (grace.ts) is told. */
 export const LIBRARY_PAUSED =
   "This library is paused: Free has one library, and its owner's other one stays active. " +
-  "Choosing a plan for it on its Billing page brings it back, and so does deleting the other.";
+  "Its owner can bring it back from the dashboard.";
 
 /** Readers (and their agents) read; admins and Editors change the library, unless it's paused. */
 export async function canWrite(ctx: QueryCtx, ws: Doc<"workspaces">, userId: string) {

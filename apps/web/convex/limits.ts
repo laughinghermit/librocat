@@ -125,8 +125,7 @@ function overMonthly(what: string, n: number, ws: Doc<"workspaces">, retryAfter:
   return (
     `${ws.plan === "team" ? "This library's Team" : "This library"} has used its ${what} for now: ${PLAN_NAMES[ws.plan]} allows ` +
     `${n.toLocaleString("en-US")} a month${each}, refilled day by day, so more come back in ` +
-    `${waitFor(retryAfter)}.` +
-    (ws.plan === "team" ? "" : " A bigger plan allows more: see the Billing page.")
+    `${waitFor(retryAfter)}.`
   );
 }
 
