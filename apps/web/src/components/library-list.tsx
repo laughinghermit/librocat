@@ -22,7 +22,8 @@ export function Stamp({ at }: { at: number }) {
 /**
  * The one row of the Library's four tabs (Needs you, Concepts, Files,
  * History; docs/design.md): its title in the book face with its badges,
- * who and when quiet on the right, and one muted line under it. The tab's
+ * who and when quiet on the right (who under the line on a phone), and one
+ * muted line under it. The tab's
  * own row (a link, a row that opens, a row with buttons) holds it.
  */
 export function RowText({
@@ -49,6 +50,8 @@ export function RowText({
         <ItemMeta who={who} when={when === undefined ? undefined : <Stamp at={when} />} />
       </div>
       {line && <p className="line-clamp-1 text-sm text-muted-foreground">{line}</p>}
+      {/* On a phone, who moves under the line (ItemMeta keeps only when). */}
+      {who && <p className="line-clamp-1 text-sm text-muted-foreground sm:hidden">{who}</p>}
     </div>
   );
 }
