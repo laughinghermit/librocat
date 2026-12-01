@@ -1,0 +1,63 @@
+/**
+ * Tabs opened before a deploy: a browser tab stays on the site deployment it
+ * loaded, and that site's server keeps calling the one shared backend with
+ * the arguments it knew (AGENTS.md, "Before you change anything"). These are
+ * the calls the sites deployed before 2026-12-01 still make, each expected to
+ * succeed against the current backend; remove a case with its shim.
+ *
+ * Opt-in, like dashboard.e2e.test.ts (`pnpm run e2e` runs it):
+ *   LIBROCAT_E2E_CONVEX_URL=http://127.0.0.1:3210 pnpm test
+ */
+
+import { spawnSync } from "node:child_process";
+import { ConvexHttpClient } from "convex/browser";
+import { expect, test } from "vitest";
+import { api } from "../convex/_generated/api";
+
+const url = process.env.LIBROCAT_E2E_CONVEX_URL;
+const run = url ? test : test.skip;
+const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD || new URL("..", import.meta.url).pathname;
+
+/** A fresh fixture user, signed in the way an approved agent is (dev:issueTestAccessToken). */
+function agentToken(label: string): string {
+  const result = spawnSync(
+    "node_modules/.bin/convex",
+    [
+      "run",
+      "dev:issueTestAccessToken",
+      JSON.stringify({ email: `e2e-${label}-${Date.now()}@example.com` }),
+    ],
+    { cwd: cliCwd, env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" }, encoding: "utf8" },
+  );
+  expect(result.status).toBe(0);
+  return JSON.parse(result.stdout).token;
+}
+
+run("the calls of sites deployed before 2026-12-01 still succeed", async () => {
+  const client = new ConvexHttpClient(url as string);
+  client.setAuth(agentToken("compat"));
+  await client.mutation(api.workspaces.ensure, {});
+  await client.mutation(api.mcp.ingest, { type: "Note", id: "notes/compat", title: "Old tabs" });
+
+  // The Library before the three tabs (the error the owner saw).
+  const old = await client.mutation(api.dashboard.library, {
+    cursor: null,
+    needs: true,
+    order: "newest",
+    review: false,
+  });
+  expect(old.concepts.map((c) => c.id)).toContain("notes/compat");
+  expect(old.needs).toEqual({ count: 0, capped: false, items: [] });
+
+  // The Library of the six screens: `review` only.
+  const six = await client.mutation(api.dashboard.library, { cursor: null, review: true });
+  expect(six.concepts.map((c) => c.id)).toContain("notes/compat");
+  expect(six).not.toHaveProperty("needs");
+
+  // The old Home screen.
+  const home = await client.mutation(api.home.home, {});
+  expect(home.role).toBe("admin");
+  expect(home.members).toHaveLength(1);
+  expect(home.week.added).toBe(1);
+  expect(home.needs).toEqual({ changes: 0, shelf: 0, stale: 0, capped: false });
+});

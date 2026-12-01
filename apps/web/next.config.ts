@@ -10,7 +10,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname, "../.."),
   },
-  env: { LIBROCAT_BOTID: onVercel ? "1" : "" },
+  env: {
+    LIBROCAT_BOTID: onVercel ? "1" : "",
+    // This build's deployment, for a failed page to ask whether a newer one
+    // is live (dashboard/error.tsx, /api/deployment).
+    LIBROCAT_DEPLOYMENT: process.env.VERCEL_DEPLOYMENT_ID ?? "",
+  },
   // A page's address never leaves as a referrer, the site's own pages
   // included: analytics see the kind of page, never a dashboard path (the
   // privacy page says so).

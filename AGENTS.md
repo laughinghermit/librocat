@@ -14,6 +14,14 @@ this file keeps what an agent tends to forget.
   and need no token, and an agent step fails the run. The model is for a bug
   bash (`e2e explore`, browser/README.md), with a Vercel OIDC token in
   `apps/web/.env.e2e.local` (`vercel env pull .env.e2e.local`).
+- A deployed browser tab stays on the site deployment it loaded, and its
+  server keeps calling the one Convex backend with that release's
+  arguments. So a change to a Convex function the site (or `/mcp`) calls
+  stays backward compatible for one release: add optional arguments, keep
+  old ones accepted, and don't delete or rename a called function in the
+  release that stops calling it; remove it in a later one, with a dated
+  "kept for tabs opened before …" comment until then
+  (`tests/compat.e2e.test.ts` calls the kept ones).
 - UI: `pnpm run lint` also runs @shadcn/lint's design-system rules over
   `apps/web` (`apps/web/.oxlintrc.json`). Use a component's variants instead
   of restyling it; add a variant in `src/components/ui` only when the design

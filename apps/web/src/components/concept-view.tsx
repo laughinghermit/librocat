@@ -4,6 +4,7 @@ import { cache, Fragment } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
+import { ErrorAlert } from "@/components/error-alert";
 import { HistoryToggle } from "@/components/history-toggle";
 import { ReviewShelf } from "@/components/review-shelf";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -60,12 +61,7 @@ export async function ConceptView({
   const history = page?.history ?? null;
   const snapshot = page?.revision?.snapshot ?? null;
   if (error) {
-    return (
-      <Alert variant="destructive">
-        <AlertTriangle />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
-    );
+    return <ErrorAlert>{error}</ErrorAlert>;
   }
   if (!concept) return null;
 

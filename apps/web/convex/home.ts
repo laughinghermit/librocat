@@ -5,11 +5,16 @@
  * (members, agents).
  */
 
+import { THESAURUS_ID } from "@librocat/core/library";
 import type { Doc } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
+import { mutation, type QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
-import { pausedIn, type Role } from "./membership";
+import { surfaced } from "./errors";
+import { pausedIn, type Role, roleIn } from "./membership";
+import { metered } from "./metered";
+import { isChangeKind, OPEN_COUNTED, openChanges, openProposals, titlesOf } from "./model";
 import { peopleOf } from "./people";
+import { authUserId, requireWorkspace } from "./workspaces";
 
 /** The most members, and agents, a library's team is read for. */
 const MEMBERS_MAX = 500;
@@ -141,3 +146,92 @@ export function creditsForAgent<
   > &
     Partial<C>;
 }
+
+// ---------------------------------------------------------------------------
+// Kept for tabs opened before 2026-12-01; remove after 2026-12-15. A browser
+// tab stays on the site deployment it loaded, and that site's server still
+// calls these on the one shared backend (AGENTS.md, "Before you change
+// anything"). Nothing current calls them.
+// ---------------------------------------------------------------------------
+
+const DAY = 86_400_000;
+/** The most concepts changed in a week the old Home counted. */
+const WEEK_MAX = 500;
+/** The most of what needs a person the old Library pinned over its timeline. */
+const NEEDS_LISTED = 3;
+
+/**
+ * The old Library's pinned Needs you (`dashboard.library` with `needs:
+ * true`): change requests and Libro's shelf counted, and the first few with
+ * their titles. Kept for tabs opened before 2026-12-01.
+ */
+export async function pinnedNeedsOf(ctx: QueryCtx, ws: Doc<"workspaces">) {
+  const changes = await openChanges(ctx, ws._id);
+  const shelf = await openProposals(ctx, ws._id);
+  const first = [...changes, ...shelf].slice(0, NEEDS_LISTED);
+  const titles = await titlesOf(
+    ctx,
+    ws._id,
+    first.filter((p) => p.kind !== "synonym" && p.kind !== "add").map((p) => p.subject),
+  );
+  const title = (p: (typeof first)[number]) => {
+    if (p.kind === "synonym") return `${p.subject} → ${p.target ?? ""}`;
+    if (p.kind === "add") return p.change?.title || p.subject;
+    return titles[p.subject] ?? p.subject;
+  };
+  return {
+    count: changes.length + shelf.length,
+    capped: changes.length >= OPEN_COUNTED || shelf.length >= OPEN_COUNTED,
+    items: first.map((p) => ({
+      id: p._id as string,
+      kind: p.kind,
+      title: title(p),
+      change: isChangeKind(p.kind),
+    })),
+  };
+}
+
+/**
+ * The old Home screen (gone 2026-12-01) in one counted call: the team, the
+ * week's changes, and what needs you, in the shape it read. Kept for tabs
+ * opened before 2026-12-01.
+ */
+export const home = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const ws = await requireWorkspace(ctx);
+    const me = await authUserId(ctx);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const since = Date.now() - 7 * DAY;
+        const docs = await c.db
+          .query("concepts")
+          .withIndex("by_workspace_updated", (q) =>
+            q.eq("workspaceId", ws._id).gte("updatedAt", since),
+          )
+          .take(WEEK_MAX + 1);
+        const week = { added: 0, updated: 0, retired: 0, capped: docs.length > WEEK_MAX };
+        for (const d of docs.slice(0, WEEK_MAX)) {
+          if (d.cid === THESAURUS_ID) continue;
+          if (d.status === "deprecated") week.retired += 1;
+          else if (d._creationTime >= since) week.added += 1;
+          else week.updated += 1;
+        }
+        const changes = (await openChanges(c, ws._id)).length;
+        const shelf = await openProposals(c, ws._id);
+        const team = await teamOf(c, ws, me);
+        return {
+          role: me ? await roleIn(c, ws, me) : null,
+          members: team.map(({ userId: _, ...m }) => m),
+          week,
+          needs: {
+            changes,
+            shelf: shelf.length,
+            stale: shelf.filter((p) => p.kind === "stale").length,
+            capped: changes >= OPEN_COUNTED || shelf.length >= OPEN_COUNTED,
+          },
+        };
+      }),
+    );
+  },
+});

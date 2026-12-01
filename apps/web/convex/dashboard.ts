@@ -12,6 +12,7 @@ import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
 import { surfaced } from "./errors";
 import { linker } from "./files";
+import { pinnedNeedsOf } from "./home";
 import { openShelf } from "./libro";
 import { roleIn } from "./membership";
 import { metered } from "./metered";
@@ -241,12 +242,17 @@ export const library = mutation({
      */
     review: v.optional(v.boolean()),
     /**
+     * Kept for tabs opened before 2026-12-01, whose site still sends it:
+     * the old Library's pinned Needs you. Remove after 2026-12-15.
+     */
+    needs: v.optional(v.boolean()),
+    /**
      * The concepts and files by when each last changed or came in, newest
      * or oldest first (the Library's sort). None: concepts by id (A–Z).
      */
     order: v.optional(v.union(v.literal("newest"), v.literal("oldest"))),
   },
-  handler: async (ctx, { query, cursor, review, order, ...filters }) => {
+  handler: async (ctx, { query, cursor, review, needs, order, ...filters }) => {
     const ws = await requireWorkspace(ctx);
     const me = (await authUserId(ctx)) ?? undefined;
     return await metered(ctx, ws, (c) =>
@@ -285,12 +291,14 @@ export const library = mutation({
             .map(({ authors, ...c }) => ({ ...c, by: authors ? who(authors) : null })),
           // An empty library's first step: connect an agent, until one is.
           agentConnected:
-            review && empty
+            (review || needs) && empty
               ? (await c.db
                   .query("agents")
                   .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
                   .first()) !== null
               : null,
+          // Kept for tabs opened before 2026-12-01 (`needs` above).
+          ...(needs ? { needs: await pinnedNeedsOf(c, ws) } : {}),
           // A search that filled its limit has more past it: the Library says so.
           capped: query?.trim() ? page.concepts.length >= model.SEARCH_MAX : false,
           types: status.by_type,

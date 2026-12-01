@@ -7,6 +7,7 @@ import { ConceptList } from "@/components/concept-list";
 import { ConceptView } from "@/components/concept-view";
 import { ConnectButton } from "@/components/connect-panel";
 import { DoneToast } from "@/components/done-toast";
+import { ErrorAlert } from "@/components/error-alert";
 import { FileList, FilesToolbar } from "@/components/file-list";
 import { LibraryAdd } from "@/components/library-add";
 import { FirstConcept, Models, NeedsYou } from "@/components/library-status";
@@ -273,10 +274,7 @@ export async function LibraryScreen({
         <PageBody>
           {/* One alert slot: what went wrong, else a Reader's word (said here only). */}
           {saveError || error ? (
-            <Alert variant="destructive">
-              <AlertTriangle />
-              <AlertDescription>{saveError ?? error}</AlertDescription>
-            </Alert>
+            <ErrorAlert>{saveError ?? error}</ErrorAlert>
           ) : reader ? (
             <Alert>
               <Info />

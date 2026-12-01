@@ -8,8 +8,8 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { api } from "../../convex/_generated/api";
 import { getToken } from "./auth-server";
-import { errorMessage } from "./convex-error";
 import { configuredOrigin } from "./oauth";
+import { failure } from "./skew";
 
 export { conceptHref, sourceHref } from "./hrefs";
 
@@ -44,7 +44,7 @@ async function call<Q extends FunctionReference<"query">>(
     const token = await getToken();
     return { data: await fetchQuery(fn, args, { token }), error: null };
   } catch (exc) {
-    return { data: null, error: errorMessage(exc) };
+    return { data: null, error: await failure(exc) };
   }
 }
 
@@ -62,7 +62,7 @@ async function mutate<M extends FunctionReference<"mutation">>(
     const token = await getToken();
     return { data: await fetchMutation(fn, args, { token }), error: null };
   } catch (exc) {
-    return { data: null, error: errorMessage(exc) };
+    return { data: null, error: await failure(exc) };
   }
 }
 
