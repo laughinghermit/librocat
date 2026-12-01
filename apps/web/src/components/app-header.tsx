@@ -22,18 +22,27 @@ import { settingsNav } from "@/lib/site";
 const under = (href: string, pathname: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
-/** Library and Settings are each one place over several pages. */
-const isActive = (href: string, pathname: string) => {
+/** Home is its own page; Needs you, Library, and Settings are each one place over several pages. */
+export const isActive = (href: string, pathname: string) => {
+  if (href === "/dashboard") return pathname === href;
+  if (href === "/dashboard/review") {
+    return under(href, pathname) || under("/dashboard/libro", pathname);
+  }
   if (href === "/dashboard/concepts") {
     return under(href, pathname) || under("/dashboard/sources", pathname);
   }
-  if (href === "/dashboard/library") {
-    return settingsNav.some((t) => pathname === t.href) || pathname === "/dashboard/library/new";
+  if (href === "/dashboard/settings") {
+    return (
+      settingsNav.some((t) => under(t.href, pathname)) || pathname === "/dashboard/library/new"
+    );
   }
   return under(href, pathname);
 };
 
-/** The dashboard's one bar: the library, its places, and you. On a phone the places wrap under it. */
+/**
+ * The dashboard's one bar: the library, its six places, and you. On a phone
+ * the places wrap under it.
+ */
 export function AppHeader({
   items,
   email,
@@ -53,12 +62,16 @@ export function AppHeader({
         <div className="-ml-2.75">
           <LibrarySwitcher libraries={libraries} selfHost={selfHost} />
         </div>
-        <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto">
+        <nav
+          aria-label="Dashboard"
+          className="order-last flex w-full flex-wrap gap-1 md:order-none md:w-auto"
+        >
           {items.map((item) => (
             <NavLink
               key={item.href}
               href={item.href}
               variant={isActive(item.href, pathname) ? "secondary" : "ghost"}
+              aria-current={isActive(item.href, pathname) ? "page" : undefined}
             >
               {item.label}
             </NavLink>
@@ -79,7 +92,12 @@ export function AppHeader({
 function NavLink(props: ComponentProps<typeof ButtonLink>) {
   const [near, setNear] = useState(false);
   return (
-    <ButtonLink {...props} prefetch={near ? null : false} onMouseEnter={() => setNear(true)} />
+    <ButtonLink
+      {...props}
+      className="shrink-0"
+      prefetch={near ? null : false}
+      onMouseEnter={() => setNear(true)}
+    />
   );
 }
 

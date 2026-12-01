@@ -48,12 +48,13 @@ test("the public pages", { tags: ["screens"] }, async ({ app, browser, screen })
 
 const dashboardPages = [
   ["home", "/dashboard"],
+  ["needs-you", "/dashboard/review"],
   ["concepts", "/dashboard/concepts"],
   ["concept", "/dashboard/concepts/ops/deploy"],
   ["connect", "/dashboard/connect"],
   ["team", "/dashboard/team"],
   ["billing", "/dashboard/billing"],
-  ["library", "/dashboard/library"],
+  ["settings", "/dashboard/settings"],
   ["account", "/dashboard/account"],
   ["new-library", "/dashboard/library/new"],
 ] as const;

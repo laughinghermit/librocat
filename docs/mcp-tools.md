@@ -17,7 +17,7 @@ token (OAuth 2.1) and is stateless. Sixteen tools.
 | `files_changed` | Files changed (after a commit or PR): the concepts whose `sources` name one come up for review | `paths`, `commit?`, `shelf?` |
 | `thesaurus` | Read the tag thesaurus | — |
 | `set_term` | Set one preferred tag's `broader`/`narrower`/`related`/`use_for` and `scope_note`, or drop its entry (`remove: true`) | `tag`, `broader?`, `narrower?`, `related?`, `use_for?`, `scope_note?`, `remove?` |
-| `status` | Counts, the type/tag vocabulary, links, plan, quota, `library.role` (`admin`, `editor`, or `reader`: a reader's agent only reads), and Libro's credits this month (`index_credits`, librocat.com) or `models` (self-hosted: what runs Libro's model, or why it's off), `review_shelf` (Libro's open proposals), and `sources` (what's kept, and how much of it is text). Broken links are in `review_shelf`'s `weeding`, unread sources in `get_source` | — |
+| `status` | Counts, the type/tag vocabulary, links, plan, quota, `library.role` (`admin`, `editor`, or `reader`: a reader's agent only reads), and Libro's credits this month (`index_credits`, librocat.com) or `models` (self-hosted: what runs Libro's model, or why it's off), `review_shelf` (Libro's open proposals), `sources` (what's kept, and how much of it is text), and `team` (the library's people and each one's connected agents, as the dashboard's Home shows them). Broken links are in `review_shelf`'s `weeding`, unread sources in `get_source` | — |
 | `add_source` | Keep a source: a file (two steps: `file` returns an upload URL, then `storage_id` attaches the upload), or the exact text of a document, page, or transcript; the same file or text again returns the kept copy, and new text for a kept URL (or `id`) replaces it and puts the concepts citing it up for review | `title?`, `text?`, `location?`, `kind?`, `id?`, `file?`, `storage_id?`, `filename?` |
 | `get_source` | Read a kept source: the list (unread first), passages for a `query`, or one source's parts; a file comes with a link that lasts an hour or two (`download_url`, or `download_parts` past 16 MB), its parts say what they are, and a picture comes back as an image | `ref?`, `query?`, `part?`, `parts?`, `limit?`, `cursor?` |
 | `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it). `your_requests`: the caller's newest 20 change requests, each `waiting`, `approved`, `rejected` (with the admin's `note`), or `withdrawn` (see "Approve changes" below) | `kind?`, `limit?`, `days?` |
@@ -101,13 +101,13 @@ The writing is the person's agent's, with the model it already uses:
   is a revision by the proposal's author: `libro`, or the agent that filed
   it, for the person it was filed for.
 - With nobody there to decide, `propose` leaves it on the shelf for the
-  dashboard (the Library's Needs you tab).
+  dashboard (Needs you).
 
 The `knowledge-review` skill walks an agent through it.
 
 ## Approve changes
 
-A library's Admin can turn on **Approve changes** (Settings › General, on
+A library's Admin can turn on **Approve changes** (Settings › Library, on
 every plan). While it's on, every agent write that changes a concept waits
 as a change request until an Admin approves it on the dashboard:
 
@@ -332,7 +332,19 @@ someone else's laptop.
   runs. `search` and `list` filter on it.
 - **`status`** (the tool) reports `links`, `plan`, `max_concepts`,
   and `index_credits`, and on librocat.com `monthly` (what's left of the
-  library's calls, writes, and file transfer a month).
+  library's calls, writes, and file transfer a month). Its `team` is
+  `{ people, agents, members }`: each member's `name`, `role`, and agents,
+  each `{ app, last_connected }` (a day; an agent's use is recorded at most
+  hourly). What an agent reads depends on its person's role:
+  - An Admin's agent reads every member's email and agents, and
+    `index_credits` in full, pay-as-you-go's spend and cap included.
+  - A Reader's or Editor's agent reads its own entry in full (`you: true`);
+    of the others only a name (never an email; "A teammate" when they gave
+    none), the role, and how many agents they have; and of `index_credits`
+    only `period`, `included`, `used`, and `remaining`.
+  No tool changes access, billing, or approvals: invites, roles, payment,
+  approving changes, disconnecting an agent, and deleting stay on the
+  dashboard.
 - **Rate limits.** Writes and searches are limited per library, per minute
   (Free 60, Individual 300, Team 600). Over the limit, the call says when to
   try again. On librocat.com every call also counts against the library's

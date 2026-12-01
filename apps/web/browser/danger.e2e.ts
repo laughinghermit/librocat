@@ -16,7 +16,7 @@ const note = {
 test("Export downloads the library as OKF files", async ({ app, screen, browser }) => {
   const who = await signIn(browser, "export", "individual");
   await seedConcepts(who, [note]);
-  await app.open("/dashboard/library");
+  await app.open("/dashboard/settings");
   // Export is a menu of parts: the library first, then its files a gigabyte at a time.
   await screen.getByRole("button", "Export").tap();
   const file = await browser.waitForDownload(
@@ -31,7 +31,7 @@ test("Export downloads the library as OKF files", async ({ app, screen, browser 
 test("Empty library takes every concept", async ({ app, screen, browser }) => {
   const who = await signIn(browser, "delete-index", "individual");
   await seedConcepts(who, [note]);
-  await app.open("/dashboard/library");
+  await app.open("/dashboard/settings");
   await screen.getByRole("button", "Empty library").tap();
   // It asks in a dialog over the page, not inside the row.
   await expect(screen.getByRole("alertdialog")).toBeVisible();

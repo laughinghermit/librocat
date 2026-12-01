@@ -421,8 +421,8 @@ What it gives back:
   questions that found no answer.
 - **When it comes:** by email (Resend) at 08:00 UTC, an hour after Libro's
   review: every Monday on paid plans and on a self-hosted librocat, and on
-  the month's first Monday on Free; its link opens the Library's Needs you
-  tab, where what needs a decision is live, ten at a time, filtered by the
+  the month's first Monday on Free; its link opens the dashboard's Needs you,
+  where what needs a decision is live, ten at a time, filtered by the
   kind its badge names (two or more review dates, or tag pairs, approve in
   one click).
 - **In Needs you, from the same questions:** "Couldn't find" (the report's
@@ -637,7 +637,7 @@ come to at most about $0.06 of model time a month.
   more): 15,000 concepts, 2,500 of Libro's credits a
   month, then pay as you go; the
   same, shared by the team. Each person signs in with their own account and joins
-  through an invite link (Settings › Team). The subscription's quantity is the
+  through an invite link (the dashboard's Team). The subscription's quantity is the
   seats (`MIN_TEAM_SEATS` 3 to `MAX_TEAM_SEATS` 100 in `convex/model.ts`):
   Checkout starts at the people already in the library and lets the buyer
   change it, and an admin changes it later in Settings › Billing
@@ -761,7 +761,7 @@ come to at most about $0.06 of model time a month.
 
 ## Your data: export, import, and delete
 
-Settings › General has three controls (the control plane, not the editor):
+Settings › Library has three controls (the control plane, not the editor):
 
 - **Export** downloads the library as plain OKF zips, in parts
   (`src/lib/export-parts.ts`), since one Vercel function streams each and

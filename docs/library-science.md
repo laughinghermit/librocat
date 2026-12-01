@@ -211,7 +211,7 @@ that file (`convex/reference.ts`):
 
 Libro reports what the file and the library show by email
 (`convex/report.ts`), every Monday on paid plans and on the month's first
-Monday on Free, and the Library's Needs you shows what needs a decision:
+Monday on Free, and the dashboard's Needs you shows what needs a decision:
 the library's annual report, a week at a time.
 
 ## Accession numbers are never reused (built 2026-09-26)

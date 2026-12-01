@@ -8,3 +8,6 @@ export const conceptHref = (id: string) => `/dashboard/concepts/${encodeId(id)}`
 
 export const sourceHref = (id: string, part?: number) =>
   `/dashboard/sources/${encodeURIComponent(id)}${part && part > 1 ? `?part=${part}` : ""}`;
+
+/** Needs you: change requests and Libro's review shelf. Decisions made there come back to it. */
+export const REVIEW = "/dashboard/review";

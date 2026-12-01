@@ -5,8 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // The Library while it loads, as concept-library.tsx lays it out: its title
-// with its two buttons, the three tabs with their counts (none picked: it
-// may open on Concepts), a toolbar's search and two filters, and a page of
+// with its two buttons, the two tabs with their counts (none picked: it
+// may open on Files), a toolbar's search and two filters, and a page of
 // rows. Each tab's list has these rows, so it fits whichever opens.
 export default function LibraryLoading() {
   return (
@@ -17,7 +17,7 @@ export default function LibraryLoading() {
       </PageHeader>
       <Tabs value={null}>
         <TabsList variant="line">
-          {["Needs you", "Concepts", "Files"].map((tab) => (
+          {["Concepts", "Files"].map((tab) => (
             <TabsTrigger key={tab} value={tab}>
               {tab} <Skeleton className="h-5 w-7 rounded-full" />
             </TabsTrigger>

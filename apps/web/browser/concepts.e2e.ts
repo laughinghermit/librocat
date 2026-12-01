@@ -30,15 +30,15 @@ test("the Library counts the concepts, and the list finds and opens one", async 
 }) => {
   const who = await signIn(browser, "concepts", "individual");
   await seedConcepts(who, concepts);
-  await app.open("/dashboard");
+  await app.open("/dashboard/concepts");
   await expect(screen.getByRole("heading", "Library")).toBeVisible();
-  await expect(screen.getByRole("tab", /Concepts/)).toBeVisible();
-  // Needs you first, and the Library opens on it.
+  // Two tabs, Concepts first, and the Library opens on it.
   const tabs = await browser.evaluate(() =>
     [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent ?? ""),
   );
-  expect(tabs[0]).toMatch(/^Needs you/);
-  await expect(screen.getByRole("tab", /Needs you/)).toHaveAttribute("aria-selected", "true");
+  expect(tabs[0]).toMatch(/^Concepts/);
+  expect(tabs.some((t) => t.startsWith("Needs you"))).toBe(false);
+  await expect(screen.getByRole("tab", /Concepts/)).toHaveAttribute("aria-selected", "true");
 
   await app.open("/dashboard/concepts?tab=concepts");
   await expect(screen.getByRole("heading", "Library")).toBeVisible();

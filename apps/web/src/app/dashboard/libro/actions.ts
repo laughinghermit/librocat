@@ -5,6 +5,7 @@ import { ConvexError } from "convex/values";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getToken } from "@/lib/auth-server";
+import { REVIEW } from "@/lib/hrefs";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
@@ -109,7 +110,7 @@ export async function withdrawChange(id: string): Promise<void> {
   await decideChange(id, "dismiss");
 }
 
-/** "Approve changes" on or off for the open library (Settings › General; its Admins only). */
+/** "Approve changes" on or off for the open library (Settings › Library; its Admins only). */
 export async function setApprovals(enabled: boolean): Promise<void> {
   let failed = false;
   try {
@@ -118,7 +119,7 @@ export async function setApprovals(enabled: boolean): Promise<void> {
   } catch {
     failed = true;
   }
-  if (failed) redirect("/dashboard/library?error=approvals");
+  if (failed) redirect("/dashboard/settings?error=approvals");
   refresh();
 }
 
@@ -139,9 +140,6 @@ export async function dismissGap(kind: "question" | "source", key: string): Prom
 function safeBack(back: string): string {
   return back.startsWith("/dashboard") && !back.startsWith("//") ? back : REVIEW;
 }
-
-/** Where the review queue is: the Library's Needs you. */
-const REVIEW = "/dashboard/concepts?tab=review";
 
 /** `back` with what failed, after any query it already has. */
 const withLibro = (back: string, failed: string) =>

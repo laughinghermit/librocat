@@ -8,16 +8,9 @@ import {
   RenameLibraryForm,
 } from "@/components/library-controls";
 import { PageHeader } from "@/components/page-header";
-import { SettingsTabs } from "@/components/settings-tabs";
+import { Section, Sections } from "@/components/section";
+import { SettingsNav } from "@/components/settings-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Item,
   ItemActions,
@@ -33,6 +26,11 @@ import { selfHost } from "@/lib/self-host";
 
 export const metadata = { title: "Settings | librocat" };
 
+/**
+ * Settings › Library: its name, Approve changes, export and import, and the
+ * way out (empty, leave, delete), as sections under thin rules. Billing and
+ * your account are the other two links under the title.
+ */
 export default async function LibrarySettingsPage({
   searchParams,
 }: {
@@ -63,7 +61,7 @@ export default async function LibrarySettingsPage({
   return (
     <>
       <PageHeader title="Settings" />
-      <SettingsTabs selfHost={selfHost} />
+      <SettingsNav selfHost={selfHost} />
       {!current ? (
         <ErrorAlert>{error ?? "No library yet."}</ErrorAlert>
       ) : (
@@ -84,46 +82,30 @@ export default async function LibrarySettingsPage({
               </AlertDescription>
             </Alert>
           )}
-          {admin && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Name</CardTitle>
-                <CardDescription>
-                  Renaming keeps the address, so agents keep working.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+          <Sections>
+            {admin && (
+              <Section
+                title="Name"
+                description="Renaming keeps the address, so agents keep working."
+              >
                 <RenameLibraryForm name={current.name} />
-              </CardContent>
-            </Card>
-          )}
+              </Section>
+            )}
 
-          {admin && ws && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Approve changes</CardTitle>
-                <CardDescription>
-                  When on, every new concept, edit, and deletion from an agent waits in Needs you
-                  until an Admin approves it on the dashboard. It isn't searchable until then. Only
-                  Admins can import.
-                </CardDescription>
-                <CardAction>
-                  <ApprovalsSwitch enabled={approvals} />
-                </CardAction>
-              </CardHeader>
-            </Card>
-          )}
+            {admin && ws && (
+              <Section
+                title="Approve changes"
+                description="When on, every new concept, edit, and deletion from an agent waits in Needs you until an Admin approves it on the dashboard. It isn't searchable until then. Only Admins can import."
+                action={<ApprovalsSwitch enabled={approvals} />}
+              />
+            )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Your data</CardTitle>
-              <CardDescription>
-                Everything in it is plain Markdown you can take anywhere.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+            <Section
+              title="Your data"
+              description="Everything in it is plain Markdown you can take anywhere."
+            >
               <ItemGroup>
-                <Item variant="outline" size="sm">
+                <Item size="sm">
                   <ItemContent>
                     <ItemTitle>Export</ItemTitle>
                     <ItemDescription>
@@ -135,7 +117,7 @@ export default async function LibrarySettingsPage({
                   </ItemActions>
                 </Item>
                 {imports && (
-                  <Item variant="outline" size="sm">
+                  <Item size="sm">
                     <ItemContent>
                       <ItemTitle>Import</ItemTitle>
                       <ItemDescription>Add the concepts and files from an export.</ItemDescription>
@@ -146,19 +128,13 @@ export default async function LibrarySettingsPage({
                   </Item>
                 )}
               </ItemGroup>
-            </CardContent>
-          </Card>
+            </Section>
 
-          {/* Everyone has a way out: admins delete it, and everyone but its owner can leave. */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Danger zone</CardTitle>
-              <CardDescription>These can't be undone.</CardDescription>
-            </CardHeader>
-            <CardContent>
+            {/* Everyone has a way out: admins delete it, and everyone but its owner can leave. */}
+            <Section title="Danger zone" description="These can't be undone.">
               <ItemGroup>
                 {admin && (
-                  <Item variant="outline" size="sm">
+                  <Item size="sm">
                     <ItemContent>
                       <ItemTitle>Empty this library</ItemTitle>
                       <ItemDescription>
@@ -171,7 +147,7 @@ export default async function LibrarySettingsPage({
                   </Item>
                 )}
                 {!current.owner && (
-                  <Item variant="outline" size="sm">
+                  <Item size="sm">
                     <ItemContent>
                       <ItemTitle>Leave this library</ItemTitle>
                       <ItemDescription>
@@ -184,7 +160,7 @@ export default async function LibrarySettingsPage({
                   </Item>
                 )}
                 {admin && deleting && (
-                  <Item variant="outline" size="sm">
+                  <Item size="sm">
                     <ItemContent>
                       <ItemTitle>Delete this library</ItemTitle>
                       <ItemDescription>{deleting.row}</ItemDescription>
@@ -199,8 +175,8 @@ export default async function LibrarySettingsPage({
                   </Item>
                 )}
               </ItemGroup>
-            </CardContent>
-          </Card>
+            </Section>
+          </Sections>
         </div>
       )}
     </>

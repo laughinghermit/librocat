@@ -11,7 +11,8 @@ test("a second person joins a Team library through its invite link", async ({
 }) => {
   await signIn(browser, "team-owner", "team");
   await app.open("/dashboard/team");
-  await expect(screen.getByRole("tab", "Team")).toHaveAttribute("aria-selected", "true");
+  await expect(screen.getByRole("heading", "Team")).toBeVisible();
+  await expect(screen.getByRole("link", "Team")).toHaveAttribute("aria-current", "page");
   await screen.getByRole("button", "Copy invite link").tap();
   await expect(screen.getByText(/\/invite\//).first()).toBeVisible({ timeout: 15_000 });
   const text = await browser.evaluate(() => document.body.innerText);
@@ -29,11 +30,11 @@ test("a second person joins a Team library through its invite link", async ({
   await app.open(url as string);
   await expect(screen.getByText(/invited you as an Editor/)).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Join").tap();
-  await expect(screen.getByRole("heading", "Library")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Home")).toBeVisible({ timeout: 20_000 });
   await app.open("/dashboard/team");
   await expect(screen.getByRole("main").getByText(guest.email)).toBeVisible();
   // A member can't delete the team's library, but can leave it.
-  await app.open("/dashboard/library");
+  await app.open("/dashboard/settings");
   await expect(screen.getByText("Leave this library")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByText("Delete this library")).toBeHidden();
   await screen.getByRole("button", "Leave library").tap();
@@ -63,8 +64,9 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   await app.open(url as string);
   await expect(screen.getByText(/invited you as a Reader/)).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Join").tap();
-  await expect(screen.getByRole("heading", "Library")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByText(/You can read this library/)).toBeVisible();
+  await expect(screen.getByRole("heading", "Home")).toBeVisible({ timeout: 20_000 });
+  await app.open("/dashboard/concepts");
+  await expect(screen.getByText(/You can read this library/)).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("button", "Attach files")).toBeHidden();
   // Get started gives a Reader a search to try, not a concept to save.
   await expect(screen.getByText("2. Ask it something")).toBeVisible();
@@ -111,7 +113,7 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
   browser,
 }) => {
   const owner = await signIn(browser, "approve-owner", "team");
-  await app.open("/dashboard/library");
+  await app.open("/dashboard/settings");
   await expect(screen.getByText("Approve changes")).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("switch", "Approve changes").tap();
   await expect(screen.getByRole("switch", "Approve changes")).toHaveAttribute(
@@ -127,12 +129,17 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
       body: "No deploys on Fridays.",
     },
   ]);
-  await app.open("/dashboard/concepts?tab=review");
+  // Home counts it, and Needs you lists it.
+  await app.open("/dashboard");
+  await expect(screen.getByText(/^1 change request from agents/)).toBeVisible({ timeout: 20_000 });
+  await app.open("/dashboard/review");
   await expect(screen.getByText("New concept: ops/deploy-freeze")).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("link", "Review").first().tap();
   await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Approve").tap();
   await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
+  // The old list's address lands on Needs you, now clear.
   await app.open("/dashboard/libro");
-  await expect(screen.getByText("No changes waiting.")).toBeVisible({ timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/review/);
+  await expect(screen.getByText("All clear")).toBeVisible({ timeout: 20_000 });
 });

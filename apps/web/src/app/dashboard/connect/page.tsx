@@ -1,37 +1,28 @@
 import { CodingAgentsCard, DesktopAgentsCard, EveryAgentCard } from "@/components/connect-cards";
-import { ConnectTabs } from "@/components/connect-tabs";
 import { ConnectedAgents } from "@/components/connected-agents";
+import { CopyField } from "@/components/copy-button";
 import { DoneToast } from "@/components/done-toast";
 import { PageHeader } from "@/components/page-header";
+import { Section, Sections } from "@/components/section";
 import { SortOrder } from "@/components/sort-order";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { getAgents, mcpUrl } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { connectPage } from "@/lib/site";
 
 export const metadata = { title: "Connect | librocat" };
 
-// Two tabs. Ways to connect: the four coding agents and the desktop agents,
-// each adding librocat's MCP server at this site's address its own way, then
-// every agent at once with a package manager (MCP + Skills).
-// Connected agents: the agents already connected (`?tab=agents`). The same on
-// every library: an agent's person picks its library when it signs in
-// (/consent, the open one checked). Its title stands alone, as every
-// dashboard page's does.
+// One page, led by its one line: librocat's MCP address, which every agent
+// takes. Then the agents already connected (an old `?tab=agents` link lands
+// here too), and each kind of agent's own way to add it, step by step. The
+// same on every library: an agent's person picks its library when it signs
+// in (/consent, the open one checked).
 export default async function ConnectPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; tab?: string; sort?: string }>;
+  searchParams: Promise<{ page?: string; sort?: string }>;
 }) {
   await requireSession();
-  const [remote, { data: agents }, { page, tab, sort }] = await Promise.all([
+  const [remote, { data: agents }, { page, sort }] = await Promise.all([
     mcpUrl(),
     getAgents(),
     searchParams,
@@ -46,36 +37,33 @@ export default async function ConnectPage({
 
   return (
     <>
-      <PageHeader title="Connect an agent" />
+      <PageHeader title="Connect an agent" description={connectPage.description} />
       <DoneToast messages={{ created: "Library created. Connect an agent to it here." }} />
-      <ConnectTabs
-        initial={tab === "agents" ? "agents" : "connect"}
-        count={agents?.length ?? 0}
-        connect={
-          <div className="flex flex-col gap-6 pt-2">
-            {/* Each kind of agent's own way, then every agent at once. */}
+      <Sections>
+        <Section
+          title="One line, every agent"
+          description="Add this address as an MCP server in any agent."
+        >
+          <CopyField value={remote} counted={{ method: "mcp", where: "connect" }} />
+        </Section>
+
+        <Section
+          id="agents"
+          title={connectPage.agents.title}
+          description={connectPage.agents.description}
+          action={all.length > 1 ? <SortOrder /> : undefined}
+        >
+          <ConnectedAgents agents={listed} page={Number(page) || 1} />
+        </Section>
+
+        <Section title="Step by step" description="Each agent's own way to add it.">
+          <div className="flex flex-col gap-6">
             <CodingAgentsCard remote={remote} />
             <DesktopAgentsCard remote={remote} />
             <EveryAgentCard remote={remote} />
           </div>
-        }
-        agents={
-          <div className="pt-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>{connectPage.agents.title}</CardTitle>
-                <CardDescription>{connectPage.agents.description}</CardDescription>
-                <CardAction>
-                  <SortOrder />
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                <ConnectedAgents agents={listed} page={Number(page) || 1} />
-              </CardContent>
-            </Card>
-          </div>
-        }
-      />
+        </Section>
+      </Sections>
     </>
   );
 }

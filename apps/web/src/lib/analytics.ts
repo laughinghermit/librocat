@@ -24,6 +24,8 @@ export const DASHBOARD_PAGES = [
   "/dashboard/library",
   "/dashboard/library/new",
   "/dashboard/libro",
+  "/dashboard/review",
+  "/dashboard/settings",
   "/dashboard/sources",
   "/dashboard/team",
 ];

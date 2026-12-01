@@ -33,9 +33,10 @@ const SITE = configuredOrigin() ?? "https://librocat.com";
 const PERSONS_OWN = [
   `team and roles ${SITE}/dashboard/team`,
   ...(selfHost ? [] : [`billing ${SITE}/dashboard/billing`]),
-  `deleting the library ${SITE}/dashboard/library`,
+  `deleting the library ${SITE}/dashboard/settings`,
   `their account ${SITE}/dashboard/account`,
-  `disconnecting agents ${SITE}/dashboard/connect?tab=agents`,
+  `approving changes ${SITE}/dashboard/review`,
+  `disconnecting agents ${SITE}/dashboard/connect`,
 ].join(", ");
 
 // The workflow the tool descriptions can't carry, read once per session.

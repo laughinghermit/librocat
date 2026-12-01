@@ -97,7 +97,7 @@ describe("Libro's report", () => {
     );
     expect(text).toContain('No answer yet: "how do we do sso" (asked 2 times)');
     expect(text).toContain("answered by runbooks/stripe");
-    expect(text).toContain("4 things need you, in the Library's Needs you.");
+    expect(text).toContain("4 things need you, in Needs you.");
     expect(text).toContain('2 files no concept cites yet: "Q3 board deck", "Refund policy".');
     expect(text).toContain(`Stop these emails: ${opts.unsubscribeUrl}`);
     // Titles are escaped in HTML.

@@ -22,6 +22,7 @@ import { requestChange, requestsOf, SET_TERM_HELD } from "./changes";
 import { questionsOf, waitingOf } from "./dashboard";
 import { surfaced } from "./errors";
 import * as files from "./files";
+import { creditsForAgent, teamForAgent, teamOf } from "./home";
 import { decideProposal, openShelf, proposeOnShelf } from "./libro";
 import { limitCalls, monthlyLeft } from "./limits";
 import {
@@ -454,12 +455,19 @@ export const status = mutation({
 async function statusFor(ctx: MutationCtx, ws: Doc<"workspaces">, userId: string) {
   const all = await librariesOf(ctx, userId);
   const monthly = await monthlyLeft(ctx, ws);
+  const role = await roleIn(ctx, ws, userId);
+  const admin = role === "admin";
+  const { index_credits, ...counts } = await model.statusOf(ctx, ws);
   return {
-    ...(await model.statusOf(ctx, ws)),
+    ...counts,
+    // Libro's credits used and left this month; pay-as-you-go's money, an Admin's agent only.
+    ...(index_credits ? { index_credits: creditsForAgent(index_credits, admin) } : {}),
     // Calls, writes, and file links in 30 days, refilled day by day, and left now.
     ...(monthly === null ? {} : { monthly }),
     // A reader's agent only reads (membership.ts canWrite).
-    library: { name: ws.name, slug: ws.slug ?? null, role: await roleIn(ctx, ws, userId) },
+    library: { name: ws.name, slug: ws.slug ?? null, role },
+    // Who is on it and their agents, as the dashboard's Home shows them (home.ts teamForAgent).
+    team: teamForAgent(await teamOf(ctx, ws, userId), admin),
     libraries: all.map(({ ws: l, member, default: first }) => ({
       name: l.name,
       slug: l.slug ?? null,

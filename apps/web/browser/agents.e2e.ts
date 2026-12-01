@@ -8,6 +8,9 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
   await signIn(browser, "connect", "free");
   await app.open("/dashboard/connect");
   await expect(screen.getByRole("heading", "Connect an agent")).toBeVisible();
+  // First, the one line every agent takes: this site's MCP address.
+  await expect(screen.getByRole("heading", "One line, every agent")).toBeVisible();
+  await expect(screen.getByText(/^\S+\/mcp$/).first()).toBeVisible();
   // The four coding agents, each its own way in, at this site's address:
   // librocat.com when hosted, the local site here.
   await expect(
@@ -60,7 +63,7 @@ test("a person creates a second library and switches between them", async ({
   await expect(screen.getByText(/one of your libraries/)).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("radio", "Client work")).toBeChecked();
   await expect(screen.getByRole("radio", "My library")).toBeVisible();
-  await app.open("/dashboard/library");
+  await app.open("/dashboard/settings");
   await screen.getByRole("button", /Client work/).tap();
   await screen.getByRole("menuitem", "My library").tap();
   await expect(screen.getByRole("button", /My library/)).toBeVisible({ timeout: 10_000 });
@@ -72,12 +75,10 @@ test("a person creates a second library and switches between them", async ({
 
 test("Connect lists your agent: its app, you, its library, and its use today", {
   session: "library",
-}, async ({ app, screen, browser }) => {
+}, async ({ app, screen }) => {
   await app.open("/dashboard/connect");
-  // The agents are on their own tab, the ways to connect first.
-  await expect(screen.getByText(/^librocat · /)).toBeHidden();
-  await screen.getByRole("tab", /^Connected agents/).tap();
-  await expect(browser).toHaveURL(/tab=agents/);
+  // The agents are right under the one line, on the same page.
+  await expect(screen.getByRole("heading", "Connected agents")).toBeVisible();
   await expect(screen.getByText(/^librocat · /)).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByText(/· Used today · Since /)).toBeVisible();
   await expect(screen.getByRole("button", "Disconnect")).toBeVisible();

@@ -72,7 +72,7 @@ test("on a phone, the Library fits the screen", { session: "library" }, async ({
   screen,
 }) => {
   await browser.setViewport({ width: 390, height: 844 });
-  await app.open("/dashboard");
+  await app.open("/dashboard/concepts");
   await expect(screen.getByRole("heading", "Library")).toBeVisible();
   expect(await browser.evaluate(noSideScroll)).toBe(true);
 });
@@ -136,12 +136,18 @@ test("on a phone, Team keeps a member's badges on screen", { session: "library" 
   expect(clipped).toEqual([]);
 });
 
-test("the dashboard's address opens the Library, and a concept opens in it", {
+test("the dashboard's address opens Home, with the six places in the bar", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/concepts/);
-  await expect(screen.getByRole("tab", /Needs you/)).toBeVisible();
+  await expect(screen.getByRole("heading", "Home")).toBeVisible();
+  const places = await browser.evaluate(() =>
+    Array.from(document.querySelectorAll('nav[aria-label="Dashboard"] a')).map((a) =>
+      a.textContent?.trim(),
+    ),
+  );
+  expect(places).toEqual(["Home", "Needs you", "Library", "Connect", "Team", "Settings"]);
+  await expect(screen.getByRole("link", "Home")).toHaveAttribute("aria-current", "page");
   const concept = await browser.evaluate(() =>
     fetch("/dashboard/concepts/ops/deploy").then((r) => r.text()),
   );

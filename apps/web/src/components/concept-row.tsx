@@ -17,8 +17,6 @@ export type Row = {
   /** "draft" or "deprecated" show on the row; "stable" needs no word. */
   status: string;
   cites: number;
-  /** Something about it waits for the person (Needs you). */
-  review: boolean;
   /** `description` is a search's snippet, its matches in [brackets]. */
   snippet?: boolean;
   /** When it last changed: the list's order (a search's rows have none). */
@@ -106,7 +104,6 @@ export function ConceptRow({
                 <span>{row.title}</span>
                 <Badge variant="secondary">{row.type}</Badge>
                 {STATUS[row.status] && <Badge variant="outline">{STATUS[row.status]}</Badge>}
-                {row.review && <Badge variant="outline">Needs you</Badge>}
                 {row.cites > 0 && (
                   <Badge variant="outline">
                     <Paperclip />
