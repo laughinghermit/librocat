@@ -11,7 +11,7 @@ import base from "./e2e.config.ts";
 
 const shared: E2EConfig = base;
 const app = {
-  url: process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3000",
+  url: process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3100",
   identity: "librocat",
 };
 const context =

@@ -819,8 +819,8 @@ local Convex with the settings below, the fake gateway, and `next dev`. It runs
 the six suites in the order below and the limits
 (`tests/limits.e2e.test.ts`), then stops everything and removes the
 worktree. A failing suite leaves its logs and prints where. It needs ports
-3210, 3211, and 8787 free, takes the first free of 3000, 3100, 3200,
-and 3300 for the site, and sees commits only. It stops only what it started. The rest of
+3210, 3211, and 8787 free, takes the first free of 3100, 3200, and
+3300 for the site, and sees commits only. It stops only what it started. The rest of
 this section is the same, by hand.
 
 Then, with an access token signed for a fixture user (what an agent gets from

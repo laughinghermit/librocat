@@ -14,8 +14,8 @@
 # it calls no model and needs no token: it runs with --strict-cache, and an
 # agent step added to it fails instead of reaching a model. Agents are for
 # the bug bash (`e2e explore`, browser/README.md).
-# Needs ports 3210, 3211 and 8787 free, and one of 3000, 3100, 3200 or 3300
-# for the site (another app's dev server often holds 3000).
+# Needs ports 3210, 3211 and 8787 free, and one of 3100, 3200 or 3300 for
+# the site (3000 and 3001 are left to dev servers).
 set -euo pipefail
 
 repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
@@ -33,14 +33,14 @@ for port in 3210 3211 8787; do
   fi
 done
 site_port=""
-for port in 3000 3100 3200 3300; do
+for port in 3100 3200 3300; do
   if ! taken "$port"; then
     site_port=$port
     break
   fi
 done
 if [ -z "$site_port" ]; then
-  echo "e2e: ports 3000, 3100, 3200 and 3300 are all in use; free one for the site" >&2
+  echo "e2e: ports 3100, 3200 and 3300 are all in use; free one for the site" >&2
   exit 2
 fi
 site="http://localhost:$site_port"
@@ -190,6 +190,7 @@ browser_suite
 # The dashboard suite expects no cataloging, so the gateway key goes first.
 convex env remove AI_GATEWAY_API_KEY
 suite dashboard
+suite approvals
 suite oauth LIBROCAT_MCP_URL="$mcp"
 
 failed=$status
