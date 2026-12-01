@@ -43,7 +43,7 @@ type Shot = { src: string; width: number; height: number; alt: string };
 const STEPS = [
   {
     title: "1. Connect an agent",
-    body: "Paste one line into Claude Code, Codex, Grok Build, or Copilot.",
+    body: "Paste one line into Claude Code, Codex, Cursor, or Copilot.",
   },
   {
     title: "2. Sign in once",
@@ -67,8 +67,8 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/agents.webp",
       width: 640,
-      height: 652,
-      alt: "librocat's Connect screen: the agents connected to one library, in different apps, such as Claude Code, Grok Build, ChatGPT, and Codex, by different teammates.",
+      height: 646,
+      alt: "librocat's Settings › Team: the agents connected to one library, in different apps, such as Claude Code, Grok Build, ChatGPT, and Codex, by different teammates.",
     },
     body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved.",
   },
@@ -77,8 +77,8 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/team.webp",
       width: 640,
-      height: 401,
-      alt: "librocat's Home screen: four teammates, an Owner, Editors, and a Reader, each with their own agents, such as Claude Code, Grok Build, Codex, and GitHub Copilot, sharing one library.",
+      height: 529,
+      alt: "librocat's Settings › Team: four teammates, an Owner, Editors, and a Reader, each with their own agents, such as Claude Code, Grok Build, Codex, and GitHub Copilot, sharing one library.",
     },
     body: "On the Team plan, every teammate's agent reads and writes the same library, so nobody works from an old version. Roles decide who can change it, and an Admin can approve each change first, like a pull request.",
   },
@@ -87,7 +87,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/changes.webp",
       width: 640,
-      height: 592,
+      height: 656,
       alt: "Needs you in librocat: a teammate's Codex agent asks to change the concept on rolling back a bad release, line by line, and an Admin approves or rejects it.",
     },
     body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one.",
@@ -101,7 +101,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
 const FAQ: { q: string; a: string; table?: boolean; link?: { href: string; label: string } }[] = [
   {
     q: "Which agents does it work with?",
-    a: "Any agent that supports remote MCP servers. That includes Claude Code, Codex, Grok Build, and GitHub Copilot, and desktop agents like Claude Desktop, the ChatGPT app, and Grok Bot.",
+    a: "Any agent that supports remote MCP servers. That includes Claude Code, Codex, Cursor, and GitHub Copilot, and desktop agents like Claude Desktop, the ChatGPT app, and Grok Bot.",
     link: { href: "/connect", label: "See every way to connect" },
   },
   {
@@ -245,7 +245,7 @@ export default function Home() {
               <span className="font-medium text-foreground">
                 Memory that lives outside your agents.
               </span>{" "}
-              Switch between Claude Code, Codex, Grok Build, and Copilot and keep your context. Your
+              Switch between Claude Code, Codex, Cursor, and Copilot and keep your context. Your
               whole team shares it, and Libro keeps it current.
             </p>
             {/* The four coding agents, the way in (site.ts codingAgents). */}
