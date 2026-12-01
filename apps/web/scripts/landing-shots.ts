@@ -59,6 +59,8 @@ const SHOTS: { name: string; path: string; open?: string; from?: string; until?:
     name: "changes",
     path: "/dashboard/review",
     open: "Edit: deploys/rollback",
+    // From its title: the way back to Needs you over it isn't the picture.
+    from: "Edit: Rolling back a bad release",
     until: "Lines removed are marked",
   },
 ];
