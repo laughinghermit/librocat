@@ -40,15 +40,11 @@ const SCALE = 3;
  * when absent).
  */
 const SHOTS: { name: string; path: string; open?: string; from?: string; until?: string }[] = [
-  // Your whole team, in sync: the people, each with their own agents, on Home.
-  { name: "team", path: "/dashboard", from: "Same for everyone", until: "Same for everyone" },
-  // Change agents, keep your memory: every agent in the library, in several apps.
-  {
-    name: "agents",
-    path: "/dashboard/connect",
-    from: "Connected agents",
-    until: "Connected agents",
-  },
+  // Your whole team, in sync: the people, each with their own agents, in Settings › Team.
+  { name: "team", path: "/dashboard/settings/team", from: "Members", until: "Members" },
+  // Change agents, keep your memory: every agent in the library, in several
+  // apps, as Settings › Team lists them.
+  { name: "agents", path: "/dashboard/settings/team", from: "Agents", until: "Agents" },
   // Libro keeps it current: a teammate's agent's change, waiting for an Admin.
   {
     name: "changes",

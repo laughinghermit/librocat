@@ -2,9 +2,9 @@
 
 import { LogOut, Settings } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { type ComponentProps, useState } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { type LibraryItem, LibrarySwitcher } from "@/components/library-switcher";
+import { LinkPending } from "@/components/link-pending";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,22 +22,23 @@ import { settingsNav } from "@/lib/site";
 const under = (href: string, pathname: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
+/** What opens from the Library, and so is the Library's place in the bar. */
+const LIBRARY_PAGES = [
+  "/dashboard/concepts",
+  "/dashboard/sources",
+  "/dashboard/review",
+  "/dashboard/libro",
+  "/dashboard/connect",
+];
+
 /**
- * Each place over its pages: Home with what opens from it (Needs you, a
- * change request, Connect), the Library with its files, and Settings with
- * its tabs and a new library.
+ * Each place over its pages: the Library with what opens from it (a
+ * concept, a file, Needs you, a change request, Connect), and Settings
+ * with its tabs and a new library.
  */
 export const isActive = (href: string, pathname: string) => {
   if (href === "/dashboard") {
-    return (
-      pathname === href ||
-      ["/dashboard/review", "/dashboard/libro", "/dashboard/connect"].some((p) =>
-        under(p, pathname),
-      )
-    );
-  }
-  if (href === "/dashboard/concepts") {
-    return under(href, pathname) || under("/dashboard/sources", pathname);
+    return pathname === href || LIBRARY_PAGES.some((p) => under(p, pathname));
   }
   if (href === "/dashboard/settings") {
     return (
@@ -48,22 +49,22 @@ export const isActive = (href: string, pathname: string) => {
 };
 
 /**
- * The dashboard's one bar: the library, its three places, and you. Home
- * carries a count while something waits for you (`needs`, up to 10: "9+").
- * On a phone the places wrap under it.
+ * The dashboard's one bar: the library, its two places (the Library and
+ * Settings), and you. It stays put while a person moves around: a click
+ * keeps the screen on view until the next is ready, and the clicked place
+ * shows a thin bar meanwhile (LinkPending). On a phone the places wrap
+ * under it.
  */
 export function AppHeader({
   items,
   email,
   libraries,
   selfHost,
-  needs = 0,
 }: {
   items: { href: string; label: string }[];
   email: string;
   libraries: LibraryItem[];
   selfHost: boolean;
-  needs?: number;
 }) {
   const pathname = usePathname();
   return (
@@ -78,43 +79,22 @@ export function AppHeader({
           className="order-last flex w-full flex-wrap gap-1 md:order-none md:w-auto"
         >
           {items.map((item) => (
-            <NavLink
+            <ButtonLink
               key={item.href}
               href={item.href}
+              prefetch={false}
+              className="relative shrink-0"
               variant={isActive(item.href, pathname) ? "secondary" : "ghost"}
               aria-current={isActive(item.href, pathname) ? "page" : undefined}
             >
               <span data-slot="nav-label">{item.label}</span>
-              {item.href === "/dashboard" && needs > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground/8 px-1.5 text-xs font-medium text-foreground tabular-nums">
-                  {needs >= 10 ? "9+" : needs}
-                  <span className="sr-only"> waiting for you</span>
-                </span>
-              )}
-            </NavLink>
+              <LinkPending />
+            </ButtonLink>
           ))}
         </nav>
         <NavUser email={email} />
       </div>
     </header>
-  );
-}
-
-/**
- * A place in the bar. Dashboard links don't prefetch (each prefetch is a
- * request), but these do once the pointer is on one: the click that
- * usually follows shows its page's skeleton at once. That's one small
- * request, which reads no data, and Next keeps it 5 minutes.
- */
-function NavLink(props: ComponentProps<typeof ButtonLink>) {
-  const [near, setNear] = useState(false);
-  return (
-    <ButtonLink
-      {...props}
-      className="shrink-0"
-      prefetch={near ? null : false}
-      onMouseEnter={() => setNear(true)}
-    />
   );
 }
 

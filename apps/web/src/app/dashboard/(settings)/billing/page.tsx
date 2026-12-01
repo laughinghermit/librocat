@@ -1,17 +1,18 @@
 import { CheckCircle2, Info } from "lucide-react";
 import { redirect } from "next/navigation";
-import { changeSeats, openPortal, setPayAsYouGoCap } from "@/app/dashboard/billing/actions";
+import {
+  changeSeats,
+  openPortal,
+  setPayAsYouGoCap,
+} from "@/app/dashboard/(settings)/billing/actions";
 import { CountedForm } from "@/components/counted";
 import { DoneToast } from "@/components/done-toast";
 import { ErrorAlert } from "@/components/error-alert";
 import { LocalDate } from "@/components/local-date";
 import { Meter } from "@/components/meter";
-import { PageHeader } from "@/components/page-header";
 import { PayAsYouGoSwitch } from "@/components/pay-as-you-go-switch";
 import { CheckoutButton, PlanCards, SwitchToTeamButton } from "@/components/plan-cards";
-import { Screen } from "@/components/screen";
 import { Section, Sections } from "@/components/section";
-import { SettingsNav } from "@/components/settings-nav";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -73,13 +74,7 @@ export default async function BillingPage({
   const ws = me?.workspace ?? null;
   // A read that failed would show Free's plans to anyone, a Team's people too.
   if (!ws) {
-    return (
-      <Screen wide>
-        <PageHeader title="Settings" />
-        <SettingsNav />
-        <ErrorAlert>Billing couldn't load. Refresh the page to try again.</ErrorAlert>
-      </Screen>
-    );
+    return <ErrorAlert>Billing couldn't load. Refresh the page to try again.</ErrorAlert>;
   }
   const plan = ws.plan;
   const credits = ws.indexCredits;
@@ -113,9 +108,7 @@ export default async function BillingPage({
   const offer = wanted && plan === "free" && admin ? wanted : null;
 
   return (
-    <Screen wide>
-      <PageHeader title="Settings" />
-      <SettingsNav />
+    <>
       <DoneToast
         messages={{ seats: "Seats updated", cap: "Monthly cap set", team: "Switched to Team" }}
       />
@@ -410,6 +403,6 @@ export default async function BillingPage({
           </div>
         )}
       </div>
-    </Screen>
+    </>
   );
 }

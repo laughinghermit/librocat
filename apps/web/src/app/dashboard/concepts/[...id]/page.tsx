@@ -23,7 +23,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 /** A concept's address: the Library's list, with it open. */
 export default async function ConceptPage({ params, searchParams }: Props) {
   await requireSession();
-  const [{ id: segments }, { rev, libro, page, tab, q, type, tag, shelf, after, sort }] =
+  const [{ id: segments }, { rev, libro, tab, q, type, tag, shelf, after, sort }] =
     await Promise.all([params, searchParams]);
   const id = idOf(segments);
   // An error is the backend failing (the open concept says so); a null concept with no error does not exist.
@@ -35,7 +35,6 @@ export default async function ConceptPage({ params, searchParams }: Props) {
       open={id}
       rev={rev}
       libro={libro}
-      page={page}
       tab={tab}
     />
   );

@@ -1,8 +1,82 @@
-/** Needs you: a chip per kind of thing waiting, and a decision that keeps the screen. */
+/**
+ * The main screen, the Library: a new library's one step (Connect an agent,
+ * in a panel over it), moving around without a reload or a grey flash, and
+ * Needs you: a chip per kind of thing waiting, and a decision that keeps
+ * the screen.
+ */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { askUnanswered, seedConcepts, signIn } from "./support.ts";
+
+test("a new library is one step: Connect an agent, in a panel that Escape closes", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await signIn(browser, "home-fresh", "free");
+  await app.open("/dashboard");
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
+  // Nothing waits, and no timeline yet: one sentence and one button.
+  await expect(screen.getByRole("heading", "Needs you")).toBeHidden();
+  await expect(screen.getByText(/^Connect your first agent\./)).toBeVisible();
+  await expect(screen.getByLabel("Search your library")).toBeHidden();
+  await expect(screen.getByText(/^Free plan\. 0 of 1,000 concepts/)).toBeVisible();
+  // The panel opens over the screen, with the agents' tabs, and closes on Escape.
+  await screen.getByRole("button", "Connect an agent").tap();
+  await expect(screen.getByRole("dialog", "Connect an agent")).toBeVisible();
+  await expect(
+    screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
+  ).toBeVisible();
+  await screen.getByRole("tab", "Any agent").tap();
+  await expect(screen.getByText(/^\S+\/mcp$/).first()).toBeVisible();
+  await browser.keyboard.press("Escape");
+  await expect(screen.getByRole("dialog")).toBeHidden();
+  // Focus goes back to the button that opened it.
+  const focused = await browser.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+  expect(focused).toBe("Connect an agent");
+});
+
+test("moving around is one page: no grey placeholders, and the bar is never redrawn", {
+  session: "library",
+}, async ({ app, screen, browser }) => {
+  await app.open("/dashboard");
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
+  // Watch the page from here on: the bar's node, and any skeleton that shows.
+  await browser.evaluate(() => {
+    const w = window as unknown as { bar: Element | null; grey: number };
+    w.bar = document.querySelector("header");
+    w.grey = 0;
+    const seen = () => {
+      if (document.querySelector('main [data-slot="skeleton"]')) w.grey += 1;
+    };
+    new MutationObserver(seen).observe(document.body, { childList: true, subtree: true });
+    return null;
+  });
+  // Every request answers 400ms later, as on a slow network.
+  await browser.route(/localhost/, async (route) => {
+    await new Promise((r) => setTimeout(r, 400));
+    await route.continue();
+  });
+  await screen.getByRole("link", "Settings").tap();
+  await expect(screen.getByRole("heading", "Settings", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  await screen.getByRole("link", "Team").tap();
+  await expect(screen.getByRole("heading", "Members")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("link", "Billing").tap();
+  await expect(screen.getByRole("heading", "Usage")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("link", "Library").tap();
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  await browser.unrouteAll();
+  const kept = await browser.evaluate(() => {
+    const w = window as unknown as { bar: Element | null; grey: number };
+    return { same: w.bar === document.querySelector("header"), grey: w.grey };
+  });
+  expect(kept).toEqual({ same: true, grey: 0 });
+});
 
 test("Needs you filters by kind, and Dismiss takes the row away", async ({
   app,
@@ -12,12 +86,10 @@ test("Needs you filters by kind, and Dismiss takes the row away", async ({
   const who = await signIn(browser, "home-queue", "individual");
   await seedConcepts(who, [{ type: "Note", id: "notes/hello", title: "Hello" }]);
   await askUnanswered(who, "zebra crossing rules");
-  // Home says something waits, and its link opens Needs you.
-  await app.open("/dashboard");
-  await expect(screen.getByRole("heading", "Home")).toBeVisible();
-  await screen.getByRole("link", "Open Needs you").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/review/);
+  // Needs you is a page of its own, out of the bar: the Library's pinned rows open it.
+  await app.open("/dashboard/review");
   await expect(screen.getByRole("heading", "Needs you")).toBeVisible();
+  await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
   // Three groups, one click: what the library is missing.
   await screen.getByRole("button", /^Missing/).tap();
   await expect(screen.getByText("zebra crossing rules")).toBeVisible();

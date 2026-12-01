@@ -267,23 +267,6 @@ export const leaveLibrary = mutation({
   },
 });
 
-/** The most open review items the top bar counts: past it, Home's badge says "9+". */
-export const NEEDS_BADGE = 10;
-
-/**
- * How much waits for a person, for Home's badge in the top bar: the open
- * review items, up to NEEDS_BADGE (a few rows read, on every page). A
- * Reader decides nothing, so nothing waits for them.
- */
-async function needsBadge(ctx: QueryCtx, ws: Doc<"workspaces">, role: string) {
-  if (role === "reader") return 0;
-  const open = await ctx.db
-    .query("proposals")
-    .withIndex("by_workspace_status", (q) => q.eq("workspaceId", ws._id).eq("status", "open"))
-    .take(NEEDS_BADGE);
-  return open.length;
-}
-
 /** Everything the dashboard shell needs about the current user + workspace. */
 export const me = query({
   args: {},
@@ -339,8 +322,6 @@ export const me = query({
         indexCredits: indexCreditsOf(pool.home),
         // The month's writes are used up (limits.ts): agents wait until they refill.
         writesBlocked: ((await writesLeft(ctx, ws))?.left ?? 1) === 0,
-        // What waits for a person, up to NEEDS_BADGE: Home's count in the top bar.
-        needs: await needsBadge(ctx, ws, role),
         // A paid plan ended and this library is over Free's limits, or past
         // its one library: what goes, and when (grace.ts). Its owner's to see.
         grace: ws.ownerId === userId ? await graceFor(ctx, ws) : null,

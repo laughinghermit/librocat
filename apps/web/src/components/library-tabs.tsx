@@ -1,57 +1,70 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+
+export type LibraryShow = "concepts" | "files";
+
+type View = {
+  /** What the list shows: the concepts' timeline, or the files. */
+  show: LibraryShow;
+  setShow: (show: LibraryShow) => void;
+  /** What's typed in the search box: it narrows the rows already here, as you type. */
+  typed: string;
+  setTyped: (typed: string) => void;
+};
+
+const ViewContext = createContext<View>({
+  show: "concepts",
+  setShow: () => {},
+  typed: "",
+  setTyped: () => {},
+});
+
+/** The main screen's view: what it shows and what's typed, for the toolbar and the list. */
+export const useLibraryView = () => useContext(ViewContext);
 
 /**
- * The Library's two views: its concepts and its files. The view shows in
- * the address (`?tab=`), so a link opens on it and a refresh keeps it.
+ * The main screen's one list, concepts or files, with no tabs: the toolbar's
+ * Filter picks which (`?tab=` in the address, so a link opens on it and a
+ * refresh keeps it), and switching asks the server nothing. Both views stay
+ * mounted, so an open concept or a typed search survives the switch.
  */
-export function LibraryTabs({
+export function LibraryView({
   initial,
-  counts,
+  toolbar,
   concepts,
   files,
 }: {
-  initial: "concepts" | "files";
-  counts: { concepts: number; files: number };
+  initial: LibraryShow;
+  toolbar: ReactNode;
   concepts: ReactNode;
   files: ReactNode;
 }) {
-  const [value, setValue] = useState<string>(initial);
-  // A new address (a filter, a decision's failure) may name another view.
-  // The view opened on goes in the address, so a decision's re-render (the
-  // last one leaves nothing waiting) stays on it.
+  const [show, setShowState] = useState<LibraryShow>(initial);
+  const [typed, setTyped] = useState("");
+  // A new address (a filter, a link) may name the other view. The view
+  // opened on goes in the address, so a decision's re-render stays on it.
   useEffect(() => {
-    setValue(initial);
+    setShowState(initial);
     const url = new URL(window.location.href);
     if (!url.searchParams.has("tab")) {
       url.searchParams.set("tab", initial);
       window.history.replaceState(null, "", url);
     }
   }, [initial]);
+  const setShow = (next: LibraryShow) => {
+    setShowState(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(null, "", url);
+  };
   return (
-    <Tabs
-      value={value}
-      onValueChange={(v) => {
-        setValue(v);
-        const url = new URL(window.location.href);
-        // The choice is kept, so a refresh opens the view picked, either way.
-        url.searchParams.set("tab", v);
-        window.history.replaceState(null, "", url);
-      }}
-    >
-      <TabsList variant="line">
-        <TabsTrigger value="concepts">
-          Concepts <Badge variant="secondary">{counts.concepts.toLocaleString("en-US")}</Badge>
-        </TabsTrigger>
-        <TabsTrigger value="files">
-          Files <Badge variant="secondary">{counts.files}</Badge>
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="concepts">{concepts}</TabsContent>
-      <TabsContent value="files">{files}</TabsContent>
-    </Tabs>
+    <ViewContext.Provider value={{ show, setShow, typed, setTyped }}>
+      <div className="flex flex-col gap-6">
+        {toolbar}
+        <div hidden={show !== "concepts"}>{concepts}</div>
+        <div hidden={show !== "files"}>{files}</div>
+      </div>
+    </ViewContext.Provider>
   );
 }

@@ -10,6 +10,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
+import { appLabel } from "./apps";
 import { authComponent } from "./auth";
 import { authUserId, personId } from "./identity";
 import {
@@ -78,6 +79,17 @@ export const overview = query({
       ctx,
       rows.map((m) => m.userId),
     );
+    // Each person's agents here, last used first (convex/agents.ts keeps a row an agent):
+    // Settings › Team shows them beside the person.
+    const agentRows = await ctx.db
+      .query("agents")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+      .take(200);
+    const agentsOf = (userId: string) =>
+      agentRows
+        .filter((a) => a.userId === userId)
+        .sort((a, b) => (b.usedAt ?? b.connectedAt) - (a.usedAt ?? a.connectedAt))
+        .map((a) => ({ app: appLabel(a.name), usedAt: a.usedAt ?? null }));
     const members = rows.map((m) => {
       const person = people.get(m.userId);
       return {
@@ -95,6 +107,8 @@ export const overview = query({
         owner: m.userId === ws.ownerId,
         // Its Team ended: only its owner uses it until it's on Team again (membership.ts).
         paused: pausedIn(ws, m.userId),
+        // A paused person's agents don't reach it (membership.ts pausedIn).
+        agents: pausedIn(ws, m.userId) ? [] : agentsOf(m.userId),
       };
     });
     const invite = admin

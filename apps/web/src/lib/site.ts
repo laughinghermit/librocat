@@ -343,12 +343,12 @@ export const enterprise = {
 export const LIMITS_URL = `${site.repo}/blob/main/docs/cloud.md#plans-and-quota`;
 
 /**
- * The dashboard's bar: three places. Needs you and Connect open from Home
- * (its rows' Review, its Connect an agent); Team is a tab of Settings.
+ * The dashboard's bar: two places. The Library is the main screen, and
+ * Needs you and Connect open from it (its pinned rows' Review, its Connect
+ * an agent); Team, Billing, and Account are tabs of Settings.
  */
 export const dashboardNav = [
-  { href: "/dashboard", label: "Home" },
-  { href: "/dashboard/concepts", label: "Library" },
+  { href: "/dashboard", label: "Library" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
 

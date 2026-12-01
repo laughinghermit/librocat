@@ -41,6 +41,10 @@ const itemVariants = cva(
         default: "border-transparent",
         outline: "border-border",
         muted: "border-transparent bg-muted/50",
+        // A row of a page's list: no box, its text on the column's edge, at least 44px tall.
+        flush: "min-h-11 rounded-none border-transparent",
+        // A row of the main screen's lists that opens something: the same, and a quiet hover.
+        row: "min-h-11 cursor-pointer rounded-none border-transparent hover:bg-muted/40",
       },
       size: {
         default: "gap-2.5 px-3 py-2.5",
@@ -48,6 +52,7 @@ const itemVariants = cva(
         xs: "gap-2 px-2.5 py-2 in-data-[slot=menu-content]:p-0",
       },
     },
+    compoundVariants: [{ variant: ["flush", "row"], class: "px-0 py-3" }],
     defaultVariants: {
       variant: "default",
       size: "default",

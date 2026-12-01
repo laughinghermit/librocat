@@ -15,7 +15,7 @@ for (const plan of ["free", "individual", "team"] as const satisfies Plan[]) {
     async ({ app, browser, screen, session }) => {
       await browser.setCookies(await sessionCookies(person(plan, plan)));
       await app.open("/dashboard");
-      await expect(screen.getByRole("heading", "Home")).toBeVisible();
+      await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
       await session.save(plan);
     },
   );
@@ -72,7 +72,7 @@ test.setup(
     ]);
     await browser.setCookies(await sessionCookies(who));
     await app.open("/dashboard");
-    await expect(screen.getByRole("heading", "Home")).toBeVisible();
+    await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
     await session.save("library");
   },
 );

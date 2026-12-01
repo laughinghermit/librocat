@@ -1378,7 +1378,12 @@ export async function recentPage(
   const { limit, matches, facet, byId } = await listing(ctx, ws, args);
   const desc = args.order === "newest";
   const when = (d: Doc<"concepts">) => d.updatedAt ?? d._creationTime;
-  const row = (d: Doc<"concepts">) => ({ ...summaryOf(d), updated_at: when(d) });
+  // Its authors' keys too, for the dashboard's "who wrote it" (dashboard.ts whoOf).
+  const row = (d: Doc<"concepts">) => ({
+    ...summaryOf(d),
+    updated_at: when(d),
+    authors: d.authors ?? [],
+  });
   if (facet?.[0] === "tag" || facet?.[0] === "author" || args.shelf) {
     const docs: Doc<"concepts">[] = [];
     let looked = 0;

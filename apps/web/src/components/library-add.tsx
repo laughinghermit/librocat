@@ -1,12 +1,18 @@
 "use client";
 
-import { Link as LinkIcon, Paperclip } from "lucide-react";
+import { Link as LinkIcon, Paperclip, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { saveLink } from "@/app/dashboard/sources/actions";
 import { AttachInput, useAttach } from "@/components/attach-files";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,10 +22,9 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 
 /**
- * The Library's two ways in, one click each: attach files (the picker
- * opens at once), or save a web page to read later, typed right where the
- * buttons were (Individual and Team; on Free it leads to Billing). Nothing
- * pops up over the page.
+ * The main screen's quiet Add: attach files (the picker opens at once), or
+ * save a web page to read later, typed right where Add was (Individual and
+ * Team; on Free it leads to Billing).
  */
 export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
   const router = useRouter();
@@ -58,17 +63,24 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
   return (
     <>
       <AttachInput ref={input} attach={attach} />
-      <Button
-        variant="outline"
-        onClick={() => (canSaveLinks ? setLinking(true) : router.push("/dashboard/billing"))}
-      >
-        <LinkIcon />
-        {canSaveLinks ? "Save a link" : "Save links: upgrade"}
-      </Button>
-      <Button disabled={busy !== null} onClick={() => input.current?.click()}>
-        {busy ? <Spinner /> : <Paperclip />}
-        {busy ? `Uploading ${busy}` : "Attach files"}
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" disabled={busy !== null} />}>
+          {busy ? <Spinner /> : <Plus />}
+          {busy ? `Uploading ${busy}` : "Add"}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuItem onClick={() => input.current?.click()}>
+            <Paperclip />
+            Attach files
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => (canSaveLinks ? setLinking(true) : router.push("/dashboard/billing"))}
+          >
+            <LinkIcon />
+            {canSaveLinks ? "Save a link" : "Save links: upgrade"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </>
   );
 }

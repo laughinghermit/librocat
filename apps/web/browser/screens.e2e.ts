@@ -52,7 +52,7 @@ const dashboardPages = [
   ["concepts", "/dashboard/concepts"],
   ["concept", "/dashboard/concepts/ops/deploy"],
   ["connect", "/dashboard/connect"],
-  ["team", "/dashboard/team"],
+  ["team", "/dashboard/settings/team"],
   ["billing", "/dashboard/billing"],
   ["settings", "/dashboard/settings"],
   ["account", "/dashboard/account"],

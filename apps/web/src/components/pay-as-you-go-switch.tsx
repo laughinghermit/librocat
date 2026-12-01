@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
-import { setPayAsYouGo } from "@/app/dashboard/billing/actions";
+import { setPayAsYouGo } from "@/app/dashboard/(settings)/billing/actions";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { count } from "@/lib/analytics";

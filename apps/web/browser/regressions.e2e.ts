@@ -105,6 +105,22 @@ test("on a phone, Connect's tabs and copy blocks fit", { session: "library" }, a
   expect(overflowing).toEqual([]);
 });
 
+test("on a phone, the Library and its connect panel fit the screen", {
+  session: "library",
+}, async ({ app, browser, screen }) => {
+  await browser.setViewport({ width: 390, height: 844 });
+  await app.open("/dashboard");
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
+  expect(await browser.evaluate(noSideScroll)).toBe(true);
+  await screen.getByRole("button", "Connect an agent").tap();
+  await expect(screen.getByRole("dialog", "Connect an agent")).toBeVisible();
+  const wide = await browser.evaluate(() => {
+    const d = document.querySelector('[role="dialog"]')?.getBoundingClientRect();
+    return d ? d.right > window.innerWidth || d.left < 0 : true;
+  });
+  expect(wide).toBe(false);
+});
+
 test("a concept opens in the list, and a link to another concept opens that one", {
   session: "library",
 }, async ({ app, screen, browser }) => {
@@ -123,7 +139,7 @@ test("on a phone, Team keeps a member's badges on screen", { session: "library" 
   screen,
 }) => {
   await browser.setViewport({ width: 390, height: 844 });
-  await app.open("/dashboard/team");
+  await app.open("/dashboard/settings/team");
   await expect(screen.getByText("You")).toBeVisible();
   const clipped = await browser.evaluate(() =>
     Array.from(document.querySelectorAll('[data-slot="item"] [data-slot="badge"]'))
@@ -136,22 +152,41 @@ test("on a phone, Team keeps a member's badges on screen", { session: "library" 
   expect(clipped).toEqual([]);
 });
 
-test("the dashboard's address opens Home, with the six places in the bar", {
+test("the dashboard's address opens the Library, with the two places in the bar", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   await app.open("/dashboard");
-  await expect(screen.getByRole("heading", "Home")).toBeVisible();
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
   const places = await browser.evaluate(() =>
-    Array.from(document.querySelectorAll('nav[aria-label="Dashboard"] a')).map((a) =>
-      a.textContent?.trim(),
-    ),
+    Array.from(
+      document.querySelectorAll('nav[aria-label="Dashboard"] [data-slot="nav-label"]'),
+    ).map((a) => a.textContent?.trim()),
   );
-  expect(places).toEqual(["Home", "Needs you", "Library", "Connect", "Team", "Settings"]);
-  await expect(screen.getByRole("link", "Home")).toHaveAttribute("aria-current", "page");
+  expect(places).toEqual(["Library", "Settings"]);
+  await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
   const concept = await browser.evaluate(() =>
     fetch("/dashboard/concepts/ops/deploy").then((r) => r.text()),
   );
   expect(concept).toContain("Needs you");
+  // Settings has four tabs, Team among them.
+  await app.open("/dashboard/settings");
+  const tabs = await browser.evaluate(() =>
+    Array.from(document.querySelectorAll('nav[aria-label="Settings"] a')).map((a) =>
+      a.textContent?.trim(),
+    ),
+  );
+  expect(tabs).toEqual(["Library", "Team", "Billing", "Account"]);
+  // The old addresses still land somewhere.
+  for (const [from, to] of [
+    ["/dashboard/team", /\/dashboard\/settings\/team$/],
+    ["/dashboard/connect", /\/dashboard\/connect$/],
+    ["/dashboard/review", /\/dashboard\/review$/],
+    ["/dashboard/billing", /\/dashboard\/billing$/],
+    ["/dashboard/account", /\/dashboard\/account$/],
+  ] as const) {
+    await app.open(from);
+    await expect(browser).toHaveURL(to, { timeout: 15_000 });
+  }
 });
 
 for (const [path, title] of [

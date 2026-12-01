@@ -7,10 +7,7 @@ import {
   LeaveLibraryControl,
   RenameLibraryForm,
 } from "@/components/library-controls";
-import { PageHeader } from "@/components/page-header";
-import { Screen } from "@/components/screen";
 import { Section, Sections } from "@/components/section";
-import { SettingsNav } from "@/components/settings-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Item,
@@ -23,7 +20,6 @@ import {
 import { deleteLibraryCopy } from "@/lib/delete-copy";
 import { getLibraries, getMe } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
-import { selfHost } from "@/lib/self-host";
 
 export const metadata = { title: "Library settings | librocat" };
 
@@ -60,9 +56,7 @@ export default async function LibrarySettingsPage({
   const imports = !reader && (admin || !approvals);
 
   return (
-    <Screen wide>
-      <PageHeader title="Settings" />
-      <SettingsNav selfHost={selfHost} />
+    <>
       {!current ? (
         <ErrorAlert>{error ?? "No library yet."}</ErrorAlert>
       ) : (
@@ -100,7 +94,7 @@ export default async function LibrarySettingsPage({
 
             <Section title="Your data">
               <ItemGroup>
-                <Item size="sm">
+                <Item variant="flush" size="sm">
                   <ItemContent>
                     <ItemTitle>Export</ItemTitle>
                     <ItemDescription>
@@ -112,7 +106,7 @@ export default async function LibrarySettingsPage({
                   </ItemActions>
                 </Item>
                 {imports && (
-                  <Item size="sm">
+                  <Item variant="flush" size="sm">
                     <ItemContent>
                       <ItemTitle>Import</ItemTitle>
                       <ItemDescription>Add the concepts and files from an export.</ItemDescription>
@@ -129,7 +123,7 @@ export default async function LibrarySettingsPage({
             <Section title="Danger zone" description="These can't be undone.">
               <ItemGroup>
                 {admin && (
-                  <Item size="sm">
+                  <Item variant="flush" size="sm">
                     <ItemContent>
                       <ItemTitle>Empty this library</ItemTitle>
                       <ItemDescription>
@@ -142,7 +136,7 @@ export default async function LibrarySettingsPage({
                   </Item>
                 )}
                 {!current.owner && (
-                  <Item size="sm">
+                  <Item variant="flush" size="sm">
                     <ItemContent>
                       <ItemTitle>Leave this library</ItemTitle>
                       <ItemDescription>
@@ -155,7 +149,7 @@ export default async function LibrarySettingsPage({
                   </Item>
                 )}
                 {admin && deleting && (
-                  <Item size="sm">
+                  <Item variant="flush" size="sm">
                     <ItemContent>
                       <ItemTitle>Delete this library</ItemTitle>
                       <ItemDescription>{deleting.row}</ItemDescription>
@@ -174,6 +168,6 @@ export default async function LibrarySettingsPage({
           </Sections>
         </div>
       )}
-    </Screen>
+    </>
   );
 }

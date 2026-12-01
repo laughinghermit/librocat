@@ -69,10 +69,6 @@ async function mutate<M extends FunctionReference<"mutation">>(
 /** Needs you in one counted call: the counts, the review shelf, and this week's questions. */
 export const getOverview = () => mutate(api.dashboard.overview, {});
 
-/** Home in one counted call: the team and its agents, the week's changes, and what needs you. */
-export const getHome = () => mutate(api.home.home, {});
-export type Home = FunctionReturnType<typeof api.home.home>;
-
 /** Who is signed in, with their library: once a request, though the layout and the page both ask. */
 export const getMe = cache(() => call(api.workspaces.me, {}));
 
@@ -136,12 +132,16 @@ export type LibraryFilters = {
 };
 
 /** The Library in one counted call: a page of concepts through its filters, and what each filter offers. */
-export const getLibrary = ({ q, after, sort, ...filters }: LibraryFilters, review = false) =>
+export const getLibrary = (
+  { q, after, sort, ...filters }: LibraryFilters,
+  { review = false, needs = false }: { review?: boolean; needs?: boolean } = {},
+) =>
   mutate(api.dashboard.library, {
     query: q?.trim() || undefined,
     ...filters,
     cursor: after ?? null,
     review,
+    needs,
     order: sort === "oldest" ? "oldest" : "newest",
   });
 

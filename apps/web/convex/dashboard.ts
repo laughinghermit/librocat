@@ -9,12 +9,15 @@ import { THESAURUS_ID } from "@librocat/core/library";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
+import { appLabel } from "./apps";
 import { surfaced } from "./errors";
 import { linker } from "./files";
+import { needsOf } from "./home";
 import { openShelf } from "./libro";
 import { roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
+import { nameOf, peopleOf } from "./people";
 import { questionsSince, summarize } from "./reference";
 import { describe, LIST_SOURCES, newestSources, roomBytes } from "./sources";
 import { authUserId, requireWorkspace, requireWritableWorkspace } from "./workspaces";
@@ -235,12 +238,18 @@ export const library = mutation({
     /** Also what needs the person: the Library's first page, or its Needs you tab. */
     review: v.optional(v.boolean()),
     /**
+     * Also the few rows pinned over the timeline (home.ts needsOf: counts,
+     * and the first ones with their titles), and, for an empty library,
+     * whether an agent is connected yet: the main screen's, in this call.
+     */
+    needs: v.optional(v.boolean()),
+    /**
      * The concepts and files by when each last changed or came in, newest
      * or oldest first (the Library's sort). None: concepts by id (A–Z).
      */
     order: v.optional(v.union(v.literal("newest"), v.literal("oldest"))),
   },
-  handler: async (ctx, { query, cursor, review, order, ...filters }) => {
+  handler: async (ctx, { query, cursor, review, needs, order, ...filters }) => {
     const ws = await requireWorkspace(ctx);
     const me = (await authUserId(ctx)) ?? undefined;
     return await metered(ctx, ws, (c) =>
@@ -268,10 +277,24 @@ export const library = mutation({
         const newest = await newestSources(c, ws, LIST_SOURCES);
         // Files oldest first are a read of their own, only when asked.
         const files = order === "oldest" ? await newestSources(c, ws, LIST_SOURCES, true) : newest;
+        const empty = status.concepts - (status.by_type.Thesaurus ?? 0) === 0;
+        const who = await whoOf(c, page.concepts);
         return {
           ...page,
           // The thesaurus is librocat's own (Libro keeps it): not a row of the list.
-          concepts: page.concepts.filter((c) => c.id !== THESAURUS_ID),
+          // Each row says who wrote it ("Maya, Claude Code"), never its author keys.
+          concepts: page.concepts
+            .filter((c) => c.id !== THESAURUS_ID)
+            .map(({ authors, ...c }) => ({ ...c, by: authors ? who(authors) : null })),
+          // The main screen's pinned Needs you, and an empty library's first step.
+          needs: needs ? await needsOf(c, ws) : null,
+          agentConnected:
+            needs && empty
+              ? (await c.db
+                  .query("agents")
+                  .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+                  .first()) !== null
+              : null,
           // A search that filled its limit has more past it: the Library says so.
           capped: query?.trim() ? page.concepts.length >= model.SEARCH_MAX : false,
           types: status.by_type,
@@ -295,7 +318,35 @@ type Concept = Awaited<ReturnType<typeof model.listPage>>["concepts"][number] & 
   snippet?: string;
   /** When it last changed, in a list sorted by it (model.recentPage). */
   updated_at?: number;
+  /** Who wrote it, as actor keys (model.recentPage): turned into words, then dropped. */
+  authors?: string[];
 };
+
+/**
+ * Who wrote a concept, in words, from its authors' keys: its first person
+ * by the name they gave (else their email) and its first agent by its app
+ * ("Maya, Claude Code"); Libro for a concept only Libro wrote; null when
+ * nothing says. One read of the people the page names, however many rows.
+ */
+export async function whoOf(ctx: QueryCtx, rows: { authors?: string[] }[]) {
+  const ids = rows.flatMap((r) =>
+    (r.authors ?? []).filter((k) => k.startsWith("human:")).map((k) => k.slice(6)),
+  );
+  const people = await peopleOf(ctx, ids);
+  return (keys: string[]) => {
+    const human = keys.find((k) => k.startsWith("human:"));
+    const person = human ? people.get(human.slice(6)) : undefined;
+    const agent = keys.find((k) => !/^(human|process):/.test(k) && k !== "agent");
+    return whoLine(person ? nameOf(person) : null, agent ? appLabel(agent) : null, keys);
+  };
+}
+
+/** "Maya, Claude Code", either alone, "Libro" for Libro's own, or null. Pure. */
+export function whoLine(person: string | null, agent: string | null, keys: string[]) {
+  if (person && agent) return `${person}, ${agent}`;
+  if (person || agent) return person ?? agent;
+  return keys.some((k) => k.startsWith("process:")) ? "Libro" : null;
+}
 
 /**
  * A concept's page: the concept, its links both ways, its history (each
