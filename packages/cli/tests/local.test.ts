@@ -5,6 +5,7 @@ import {
   chooseSiteUrl,
   deployMarker,
   homeDir,
+  isLocalAddress,
   isLoopback,
   mcpLine,
   newConfig,
@@ -27,6 +28,24 @@ describe("the address", () => {
     expect(isLoopback(["127.0.1.1"])).toBe(true);
     expect(isLoopback(["127.0.0.1", "93.184.216.34"])).toBe(false);
     expect(isLoopback([])).toBe(false);
+  });
+
+  test("only this machine's own address skips the emailed code", () => {
+    for (const url of [
+      "http://localhost:3737",
+      "http://librocat.localhost:3737",
+      "http://127.0.0.1:3737",
+      "http://[::1]:3737",
+    ]) {
+      expect(isLocalAddress(url), url).toBe(true);
+    }
+    for (const url of [
+      "https://kb.example.com",
+      "http://192.168.1.5:3737",
+      "https://librocat.localhost.evil.com",
+    ]) {
+      expect(isLocalAddress(url), url).toBe(false);
+    }
   });
 
   test("the MCP line names it", () => {
@@ -69,8 +88,10 @@ describe("deploying again", () => {
 
   test("the same code, address, and settings deploy once", () => {
     expect(deployMarker("abc123", "http://localhost:3737", {})).toBe(base);
-    expect(deployMarker("v", "u", { AUTH_RESEND_KEY: "a", AI_GATEWAY_API_KEY: "b" })).toBe(
-      deployMarker("v", "u", { AI_GATEWAY_API_KEY: "b", AUTH_RESEND_KEY: "a" }),
+    expect(
+      deployMarker("v", "http://localhost:3737", { AUTH_RESEND_KEY: "a", AI_GATEWAY_API_KEY: "b" }),
+    ).toBe(
+      deployMarker("v", "http://localhost:3737", { AI_GATEWAY_API_KEY: "b", AUTH_RESEND_KEY: "a" }),
     );
   });
 
@@ -80,6 +101,8 @@ describe("deploying again", () => {
     expect(deployMarker("abc123", "http://localhost:3737", { AUTH_RESEND_KEY: "k" })).not.toBe(
       base,
     );
+    // A move to a public address re-pushes the env, LIBROCAT_LOCAL included.
+    expect(deployMarker("abc123", "https://kb.example.com", {})).not.toBe(base);
   });
 });
 

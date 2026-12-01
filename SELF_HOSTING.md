@@ -67,7 +67,7 @@ out.
 
 | Variable | What it does |
 | --- | --- |
-| `AUTH_RESEND_KEY` | Email sign-up and password codes through [Resend](https://resend.com). Unset: sign-up needs no code, and a password reset's code goes to `logs/functions.log`. |
+| `AUTH_RESEND_KEY` | Email sign-up and password codes through [Resend](https://resend.com). Unset: codes go to `logs/functions.log`; on this machine's own address (localhost), sign-up needs none. |
 | `AI_GATEWAY_API_KEY` | Libro, through the Vercel AI Gateway, as on librocat.com: it catalogs what an agent left blank and checks duplicates, review dates, and merge drafts. Unset: those are off, and your agents still write complete concepts. |
 | `LIBROCAT_SITE_URL` | The address people and agents use, on a server (below). |
 | `LIBROCAT_HOME` | Where the data lives (default `~/.librocat`). |
@@ -94,6 +94,7 @@ you're done.
 
 Run `./librocat` on the server with `LIBROCAT_SITE_URL` set to its public
 address (for example `LIBROCAT_SITE_URL=https://kb.example.com ./librocat`),
-and put your own reverse proxy with TLS in front of port 3737. Set
-`AUTH_RESEND_KEY` there, so sign-up verifies addresses: anyone who reaches
-the site can create an account.
+and put your own reverse proxy with TLS in front of port 3737. On any address
+but localhost, sign-up needs an emailed code: set `AUTH_RESEND_KEY` to send
+it, or without it the code goes to `logs/functions.log`, so only someone on
+the server can finish a sign-up.

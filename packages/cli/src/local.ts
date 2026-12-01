@@ -38,6 +38,17 @@ export const isLoopback = (addresses: string[]) =>
   addresses.length > 0 && addresses.every((a) => a === "::1" || a.startsWith("127."));
 
 /**
+ * Whether an address is this machine's alone (localhost, *.localhost,
+ * 127.0.0.1, [::1]): only there does sign-up skip the emailed code.
+ */
+export function isLocalAddress(siteUrl: string): boolean {
+  const host = new URL(siteUrl).hostname;
+  return (
+    host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]"
+  );
+}
+
+/**
  * The address: LIBROCAT_SITE_URL when set (a server behind its own proxy),
  * else librocat.localhost where this machine resolves it to itself, else
  * localhost.
@@ -76,7 +87,8 @@ export function deployMarker(
   settings: Record<string, string>,
 ): string {
   const hash = createHash("sha256");
-  hash.update(JSON.stringify([version, siteUrl, Object.entries(settings).sort()]));
+  const local = isLocalAddress(siteUrl);
+  hash.update(JSON.stringify([version, siteUrl, local, Object.entries(settings).sort()]));
   return hash.digest("hex");
 }
 

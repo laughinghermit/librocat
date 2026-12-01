@@ -95,8 +95,10 @@ export async function GET(req: Request): Promise<Response> {
   }
   // The dashboard's session, or an access token from the OAuth flow agents
   // use (./librocat pull): it reads what the person's dashboard Export does.
-  const bearer = /^Bearer (.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
-  const token = bearer ? (await verifyMcpToken(req, bearer)) && bearer : await getToken();
+  // Any Authorization header must be a valid one: no falling back to the cookie.
+  const auth = req.headers.get("authorization");
+  const bearer = auth ? /^Bearer (\S+)$/i.exec(auth)?.[1] : undefined;
+  const token = auth ? bearer && (await verifyMcpToken(req, bearer)) && bearer : await getToken();
   if (!token) return new Response("not signed in", { status: 401 });
   const q = new URL(req.url).searchParams;
   if (q.has("parts")) return await listParts(token);
