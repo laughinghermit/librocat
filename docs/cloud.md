@@ -165,17 +165,27 @@ Two places in the top bar, Library and Settings; agents do the knowledge
 work, and the dashboard is where a person reads it and makes the calls
 only a person makes (access, billing, approvals).
 
-- **Library** (`/dashboard`; `/dashboard/concepts` is the same screen):
-  the title with **Connect an agent** (a panel over the page: the four
-  coding agents, desktop agents, and any agent, in one row of tabs) and a
-  quiet **Add** (Attach files, Save a link); the search (typing narrows
-  the rows on screen, Enter searches the whole library) with one
-  **Filter** (concepts or files, type, order); **Needs you**, pinned over
-  the list while a change request or a flag from Libro waits (three rows,
-  then a link to `/dashboard/review`); the timeline, newest first under
-  day headings, each row who wrote it and when, opening in place; and one
-  line on the plan. A new library shows one sentence and its first step
-  instead. One counted call (`convex/dashboard.ts` library).
+- **Library**: the title with **Connect an agent** (a panel over the
+  page: the four coding agents, desktop agents, and any agent, in one row
+  of tabs) and a quiet **Add** (Attach files, Save a link); then one row
+  of three tabs, each a link with its count: **Needs you**
+  (`/dashboard/review`: change requests, Libro's review shelf, and what
+  agents couldn't find, with kind chips, bulk approvals, and each row's
+  decision; its count green while something waits), **Concepts**
+  (`/dashboard/concepts`: the timeline, newest first under day and month
+  headings, each row who wrote it and when, opening in place at
+  `/dashboard/concepts/<id>`; typing narrows the rows, Enter searches the
+  whole library, and the Filter holds the type and the order), and
+  **Files** (`/dashboard?tab=files`). Each tab is one list with page
+  numbers (Concepts 20 a page, numbered on across its 100-row reads;
+  Files and Needs you 10) and the plan's line under it. `/dashboard`
+  opens on Needs you while something waits for the person (never for a
+  Reader), else on Concepts, decided on the server. One counted call
+  (`convex/dashboard.ts` library, with `review`) brings all three tabs,
+  so a tab switches in place with no request (the address follows, and
+  Back returns). A new library has no tabs: one sentence and its first
+  step. A file's page and a change request's lead back to Files and
+  Needs you.
 - **Settings**: Library (name, Approve changes, export and import, the
   way out), Team (invites, members with their roles and agents, every
   agent with Disconnect for yours), Billing, Account. `/dashboard/team`

@@ -44,12 +44,12 @@ const SCALE = 3;
  * when absent).
  */
 const SHOTS: { name: string; path: string; open?: string; from?: string; until?: string }[] = [
-  // Change agents, keep your memory: the Library's timeline, who wrote what,
-  // with which agent, from today back a few days.
+  // Change agents, keep your memory: the Library's title and tabs over its
+  // timeline, who wrote what, with which agent, from today back a few days.
   {
     name: "library",
-    path: "/dashboard",
-    from: "Today",
+    path: "/dashboard/concepts",
+    from: "Library",
     until: "100 requests a minute per API key",
   },
   // Your whole team, in sync: the people, each with their own agents, in Settings › Team.
