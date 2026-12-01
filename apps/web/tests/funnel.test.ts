@@ -57,13 +57,13 @@ describe("the agents connected, by lab", () => {
         ["Claude Code", 5],
         ["Codex", 4],
         ["Claude", 3],
-        ["Cursor", 2],
+        ["Grok Build", 2],
         ["GitHub Copilot", 2],
         ["ChatGPT", 1],
         ["other", 1],
       ]),
     ).toBe(
-      "Claude 8 (Claude Code 5, Claude 3); ChatGPT 5 (Codex 4, ChatGPT 1); Grok 2 (Cursor 2); more 3 (GitHub Copilot 2, other 1)",
+      "Claude 8 (Claude Code 5, Claude 3); ChatGPT 5 (Codex 4, ChatGPT 1); Grok 2 (Grok Build 2); more 3 (GitHub Copilot 2, other 1)",
     );
     expect(byLab([["Hermes", 2]])).toBe("more 2 (Hermes 2)");
   });
@@ -75,6 +75,9 @@ describe("which app an agent is", () => {
     expect(appOf("Claude")).toBe("Claude");
     expect(appOf("ChatGPT")).toBe("ChatGPT");
     expect(appOf("Codex")).toBe("Codex");
+    expect(appOf("Grok Build")).toBe("Grok Build");
+    expect(appOf("Cursor")).toBe("Grok Build");
+    expect(appOf("Grok")).toBe("Grok");
     expect(appOf("Visual Studio Code")).toBe("GitHub Copilot");
     expect(appOf("mcporter")).toBe("OpenClaw");
     expect(appOf("Hermes Agent")).toBe("Hermes");
@@ -93,7 +96,7 @@ describe("which lane an app is in", () => {
   test("Connect's groups: the coding agents, the desktop agents, then other", () => {
     expect(laneOf("Claude Code")).toBe("coding");
     expect(laneOf("Codex")).toBe("coding");
-    expect(laneOf("Cursor")).toBe("coding");
+    expect(laneOf("Grok Build")).toBe("coding");
     expect(laneOf("OpenCode")).toBe("coding");
     expect(laneOf("Claude")).toBe("desktop");
     expect(laneOf("ChatGPT")).toBe("desktop");

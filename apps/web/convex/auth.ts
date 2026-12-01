@@ -6,7 +6,7 @@
  * - The dashboard: email + password, with an emailed code to verify the
  *   address and to reset the password (Resend, convex/email.ts).
  * - The remote MCP: Better Auth is also the OAuth 2.1 authorization server
- *   for https://librocat.com/mcp. An agent (Claude Code, Cursor, Codex, ...)
+ *   for https://librocat.com/mcp. An agent (Claude Code, Codex, Grok Build, ...)
  *   registers itself (dynamic client registration), the user signs in and
  *   approves on /consent, and the agent receives a short-lived JWT access
  *   token for the MCP resource plus a refresh token. No API token to copy.

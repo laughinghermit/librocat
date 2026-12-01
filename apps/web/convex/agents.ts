@@ -1,5 +1,5 @@
 /**
- * Connected agents: the OAuth clients (Claude Code, Cursor, Codex, ...) a user
+ * Connected agents: the OAuth clients (Claude Code, Codex, Grok Build, ...) a user
  * approved on /consent, read from the Better Auth component, and the library
  * each one works in (agentLibraries), picked on /consent too. The dashboard
  * lists them, teammates' too (each agent's row in `agents`: its person, the

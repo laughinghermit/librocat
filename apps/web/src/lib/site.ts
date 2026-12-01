@@ -56,17 +56,20 @@ export const STANDARDS = {
 
 /**
  * One coding agent's way in, the agent's own (no third-party helper):
- * - `command`: a shell command (Claude Code, Codex).
- * - `config`: the entry to paste into its config file (Cursor, Copilot).
+ * - `command`: a shell command (Claude Code, Codex, Grok Build).
+ * - `config`: the entry to paste into its config file (Copilot).
+ * - `alt`: another way, shown on Connect only (Grok Build's desktop app,
+ *   which reads its own config file).
  * - `skills`: the command that adds the skills as files, for an agent that
  *   doesn't load them from the MCP server; absent, they come with the server.
  */
 export type CodingAgent = {
   agent: string;
-  method: "Claude Code" | "Codex" | "Cursor" | "GitHub Copilot";
+  method: "Claude Code" | "Codex" | "Grok Build" | "GitHub Copilot";
   where: string;
   command?: string;
   config?: { file: string; json: string };
+  alt?: { where: string; config: { file: string; json: string } };
   skills?: string;
 };
 
@@ -81,16 +84,20 @@ export const skillsLines = {
  * The four coding agents librocat focuses on, where the paying teams are:
  * every 2026 survey puts them far ahead of the rest (Stack Overflow's:
  * Claude Code 65.5%, GitHub Copilot 58.7%, Codex 29.5%, Cursor 25.5%, then
- * 16%). Each adds the MCP server at `url` (librocat.com's, or a self-hosted
- * librocat's own) its own documented way (checked 2026-12-01):
- * - Claude Code and Codex: their own CLI (`claude mcp add`, `codex mcp add`).
- * - Cursor: the server's entry in `~/.cursor/mcp.json` (cursor.com/docs/context/mcp).
+ * 16%; Cursor is now Grok Build). Each adds the MCP server at `url`
+ * (librocat.com's, or a self-hosted librocat's own) its own documented way
+ * (checked 2026-12-01):
+ * - Claude Code, Codex, and Grok Build: their own CLI (`claude mcp add`,
+ *   `codex mcp add`, `grok mcp add --transport http`,
+ *   docs.grok.com/build/features/mcp-servers). Grok Build's desktop app
+ *   (the Agents Window) reads `~/.cursor/mcp.json` instead
+ *   (docs.grok.com/build/agents-window/mcp), Connect's alternative.
  * - Copilot in VS Code: the entry in Copilot's own user file,
  *   `~/.copilot/mcp-config.json`
  *   (code.visualstudio.com/docs/agents/reference/mcp-configuration).
- * Codex and Cursor don't load skills from MCP yet, so they add them as files
- * too. In the order the hero names the labs: Claude's, ChatGPT's, Grok's
- * (SpaceXAI owns Cursor), then GitHub's.
+ * Codex and Grok Build don't load skills from MCP yet, so they add them as
+ * files too. In the order the hero names the labs: Claude's, ChatGPT's,
+ * Grok's, then GitHub's.
  */
 export function codingAgents(url: string = MCP_URL): CodingAgent[] {
   const at = shellWord(url);
@@ -109,12 +116,16 @@ export function codingAgents(url: string = MCP_URL): CodingAgent[] {
       skills: SKILLS_COMMAND,
     },
     {
-      agent: "Cursor",
-      method: "Cursor",
-      where: "Add this to ~/.cursor/mcp.json:",
-      config: {
-        file: "~/.cursor/mcp.json",
-        json: JSON.stringify({ mcpServers: { librocat: { url } } }),
+      agent: "Grok Build",
+      method: "Grok Build",
+      where: "In a terminal:",
+      command: `grok mcp add --transport http librocat ${at}`,
+      alt: {
+        where: "Or in the Grok Build desktop app, add this to ~/.cursor/mcp.json:",
+        config: {
+          file: "~/.cursor/mcp.json",
+          json: JSON.stringify({ mcpServers: { librocat: { url } } }),
+        },
       },
       skills: SKILLS_COMMAND,
     },

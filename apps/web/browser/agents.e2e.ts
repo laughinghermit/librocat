@@ -16,6 +16,15 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
   await expect(
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
+  // Grok Build: its CLI, or its desktop app's config file.
+  await screen.getByRole("tab", "Grok Build").tap();
+  await expect(screen.getByText(/^grok mcp add --transport http librocat \S+\/mcp$/)).toBeVisible();
+  await expect(
+    screen.getByText("Or in the Grok Build desktop app, add this to ~/.cursor/mcp.json:"),
+  ).toBeVisible();
+  await expect(
+    screen.getByText(/^\{"mcpServers":\{"librocat":\{"url":"\S+\/mcp"\}\}\}$/),
+  ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
   await expect(screen.getByText("Add this to ~/.copilot/mcp-config.json:")).toBeVisible();
   await expect(

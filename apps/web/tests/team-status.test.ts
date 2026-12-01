@@ -39,7 +39,7 @@ const team: TeamMember[] = [
     email: "bo@example.com",
     role: "editor",
     agents: [
-      { app: "Cursor", usedAt: NOW, connectedAt: NOW - 2 * DAY },
+      { app: "Grok Build", usedAt: NOW, connectedAt: NOW - 2 * DAY },
       { app: "Codex", usedAt: null, connectedAt: NOW - DAY },
     ],
   }),
@@ -78,7 +78,7 @@ describe("status's team, by role", () => {
     expect(seen.members[1]).toMatchObject({ name: "bo@example.com", email: "bo@example.com" });
     expect(seen.members[1]).toMatchObject({
       agents: [
-        { app: "Cursor", last_connected: "2026-12-01" },
+        { app: "Grok Build", last_connected: "2026-12-01" },
         { app: "Codex", last_connected: null },
       ],
     });
@@ -147,7 +147,7 @@ describe("Home", () => {
     expect(appsOf(team)).toEqual([
       { app: "Claude Code", count: 1 },
       { app: "Codex", count: 1 },
-      { app: "Cursor", count: 1 },
+      { app: "Grok Build", count: 1 },
     ]);
   });
 });

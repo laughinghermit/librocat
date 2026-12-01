@@ -38,8 +38,8 @@ npx add-mcp http://librocat.localhost:3737/mcp --name librocat -g
 ```
 
 That line adds it to every agent on this computer at once. The dashboard's
-Connect page shows each agent's own way instead (Claude Code's and Codex's
-command, Cursor's and Copilot's config entry), with this address. Use
+Connect page shows each agent's own way instead (Claude Code's, Codex's, and
+Grok Build's command, Copilot's config entry), with this address. Use
 the address `./librocat` printed, and the same one in your browser: the
 address is part of every sign-in token. On its first call, the agent opens
 your browser for you to approve it, as on librocat.com.

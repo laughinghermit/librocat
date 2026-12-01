@@ -25,7 +25,7 @@ const AGENTS_MAX = 200;
 /** The most concepts changed in a week that are counted: past it, Home says "500+". */
 export const WEEK_MAX = 500;
 
-/** A connected agent: its app (Claude Code, Cursor, ...) and when it last reached the library. */
+/** A connected agent: its app (Claude Code, Grok Build, ...) and when it last reached the library. */
 export type TeamAgent = { app: string; usedAt: number | null; connectedAt: number };
 
 /** A person on the library, with their agents there. */

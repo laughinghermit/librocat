@@ -30,7 +30,7 @@ import { shortDate } from "@/lib/utils";
 export type ConnectedAgent = {
   key: string;
   clientId: string;
-  /** The app: Claude Code, Cursor, ChatGPT, ... (convex/apps.ts appLabel). */
+  /** The app: Claude Code, Grok Build, ChatGPT, ... (convex/apps.ts appLabel). */
   app: string;
   /** Whose agent: their name, else their email. */
   person: string;
