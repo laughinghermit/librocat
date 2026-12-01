@@ -9,5 +9,6 @@ import { api } from "../../../../convex/_generated/api";
 export async function revokeAgent(clientId: string): Promise<void> {
   const token = await getToken();
   await fetchMutation(api.agents.revoke, { clientId }, { token });
-  revalidatePath("/dashboard/connect");
+  revalidatePath("/dashboard/settings/team");
+  revalidatePath("/dashboard");
 }

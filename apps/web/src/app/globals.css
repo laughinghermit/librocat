@@ -30,10 +30,13 @@
 }
 
 /*
- * Type: IBM Plex Sans for everything in the app, titles included
- * (`font-heading` is the sans). Literata, the book face, is `font-serif`:
- * only the public pages' headlines use it, so the site reads like a printed
- * page and the app like a tool. Plex Mono is for commands, ids, and code.
+ * Type: IBM Plex Sans for everything a person operates (nav, rows,
+ * buttons, forms; `font-heading` is the sans). Literata, the book face, is
+ * `font-serif`: the public pages' headlines, and in the dashboard each
+ * page's title, a concept's title, and the connect panel's, so the app reads
+ * like a reading room. Plex Mono is only for what a person copies: commands,
+ * the MCP address, ids, and code. The dashboard's scale: a 30px serif title,
+ * 16px block names, 14px rows and secondary text.
  */
 @theme inline {
   --color-background: var(--background);
@@ -68,6 +71,9 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  /* The dashboard's reading columns (screen.tsx): Home's, and Settings'. */
+  --container-reading: 40rem;
+  --container-settings: 45rem;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -78,41 +84,43 @@
 }
 
 /*
- * White paper, near-black ink, and library green (#1F744F, the logo's
- * badge) as the one accent: buttons, links, focus, and progress. Everything
- * tinted is a pale shade of that green.
+ * White paper, neutral grey ink and rules, and library green (#1F744F, the
+ * logo's badge) as the one accent: the filled button, links, focus, and
+ * progress. Greys are true neutrals: one ink, one muted grey for secondary
+ * text, one hairline for rules, one pale grey for hover and selection.
  */
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.205 0.012 160);
+  --foreground: oklch(0.21 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.205 0.012 160);
+  --card-foreground: oklch(0.21 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.205 0.012 160);
+  --popover-foreground: oklch(0.21 0 0);
   --primary: oklch(0.5 0.1 160);
   /* The wordmark's "cat": the logo's green (--primary, #1F744F) a step
      darker, because thin type reads lighter than the logo's solid shape. */
   --brand: oklch(0.42 0.1 160);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.965 0.014 160);
-  --secondary-foreground: oklch(0.3 0.06 160);
-  --muted: oklch(0.975 0.008 160);
-  --muted-foreground: oklch(0.48 0.02 160);
-  --accent: oklch(0.96 0.02 160);
-  --accent-foreground: oklch(0.3 0.07 160);
+  --secondary: oklch(0.965 0 0);
+  --secondary-foreground: oklch(0.21 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.96 0 0);
+  --accent-foreground: oklch(0.21 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --warning: oklch(0.769 0.188 70.08);
-  --border: oklch(0.92 0.012 160);
-  --input: oklch(0.92 0.012 160);
+  --border: oklch(0.915 0 0);
+  --input: oklch(0.89 0 0);
   --ring: oklch(0.5 0.1 160);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0.006 160);
-  --sidebar-foreground: oklch(0.205 0.012 160);
+  /* One small radius: 6px controls, 8px panels. */
+  --radius: 0.5rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.21 0 0);
   --sidebar-primary: oklch(0.5 0.1 160);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.955 0.02 160);
-  --sidebar-accent-foreground: oklch(0.3 0.07 160);
-  --sidebar-border: oklch(0.92 0.012 160);
+  --sidebar-accent: oklch(0.96 0 0);
+  --sidebar-accent-foreground: oklch(0.21 0 0);
+  --sidebar-border: oklch(0.915 0 0);
   --sidebar-ring: oklch(0.5 0.1 160);
 }
 

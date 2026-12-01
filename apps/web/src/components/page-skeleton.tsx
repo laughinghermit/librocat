@@ -49,12 +49,12 @@ export function HeaderSkeleton({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
-      <div className="min-w-0 space-y-1">
-        <div className="text-2xl font-semibold tracking-tight">
-          {title ?? <Skeleton className="inline-block h-6 w-72 max-w-full align-middle" />}
+    <div className="flex flex-wrap items-end justify-between gap-4 pt-4 pb-10">
+      <div className="min-w-0 space-y-2">
+        <div className="font-serif text-3xl font-medium tracking-tight">
+          {title ?? <Skeleton className="inline-block h-7 w-72 max-w-full align-middle" />}
         </div>
-        <div className="text-muted-foreground">
+        <div className="text-sm text-muted-foreground">
           <Skeleton className="inline-block h-4 w-96 max-w-full align-middle" />
         </div>
       </div>

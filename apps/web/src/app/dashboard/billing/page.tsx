@@ -9,6 +9,7 @@ import { Meter } from "@/components/meter";
 import { PageHeader } from "@/components/page-header";
 import { PayAsYouGoSwitch } from "@/components/pay-as-you-go-switch";
 import { CheckoutButton, PlanCards, SwitchToTeamButton } from "@/components/plan-cards";
+import { Screen } from "@/components/screen";
 import { Section, Sections } from "@/components/section";
 import { SettingsNav } from "@/components/settings-nav";
 import { SubmitButton } from "@/components/submit-button";
@@ -73,11 +74,11 @@ export default async function BillingPage({
   // A read that failed would show Free's plans to anyone, a Team's people too.
   if (!ws) {
     return (
-      <>
+      <Screen wide>
         <PageHeader title="Settings" />
         <SettingsNav />
         <ErrorAlert>Billing couldn't load. Refresh the page to try again.</ErrorAlert>
-      </>
+      </Screen>
     );
   }
   const plan = ws.plan;
@@ -101,7 +102,10 @@ export default async function BillingPage({
       ? "your teammate is"
       : `your ${mates} teammates are`
     : "everyone but its owner is";
-  const endNote = ` ${cancelAt ? "When it ends" : "If it ends"}, ${mates > 0 ? `${who} paused until it's on Team again, and ` : ""}Free's limits apply: libraries past its one pause 30 days later, and what's still over them after 12 months is deleted.`;
+  // Said once, to whoever can cancel or renew it: the library's admins.
+  const endNote = admin
+    ? ` ${cancelAt ? "When it ends" : "If it ends"}, ${mates > 0 ? `${who} paused until it's on Team again, and ` : ""}Free's limits apply: libraries past its one pause 30 days later, and what's still over them after 12 months is deleted.`
+    : "";
   // A plan picked on the landing page, carried through sign-up (plan-cards.tsx):
   // offered here, one click from Checkout, to whoever can buy it.
   const wanted = picked.plan === "individual" || picked.plan === "team" ? picked.plan : null;
@@ -109,7 +113,7 @@ export default async function BillingPage({
   const offer = wanted && plan === "free" && admin ? wanted : null;
 
   return (
-    <>
+    <Screen wide>
       <PageHeader title="Settings" />
       <SettingsNav />
       <DoneToast
@@ -168,15 +172,10 @@ export default async function BillingPage({
                 {ws.usage.libraries > 1
                   ? `, shared by your Team's ${ws.usage.libraries} libraries`
                   : ""}
-                .
-                {credits
-                  ? " A credit catalogs a concept or reads about three pages of a file."
-                  : ""}{" "}
-                Every limit:{" "}
+                .{" "}
                 <a href={LIMITS_URL} className={link}>
-                  plans and quotas
+                  Every limit
                 </a>
-                .
               </>
             }
           >
@@ -411,6 +410,6 @@ export default async function BillingPage({
           </div>
         )}
       </div>
-    </>
+    </Screen>
   );
 }

@@ -1,0 +1,185 @@
+import { ButtonLink } from "@/components/button-link";
+import { ConnectedAgents } from "@/components/connected-agents";
+import { ErrorAlert } from "@/components/error-alert";
+import { PageHeader } from "@/components/page-header";
+import { CheckoutButton } from "@/components/plan-cards";
+import { Screen } from "@/components/screen";
+import { Section, Sections } from "@/components/section";
+import { SettingsNav } from "@/components/settings-nav";
+import { SortOrder } from "@/components/sort-order";
+import { AddSeat, InviteLink, RemoveMember, RoleMenu } from "@/components/team-controls";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
+import { getAgents, getMe, getSeatPrice, getTeam } from "@/lib/librocat";
+import { requireSession } from "@/lib/require-session";
+import { selfHost } from "@/lib/self-host";
+import { usd } from "@/lib/site";
+import { siteOrigin } from "@/lib/site-origin";
+
+export const metadata = { title: "Team | librocat" };
+
+/** The roles as people see them (convex/membership.ts Role). */
+const ROLE_LABEL = { admin: "Admin", editor: "Editor", reader: "Reader" } as const;
+
+/**
+ * Settings › Team: inviting people (an Admin's), the members with their
+ * roles, and the agents in your libraries, yours with Disconnect.
+ */
+export default async function TeamPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; sort?: string }>;
+}) {
+  await requireSession();
+  const [{ data: team, error }, { data: me }, { data: agents }, { page, sort }] = await Promise.all(
+    [getTeam(), getMe(), getAgents(), searchParams],
+  );
+  const plan = me?.workspace?.plan ?? "free";
+  const origin = await siteOrigin();
+  const shareable = (team?.seats ?? 0) > 1;
+  // Every seat taken: a new person can't join until there's one more (librocat.com).
+  const full = shareable && !selfHost && team !== null && team.seatsUsed >= team.seats;
+  const billedWith = me?.workspace?.billedWith ?? null;
+  // Its price as this Team pays it, monthly or yearly: asked of Stripe only when full.
+  const seatPrice = full && !billedWith ? await getSeatPrice() : null;
+  // Its Team ended: they stay listed, and come back with Team (convex/membership.ts pausedIn).
+  const paused = team?.members.filter((m) => m.paused).length ?? 0;
+  // Yours first, then your teammates', each last used first (agents.list);
+  // oldest first reverses each, so yours still lead.
+  const all = agents ?? [];
+  const listed =
+    sort === "oldest"
+      ? [...all.filter((a) => a.you).reverse(), ...all.filter((a) => !a.you).reverse()]
+      : all;
+
+  return (
+    <Screen wide>
+      <PageHeader title="Settings" />
+      <SettingsNav selfHost={selfHost} />
+      {!team ? (
+        <ErrorAlert>{error ?? "No library yet."}</ErrorAlert>
+      ) : (
+        <Sections>
+          {team.admin && (
+            <Section
+              title="Invite people"
+              description={
+                full
+                  ? `All ${team.seats} seats are taken: a new person can't join until you add one.`
+                  : shareable
+                    ? "Anyone with this link can join after they sign in."
+                    : "The Team plan covers your libraries, up to 10, for three people or more."
+              }
+            >
+              <div className="flex flex-col gap-4">
+                {full &&
+                  (billedWith ? (
+                    <p className="text-sm text-muted-foreground">
+                      Add one in {billedWith}'s Billing: its plan covers this library.
+                    </p>
+                  ) : (
+                    <div>
+                      {seatPrice ? (
+                        <AddSeat
+                          seats={team.seats}
+                          price={`${usd(seatPrice.cents)} a ${seatPrice.interval}`}
+                        />
+                      ) : (
+                        <ButtonLink href="/dashboard/billing" size="sm" prefetch={false}>
+                          Add a seat in Billing
+                        </ButtonLink>
+                      )}
+                    </div>
+                  ))}
+                {shareable ? (
+                  <InviteLink
+                    url={team.inviteCode ? `${origin}/invite/${team.inviteCode}` : null}
+                    role={team.inviteRole}
+                  />
+                ) : (
+                  !selfHost &&
+                  (plan === "individual" ? (
+                    <div>
+                      <ButtonLink href="/dashboard/billing" size="sm" prefetch={false}>
+                        Switch to Team
+                      </ButtonLink>
+                    </div>
+                  ) : (
+                    <div>
+                      <CheckoutButton plan="team" interval="annual" label="Start Team" />
+                    </div>
+                  ))
+                )}
+              </div>
+            </Section>
+          )}
+
+          <Section
+            title="Members"
+            description={
+              paused
+                ? `${paused === 1 ? "Your teammate is" : `Your ${paused} teammates are`} paused: only you can use this library until it's on Team again, which brings them back with their roles.`
+                : team.seats > 1 && !selfHost
+                  ? `${team.seatsUsed} of ${team.seats} seats used${team.libraries > 1 ? `, across ${team.libraries} libraries` : ""}`
+                  : undefined
+            }
+          >
+            <ItemGroup>
+              {team.members.map((m) => (
+                <Item key={m.userId} size="sm">
+                  <ItemMedia>
+                    <Avatar>
+                      <AvatarFallback>
+                        {((m.name ?? m.email)[0] ?? "?").toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  </ItemMedia>
+                  {/* min-w-0 and max-w-full let a long name or email truncate, so the badges and actions stay on a phone. */}
+                  <ItemContent className="min-w-0">
+                    <ItemTitle className="max-w-full">
+                      <span className="truncate">{m.name ?? m.email}</span>
+                      {m.you && <Badge variant="secondary">You</Badge>}
+                      {m.paused && <Badge variant="outline">Paused</Badge>}
+                      {/* The owner's word says why their row has no menu and no Remove. */}
+                      {!(team.admin && !m.owner && !m.you) && (
+                        <Badge variant="outline">{m.owner ? "Owner" : ROLE_LABEL[m.role]}</Badge>
+                      )}
+                    </ItemTitle>
+                    {m.name && (
+                      <ItemDescription>
+                        <span className="block truncate">{m.email}</span>
+                      </ItemDescription>
+                    )}
+                  </ItemContent>
+                  {/* An admin sets what each teammate may do, but not the owner's or their own. */}
+                  {team.admin && !m.owner && !m.you && (
+                    <ItemActions>
+                      <RoleMenu userId={m.userId} name={m.name ?? m.email} role={m.role} />
+                      <RemoveMember userId={m.userId} email={m.email} />
+                    </ItemActions>
+                  )}
+                </Item>
+              ))}
+            </ItemGroup>
+          </Section>
+
+          {/* Every agent in your libraries; only yours can be disconnected. None yet: no section. */}
+          {all.length > 0 && (
+            <Section id="agents" title="Agents" action={all.length > 1 ? <SortOrder /> : undefined}>
+              <ConnectedAgents agents={listed} page={Number(page) || 1} />
+            </Section>
+          )}
+        </Sections>
+      )}
+    </Screen>
+  );
+}

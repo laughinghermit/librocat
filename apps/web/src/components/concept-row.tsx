@@ -101,7 +101,7 @@ export function ConceptRow({
             <ItemTitle className="max-w-full">
               {/* On a phone the badges wrap under a long title, not over it. */}
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span>{row.title}</span>
+                <span className="font-serif">{row.title}</span>
                 <Badge variant="secondary">{row.type}</Badge>
                 {STATUS[row.status] && <Badge variant="outline">{STATUS[row.status]}</Badge>}
                 {row.cites > 0 && (

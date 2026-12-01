@@ -1,13 +1,13 @@
 /**
- * Home's at-a-glance numbers and the MCP `status` tool's team (convex/home.ts,
- * src/lib/home.ts): the week's changes counted, the first-run steps from real
- * data, and what an agent reads of its team by its person's role.
+ * Home's words and the MCP `status` tool's team (convex/home.ts,
+ * src/lib/home.ts): what a row of Needs you is called and where it opens,
+ * each person's agents, the plan's one line, and what an agent reads of its
+ * team by its person's role.
  */
 
-import { THESAURUS_ID } from "@librocat/core/library";
 import { describe, expect, test } from "vitest";
-import { creditsForAgent, type TeamMember, teamForAgent, weekCounts } from "../convex/home";
-import { appsOf, firstRunSteps, lastConnected } from "../src/lib/home";
+import { creditsForAgent, needsTitle, type TeamMember, teamForAgent } from "../convex/home";
+import { agentLine, agentsOf, lastConnected, needsHref, planLine } from "../src/lib/home";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1, 12);
@@ -45,22 +45,26 @@ const team: TeamMember[] = [
   }),
 ];
 
-describe("the week's changes", () => {
-  const since = NOW - 7 * DAY;
-  test("new, updated, and retired, without the thesaurus", () => {
-    const docs = [
-      { cid: "a", status: "stable", _creationTime: NOW - DAY },
-      { cid: "b", status: "draft", _creationTime: NOW - 30 * DAY },
-      { cid: "c", status: "deprecated", _creationTime: NOW - 30 * DAY },
-      { cid: THESAURUS_ID, status: "stable", _creationTime: NOW - 30 * DAY },
-    ];
-    expect(weekCounts(docs, since, false)).toEqual({
-      added: 1,
-      updated: 1,
-      retired: 1,
-      capped: false,
-    });
-    expect(weekCounts([], since, true)).toEqual({ added: 0, updated: 0, retired: 0, capped: true });
+describe("Home's Needs you", () => {
+  const titles = { "ops/deploy": "Deploying the site" };
+  test("a row is called by its concept's title, a new concept by its own, a tag pair as itself", () => {
+    expect(needsTitle({ kind: "edit", subject: "ops/deploy" }, titles)).toBe("Deploying the site");
+    expect(needsTitle({ kind: "stale", subject: "ops/gone" }, titles)).toBe("ops/gone");
+    expect(
+      needsTitle(
+        { kind: "add", subject: "ops/freeze", change: { title: "Deploy freeze" } },
+        titles,
+      ),
+    ).toBe("Deploy freeze");
+    expect(needsTitle({ kind: "add", subject: "ops/freeze" }, titles)).toBe("ops/freeze");
+    expect(needsTitle({ kind: "synonym", subject: "k8s", target: "kubernetes" }, titles)).toBe(
+      "k8s → kubernetes",
+    );
+  });
+
+  test("a change request opens its own page; the rest open Needs you", () => {
+    expect(needsHref({ id: "p1", change: true })).toBe("/dashboard/libro/p1");
+    expect(needsHref({ id: "p2", change: false })).toBe("/dashboard/review");
   });
 });
 
@@ -120,22 +124,6 @@ describe("status's team, by role", () => {
 });
 
 describe("Home", () => {
-  test("first-run steps are done from real data, and gone once all are", () => {
-    const fresh = firstRunSteps({ agents: 0, people: 1 });
-    expect(fresh?.map((s) => s.done)).toEqual([false, false, false]);
-    expect(firstRunSteps({ agents: 1, people: 1 })?.map((s) => s.done)).toEqual([
-      true,
-      false,
-      false,
-    ]);
-    expect(firstRunSteps({ agents: 2, people: 1 })?.map((s) => s.done)).toEqual([
-      true,
-      false,
-      true,
-    ]);
-    expect(firstRunSteps({ agents: 2, people: 2 })).toBeNull();
-  });
-
   test("last connected, in words", () => {
     expect(lastConnected(null, NOW)).toBe("not yet");
     expect(lastConnected(NOW - 60_000, NOW)).toBe("today");
@@ -143,11 +131,50 @@ describe("Home", () => {
     expect(lastConnected(NOW - 5 * DAY, NOW)).toMatch(/^Nov 26/);
   });
 
-  test("the agent apps, most used first", () => {
-    expect(appsOf(team)).toEqual([
-      { app: "Claude Code", count: 1 },
-      { app: "Codex", count: 1 },
-      { app: "Grok Build", count: 1 },
-    ]);
+  test("a person's agents: their apps, each once, and when the latest last connected", () => {
+    expect(agentsOf(team[1].agents, NOW)).toEqual({ apps: "Grok Build, Codex", last: "today" });
+    expect(agentsOf(team[0].agents, NOW)).toEqual({ apps: "Claude Code", last: "yesterday" });
+    expect(agentsOf([{ app: "Codex", usedAt: null }], NOW)).toEqual({ apps: "Codex", last: null });
+    expect(agentsOf([], NOW)).toEqual({ apps: "No agent yet", last: null });
+    expect(
+      agentsOf(
+        [
+          { app: "Grok Build", usedAt: NOW },
+          { app: "Grok Build", usedAt: NOW - DAY },
+        ],
+        NOW,
+      ).apps,
+    ).toBe("Grok Build");
+  });
+
+  test("the plan in one plain line, which warns from 80% of a limit", () => {
+    const ws = {
+      plan: "free",
+      usage: { concepts: 120, maxConcepts: 1000 },
+      indexCredits: { used: 40, included: 200 },
+    };
+    expect(planLine(ws)).toEqual({
+      text: "Free plan. 120 of 1,000 concepts, 40 of 200 credits used.",
+      near: false,
+    });
+    expect(planLine({ ...ws, indexCredits: null }).text).toBe(
+      "Free plan. 120 of 1,000 concepts used.",
+    );
+    expect(planLine({ ...ws, usage: { concepts: 800, maxConcepts: 1000 } }).near).toBe(true);
+    expect(planLine({ ...ws, indexCredits: { used: 170, included: 200 } }).near).toBe(true);
+  });
+
+  test("a connected agent's line in Settings › Team says whose it is and its use, in words", () => {
+    const a = {
+      you: true,
+      person: "Ada",
+      library: "Acme",
+      usedAt: NOW,
+      connectedAt: Date.UTC(2026, 10, 20),
+    };
+    expect(agentLine(a, NOW)).toBe("Yours, in Acme. Used today, connected Nov 20.");
+    expect(
+      agentLine({ ...a, you: false, usedAt: null, connectedAt: null, library: null }, NOW),
+    ).toBe("Ada's. Not used yet.");
   });
 });

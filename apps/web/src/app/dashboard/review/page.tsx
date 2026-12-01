@@ -1,4 +1,4 @@
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { ErrorAlert } from "@/components/error-alert";
 import { NeedsYou } from "@/components/library-status";
 import { PageHeader } from "@/components/page-header";
@@ -40,28 +40,17 @@ export default async function NeedsYouPage({
 
   return (
     <>
-      <PageHeader
-        title="Needs you"
-        description="Agents' change requests, and what Libro found on its review shelf."
-      />
+      <PageHeader title="Needs you" />
       <div className="flex flex-col gap-4">
-        {/* One alert slot: a failure, else a Reader's word on what they can do. */}
-        {libro ? (
+        {/* A Reader's word on what they can do is the Library's, said once there. */}
+        {libro && (
           <Alert variant="destructive">
             <AlertTriangle />
             <AlertDescription>
               {LIBRO_ERRORS[libro] ?? "Something went wrong. Please try again."}
             </AlertDescription>
           </Alert>
-        ) : reader ? (
-          <Alert>
-            <Info />
-            <AlertDescription>
-              You can read this library. Its admins can make you an Editor, so your agents can add
-              to it.
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        )}
         {error ? (
           <ErrorAlert>{error}</ErrorAlert>
         ) : (
