@@ -9,6 +9,7 @@
  */
 
 import { ConvexError, v } from "convex/values";
+import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
@@ -19,6 +20,7 @@ import { limitCalls } from "./limits";
 import { currentWorkspaceForUserId, requireWriter, roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
+import { insertRequest, restoreConceptHistory, restoredHistory, restoredRequest } from "./portable";
 import * as sources from "./sources";
 import { requireWritableWorkspace } from "./workspaces";
 
@@ -72,9 +74,15 @@ async function sameLibrary(ctx: MutationCtx, workspaceId: Id<"workspaces">, user
 
 const writer = (userId: string) => ({ by: "human", userId });
 
-/** One concept, as `ingest` writes it. */
+/**
+ * One concept, as `ingest` writes it. With `history` (the export's
+ * history.jsonl, convex/portable.ts), a concept the import creates gets its
+ * recorded revisions and change requests back; one already here keeps its
+ * own, and the import adds one revision, as without.
+ */
 export const writeConcept = internalMutation({
   args: {
+    history: v.optional(restoredHistory),
     workspaceId: v.id("workspaces"),
     userId: v.string(),
     concept: v.object({
@@ -89,12 +97,90 @@ export const writeConcept = internalMutation({
       sources: v.optional(v.array(v.string())),
     }),
   },
-  handler: async (ctx, { workspaceId, userId, concept }) => {
+  handler: async (ctx, { workspaceId, userId, concept, history }) => {
     const ws = await sameLibrary(ctx, workspaceId, userId);
-    await metered(ctx, ws, (c) => surfaced(() => model.ingest(c, ws, concept, writer(userId))), {
-      writes: 1,
-    });
-    return null;
+    return await metered(
+      ctx,
+      ws,
+      (c) =>
+        surfaced(async () => {
+          const before = history ? await model.getByCid(c, ws._id, concept.id) : null;
+          const written = await model.ingest(c, ws, concept, writer(userId));
+          const row = history && !before ? await model.getByCid(c, ws._id, written.id) : null;
+          if (!history || !row) return { revisions: 0, requests: 0, restored: false };
+          return await restoreConceptHistory(c, ws, row, history, userId);
+        }),
+      { writes: 1 },
+    );
+  },
+});
+
+/**
+ * Change requests from the history that travel apart from any concept in
+ * the zip (decided ones about concepts since gone, open adds of new ids):
+ * each as it stood, unless the library has a concept by its id already.
+ * One counted write for all.
+ */
+export const writeRequests = internalMutation({
+  args: { workspaceId: v.id("workspaces"), userId: v.string(), requests: v.array(restoredRequest) },
+  handler: async (ctx, { workspaceId, userId, requests }) => {
+    const ws = await sameLibrary(ctx, workspaceId, userId);
+    return await metered(
+      ctx,
+      ws,
+      async (c) => {
+        const marks = { importedAt: Date.now(), importedBy: userId };
+        let n = 0;
+        for (const r of requests) {
+          if (await model.getByCid(c, ws._id, r.subject)) continue;
+          await insertRequest(c, ws._id, r, marks);
+          n += 1;
+        }
+        return n;
+      },
+      { writes: 1 },
+    );
+  },
+});
+
+/**
+ * The exported library approved changes: so does this one, when the import
+ * starts it (no concepts yet) and an Admin imports. Never turns it off.
+ * True when it turned it on.
+ */
+export const approvalsFromHistory = internalMutation({
+  args: { workspaceId: v.id("workspaces"), userId: v.string() },
+  handler: async (ctx, { workspaceId, userId }) => {
+    const ws = await sameLibrary(ctx, workspaceId, userId);
+    if (ws.approvals || ws.conceptCount > 0) return false;
+    if ((await roleIn(ctx, ws, userId)) !== "admin") return false;
+    await ctx.db.patch(ws._id, { approvals: true });
+    return true;
+  },
+});
+
+/** The most people one piece's history looks up. */
+const MAX_PEOPLE = 500;
+
+/**
+ * Which of these emails (lowercased) belong to members of the library: each
+ * one's user id. An email no member has stays out, so the history keeps
+ * that person as text.
+ */
+export const membersByEmail = internalQuery({
+  args: { workspaceId: v.id("workspaces"), emails: v.array(v.string()) },
+  handler: async (ctx, { workspaceId, emails }) => {
+    const ws = await ctx.db.get(workspaceId);
+    if (!ws) return {};
+    const out: Record<string, string> = {};
+    for (const email of emails.slice(0, MAX_PEOPLE)) {
+      const user = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "email", value: email }],
+      })) as { _id: string } | null;
+      if (user && (await roleIn(ctx, ws, user._id))) out[email] = user._id;
+    }
+    return out;
   },
 });
 

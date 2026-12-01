@@ -1,9 +1,11 @@
+import { lineDiff } from "@librocat/core/line-diff";
 import { AlertTriangle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { approveChange, rejectChange, withdrawChange } from "@/app/dashboard/libro/actions";
 import { ConceptLink } from "@/components/concept-link";
+import { DiffLines } from "@/components/diff-lines";
 import { ErrorAlert } from "@/components/error-alert";
 import { LocalDate } from "@/components/local-date";
 import { PageBody, PageHeader } from "@/components/page-header";
@@ -23,7 +25,6 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { type ChangeView, getChange, whoWrote } from "@/lib/librocat";
-import { lineDiff } from "@/lib/line-diff";
 import { requireSession } from "@/lib/require-session";
 
 type Props = {
@@ -203,24 +204,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
               {diff.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No body.</p>
               ) : (
-                <pre className="overflow-x-auto rounded-lg border p-4 font-mono text-sm whitespace-pre-wrap">
-                  {diff.map((l, i) => (
-                    <div
-                      // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines have no ids
-                      key={i}
-                      className={
-                        l.op === "add"
-                          ? "bg-primary/10"
-                          : l.op === "remove"
-                            ? "bg-destructive/10 text-muted-foreground line-through"
-                            : undefined
-                      }
-                    >
-                      {l.op === "add" ? "+ " : l.op === "remove" ? "− " : "  "}
-                      {l.text}
-                    </div>
-                  ))}
-                </pre>
+                <DiffLines lines={diff} />
               )}
             </Section>
           )}

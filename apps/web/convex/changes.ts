@@ -341,6 +341,8 @@ export async function applyChange(
     by: p.by ?? "agent",
     ...(p.userId ? { userId: p.userId } : {}),
     ...(p.client ? { client: p.client } : {}),
+    // An imported request whose asker is no member here: their recorded name.
+    ...(!p.userId && p.person ? { person: p.person } : {}),
     ...(approver ? { approvedBy: approver } : {}),
   };
   const c = p.change ?? {};
@@ -395,7 +397,7 @@ export async function requestsOf(ctx: QueryCtx, ws: Id<"workspaces">, userId: st
       ...(r.change?.new_id ? { new_id: r.change.new_id } : {}),
       status: standing(r),
       ...(r.note ? { note: r.note } : {}),
-      created_at: r._creationTime,
+      created_at: r.recordedAt ?? r._creationTime,
       ...(r.decidedAt ? { decided_at: r.decidedAt } : {}),
       url: requestUrl(r._id),
     }));
@@ -454,7 +456,7 @@ export const waiting = query({
       subject: p.subject,
       reason: p.reason,
       client: p.client ?? null,
-      at: p._creationTime,
+      at: p.recordedAt ?? p._creationTime,
     }));
   },
 });
@@ -513,11 +515,13 @@ export const view = query({
       exists: existing !== null,
       status: standing(p),
       reason: p.reason,
-      person: asker?.email ?? null,
+      // An imported request names people no member here is by their recorded text.
+      person: asker?.email ?? p.person ?? null,
       agent: p.client ?? null,
-      at: p._creationTime,
+      at: p.recordedAt ?? p._creationTime,
       decidedAt: p.decidedAt ?? null,
-      decidedBy: decider?.email ?? null,
+      decidedBy: decider?.email ?? p.decider ?? null,
+      importedAt: p.importedAt ?? null,
       note: p.note ?? null,
       fields,
       body:

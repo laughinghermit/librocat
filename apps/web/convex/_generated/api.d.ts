@@ -51,6 +51,7 @@ import type * as model from "../model.js";
 import type * as officeText from "../officeText.js";
 import type * as people from "../people.js";
 import type * as pictures from "../pictures.js";
+import type * as portable from "../portable.js";
 import type * as probe from "../probe.js";
 import type * as reference from "../reference.js";
 import type * as report from "../report.js";
@@ -112,6 +113,7 @@ declare const fullApi: ApiFromModules<{
   officeText: typeof officeText;
   people: typeof people;
   pictures: typeof pictures;
+  portable: typeof portable;
   probe: typeof probe;
   reference: typeof reference;
   report: typeof report;

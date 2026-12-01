@@ -10,6 +10,7 @@ import { DoneToast } from "@/components/done-toast";
 import { ErrorAlert } from "@/components/error-alert";
 import { FileList, FilesToolbar } from "@/components/file-list";
 import { LibraryAdd } from "@/components/library-add";
+import { HistoryTab } from "@/components/library-history";
 import { FirstConcept, Models, NeedsYou } from "@/components/library-status";
 import {
   LibraryNav,
@@ -23,10 +24,11 @@ import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { planLine } from "@/lib/home";
-import { CONCEPTS, FILES, REVIEW } from "@/lib/hrefs";
+import { CONCEPTS, FILES, HISTORY, REVIEW } from "@/lib/hrefs";
 import {
   conceptHref,
   getLibrary,
+  getLibraryHistory,
   getMe,
   type Library,
   type LibraryFilters,
@@ -66,7 +68,14 @@ const DECISION_ERRORS: Record<string, string> = {
 const n = (x: number) => x.toLocaleString("en-US");
 
 /** What the Library's addresses carry. */
-export type LibraryParams = LibraryFilters & { error?: string; tab?: string; libro?: string };
+export type LibraryParams = LibraryFilters & {
+  error?: string;
+  tab?: string;
+  libro?: string;
+  /** History's next read, and the page it starts at. */
+  hafter?: string;
+  hfrom?: string;
+};
 
 /**
  * `/dashboard` (`landing`) and `/dashboard/concepts`: the tab the address
@@ -75,7 +84,7 @@ export type LibraryParams = LibraryFilters & { error?: string; tab?: string; lib
  */
 export async function libraryPage(params: LibraryParams, landing: boolean) {
   await requireSession();
-  const { error, tab, libro, q, type, tag, shelf, after, from, sort } = params;
+  const { error, tab, libro, q, type, tag, shelf, after, from, sort, hafter, hfrom } = params;
   // Needs you was this page's tab (the weekly email linked it): it's its own address.
   if (tab === "review") {
     const keep = new URLSearchParams(
@@ -84,13 +93,20 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
     redirect(`${REVIEW}${keep.size ? `?${keep}` : ""}`);
   }
   const named: LibraryTab | undefined =
-    tab === "files" ? "files" : tab === "concepts" || !landing ? "concepts" : undefined;
+    tab === "files"
+      ? "files"
+      : tab === "history"
+        ? "history"
+        : tab === "concepts" || !landing
+          ? "concepts"
+          : undefined;
   return (
     <LibraryScreen
       filters={{ q, type, tag, shelf, after, from, sort }}
       error={error}
       tab={named}
       libro={libro}
+      history={{ after: hafter, from: hfrom }}
     />
   );
 }
@@ -118,6 +134,7 @@ export async function LibraryScreen({
   libro,
   decision,
   error: saveError,
+  history,
 }: {
   filters: LibraryFilters;
   /** The tab the address names; none: `/dashboard`, which picks one. */
@@ -131,14 +148,19 @@ export async function LibraryScreen({
   decision?: string;
   /** What went wrong saving a link or deleting a file. */
   error?: string;
+  /** History's read, when the address names that tab: from its start, or `after`. */
+  history?: { after?: string; from?: string };
 }) {
   const { after, from: fromParam, ...rest } = filters;
   const filtering = Object.values(rest).some(Boolean);
-  const [{ data, error }, { data: me }, remote] = await Promise.all([
+  // History reads its own rows (its own call) only when the address names it; else when it's opened.
+  const [{ data, error }, { data: me }, remote, changes] = await Promise.all([
     getLibrary(filters, { review: true }),
     getMe(),
     mcpUrl(),
+    tab === "history" ? getLibraryHistory(history?.after ?? null) : null,
   ]);
+  const historyFrom = history?.after ? Math.max(1, Math.floor(Number(history.from)) || 1) : 1;
   const ws = me?.workspace ?? null;
   // A Reader (and their agents) only read: no adding, no deciding.
   const reader = ws?.role === "reader";
@@ -179,6 +201,7 @@ export async function LibraryScreen({
     needs: `${REVIEW}${sorted ? `?${sorted}` : ""}`,
     concepts: listHref,
     files: `${FILES}${sorted ? `&${sorted}` : ""}`,
+    history: HISTORY,
   };
   const pageHref = (more: LibraryFilters) => {
     const q = new URLSearchParams(
@@ -223,7 +246,7 @@ export async function LibraryScreen({
           </div>
         ) : (
           <ConceptList
-            key={listHref}
+            key={`${listHref}:${rev ?? ""}`}
             items={items.map((c) => ({
               row: {
                 id: c.id,
@@ -331,6 +354,22 @@ export async function LibraryScreen({
                   <ListSearch>
                     <FilesToolbar />
                     <Files sources={data.sources} reader={reader} />
+                  </ListSearch>
+                </LibraryPanel>
+                <LibraryPanel tab="history">
+                  <ListSearch>
+                    {changes?.error ? (
+                      <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertDescription>{changes.error}</AlertDescription>
+                      </Alert>
+                    ) : (
+                      <HistoryTab
+                        initial={changes?.data ?? undefined}
+                        offset={historyFrom - 1}
+                        first={historyFrom > 1 ? HISTORY : undefined}
+                      />
+                    )}
                   </ListSearch>
                 </LibraryPanel>
               </>

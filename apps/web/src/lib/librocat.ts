@@ -175,6 +175,15 @@ export const shelfOf = (id: string) => {
 export const getConceptPage = (id: string, revision?: string) =>
   mutate(api.dashboard.concept, { id, ...(revision ? { revision } : {}) });
 
+/** One revision of a concept and what it changed from the one before (History, an entry opened). */
+export const getRevision = (id: string, revision: string) =>
+  mutate(api.dashboard.revision, { id, revision });
+
+/** The library's changes, newest first, a page at a time (the Library's History tab). */
+export const getLibraryHistory = (cursor: string | null) =>
+  mutate(api.dashboard.history, { cursor });
+export type LibraryHistory = FunctionReturnType<typeof api.dashboard.history>;
+
 /** One change request, for its page (convex/changes.ts view); null when there's no such request. */
 export const getChange = (id: string) => call(api.changes.view, { id });
 export type ChangeView = NonNullable<FunctionReturnType<typeof api.changes.view>>;

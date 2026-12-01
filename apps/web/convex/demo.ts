@@ -525,3 +525,45 @@ export const DEMO_CHANGE = {
   agent: "Codex",
   body: "In GitHub Actions, open the last good run of Deploy and click Re-run all jobs. The cluster rolls back to that image in about three minutes. Then post in #incidents what happened and which run you re-ran.",
 } as const satisfies { id: string; by: DemoPerson; agent: DemoAgent; body: string };
+
+/**
+ * Later edits to one concept, oldest first, so its History reads as an
+ * audit trail: two teammates' agents change it, then a third's change
+ * goes through Approve changes (approved by `approvedBy`). Each is a
+ * revision.
+ */
+export const DEMO_HISTORY: {
+  id: string;
+  by: DemoPerson;
+  agent: DemoAgent;
+  approvedBy?: DemoPerson;
+  change: { body?: string; description?: string; tags?: string[] };
+}[] = [
+  {
+    id: "deploys/release-process",
+    by: "priya@example.com",
+    agent: "GitHub Copilot",
+    change: {
+      tags: ["deploys", "ci", "kubernetes", "smoke-tests"],
+      body: "1. Merge the pull request to main.\n2. GitHub Actions builds the image and deploys it to the cluster.\n3. Watch the smoke tests in the Actions run; they must all pass.\n4. Check /health on production.\n\nIf it goes wrong: [Rolling back a bad release](/deploys/rollback.md).",
+    },
+  },
+  {
+    id: "deploys/release-process",
+    by: "maya@example.com",
+    agent: "Claude Code",
+    change: {
+      description:
+        "Merge to main; GitHub Actions builds, deploys, and runs the smoke tests before /health is checked.",
+    },
+  },
+  {
+    id: "deploys/release-process",
+    by: "gabriella@example.com",
+    agent: "Codex",
+    approvedBy: "maya@example.com",
+    change: {
+      body: "1. Merge the pull request to main.\n2. GitHub Actions builds the image and deploys it to the cluster.\n3. Watch the smoke tests in the Actions run; they must all pass.\n4. Check /health on production, then post the release in #deploys.\n\nIf it goes wrong: [Rolling back a bad release](/deploys/rollback.md).",
+    },
+  },
+];

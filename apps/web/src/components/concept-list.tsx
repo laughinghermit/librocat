@@ -1,10 +1,11 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { ConceptRow, type Row } from "@/components/concept-row";
 import { useTyped } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
+import { useViewerZone } from "@/components/local-date";
 import { Paged } from "@/components/paged";
 import { ItemGroupLabel } from "@/components/ui/item";
 import { byDay, TIMELINE_PAGE as PER_PAGE, stampOf } from "@/lib/timeline";
@@ -93,15 +94,4 @@ export function ConceptList({
       )}
     />
   );
-}
-
-/**
- * The viewer's time zone, for the timeline's headings and its rows' times
- * and dates alike: UTC on the server and in the first render (so hydration
- * matches), the browser's own right after.
- */
-function useViewerZone(): string {
-  const [zone, setZone] = useState("UTC");
-  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
-  return zone;
 }

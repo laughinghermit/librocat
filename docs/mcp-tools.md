@@ -8,7 +8,7 @@ token (OAuth 2.1) and is stateless. Sixteen tools.
 | Tool | Purpose | Key arguments |
 |------|---------|---------------|
 | `search` | Search by words, expanded through the thesaurus, with matches in the catalog record (title, description, tags) counting twice, and snippets; then the kept sources that match by their words or their title (`type: "Source"`) | `query`, `type?`, `tag?`, `status?`, `limit?`, `shelf?`, `author?`, `sources?` |
-| `get_concept` | Read one concept in full, with its `links` (outbound and inbound, each `{ id, title, exists }`); `history: true` adds its revisions, newest first (one per write that changed something; librocat.com keeps each concept's last 100); `revision` returns that one revision's snapshot instead. With `ids`, up to 20 as they are (for copying a library; not counted as people's reads) | `id`, `history?`, `revision?`, or `ids` |
+| `get_concept` | Read one concept in full, with its `links` (outbound and inbound, each `{ id, title, exists }`); `history: true` adds its revisions, newest first (one per write that changed something; librocat.com keeps each concept's last 100), each with who wrote it and what it changed (`changed`, below); `revision` returns that one revision's snapshot instead, its `changed` in full. With `ids`, up to 20 as they are (for copying a library; not counted as people's reads) | `id`, `history?`, `revision?`, or `ids` |
 | `list` | List concept metadata, 100 a page at most: by `cursor` (null first, then the one each page returns, until null) through a whole library, or by `offset` through the first 500. `format: "markdown"` returns the finding aids instead: one shelf list per directory (the export writes them as `index.md`) | `type?`, `tag?`, `status?`, `limit?`, `cursor?`, `offset?`, `shelf?`, `author?`, `format?`, `dir?` |
 | `graph` | Breadth-first subgraph (nodes + edges) | `id`, `depth?` (1–4) |
 | `ingest` | Create a concept, index it (an existing `id` is overwritten in full). A new concept's result may carry `possible_duplicates`: up to 3 existing concepts that share its words, each `{ id, title, description }`, for the agent to `update` or `propose` a merge with when one is the same subject. Batch form: `concepts: [...]` writes up to 100 in one call and reports, per item, the id or the error (and the first 20 items' `possible_duplicates`) | `type`, `title?`, `description?`, `body?`, `tags?`, `id?`, `status?`, `stale_after?`, `sources?` or `concepts?` |
@@ -23,6 +23,42 @@ token (OAuth 2.1) and is stateless. Sixteen tools.
 | `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it). `your_requests`: the caller's newest 20 change requests, each `waiting`, `approved`, `rejected` (with the admin's `note`), or `withdrawn` (see "Approve changes" below) | `kind?`, `limit?`, `days?` |
 | `propose` | File a proposal for the person to decide: a `merge` with the agent's draft of the target (Libro checks it), `supersede`, `deprecate`, or `synonym` | `kind`, `subject`, `target?`, `reason`, `draft?` |
 | `decide` | Carry out the person's decision on a proposal: `approve` (applied as a revision), `dismiss`, or `verify` (a concept past its review date still holds). Approving a `date` proposal may carry the review date the person picked instead. Refused while the library approves changes | `id`, `decision`, `date?` |
+
+### Who changed what: `changed`
+
+So a person can ask their agent "what did this note say before, and who
+changed it?", each revision says who wrote it and what it changed from
+the revision before it, computed on read from the two snapshots:
+
+- `person`: who it was written for. An Admin's agent reads the email when
+  the person gave no name; anyone else's reads names only ("A teammate"
+  otherwise), as `status` gives emails to Admins' agents only. The same
+  rule applies to `approved_by`. `client` is the agent; `by` is
+  `libro` for Libro's own work. An imported revision has `imported_at`.
+- `changed` in `history`: `summary` (what it did: "created this
+  concept", "updated the body and tags", "renamed it from a to b",
+  "filled in the description and tags" for Libro's cataloging), `fields`
+  (what it changed: `id` for a rename, `title`, `description`, `type`,
+  `status`, `tags`, `stale_after`, `sources`, `superseded_by`,
+  `verified`, other frontmatter keys by name, and `body`), and `lines`
+  (`{ added, removed }` in the body).
+- `changed` with `revision` adds `values` (each field's `from` and `to`,
+  long values cut at 500 characters) and `diff`, the body as a unified
+  diff with two lines of context, cut at 80 lines or 6,000 characters;
+  `diff_truncated` says how much is shown when it's cut.
+- `previous: "not recorded"`: the revision before is no longer kept, so
+  what changed isn't known; nothing is guessed.
+
+```json
+{ "id": "deploys/release-process", "revision": {
+  "revision": "4", "kind": "update", "by": "agent", "client": "Codex",
+  "person": "Gabriella", "approved_by": "Maya", "at": 1764600000000,
+  "changed": {
+    "summary": "updated the body", "fields": ["body"],
+    "lines": { "added": 1, "removed": 1 },
+    "diff": "@@ -2,5 +2,5 @@\n 2. GitHub Actions builds the image…\n 3. Watch the smoke tests…\n-4. Check /health on production.\n+4. Check /health on production, then post the release in #deploys.\n \n If it goes wrong: …"
+  }, "frontmatter": { "…": "…" }, "body": "…" } }
+```
 
 The descriptions an agent reads are short on purpose: the tool list is in
 every session's context. The server's instructions add the workflow (search

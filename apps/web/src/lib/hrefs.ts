@@ -10,7 +10,7 @@ export const sourceHref = (id: string, part?: number) =>
   `/dashboard/sources/${encodeURIComponent(id)}${part && part > 1 ? `?part=${part}` : ""}`;
 
 /**
- * The Library's three tabs (library-tabs.tsx). `/dashboard` opens on Needs
+ * The Library's four tabs (library-tabs.tsx). `/dashboard` opens on Needs
  * you while something waits for the person, else on Concepts; each tab's
  * own address always opens that tab.
  */
@@ -21,3 +21,5 @@ export const REVIEW = "/dashboard/review";
 export const CONCEPTS = "/dashboard/concepts";
 /** Files: the library's documents and pictures. */
 export const FILES = "/dashboard?tab=files";
+/** History: the library's changes, newest first, who changed what. */
+export const HISTORY = "/dashboard?tab=history";

@@ -1,5 +1,6 @@
 /**
- * A line diff, for a change request's body (the dashboard's change page):
+ * A line diff, for a change request's body (the dashboard's change page)
+ * and a revision's (history.ts):
  * the longest common subsequence of lines, after the lines both sides
  * share at the start and the end. Bodies are at most 16 KB, so the table
  * stays small. Pure, no dependency.

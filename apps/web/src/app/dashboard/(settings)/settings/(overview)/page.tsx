@@ -100,7 +100,7 @@ export default async function LibrarySettingsPage({
                   <ItemContent>
                     <ItemTitle>Export</ItemTitle>
                     <ItemDescription>
-                      Download everything as Markdown, with your files.
+                      Download everything as Markdown, with your files and every concept's history.
                     </ItemDescription>
                   </ItemContent>
                   <ItemActions>
@@ -111,7 +111,10 @@ export default async function LibrarySettingsPage({
                   <Item variant="flush" size="sm">
                     <ItemContent>
                       <ItemTitle>Import</ItemTitle>
-                      <ItemDescription>Add the concepts and files from an export.</ItemDescription>
+                      <ItemDescription>
+                        Add the concepts and files from an export. New concepts keep their history
+                        and change requests; one already here gets a new version.
+                      </ItemDescription>
                     </ItemContent>
                     <ItemActions>
                       <ImportButton />

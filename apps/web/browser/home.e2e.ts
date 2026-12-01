@@ -1,6 +1,6 @@
 /**
  * The main screen, the Library: a new library's one step (Connect an agent,
- * in a panel over it), its three tabs (Needs you, Concepts, Files) and
+ * in a panel over it), its four tabs (Needs you, Concepts, Files, History) and
  * which one `/dashboard` opens on, moving around without a reload or a
  * grey flash, and Needs you: its kinds in the Filter, the one in use a
  * chip, and a decision that keeps the screen.
@@ -85,6 +85,11 @@ test("moving around is one page: no grey placeholders, the bar never redrawn or 
   await screen.getByRole("link", /^Files \d/).tap();
   await expect(screen.getByLabel("Search files")).toBeVisible();
   await expect(browser).toHaveURL(/\/dashboard\?tab=files/);
+  expect(await header()).toBe(still);
+  // History reads its rows when first opened: the screen stays till they're here, nothing moves.
+  await screen.getByRole("link", /^History$/).tap();
+  await expect(screen.getByLabel("Search history")).toBeVisible({ timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\?tab=history/);
   expect(await header()).toBe(still);
   await screen.getByRole("link", /^Needs you \d/).tap();
   await expect(screen.getByRole("link", /^Needs you \d/)).toHaveAttribute("aria-current", "page");

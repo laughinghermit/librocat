@@ -149,7 +149,7 @@ export async function pull() {
   const library = `${local?.siteUrl ?? "your local librocat"}/dashboard/library`;
   console.log(
     `\nNow, on ${library}, choose Import and pick ${names.length > 1 ? "all of them" : "it"}. ` +
-      "Version history isn't carried, and this is a copy: nothing syncs afterwards.",
+      "Each concept's history and the change requests come too; this is a copy: nothing syncs afterwards.",
   );
   if (local) openBrowser(library);
   else console.log("Start it first with ./librocat.");

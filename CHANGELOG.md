@@ -7,6 +7,26 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- History, an audit trail of who changed what. An open concept has one
+  quiet History line that opens its versions newest first, each a
+  sentence ("Maya, with Claude Code, updated the body and tags. Approved
+  by Omar."), and each opens in place to what it changed: fields from →
+  to, and the body's lines removed and added. Reading a past version
+  shows the same, and any concept's first version says who created it.
+  The Library has a fourth tab, History: every change in the library,
+  newest first, with a search, a Filter by kind, and pages. `get_concept`
+  gives agents the same: each revision's `person` and `changed` (a
+  summary, the fields, line counts), and with `revision` each field's
+  from and to and a unified `diff`, capped. Emails in history reach
+  Admins only, as in `status`; `approved_by` now follows that rule too.
+- Export now includes every concept's history and the library's change
+  requests (`history.jsonl`, one file in the library zip). Import brings
+  them back for the concepts it adds, so you can move between
+  librocat.com and a self-hosted librocat with your history intact: open
+  change requests stay open for an Admin to decide, restored entries say
+  they were imported, and people who aren't members of the new library
+  keep their recorded names.
+
 - The Library has three tabs under its title: Needs you, Concepts, and
   Files, each with its count (Needs you's green while something waits),
   each its own search and Filter, and page numbers instead of "Load

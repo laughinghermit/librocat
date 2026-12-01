@@ -21,6 +21,7 @@ describe("the kind Needs you's address names", () => {
 describe("the tab an address names", () => {
   test("Needs you's page, Files by ?tab=, Concepts by its own address", () => {
     expect(tabOf("/dashboard/review", null, "concepts")).toBe("needs");
+    expect(tabOf("/dashboard", "history", "needs")).toBe("history");
     expect(tabOf("/dashboard", "files", "needs")).toBe("files");
     expect(tabOf("/dashboard/concepts", "files", "needs")).toBe("files");
     expect(tabOf("/dashboard/concepts", null, "needs")).toBe("concepts");

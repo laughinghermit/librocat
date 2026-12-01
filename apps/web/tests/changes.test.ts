@@ -3,9 +3,10 @@
  * the concept moved on, the checks a write and a request share
  * (model.ts checkWrite), how a request stands for its agent, the line a
  * request shows on the shelf, the notice to Admins, and the change page's
- * line diff (src/lib/line-diff.ts).
+ * line diff (@librocat/core/line-diff).
  */
 
+import { lineDiff } from "@librocat/core/line-diff";
 import { describe, expect, test } from "vitest";
 import {
   checkNote,
@@ -16,7 +17,6 @@ import {
   standing,
 } from "../convex/changes";
 import { checkWrite, MAX_BODY_BYTES, MAX_LINKS } from "../convex/model";
-import { lineDiff } from "../src/lib/line-diff";
 
 describe("conflictOf", () => {
   test("an edit or a deletion applies only to the revision it was filed against", () => {

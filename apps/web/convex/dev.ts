@@ -31,6 +31,7 @@ import {
   DEMO_APPS,
   DEMO_CHANGE,
   DEMO_CONCEPTS,
+  DEMO_HISTORY,
   DEMO_LIBRARY,
   DEMO_PEOPLE,
   DEMO_PROPOSALS,
@@ -41,7 +42,7 @@ import { demoPdf } from "./demoPdf";
 import { dateReason, humanDate, KIND_DAYS } from "./libro";
 import { drainMonthly as drainMonthlyFor } from "./limits";
 import { createLibraryFor, newSlug, setCurrentLibrary, workspaceForUserId } from "./membership";
-import { deleteSome, getByCid, ingest, recentPage as recentPageOf, search } from "./model";
+import { deleteSome, getByCid, ingest, recentPage as recentPageOf, search, update } from "./model";
 import { logQuestion, questionsSince, summarize } from "./reference";
 import { addSource } from "./sources";
 import { ensureWorkspace } from "./workspaces";
@@ -752,6 +753,20 @@ export const seedDemoData = internalMutation({
       // As if written `age` days ago: Home's activity shows this week's.
       const row = await getByCid(ctx, wsId, c.id);
       if (row && c.age > 0) await ctx.db.patch(row._id, { updatedAt: now - c.age * DAY });
+    }
+
+    // Later edits, so one concept's History reads as an audit trail: each a
+    // revision by a teammate's agent (the last approved by an Admin).
+    for (const h of DEMO_HISTORY) {
+      await update(ctx, await fresh(), h.id, h.change, {
+        ...writer(h.by, h.agent),
+        ...(h.approvedBy ? { approvedBy: people.get(h.approvedBy) as string } : {}),
+      });
+    }
+    // The concept last changed with the last of them (its revisions keep their own times).
+    for (const id of new Set(DEMO_HISTORY.map((h) => h.id))) {
+      const row = await getByCid(ctx, wsId, id);
+      if (row) await ctx.db.patch(row._id, { updatedAt: now });
     }
 
     const due = new Date(now + KIND_DAYS.price * DAY).toISOString().slice(0, 10);

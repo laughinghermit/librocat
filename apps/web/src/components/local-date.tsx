@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { momentOf } from "@/lib/timeline";
 import { formatDate } from "@/lib/utils";
 
 /**
@@ -15,4 +16,21 @@ export function LocalDate({ at }: { at: number }) {
     setText(new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" }));
   }, [at]);
   return <time dateTime={new Date(at).toISOString()}>{text}</time>;
+}
+
+/**
+ * The viewer's time zone, for the timeline's headings and every time shown
+ * beside them (a row's, a History entry's): UTC on the server and in the
+ * first render (so hydration matches), the browser's own right after.
+ */
+export function useViewerZone(): string {
+  const [zone, setZone] = useState("UTC");
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  return zone;
+}
+
+/** A moment with its day and time where the viewer is ("Nov 30, 2:14 pm"): UTC until the page loads. */
+export function LocalMoment({ at }: { at: number }) {
+  const zone = useViewerZone();
+  return <time dateTime={new Date(at).toISOString()}>{momentOf(at, Date.now(), zone)}</time>;
 }

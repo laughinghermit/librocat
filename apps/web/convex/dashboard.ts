@@ -363,7 +363,8 @@ export const concept = mutation({
     const ws = await requireWorkspace(ctx);
     const me = await authUserId(ctx);
     // While the library approves changes, only its Admins decide (libro.ts decideProposal).
-    const decides = !ws.approvals || (me !== null && (await roleIn(ctx, ws, me)) === "admin");
+    const admin = me !== null && (await roleIn(ctx, ws, me)) === "admin";
+    const decides = !ws.approvals || admin;
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const concept = await model.getConcept(c, ws._id, id);
@@ -386,18 +387,52 @@ export const concept = mutation({
           decides,
           concept,
           graph: await model.graphOf(c, ws._id, id, 1),
-          history: await model.history(c, ws._id, id, { people: true }),
-          // A revision that isn't there shows the page without it.
+          history: await model.history(c, ws._id, id, { admin }),
+          // A revision that isn't there shows the page without it: it and the one before, compared.
           revision:
             revision === undefined
               ? null
-              : await model.history(c, ws._id, id, { revision }).catch(() => null),
+              : await model.revisionView(c, ws._id, id, revision, admin),
           proposals,
           titles: await model.titlesOf(c, ws._id, proposals.flatMap(conceptsNamed), new Map()),
           downloads: await downloadsOf(c, ws, concept.stored_sources),
         };
       }),
     );
+  },
+});
+
+/** Whether the signed-in person is an Admin of `ws`: who may read members' emails (home.ts teamForAgent). */
+async function isAdmin(ctx: QueryCtx, ws: Doc<"workspaces">) {
+  const me = await authUserId(ctx);
+  return me !== null && (await roleIn(ctx, ws, me)) === "admin";
+}
+
+/**
+ * One revision of a concept, opened in its History or the Library's: who
+ * and when, and what it changed from the one before (two snapshots read).
+ * Null when either is gone.
+ */
+export const revision = mutation({
+  args: { id: v.string(), revision: v.string() },
+  handler: async (ctx, { id, revision }) => {
+    const ws = await requireWorkspace(ctx);
+    const admin = await isAdmin(ctx, ws);
+    return await metered(ctx, ws, (c) => model.revisionView(c, ws._id, id, revision, admin));
+  },
+});
+
+/**
+ * The library's History tab: its changes, newest first, a page of
+ * model.LIBRARY_HISTORY_PAGE at a time (one indexed read), read only when
+ * the tab is opened.
+ */
+export const history = mutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const ws = await requireWorkspace(ctx);
+    const admin = await isAdmin(ctx, ws);
+    return await metered(ctx, ws, (c) => model.libraryHistory(c, ws._id, cursor ?? null, admin));
   },
 });
 
