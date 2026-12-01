@@ -1,11 +1,12 @@
 <div align="center">
   <img src="apps/web/public/logo.svg" alt="Libro, the library cat, sitting on a book" width="128" />
   <h1>librocat</h1>
-  <p><strong>The Open-Source Knowledge Base for AI Agents</strong></p>
+  <p><strong>The Open-Source Shared Knowledge Base for AI Agents</strong></p>
   <p>
-    Tell one agent once. Every agent remembers.<br />
-    Claude Code, Codex, Cursor, and Copilot share one library, and so does every
-    teammate's agent. Libro, our AI librarian, keeps it organized and up to date.
+    Your whole team's agents share one memory.<br />
+    Switch between Claude Code, Codex, Cursor, and Copilot without losing context,
+    and everyone works from the same, current knowledge. Libro, our AI librarian,
+    keeps it organized and up to date.
   </p>
   <p>
     <a href="https://librocat.com"><strong>librocat.com</strong></a>
@@ -22,7 +23,7 @@
 
 ## How it works
 
-1. **Install it.** One or two commands in your coding agent (below). It signs
+1. **Install it.** One MCP line in your coding agent (below). It signs
    in once, in your browser. No API keys to copy.
 2. **Tell it once.** Say "remember this": a decision, a runbook, a document.
    Your agent files it in your library.
@@ -45,22 +46,27 @@
 
 ## Install
 
-In your coding agent. The first time it uses librocat, your browser opens to
-sign in or make a free account. No API keys.
+One line adds librocat's MCP server to every agent on your computer. The
+first time an agent uses librocat, your browser opens to sign in or make a
+free account. No API keys.
+
+```bash
+npx add-mcp https://librocat.com/mcp --name librocat -g
+```
+
+Or in one agent:
 
 | Agent | Install |
 | --- | --- |
-| Claude Code | `/plugin marketplace add laughinghermit/librocat`, then `/plugin install librocat@librocat` |
-| Codex | `codex plugin marketplace add laughinghermit/librocat`, then `codex plugin add librocat@librocat` |
-| Cursor | `/add-plugin https://github.com/laughinghermit/librocat`, in its chat |
-| GitHub Copilot | `copilot plugin install laughinghermit/librocat:plugin`, with the Copilot CLI |
+| Claude Code | `claude mcp add --transport http --scope user librocat https://librocat.com/mcp` |
+| Codex | `codex mcp add librocat --url https://librocat.com/mcp` |
+| Cursor | `npx add-mcp https://librocat.com/mcp --name librocat -g -a cursor` |
+| GitHub Copilot (VS Code) | `npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode` |
 
-Or every agent on your computer at once, with
-[Agent Plugins](https://agent-plugins.org):
-
-```bash
-npx plugins add laughinghermit/librocat
-```
+The server brings librocat's three Agent Skills with it: Claude, Claude Code,
+and VS Code load them automatically today. Other agents get the tools and the
+instructions, and can add the skills with
+`npx skills add laughinghermit/librocat`.
 
 OpenCode, Windsurf, Gemini CLI, the desktop agents (Claude Desktop, ChatGPT),
 any other MCP client, and a self-hosted librocat:
@@ -115,8 +121,8 @@ and [the hosted librocat](./docs/cloud.md).
 apps/web          librocat.com: the landing page, the dashboard, the remote MCP,
                   and its Convex backend (apps/web/convex)
 packages/core     OKF, the library rules, and sources, used by the backend
-packages/mcp      the MCP tool table (src/tools.ts) that /mcp serves
-plugin/           the Agent Plugin: the MCP entry and the skills
+packages/mcp      the MCP tool table (src/tools.ts) and skills extension that /mcp serves
+skills/           the Agent Skills, served by /mcp and by npx skills add
 self-host/        Docker Compose for self-hosting
 docs/             how it all works
 ```
@@ -129,7 +135,7 @@ pnpm run build       # the Next.js build
 pnpm test            # every unit suite
 pnpm run e2e         # every end-to-end suite, on a throwaway local stack
 pnpm run lint        # Biome, then the shadcn design rules
-pnpm run plugin      # the Agent Plugin's manifests
+pnpm run skills      # the skills bundled into the server match skills/
 ```
 
 See [DEVELOPERS.md](./DEVELOPERS.md) and [CONTRIBUTING.md](./CONTRIBUTING.md).

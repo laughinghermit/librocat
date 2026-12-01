@@ -11,7 +11,7 @@ on 2026-09-14 and kept current by Dependabot since (checked 2026-09-28).
 
 | Tool | Version | Job | Where it is configured | Daily command |
 | --- | --- | --- | --- | --- |
-| Node.js | 24 LTS | The only runtime: scripts, tests, Next.js, Convex CLI | Node 24 in CI and on Vercel | `pnpm run plugin` (`node scripts/check-plugin.ts`) |
+| Node.js | 24 LTS | The only runtime: scripts, tests, Next.js, Convex CLI | Node 24 in CI and on Vercel | `pnpm run skills` (`node scripts/skills.ts --check`) |
 | pnpm | 12.15 | Install, workspaces, lockfile. Strict `node_modules`: a package imports only what it declares | `packageManager` in `package.json`, `pnpm-workspace.yaml` (workspace globs, `allowBuilds`, `minimumReleaseAgeExclude`) | `pnpm install`, `pnpm run <task>` |
 
 ## Build, test, lint
@@ -47,7 +47,7 @@ on 2026-09-14 and kept current by Dependabot since (checked 2026-09-28).
 
 | Tool | Job | Where |
 | --- | --- | --- |
-| GitHub Actions | CI on every push and pull request: install, lint, typecheck, build, test, plugin (the manifest check), plus a `secrets` job | `.github/workflows/ci.yml` |
+| GitHub Actions | CI on every push and pull request: install, lint, typecheck, build, test, skills (the bundled skills match `skills/`), plus a `secrets` job | `.github/workflows/ci.yml` |
 | TruffleHog (`trufflesecurity/trufflehog`) | Scans every push, and a pull request's whole history, for committed credentials; a verified or unverifiable find fails CI | the `secrets` job in `ci.yml` |
 | Deploy alert | A failed Production deploy (Vercel's deployment status) opens a GitHub issue, which emails the watchers; the next successful deploy closes it | `.github/workflows/deploy-alert.yml` |
 | `pnpm/setup@v3`, `actions/checkout@v7` | The actions CI uses. `pnpm/setup` reads the pnpm version from `packageManager` | same file |
@@ -61,7 +61,7 @@ on 2026-09-14 and kept current by Dependabot since (checked 2026-09-28).
 ## What is not in the stack
 
 - bun: removed on 2026-08-20. `bunx` still works for users' installs
-  (`plugins`, `add-mcp`, `skills`), the same as `npx`, `pnpm dlx`, and
+  (`add-mcp`, `skills`), the same as `npx`, `pnpm dlx`, and
   `yarn dlx`; it is not a developer tool here.
 - eslint, prettier: Biome does both jobs.
 - jest, tsup, rollup, webpack: vitest and esbuild cover the two jobs this
@@ -91,15 +91,12 @@ these changes, the code follows it, not the other way around.
 
 | Reference | What it governs in librocat |
 | --- | --- |
-| [Agent Plugins](https://agent-plugins.org/) | The plugin layout (`plugin.json`, `mcp.json`, `skills/`). Remote servers are `"type": "streamable-http"` with a `url`; OAuth is the host's job, and headers must never carry secrets |
-| [Claude Code plugins](https://code.claude.com/docs/en/plugins-reference) | `plugin/.claude-plugin/plugin.json` and the root `.claude-plugin/marketplace.json`, plus the directory listing fields (`displayName`, `icon`, the support, privacy, and terms URLs). `claude plugin validate --strict` checks both |
-| [OpenAI plugins](https://developers.openai.com/plugins/build/plugins.md) | Codex and ChatGPT share one plugin directory. Codex reads the portable `plugin/plugin.json` and the root `.agents/plugins/marketplace.json`; the listing lives in `extensions["com.openai"].interface` (30-character name and short description, up to 3 starter prompts, square logo and composer icon). Every MCP tool sets `readOnlyHint`, `destructiveHint`, and `openWorldHint`; `/.well-known/openai-apps-challenge` proves the domain |
-| [Cursor plugins](https://cursor.com/docs/reference/plugins) | Cursor loads an Agent Plugin, and reads `plugin/.cursor-plugin/plugin.json` (with its logo) and the root `.cursor-plugin/marketplace.json` for `/add-plugin` with the repository's URL, Import from Repo, and its marketplace |
-| [Agent Skills](https://agentskills.io/home) | The `SKILL.md` format of the skills in the plugin, and the `npx skills add laughinghermit/librocat` path |
+| [OpenAI Apps SDK](https://developers.openai.com/apps-sdk) | ChatGPT's connector directory: every MCP tool sets `readOnlyHint`, `destructiveHint`, and `openWorldHint`; `/.well-known/openai-apps-challenge` proves the domain |
+| [Agent Skills](https://agentskills.io/home) | The `SKILL.md` format of the skills in `skills/`, and the `npx skills add laughinghermit/librocat` path |
+| MCP Skills extension (SEP-2640) | How `/mcp` serves the skills: `skills/list`, `skills/get`, and each `skill://<name>/SKILL.md` as a resource (`packages/mcp/src/skills.ts`, `SkillsExtension` from the SDK) |
 | [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) | The server and client SDK (v2) behind every MCP surface: the `/mcp` endpoint and the e2e clients |
 | [mcp-handler](https://github.com/vercel-labs/mcp-handler) | The remote MCP route on Vercel: stateless Streamable HTTP, `withMcpAuth` (401 + RFC 9728 challenge), the protected-resource metadata |
 | [Supabase self-hosting](https://supabase.com/docs/guides/self-hosting) | The model for self-hosting librocat (`self-host/`, SELF_HOSTING.md): Docker Compose, settings in environment variables, community support, and a managed service beside it with a free tier |
-| [plugins](https://www.npmjs.com/package/plugins) (Vercel Labs) | `npx plugins add laughinghermit/librocat`: installs the Agent Plugin (librocat.com's MCP entry and the skills) into every detected agent |
 | [add-mcp](https://github.com/neon-solutions/add-mcp) (Neon) | `npx add-mcp https://librocat.com/mcp --name librocat -g`: writes the MCP entry into 22 agents' config files, for librocat.com or a self-hosted URL |
 | [skills](https://github.com/vercel-labs/skills) (Vercel Labs) | `npx skills add laughinghermit/librocat -g`: copies the Agent Skills from this repository into 79 agents' skill folders |
 | [mcp-remote](https://www.npmjs.com/package/mcp-remote) | How an agent that only runs stdio servers reaches librocat's remote MCP, OAuth included |

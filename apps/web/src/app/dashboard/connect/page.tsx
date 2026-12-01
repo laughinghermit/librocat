@@ -14,14 +14,13 @@ import {
 } from "@/components/ui/card";
 import { getAgents, mcpUrl } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
-import { selfHost } from "@/lib/self-host";
 import { connectPage } from "@/lib/site";
 
 export const metadata = { title: "Connect | librocat" };
 
 // Two tabs. Ways to connect: the four coding agents and the desktop agents,
-// each installing librocat's plugin its own way, then every agent at once
-// with a package manager (the plugin, else MCP + Skills, and the address).
+// each adding librocat's MCP server at this site's address its own way, then
+// every agent at once with a package manager (MCP + Skills).
 // Connected agents: the agents already connected (`?tab=agents`). The same on
 // every library: an agent's person picks its library when it signs in
 // (/consent, the open one checked). Its title stands alone, as every
@@ -37,8 +36,6 @@ export default async function ConnectPage({
     getAgents(),
     searchParams,
   ]);
-  // The agents' plugins connect librocat.com/mcp: librocat.com's, not a self-hosted site's.
-  const cloud = !selfHost;
   // Yours first, then your teammates', each last used first (agents.list);
   // oldest first reverses each, so yours still lead.
   const all = agents ?? [];
@@ -56,10 +53,10 @@ export default async function ConnectPage({
         count={agents?.length ?? 0}
         connect={
           <div className="flex flex-col gap-6 pt-2">
-            {/* Each kind of agent's own plugin, then every agent at once. */}
-            {cloud && <CodingAgentsCard />}
-            <DesktopAgentsCard remote={remote} cloud={cloud} />
-            <EveryAgentCard remote={remote} cloud={cloud} />
+            {/* Each kind of agent's own way, then every agent at once. */}
+            <CodingAgentsCard remote={remote} />
+            <DesktopAgentsCard remote={remote} />
+            <EveryAgentCard remote={remote} />
           </div>
         }
         agents={

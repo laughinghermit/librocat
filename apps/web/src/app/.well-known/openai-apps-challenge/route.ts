@@ -1,4 +1,4 @@
-// The domain check for listing librocat in ChatGPT's plugin directory: the
+// The domain check for listing librocat in ChatGPT's app directory: the
 // submission portal shows a token, and OPENAI_APPS_CHALLENGE on the Vercel
 // project serves it here as plain text. Unset, there is nothing to prove.
 export function GET() {

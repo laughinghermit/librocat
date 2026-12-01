@@ -11,7 +11,7 @@
     "typecheck": "turbo run typecheck",
     "lint": "biome check . && pnpm --filter web run lint:design",
     "format": "biome format --write .",
-    "plugin": "node scripts/check-plugin.ts"
+    "skills": "node scripts/skills.ts --check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",

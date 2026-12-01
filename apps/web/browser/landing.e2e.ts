@@ -6,22 +6,32 @@ import { expect } from "e2e";
 test("the landing page says what librocat is and how to start", async ({ app, screen }) => {
   await app.open("/");
   await expect(screen.getByRole("heading", { level: 1 })).toContainText(
-    "knowledge base for AI agents",
+    "shared knowledge base for AI agents",
   );
   // The product, in pictures: a team's library under the hero.
   await expect(screen.getByRole("img", /^A team's library on Needs you/)).toBeVisible();
   // The coding agents, the way in: one tab each.
-  await expect(screen.getByText(/Codex, Cursor, and Copilot all share one library/)).toBeVisible();
-  await expect(screen.getByText("/plugin install librocat@librocat")).toBeVisible();
+  await expect(
+    screen.getByText(
+      /Switch between Claude Code, Codex, Cursor, and Copilot without losing context/,
+    ),
+  ).toBeVisible();
+  await expect(
+    screen.getByText(
+      "claude mcp add --transport http --scope user librocat https://librocat.com/mcp",
+    ),
+  ).toBeVisible();
   await screen.getByRole("tab", "Codex").tap();
-  await expect(screen.getByText("codex plugin add librocat@librocat")).toBeVisible();
+  await expect(
+    screen.getByText("codex mcp add librocat --url https://librocat.com/mcp"),
+  ).toBeVisible();
   await screen.getByRole("tab", "Cursor").tap();
   await expect(
-    screen.getByText("/add-plugin https://github.com/laughinghermit/librocat"),
+    screen.getByText("npx add-mcp https://librocat.com/mcp --name librocat -g -a cursor"),
   ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
   await expect(
-    screen.getByText("copilot plugin install laughinghermit/librocat:plugin"),
+    screen.getByText("npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode"),
   ).toBeVisible();
   // Another agent finds every way to connect.
   await expect(screen.getByRole("link", "See every way to connect")).toBeVisible();
@@ -49,11 +59,17 @@ test("every way to connect, in public: coding agents, every agent at once, deskt
 }) => {
   await app.open("/connect");
   await expect(screen.getByRole("heading", { level: 1 })).toContainText("Connect an agent");
-  await expect(screen.getByText("/plugin install librocat@librocat")).toBeVisible();
-  // Every agent at once, by package manager: the plugin, else MCP + Skills.
+  await expect(
+    screen.getByText(
+      "claude mcp add --transport http --scope user librocat https://librocat.com/mcp",
+    ),
+  ).toBeVisible();
+  // Every agent at once, by package manager: MCP + Skills.
   await screen.getByRole("tab", "bun").tap();
-  await expect(screen.getByText("bunx plugins add laughinghermit/librocat")).toBeVisible();
+  await expect(
+    screen.getByText("bunx add-mcp https://librocat.com/mcp --name librocat -g"),
+  ).toBeVisible();
   await expect(screen.getByText("bunx skills add laughinghermit/librocat -g")).toBeVisible();
   await screen.getByRole("tab", "ChatGPT Desktop").tap();
-  await expect(screen.getByText(/Admin › Plugins › Add › Import marketplace/)).toBeVisible();
+  await expect(screen.getByText(/Settings › MCP servers › Add server/)).toBeVisible();
 });

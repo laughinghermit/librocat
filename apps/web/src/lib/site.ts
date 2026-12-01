@@ -1,13 +1,13 @@
 export const site = {
   name: "librocat",
-  tagline: "The Open-Source Knowledge Base for AI Agents",
+  tagline: "The Open-Source Shared Knowledge Base for AI Agents",
   description:
     "One knowledge base every AI agent shares over MCP, managed by Libro, an AI librarian (and a cat): an LLM wiki in Google's Open Knowledge Format, cataloged, cross-referenced, and kept current with library and information science. librocat is free to start at librocat.com/mcp. Open source (Apache-2.0): self-host it with Docker, like Supabase.",
   // The landing page's meta description: what a search result shows, in
   // the 160 characters it shows. `description` stays the long one.
   summary:
-    "Tell one agent once. Every agent remembers. The open-source knowledge base Claude Code, Codex, Cursor, and Copilot share, kept current by an AI librarian.",
-  install: "npx plugins add laughinghermit/librocat",
+    "Your whole team's agents share one memory. Switch agents without losing context. An open-source knowledge base, kept current by an AI librarian.",
+  install: "npx add-mcp https://librocat.com/mcp --name librocat -g",
   // The public repository: this monorepo.
   repo: "https://github.com/laughinghermit/librocat",
   // GitHub Releases is the public changelog; a page here would only copy it.
@@ -32,18 +32,22 @@ export const MCP_URL = "https://librocat.com/mcp";
 /** A URL as one shell word: zsh reads a second library's `?library=` as a pattern, so it's quoted. */
 export const shellWord = (url: string) => (url.includes("?") ? `"${url}"` : url);
 
-/** The Agent Skills alone (vercel-labs/skills), for agents without Agent Plugin support. */
+/**
+ * The Agent Skills as files (vercel-labs/skills), for an agent whose host
+ * doesn't load them from the MCP server.
+ */
 export const SKILLS_COMMAND = "npx skills add laughinghermit/librocat -g";
 
 // Connect, the hero, and the README, in three parts: the four coding agents
-// (each its own plugin install), every agent at once with a package manager
-// (the plugin where an agent takes Agent Plugins, MCP + Skills where it
-// doesn't), and the desktop agents that work on your computer (Claude
-// Desktop, the ChatGPT app, Grok Bot).
+// (each adds the MCP server its own way), the desktop agents that work on
+// your computer (Claude Desktop, the ChatGPT app, Grok Bot: the address as a
+// connector), and every agent at once with a package manager. The server
+// serves librocat's Agent Skills itself (the MCP Skills extension): Claude,
+// Claude Code, and VS Code load them with the connection; other agents get
+// the tools and the instructions, and can add the skills as files.
 
 /** The standards librocat installs with: Connect links each where it names it. */
 export const STANDARDS = {
-  "Agent Plugins": "https://agent-plugins.org",
   MCP: "https://modelcontextprotocol.io",
   "Agent Skills": "https://agentskills.io",
 } as const;
@@ -52,132 +56,94 @@ export const STANDARDS = {
  * The four coding agents librocat focuses on, where the paying teams are:
  * every 2026 survey puts them far ahead of the rest (Stack Overflow's:
  * Claude Code 65.5%, GitHub Copilot 58.7%, Codex 29.5%, Cursor 25.5%, then
- * 16%). Each installs the plugin, skills included, from GitHub its own way,
- * so nothing assumes npm. In the order the hero names the labs: Claude's,
- * ChatGPT's, Grok's (SpaceXAI owns Cursor), then GitHub's.
+ * 16%). Each adds the MCP server at `url` (librocat.com's, or a self-hosted
+ * librocat's own): Claude Code and Codex with their own CLI, Cursor and
+ * Copilot in VS Code with add-mcp (`-a cursor`, `-a vscode`). Codex and
+ * Cursor don't load skills from MCP yet, so they add them as files too. In
+ * the order the hero names the labs: Claude's, ChatGPT's, Grok's (SpaceXAI
+ * owns Cursor), then GitHub's.
  */
-export const codingAgents = [
-  {
-    agent: "Claude Code",
-    where: "In Claude Code, one after the other:",
-    shell: false,
-    steps: ["/plugin marketplace add laughinghermit/librocat", "/plugin install librocat@librocat"],
-    method: "Claude Code plugin",
-  },
-  {
-    agent: "Codex",
-    where: "In a terminal, one after the other:",
-    shell: true,
-    steps: [
-      "codex plugin marketplace add laughinghermit/librocat",
-      "codex plugin add librocat@librocat",
-    ],
-    method: "Codex plugin",
-  },
-  {
-    agent: "Cursor",
-    where: "In Cursor's chat:",
-    shell: false,
-    steps: [`/add-plugin ${site.repo}`],
-    method: "Cursor plugin",
-  },
-  {
-    agent: "GitHub Copilot",
-    where: "In a terminal, with GitHub's Copilot CLI:",
-    shell: true,
-    // The plugin's own folder: the repository's root holds the marketplaces.
-    steps: ["copilot plugin install laughinghermit/librocat:plugin"],
-    method: "Copilot plugin",
-  },
-] as const;
+export function codingAgents(url: string = MCP_URL) {
+  const at = shellWord(url);
+  return [
+    {
+      agent: "Claude Code",
+      where: "In a terminal. Claude Code loads librocat's skills with the server:",
+      shell: true,
+      steps: [`claude mcp add --transport http --scope user librocat ${at}`],
+      method: "Claude Code",
+    },
+    {
+      agent: "Codex",
+      where: "In a terminal: the server, then the skills, which Codex doesn't load from MCP yet:",
+      shell: true,
+      steps: [`codex mcp add librocat --url ${at}`, SKILLS_COMMAND],
+      method: "Codex",
+    },
+    {
+      agent: "Cursor",
+      where: "In a terminal: the server, then the skills, which Cursor doesn't load from MCP yet:",
+      shell: true,
+      steps: [`${runners.npm} add-mcp ${at} --name librocat -g -a cursor`, SKILLS_COMMAND],
+      method: "Cursor",
+    },
+    {
+      agent: "GitHub Copilot",
+      where:
+        "In a terminal, for Copilot in VS Code, which loads librocat's skills with the server:",
+      shell: true,
+      steps: [`${runners.npm} add-mcp ${at} --name librocat -g -a vscode`],
+      method: "GitHub Copilot",
+    },
+  ] as const;
+}
 
 /** How each package manager runs a package without installing it. */
 export const runners = { npm: "npx", pnpm: "pnpm dlx", yarn: "yarn dlx", bun: "bunx" } as const;
 
-/** Every agent at once with Agent Plugins, with npm: the `plugins` CLI (npmjs.com/package/plugins). */
-export const PLUGINS_COMMAND = `${runners.npm} plugins add laughinghermit/librocat`;
-
 /**
- * Every agent at once, one entry per package manager, both routes:
- * - `plugin`: the `plugins` CLI (npmjs.com/package/plugins) installs the
- *   full plugin (the hosted MCP + skills) into every agent it finds that
- *   takes Agent Plugins: Claude Code, Codex, Cursor, Copilot CLI, VS Code,
- *   Grok Build, Kimi Code. It reaches librocat.com/mcp only.
- * - `mcp` and `skills`: for an agent without Agent Plugins, and for a
- *   self-hosted librocat at its own address: add-mcp
- *   (neon-solutions/add-mcp) writes the server into every agent it finds,
- *   then skills (vercel-labs/skills) adds the skills.
+ * Every agent at once, one entry per package manager: add-mcp
+ * (neon-solutions/add-mcp) writes the server at `url` into every agent it
+ * finds, then skills (vercel-labs/skills) adds the skills as files, for the
+ * agents that don't load them from the server.
  */
 export function everyAgentCommands(url: string = MCP_URL) {
   return Object.entries(runners).map(([pm, run]) => ({
     pm,
-    plugin: `${run} plugins add laughinghermit/librocat`,
     mcp: `${run} add-mcp ${shellWord(url)} --name librocat -g`,
     skills: `${run} skills add laughinghermit/librocat -g`,
   }));
 }
 
-/** librocat's GitHub marketplace, as Claude takes it (owner/repo): its plugin, skills and MCP. */
-export const CLAUDE_MARKETPLACE = "laughinghermit/librocat";
-
 /**
- * The desktop agents that work on your computer, each its own app. A
- * desktop agent gets librocat's skills only with its plugin, never through
- * a bare MCP connector, and the `plugins` CLI reaches none of them. The
- * plugin comes from this repository, as a marketplace, and installing it
- * brings the skills and the MCP together (checked 2026-10-22):
- * - Claude Desktop and Cowork: Customize › Plugins › Add › Add marketplace,
- *   on Pro and Max too, then install librocat and connect its connector
- *   (claude.com/docs/plugins/overview).
- * - ChatGPT's desktop app: a workspace admin imports the repository, then
- *   members install it, or the admin installs it for them; a plugin with
- *   an MCP server works in the desktop app only
- *   (learn.chatgpt.com/docs/enterprise/plugin-management). Without an
- *   admin, `personal`: the address in Settings › MCP servers, the MCP
- *   without the skills (learn.chatgpt.com/docs/extend/mcp).
- * - Grok Bot (xAI's desktop app) installs Cursor's plugins: a Cursor Teams
- *   admin imports the repository as a team marketplace
- *   (cursor.com/docs/plugins), then each member adds librocat from Connect
- *   apps (docs.x.ai/grok-bot); an admin can't add it for them. On your own,
- *   Cursor's marketplace, once librocat is listed.
- * Every library is reachable (its person picks it when the agent signs
- * in), but the plugin reaches librocat.com/mcp only, so a self-hosted
- * librocat takes the address alone (`mcpOnly`): the MCP without the skills.
+ * The desktop agents that work on your computer, each its own app: each
+ * takes the MCP address as a connector (checked 2026-10-22):
+ * - Claude Desktop and Cowork: Customize › Connectors › Add custom
+ *   connector; Claude loads the server's skills with it.
+ * - ChatGPT's desktop app: Settings › MCP servers › Add server
+ *   (learn.chatgpt.com/docs/extend/mcp).
+ * - Grok Bot (xAI's desktop app): ask it to add the address as an MCP server.
+ * Where the app doesn't load skills from MCP, `npx skills add` adds them.
  */
 export const desktopAgents = [
   {
     agent: "Claude Desktop",
-    plugin: "In Claude Desktop or Cowork: Customize › Plugins › Add › Add marketplace, with:",
-    value: CLAUDE_MARKETPLACE,
-    after:
-      "Then install librocat from it, and connect its librocat connector on the plugin's Connectors tab: the skills and the MCP, together.",
-    mcpOnly:
-      "The MCP without the skills, in Claude Desktop: Customize › Connectors › + Add › Add custom connector, then this address:",
+    where:
+      "In Claude Desktop or Cowork: Customize › Connectors › + Add › Add custom connector, then this address:",
+    skills: "Claude loads librocat's skills with the connector.",
     method: "Claude Desktop",
   },
   {
     agent: "ChatGPT Desktop",
-    plugin:
-      "In the ChatGPT desktop app, a workspace admin opens Admin › Plugins › Add › Import marketplace, with:",
-    value: site.repo,
-    after:
-      "Then members install librocat from Plugins, or the admin sets it to Installed: the skills and the MCP, together.",
-    personal:
-      "Without a workspace admin, the MCP without the skills: in the desktop app, Settings › MCP servers › Add server, then this address:",
-    mcpOnly:
-      "The MCP without the skills: in the ChatGPT desktop app, Settings › MCP servers › Add server, then this address:",
-    method: "ChatGPT plugin",
+    where: "In the ChatGPT desktop app: Settings › MCP servers › Add server, then this address:",
+    skills: `The skills arrive with the connection where the app supports it; otherwise, ${SKILLS_COMMAND} adds them.`,
+    method: "ChatGPT Desktop",
   },
   {
     agent: "Grok Bot",
-    plugin:
-      "Grok Bot installs Cursor's plugins. A Cursor Teams admin opens Dashboard › Plugins & MCPs › Team Marketplaces › Add Marketplace › Import from Repo, with:",
-    value: site.repo,
-    after:
-      "Then each member adds librocat from Connect apps in Grok Bot's sidebar: the skills and the MCP, together. On your own, Cursor's marketplace will have it once librocat is listed.",
-    mcpOnly:
-      "The MCP without the skills, on your own: ask Grok Bot to add this address as an MCP server:",
-    method: "Grok Bot plugin",
+    where: "Ask Grok Bot to add this address as an MCP server:",
+    skills: `The skills arrive with the connection where the app supports it; otherwise, ${SKILLS_COMMAND} adds them.`,
+    method: "Grok Bot",
   },
 ] as const;
 
@@ -349,20 +315,19 @@ export const connectPage = {
   tabs: { connect: "Ways to connect", agents: "Connected agents" },
   coding: {
     title: "Coding agents",
-    description: "Each one installs librocat's plugin, skills included, its own way.",
+    description: "Each one adds librocat's MCP server its own way.",
   },
   desktop: {
     title: "Desktop agents",
-    description: "Each one installs librocat's plugin, skills included, in its desktop app.",
+    description: "Each one takes librocat's address as a connector in its desktop app.",
   },
   everyAgent: {
     title: "Every agent at once",
-    description:
-      "With your package manager, in every agent on this computer: the open Agent Plugins standard, else MCP + Agent Skills.",
+    description: "With your package manager, in every agent on this computer: MCP + Agent Skills.",
     // Each standard named here links to its site (STANDARDS).
-    plugin: "With Agent Plugins: the plugin, skills included, in every agent that takes them:",
-    mcpSkills: "Without Agent Plugins, MCP + Agent Skills: the server, then the skills:",
-    mcpSkillsSelfHost: "At this site's address, MCP + Agent Skills: the server, then the skills:",
+    mcp: "The MCP server, in every agent it finds:",
+    skills:
+      "Then the Agent Skills as files, for agents that don't load them from the server (Claude, Claude Code, and VS Code do):",
   },
   agents: {
     title: "Connected agents",

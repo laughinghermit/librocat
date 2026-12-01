@@ -77,4 +77,4 @@ Better Auth plugin changes.
 - [docs/toollist.md](./docs/toollist.md): the toolchain and the standards
   librocat follows.
 - Lint and format with Biome (`pnpm run lint`); CI runs lint, typecheck,
-  build, test, and the plugin check on every pull request.
+  build, test, and the skills check (`pnpm run skills`) on every pull request.

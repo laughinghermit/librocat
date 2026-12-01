@@ -65,16 +65,15 @@ export function sizeBucket(bytes: number): SizeBucket {
 
 /**
  * What a person copied to connect an agent (site.ts): a coding agent's
- * install, every agent at once ("plugin", or MCP + Skills: "mcp" and
- * "skills"), or a desktop agent's. Which agents people bring is what
+ * install, every agent at once (MCP + Skills: "mcp" and "skills"), or a
+ * desktop agent's. Which agents people bring is what
  * decides where librocat works best first.
  */
 export type InstallMethod =
-  | "plugin"
   | "mcp"
   | "skills"
   | "self-host"
-  | (typeof codingAgents)[number]["method"]
+  | ReturnType<typeof codingAgents>[number]["method"]
   | (typeof desktopAgents)[number]["method"];
 
 /**

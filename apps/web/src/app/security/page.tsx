@@ -16,9 +16,9 @@ const sections: { title: string; body: React.ReactNode }[] = [
     title: "Installing, and self-hosting",
     body: (
       <>
-        librocat ships no installer of its own. An agent adds librocat through its own plugin
-        install, or through open-source tools that only write the agent's config and skill folders
-        (plugins, for agents with Agent Plugins; add-mcp and skills, for the rest) from the{" "}
+        librocat ships no installer of its own. An agent adds librocat's MCP server through its own
+        command, or through open-source tools that only write the agent's config and skill folders
+        (add-mcp and skills); the skills themselves come from the server or the{" "}
         <a href={site.repo} className={link}>
           Apache-2.0 source
         </a>

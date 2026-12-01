@@ -9,6 +9,7 @@
       "!**/_generated",
       "!**/node_modules",
       "!pnpm-lock.yaml",
+      "!packages/mcp/src/skills.generated.ts",
       "!apps/web/src/components/ui",
       "!apps/web/public",
       "!apps/web/src/app/globals.css",

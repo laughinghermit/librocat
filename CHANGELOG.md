@@ -7,6 +7,21 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Installing librocat is one MCP line:
+  `npx add-mcp https://librocat.com/mcp --name librocat -g`, or the agent's
+  own (`claude mcp add --transport http --scope user librocat
+  https://librocat.com/mcp`, `codex mcp add librocat --url
+  https://librocat.com/mcp`). The MCP server serves librocat's three Agent
+  Skills itself, through the MCP Skills extension, at
+  `skill://<name>/SKILL.md`: Claude, Claude Code, and VS Code load them
+  automatically; other agents can add them with
+  `npx skills add laughinghermit/librocat`, and the server's instructions
+  point them at `skill://librocat-write/SKILL.md` before their first write.
+- The Agent Plugin is gone: uninstall it (`/plugin uninstall librocat` in
+  Claude Code, or your agent's own way) and add the MCP line instead. The
+  skills now live in `skills/` at the repository root; `pnpm run skills`
+  replaces `pnpm run plugin`.
+
 ## [0.0.1] - 2026-11-30
 
 - What an agent is told at a limit or a pause says what the limit is and

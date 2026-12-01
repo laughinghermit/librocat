@@ -30,11 +30,39 @@ before you write, act on `possible_duplicates`, cite kept sources, call
 `files_changed` after a commit, and `decide` only on the person's yes), and
 the skills carry the craft.
 
+## Skills
+
+The endpoint also serves librocat's three Agent Skills, the files in
+[`skills/`](../skills), through the MCP Skills extension (SEP-2640,
+`io.modelcontextprotocol/skills`; `packages/mcp/src/skills.ts`):
+
+| URI | Skill |
+|-----|-------|
+| `skill://librocat-write/SKILL.md` | What belongs in the library and how to write it: one concept per idea, the two types, a complete catalog record |
+| `skill://ingest-document/SKILL.md` | Attach a document, picture, page, transcript, or repository, then write the concepts that cite it |
+| `skill://knowledge-review/SKILL.md` | Work Libro's review shelf with the person, weed, and ship the library as a PR |
+
+A host with the extension finds them with `skills/list` (and `skills/get`)
+and loads them like local skills: Claude, Claude Code, and VS Code do today.
+Every other client still sees each `SKILL.md` in `resources/list` and can
+read it with `resources/read`. For a host that loads neither, the server's
+instructions end with a fallback: read `skill://librocat-write/SKILL.md`
+before the first write, and two of its rules in short (one concept per idea;
+a complete record: the claim as its title, a one-sentence description, 2 to
+4 tags from `thesaurus`, and its `sources`). `npx skills add
+laughinghermit/librocat` copies the same files into any agent's skill
+folder.
+
+The files are bundled into the server at build time
+(`packages/mcp/src/skills.generated.ts`, written by `node scripts/skills.ts`
+and committed); `pnpm run skills` fails when the bundle no longer matches
+`skills/`.
+
 ## Behavior hints
 
 Each tool has a title and the MCP behavior hints (`TOOLS` in
 `packages/mcp/src/tools.ts`). Hosts act on them: a host may ask before a call
-that isn't read-only, and ChatGPT's plugin directory requires all three on
+that isn't read-only, and ChatGPT's app directory requires all three on
 every tool. A tool is destructive when it can delete or overwrite something
 with no revision to restore it from; every concept write keeps a revision.
 

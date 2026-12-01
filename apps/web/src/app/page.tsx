@@ -30,7 +30,6 @@ import { comingSoon } from "@/lib/coming-soon";
 import {
   LIMITS_URL,
   MIN_TEAM_SEATS,
-  PLUGINS_COMMAND,
   PRICES,
   riskReversal,
   SELF_HOSTING_URL,
@@ -44,7 +43,7 @@ import { cn, link } from "@/lib/utils";
 const STEPS = [
   {
     title: "1. Install it",
-    body: "Run one or two commands in your coding agent, sign in once in your browser, and pick a library. No API keys to copy.",
+    body: "Add librocat's MCP server to your coding agent with one command, sign in once in your browser, and pick a library. No API keys to copy.",
   },
   {
     title: "2. Tell it once",
@@ -100,7 +99,7 @@ const FAQ: { q: string; a: string; table?: boolean }[] = [
   },
   {
     q: "Which agents does it work with?",
-    a: `Coding and desktop agents: any agent that supports Agent Plugins, or MCP with Agent Skills (not web chat). Claude Code, Codex, Cursor, and GitHub Copilot each install it with one or two commands, shown at the top of this page. To add it to every other agent on your computer at once, run ${PLUGINS_COMMAND} if they support Agent Plugins, or use MCP and Skills; both are on the Connect page. Desktop agents install the same plugin: Claude Desktop and Cowork today, the ChatGPT desktop app through a workspace admin (or just its MCP without one), and Grok Bot through a Cursor Teams admin. Each agent signs in once in your browser, where you pick its library. There are no API keys.`,
+    a: `Coding and desktop agents: any agent that speaks MCP (not web chat). Claude Code, Codex, Cursor, and GitHub Copilot each add librocat's MCP server with one command, shown at the top of this page; ${site.install} adds it to every agent on your computer at once. The server brings librocat's Agent Skills with it: Claude, Claude Code, and VS Code load them automatically today, and other agents can add them with npx skills add laughinghermit/librocat. Desktop agents take the same address as a connector: Claude Desktop and Cowork, the ChatGPT desktop app, and Grok Bot. Each agent signs in once in your browser, where you pick its library. There are no API keys.`,
   },
   {
     q: "Can my whole team share one library?",
@@ -242,15 +241,15 @@ export default function Home() {
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
             {/* What it is, in big letters; then what it does for you. */}
             <h1 className="max-w-3xl font-serif text-4xl font-semibold tracking-tight text-balance sm:text-6xl xl:text-7xl">
-              The open-source knowledge base for AI agents.
+              The open-source shared knowledge base for AI agents.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
               <span className="font-medium text-foreground">
-                Tell one agent once. Every agent remembers.
+                Your whole team's agents share one memory.
               </span>{" "}
-              Stop re-explaining your project every session. Claude Code, Codex, Cursor, and Copilot
-              all share one library, so you on Claude Code and a teammate on Cursor work from the
-              same knowledge. Libro, our AI librarian, keeps it organized and up to date.
+              Switch between Claude Code, Codex, Cursor, and Copilot without losing context, and
+              everyone works from the same, current knowledge. Libro, our AI librarian, keeps it
+              organized and up to date.
             </p>
             {/* The four coding agents, the way in (site.ts codingAgents). */}
             <CodingTabs className="mt-10 w-full max-w-xl" />

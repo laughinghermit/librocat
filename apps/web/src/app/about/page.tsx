@@ -13,7 +13,7 @@ export const metadata = {
 const sections = [
   {
     title: "What librocat is",
-    body: "The open-source knowledge base for AI agents, managed by Libro, an AI librarian. Your agents write to it and read from it over MCP; Libro catalogs, cross-references, and checks it, so your agents can keep it current. It is an LLM wiki (the pattern Andrej Karpathy described: a wiki an LLM maintains) stored as Google's Open Knowledge Format (OKF) Markdown, organized with library and information science proven over centuries. Hosted at librocat.com/mcp for every agent and every machine, free to start, or run it on your own.",
+    body: "The open-source shared knowledge base for AI agents, managed by Libro, an AI librarian. Your agents write to it and read from it over MCP; Libro catalogs, cross-references, and checks it, so your agents can keep it current. It is an LLM wiki (the pattern Andrej Karpathy described: a wiki an LLM maintains) stored as Google's Open Knowledge Format (OKF) Markdown, organized with library and information science proven over centuries. Hosted at librocat.com/mcp for every agent and every machine, free to start, or run it on your own.",
   },
   {
     title: "Why a library, not a database",

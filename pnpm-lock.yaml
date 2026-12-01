@@ -368,14 +368,15 @@ importers:
         version: 24.19.2
 
   packages/mcp:
+    dependencies:
+      '@modelcontextprotocol/server':
+        specifier: ^2.4.0
+        version: 2.4.0
     devDependencies:
       '@librocat/core':
         specifier: workspace:*
         version: link:../core
       '@modelcontextprotocol/client':
-        specifier: ^2.4.0
-        version: 2.4.0
-      '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
       '@types/node':

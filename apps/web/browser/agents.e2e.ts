@@ -8,30 +8,29 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
   await signIn(browser, "connect", "free");
   await app.open("/dashboard/connect");
   await expect(screen.getByRole("heading", "Connect an agent")).toBeVisible();
-  // The four coding agents, each its own way in.
-  await expect(screen.getByText("/plugin install librocat@librocat")).toBeVisible();
+  // The four coding agents, each its own way in, at this site's address:
+  // librocat.com when hosted, the local site here.
+  await expect(
+    screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
+  ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
   await expect(
-    screen.getByText("copilot plugin install laughinghermit/librocat:plugin"),
+    screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g -a vscode$/),
   ).toBeVisible();
-  // The desktop agents, each its own app: each installs the plugin.
+  // The desktop agents, each its own app: the address as a connector.
   await expect(screen.getByText("Desktop agents")).toBeVisible();
-  await expect(screen.getByText(/Customize › Plugins › Add › Add marketplace/)).toBeVisible();
-  await expect(screen.getByText(/Then install librocat from it/)).toBeVisible();
+  await expect(
+    screen.getByText(/Customize › Connectors › \+ Add › Add custom connector/),
+  ).toBeVisible();
+  await expect(screen.getByText(/Claude loads librocat's skills with the connector/)).toBeVisible();
   await screen.getByRole("tab", "ChatGPT Desktop").tap();
-  // Without a workspace admin, the address: the MCP without the skills.
   await expect(screen.getByText(/Settings › MCP servers › Add server/)).toBeVisible();
   await screen.getByRole("tab", "Grok Bot").tap();
-  await expect(
-    screen.getByText(/Team Marketplaces › Add Marketplace › Import from Repo/),
-  ).toBeVisible();
-  await expect(screen.getByText(/adds librocat from Connect apps/)).toBeVisible();
-  // Every agent at once, by package manager: the plugin, else MCP + Skills.
-  await expect(screen.getByText("npx plugins add laughinghermit/librocat")).toBeVisible();
-  // The plain address: librocat.com when hosted, the local site here.
-  await expect(screen.getByText(/npx add-mcp \S+\/mcp --name librocat -g/)).toBeVisible();
+  await expect(screen.getByText(/Ask Grok Bot to add this address/)).toBeVisible();
+  // Every agent at once, by package manager: MCP + Skills.
+  await expect(screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible();
   await screen.getByRole("tab", "pnpm").tap();
-  await expect(screen.getByText("pnpm dlx plugins add laughinghermit/librocat")).toBeVisible();
+  await expect(screen.getByText("pnpm dlx skills add laughinghermit/librocat -g")).toBeVisible();
 });
 
 test("a person creates a second library and switches between them", async ({
@@ -44,14 +43,17 @@ test("a person creates a second library and switches between them", async ({
   await expect(screen.getByRole("heading", "New library")).toBeVisible();
   await screen.getByLabel("Name").fill("Client work");
   await screen.getByRole("button", "Create library").tap();
-  // A second library opens on Connect with every way in, the plugins too;
-  // the agent's sign-in asks for its library, this one picked first (below).
+  // A second library opens on Connect with every way in; the agent's
+  // sign-in asks for its library, this one picked first (below).
   await expect(browser).toHaveURL(/\/dashboard\/connect/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "Connect an agent")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByText("/plugin install librocat@librocat")).toBeVisible();
-  await expect(screen.getByText(/Customize › Plugins › Add › Add marketplace/)).toBeVisible();
-  await expect(screen.getByText("npx plugins add laughinghermit/librocat")).toBeVisible();
-  await expect(screen.getByText(/npx add-mcp \S+\/mcp --name librocat -g/)).toBeVisible();
+  await expect(
+    screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
+  ).toBeVisible();
+  await expect(
+    screen.getByText(/Customize › Connectors › \+ Add › Add custom connector/),
+  ).toBeVisible();
+  await expect(screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible();
   await expect(screen.getByText(/library=/)).toBeHidden();
   // The sign-in's consent page asks which library, the open one checked.
   await app.open("/consent?client_id=e2e-no-such-client&scope=openid");
@@ -63,7 +65,7 @@ test("a person creates a second library and switches between them", async ({
   await screen.getByRole("menuitem", "My library").tap();
   await expect(screen.getByRole("button", /My library/)).toBeVisible({ timeout: 10_000 });
   await app.open("/dashboard/connect");
-  await expect(screen.getByText("npx plugins add laughinghermit/librocat")).toBeVisible({
+  await expect(screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible({
     timeout: 10_000,
   });
 });
