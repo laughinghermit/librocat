@@ -1,4 +1,5 @@
 import { dump } from "@librocat/core/format";
+import { HISTORY_FILE } from "@librocat/core/history-file";
 import {
   ADDITIONS_DAYS,
   renderFindingAids,
@@ -82,8 +83,9 @@ const addText = (zip: ZipWriter<unknown>, name: string, value: string) =>
 
 /**
  * Download the library as an OKF bundle, in parts (src/lib/export-parts.ts):
- * without a range, the library part (the concepts, the tags, and every kept
- * source's text); with `from` and `to`, a file part (the attached files with
+ * without a range, the library part (the concepts, the tags, every kept
+ * source's text, and history.jsonl: each concept's revisions and the change
+ * requests, convex/portable.ts); with `from` and `to`, a file part (the attached files with
  * ids in that range). Import, in any librocat's Settings, hosted or
  * self-hosted, brings them back.
  * No lock-in by design: the export is the same format the user would have
@@ -127,7 +129,7 @@ async function listParts(token: string): Promise<Response> {
   }
 }
 
-/** The library part: concepts, finding aids, the update log, and the kept sources' text. */
+/** The library part: concepts, finding aids, the update log, the kept sources' text, and the history. */
 async function libraryPart(token: string): Promise<Response> {
   const concepts: ExportedConcept[] = [];
   let aids: { dir: string; markdown: string }[];
@@ -204,6 +206,31 @@ async function libraryPart(token: string): Promise<Response> {
     if (records.length > 0) {
       await addText(zip, "okf/_sources/sources.json", `${JSON.stringify(records, null, 2)}\n`);
     }
+    // The audit trail, beside the bundle so an older Import reads the Markdown as before.
+    await zip.add(HISTORY_FILE, historyLines(token));
+  });
+}
+
+/**
+ * history.jsonl (convex/portable.ts), a page at a time as the zip takes it:
+ * the header, every concept's revisions, then the change requests.
+ */
+function historyLines(token: string): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let cursor: string | null = null;
+  let done = false;
+  return new ReadableStream({
+    async pull(controller) {
+      if (done) return controller.close();
+      const page: { lines: string[]; cursor: string | null } = await fetchMutation(
+        api.portable.historyPage,
+        { cursor },
+        { token },
+      );
+      cursor = page.cursor;
+      done = cursor === null;
+      controller.enqueue(encoder.encode(page.lines.map((l) => `${l}\n`).join("")));
+    },
   });
 }
 

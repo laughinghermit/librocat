@@ -48,8 +48,9 @@ export/delete, and read-only browsing.
   table, so a concept's `links` and `graph` stay indexed queries. Revisions
   live in a third: every `ingest`, `update` (a move with `new_id` too), and
   automatic indexation appends a full snapshot, so `get_concept` with
-  `history: true` is the workspace's commit log and any past revision is
-  readable (`revision`). librocat.com needs no Git repo; export the OKF zip when you
+  `history: true` is the workspace's commit log, each revision with who
+  wrote it and what it changed (`changed`), and any past revision is
+  readable (`revision`, with its fields from and to and the body's diff). librocat.com needs no Git repo; export the OKF zip when you
   want the files in one.
 - **The catalog index** (`facets`, `facetCounts`; `model.ts` facetsOf and
   reindexConcept): what each concept is filed under (type, status, tags,
@@ -168,24 +169,47 @@ only a person makes (access, billing, approvals).
 - **Library**: the title with **Connect an agent** (a panel over the
   page: the four coding agents, desktop agents, and any agent, in one row
   of tabs) and a quiet **Add** (Attach files, Save a link); then one row
-  of three tabs, each a link with its count: **Needs you**
+  of four tabs, each a link, the first three with their counts: **Needs you**
   (`/dashboard/review`: change requests, Libro's review shelf, and what
   agents couldn't find, its kinds in the Filter (`?kind=`), bulk
   approvals over the list, and each row's decision; its count green while something waits), **Concepts**
   (`/dashboard/concepts`: the timeline, newest first under day and month
   headings, each row who wrote it and when, opening in place at
   `/dashboard/concepts/<id>`; typing narrows the rows, Enter searches the
-  whole library, and the Filter holds the type and the order), and
-  **Files** (`/dashboard?tab=files`). Each tab is one list with page
-  numbers (Concepts 20 a page, numbered on across its 100-row reads;
-  Files and Needs you 10) and the plan's line under it. `/dashboard`
+  whole library, and the Filter holds the type and the order),
+  **Files** (`/dashboard?tab=files`), and **History**
+  (`/dashboard?tab=history`, below). Each tab is one list with page
+  numbers (Concepts and History 20 a page, numbered on across their
+  100-row reads; Files and Needs you 10) and the plan's line under it. `/dashboard`
   opens on Needs you while something waits for the person (never for a
   Reader), else on Concepts, decided on the server. One counted call
-  (`convex/dashboard.ts` library, with `review`) brings all three tabs,
-  so a tab switches in place with no request (the address follows, and
-  Back returns). A new library has no tabs: one sentence and its first
+  (`convex/dashboard.ts` library, with `review`) brings the first three
+  tabs, so a tab switches in place with no request (the address follows,
+  and Back returns); History reads its own rows the first time it opens. A new library has no tabs: one sentence and its first
   step. A file's page and a change request's lead back to Files and
   Needs you.
+- **History, the audit trail.** Every write to a concept is a numbered
+  revision holding the concept whole (its id, its frontmatter, its body),
+  with who wrote it (the person, the agent's app, or Libro) and, under
+  Approve changes, the Admin who approved it. An open concept's facts end
+  with one quiet line, "History  3 versions", that opens the list newest
+  first, each entry a sentence ("Maya, with Claude Code, updated the body
+  and tags. Approved by Omar." and its time where the viewer is); an entry
+  opens in place to what that version changed from the one before: each
+  changed field from → to, and the body's lines removed and added (the
+  same diff as a change request's page), with "Read this version in
+  full" (`?rev=N`, which shows the same changes over the old text). The
+  Library's History tab lists every change in the library the same way,
+  newest first under the timeline's headings, with a search and a Filter
+  by kind of change. What changed is computed on read from two adjacent
+  revisions (`@librocat/core/history`); when the version before is no
+  longer kept (each concept keeps its last 100, the library its plan's
+  share), the entry says so. Readers see it too; emails only reach an
+  Admin, as in `status` (anyone else reads names). Cost: the concept's
+  list comes with the concept's own call; opening an entry is one counted
+  call reading two revisions, fetched once; the History tab is one call
+  per 100 changes (an indexed page of `revisions` by library), only when
+  opened.
 - **Settings**: Library (name, Approve changes, export and import, the
   way out), Team (invites, members with their roles and agents, every
   agent with Disconnect for yours), Billing, Account. `/dashboard/team`
@@ -806,7 +830,8 @@ Settings › Library has three controls (the control plane, not the editor):
   aid, `index.md`, per directory, and the kept sources' text, with no size
   cutoff), then file parts of about a gigabyte each (the attached files, in
   `okf/_sources/files/<id>/`, with their records). Unzipped into one folder,
-  the parts are the library's OKF files, to commit to Git.
+  the parts are the library's OKF files, to commit to Git. The library part
+  also holds the audit trail, `history.jsonl` (below).
 - **Import** takes those zips back, all parts at once, or any OKF folder
   zipped, of any size:
   its concepts, the thesaurus's terms, the kept sources' text, and the
@@ -814,9 +839,62 @@ Settings › Library has three controls (the control plane, not the editor):
   and writes each item through the functions an agent's `ingest`,
   `thesaurus`, and `add_source` use (`convex/imports.ts`), one counted write
   each, so the plan's limits and the secret check hold. A concept already
-  there by the same id is overwritten, as `ingest` does.
+  there by the same id is overwritten, as `ingest` does: it gets one new
+  version and keeps its own history. A concept the import creates gets its
+  history back from `history.jsonl`, and so do the change requests about it.
 - **Delete everything** erases every concept, link, and revision after a
   confirmation. (`delete` in the MCP weeds one concept the same way.)
+
+### The audit trail: `history.jsonl`
+
+One file at the root of the library part's zip, beside `okf/`, so an
+Import that doesn't know it reads the Markdown as before, and a zip without
+it imports as it always has. JSON Lines (`@librocat/core/history-file`,
+written by `convex/portable.ts`): a header first, then one record a line.
+
+```jsonl
+{"type":"header","format":"librocat-history","version":1,"exported_at":1764600000000,"approve_changes":true,"emails":true}
+{"type":"revision","concept":"ops/deploy","seq":2,"kind":"update","at":1764500000000,"by":"agent","client":"Claude Code","person":{"name":"Maya","email":"maya@acme.test"},"approved_by":{"name":"Ana","email":"ana@acme.test"},"cid":"ops/deploy","frontmatter":{"type":"Note","title":"Deploy"},"body":"Deploys run at 10:00."}
+{"type":"request","kind":"edit","concept":"ops/deploy","status":"dismissed","reason":"Changes the body of \"Deploy\".","change":{"body":"Deploys run at 9:00."},"base":2,"by":"agent","client":"Codex","person":{"name":"Raj"},"at":1764550000000,"decided_at":1764560000000,"decided_by":{"name":"Ana"},"note":"We moved it back."}
+```
+
+- **What it holds:** every concept's revisions (the snapshot whole: its id
+  then, frontmatter, body; who wrote it, the agent, the Admin who approved
+  it), every change request (open ones with what they ask and the revision
+  they were filed against, `base`; decided ones with the decision, who made
+  it, when, and a rejection's note), and the library's "Approve changes".
+  The thesaurus's history stays out (Import sets its terms). People are
+  text: a name, and an email only when an Admin exports (as only Admins
+  read members' emails, `home.ts teamForAgent`).
+- **Checked whole, strictly** (`parseHistory`), in the browser before
+  anything goes up and again on the server for each piece: at most 256 MB,
+  200,000 lines, 512 KB a line; the header first, version 1; every record's
+  fields and kinds; every revision's concept in the same zip, its `seq`
+  increasing; every open request about a concept in the zip, but an add of
+  a new id. A file that breaks a rule fails the whole import, naming the
+  line, and nothing is written.
+- **What Import restores**, for a concept it creates: its revisions with
+  their `seq`, so History and its diffs read the same and an open request's
+  `base` still lines up (approving works as in the library it came from),
+  the newest 100 of a concept within the plan's room for history
+  (`REVISIONS_KEPT`); a past version over the size limits or holding a
+  secret stays out, and the import says how many. When the newest revision
+  isn't the Markdown file (it was edited by hand), the import's own write
+  follows it as one more version. Then the requests about the concept, as
+  they stood: an open one waits for an Admin here; nothing is approved by
+  importing it. Requests about no concept in the zip (decided ones about
+  concepts since deleted, open adds of new ids) come back too, unless the
+  library has a concept by that id. A concept already in the library keeps
+  its own history.
+- **Identity:** an import never creates an account or grants access. A
+  recorded person is a member here only when a member has their email;
+  else they stay text (`person`, `approver`, `decider`). Every restored
+  revision and request is marked imported, with when and who imported it
+  (`importedAt`, `importedBy`; its own time in `recordedAt`). While a
+  library approves changes, only its Admins import.
+- **Approve changes:** turned on when the export had it on, the import
+  starts the library (no concepts yet), and an Admin imports. Import never
+  turns it off.
 
 The entrance is as open as the exit: Import reads an export from a
 self-hosted librocat, or OKF files from Git zipped, and writes every concept

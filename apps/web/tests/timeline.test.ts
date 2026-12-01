@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "vitest";
 import { whoLine } from "../convex/dashboard";
-import { byDay, groupOf, stampOf } from "../src/lib/timeline";
+import { byDay, groupOf, momentOf, stampOf } from "../src/lib/timeline";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1, 15);
@@ -32,6 +32,9 @@ describe("the timeline", () => {
     expect(stampOf(NOW - DAY, true, NOW)).toBe("3:00 pm");
     expect(stampOf(NOW - 8 * DAY, false, NOW)).toBe("Nov 23");
     expect(stampOf(Date.UTC(2025, 9, 22), false, NOW)).toBe("Oct 22, 2025");
+    // History: the day with the time, in the viewer's zone.
+    expect(momentOf(NOW - DAY, NOW)).toBe("Nov 30, 3:00 pm");
+    expect(momentOf(Date.UTC(2025, 9, 22, 9, 5), NOW)).toBe("Oct 22, 2025, 9:05 am");
   });
 
   test("rows in their order, one run a heading; a search's rows have none", () => {

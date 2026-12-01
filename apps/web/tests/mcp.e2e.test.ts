@@ -284,6 +284,13 @@ run(
     const first = await call(client, "get_concept", { id: a, revision: history[5].revision });
     expect(first.revision.frontmatter.status).toBe("draft");
     expect(first.revision.body).toContain("Convex");
+    // Who wrote each, and what it changed: the first created it; the last brought it back to stable.
+    expect(history[5].changed.summary).toBe("created this concept");
+    expect(first.revision.changed.summary).toBe("created this concept");
+    expect(history[0].changed.fields).toContain("status");
+    const last = await call(client, "get_concept", { id: a, revision: history[0].revision });
+    expect(last.revision.changed.values.status).toEqual({ from: "deprecated", to: "stable" });
+    expect(last.revision.person).toEqual(expect.any(String));
     const renamedHistory = await call(client, "get_concept", { id: `${b}-2`, history: true });
     const kinds = renamedHistory.history.map((r: { kind: string }) => r.kind);
     expect(kinds).toContain("rename"); // the indexer may have added "index" on top by now

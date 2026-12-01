@@ -116,12 +116,18 @@ run(
       ...library,
       id: "ops/deploy-freeze",
     });
+    // Emails are an Admin's to read (home.ts teamForAgent): the Editor's agent reads a name.
     expect(history.revisions[0]).toMatchObject({
       kind: "create",
       by: "agent",
       client: "librocat e2e",
-      approved_by: admin.email,
     });
+    expect(history.revisions[0]?.approved_by).not.toContain("@");
+    const adminsView = await admin.agent.mutation(api.mcp.history, {
+      ...library,
+      id: "ops/deploy-freeze",
+    });
+    expect(adminsView.revisions[0]?.approved_by).toBe(admin.email);
 
     // 4. A conflict: the Editor proposes an edit; the Admin's own agent's edit is approved first.
     const first = (await editor.agent.mutation(api.mcp.update, {

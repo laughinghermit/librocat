@@ -11,11 +11,24 @@
  * - each attached file (`_sources/files/<id>/<name>`, from Export's file
  *   parts) goes up as the
  *   dashboard attaches one, under its old id, so the concepts citing it
- *   still find it.
+ *   still find it;
+ * - `history.jsonl` at the zip's root (Export's audit trail,
+ *   convex/portable.ts) is checked whole first, then each concept's lines
+ *   go in the piece with it, so the server restores a concept's history as
+ *   it creates the concept.
  *
  * Every piece and file passes the plan's limits as it arrives.
  */
 
+import { RESERVED_NAMES } from "@librocat/core/format";
+import {
+  groupHistory,
+  HISTORY_FILE,
+  HISTORY_MAX_BYTES,
+  HistoryError,
+  historyLine,
+  parseHistory,
+} from "@librocat/core/history-file";
 import { THESAURUS_ID } from "@librocat/core/library";
 import { mimeOf } from "@librocat/core/sources";
 import {
@@ -24,6 +37,8 @@ import {
   configure,
   type Entry,
   type FileEntry,
+  TextReader,
+  TextWriter,
   Uint8ArrayReader,
   Uint8ArrayWriter,
   ZipReader,
@@ -88,6 +103,65 @@ async function sendFile(
 
 const isFile = (e: Entry): e is FileEntry => !e.directory;
 
+/** A concept's id from its path in the bundle; null for anything else (the thesaurus too). */
+export function conceptIdOf(rel: string): string | null {
+  if (!rel.endsWith(".md") || rel.startsWith("_sources/")) return null;
+  if (RESERVED_NAMES.has(rel.split("/").pop() ?? rel)) return null;
+  const id = rel.slice(0, -".md".length);
+  return id === THESAURUS_ID ? null : id;
+}
+
+/** What goes into a piece: a file of the bundle and its history's lines, or lines alone. */
+export type PieceItem<E = FileEntry> = { entry?: E; lines: string[]; size: number };
+
+const bytesOf = (lines: string[]) =>
+  lines.reduce((n, l) => n + new TextEncoder().encode(l).length + 1, 0);
+
+/** Items in pieces of at most `max` bytes, in order; an item bigger than that alone. Pure. */
+export function piecesOf<T extends { size: number }>(items: T[], max: number): T[][] {
+  const pieces: T[][] = [];
+  let size = 0;
+  for (const item of items) {
+    const last = pieces.at(-1);
+    if (!last || (size + item.size > max && last.length > 0)) {
+      pieces.push([item]);
+      size = item.size;
+    } else {
+      last.push(item);
+      size += item.size;
+    }
+  }
+  return pieces;
+}
+
+/**
+ * history.jsonl, read and checked whole (@librocat/core/history-file), its
+ * lines grouped as the pieces carry them: each concept's with it, the
+ * requests about no concept here on their own.
+ */
+async function readHistory(entry: FileEntry, concepts: Set<string>) {
+  if (entry.uncompressedSize > HISTORY_MAX_BYTES) {
+    throw new Error(
+      `${HISTORY_FILE} is over ${HISTORY_MAX_BYTES / 1024 / 1024} MB, librocat's most. Nothing was imported.`,
+    );
+  }
+  const text = await entry.getData(new TextWriter());
+  try {
+    const parsed = parseHistory(text, { concepts });
+    const { byConcept, others } = groupHistory(parsed, concepts);
+    return {
+      header: historyLine(parsed.header),
+      byConcept: new Map(
+        [...byConcept].map(([id, g]) => [id, [...g.revisions, ...g.requests].map(historyLine)]),
+      ),
+      others: others.map(historyLine),
+    };
+  } catch (err) {
+    if (err instanceof HistoryError) throw new Error(`${err.message}. Nothing was imported.`);
+    throw err;
+  }
+}
+
 /** Import `file` into the library that's open. */
 export async function importZip(file: File, progress?: Progress): Promise<ImportResult> {
   const reader = new ZipReader(new BlobReader(file));
@@ -107,12 +181,19 @@ export async function importZip(file: File, progress?: Progress): Promise<Import
       (e) => rel(e).startsWith(FILES) && /^part-\d+\.json$/.test(rel(e).slice(FILES.length)),
     );
     const catalog = inBundle.find((e) => rel(e) === "_sources/sources.json");
+    const historyEntry = entries.find((e) => e.filename === HISTORY_FILE);
     // The thesaurus first, so the concepts' tags meet their terms.
     const rest = inBundle
-      .filter((e) => e !== catalog && !rel(e).startsWith(FILES))
+      .filter((e) => e !== catalog && e !== historyEntry && !rel(e).startsWith(FILES))
       .sort(
         (a, b) => Number(rel(b) === `${THESAURUS_ID}.md`) - Number(rel(a) === `${THESAURUS_ID}.md`),
       );
+    const conceptOf = (e: Entry) => conceptIdOf(rel(e));
+    // The history is checked whole before anything goes up: a file that breaks a rule
+    // stops the import, so it never lands half.
+    const history = historyEntry
+      ? await readHistory(historyEntry, new Set(rest.map(conceptOf).filter((id) => id !== null)))
+      : null;
 
     const catalogBytes = catalog ? await catalog.getData(new Uint8ArrayWriter()) : null;
     const records: Record<string, unknown>[] = [];
@@ -129,25 +210,30 @@ export async function importZip(file: File, progress?: Progress): Promise<Import
       }
     }
 
-    // Pieces of the text, each with the catalog, so its sources keep their titles.
-    const pieces: FileEntry[][] = [];
-    let size = 0;
-    for (const e of rest) {
-      const last = pieces.at(-1);
-      if (!last || (size + e.uncompressedSize > PIECE_BYTES && last.length > 0)) {
-        pieces.push([e]);
-        size = e.uncompressedSize;
-      } else {
-        last.push(e);
-        size += e.uncompressedSize;
-      }
-    }
-    const total: ImportResult = { concepts: 0, terms: 0, sources: 0, failed: 0, failures: [] };
+    // Pieces of the text, each with the catalog, so its sources keep their titles,
+    // and each concept with its own history; the history's other requests last.
+    const items: PieceItem[] = rest.map((e) => {
+      const id = conceptOf(e);
+      const lines = (id !== null && history?.byConcept.get(id)) || [];
+      return { entry: e, lines, size: e.uncompressedSize + bytesOf(lines) };
+    });
+    for (const line of history?.others ?? []) items.push({ lines: [line], size: bytesOf([line]) });
+    const pieces = piecesOf(items, PIECE_BYTES);
+    const total: ImportResult = {
+      concepts: 0,
+      terms: 0,
+      sources: 0,
+      revisions: 0,
+      requests: 0,
+      failed: 0,
+      failures: [],
+    };
     const of = pieces.length + files.length;
     let done = 0;
     for (const piece of pieces) {
       const out = new ZipWriter(new BlobWriter("application/zip"));
-      for (const e of piece) {
+      for (const { entry: e } of piece) {
+        if (!e) continue;
         await out.add(
           `okf/${rel(e)}`,
           new Uint8ArrayReader(await e.getData(new Uint8ArrayWriter())),
@@ -156,10 +242,18 @@ export async function importZip(file: File, progress?: Progress): Promise<Import
       if (catalogBytes) {
         await out.add("okf/_sources/sources.json", new Uint8ArrayReader(catalogBytes));
       }
+      if (history) {
+        // The header in every piece: the first one, while the library is empty, may turn
+        // on Approve changes (convex/imports.ts approvalsFromHistory).
+        const lines = [history.header, ...piece.flatMap((i) => i.lines)];
+        await out.add(HISTORY_FILE, new TextReader(lines.map((l) => `${l}\n`).join("")));
+      }
       const r = await sendPiece(await out.close());
       total.concepts += r.concepts;
       total.terms += r.terms;
       total.sources += r.sources;
+      total.revisions = (total.revisions ?? 0) + (r.revisions ?? 0);
+      total.requests = (total.requests ?? 0) + (r.requests ?? 0);
       total.failed += r.failed;
       total.failures.push(...r.failures);
       progress?.(++done, of);

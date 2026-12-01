@@ -1,6 +1,8 @@
 "use server";
 
 import { ConceptView } from "@/components/concept-view";
+import { RevisionChanges } from "@/components/revision-changes";
+import { conceptHref, getLibraryHistory, getRevision } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 
 /**
@@ -10,4 +12,27 @@ import { requireSession } from "@/lib/require-session";
 export async function openConcept(id: string, brief = false) {
   await requireSession();
   return <ConceptView id={id} brief={brief} />;
+}
+
+/**
+ * One History entry opened in place, in one counted call reading two
+ * revisions: what that version changed from the one before, and the link
+ * to read it in full.
+ */
+export async function openRevision(id: string, revision: string) {
+  await requireSession();
+  const { data, error } = await getRevision(id, revision);
+  if (error) throw new Error(error);
+  if (!data) {
+    return <p className="text-sm text-muted-foreground">This version is no longer kept.</p>;
+  }
+  return <RevisionChanges changes={data.changes} href={`${conceptHref(id)}?rev=${revision}`} />;
+}
+
+/** The Library's History tab, a page of it: one counted call, when the tab is first opened. */
+export async function loadHistory(cursor: string | null) {
+  await requireSession();
+  const { data, error } = await getLibraryHistory(cursor);
+  if (error || !data) throw new Error(error ?? "The history couldn't be read.");
+  return data;
 }

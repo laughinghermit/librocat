@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LinkPending } from "@/components/link-pending";
+import { LinkPending, PendingBar } from "@/components/link-pending";
 import { tabVariants } from "@/components/ui/tabs";
 import { cn, quietFocus } from "@/lib/utils";
 
@@ -17,12 +17,15 @@ export function TabLink({
   current,
   className,
   onClick,
+  pending,
   children,
 }: {
   href: string;
   current: boolean;
   className?: string;
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  /** What it opens in place is on its way (a tab whose rows are read when first opened). */
+  pending?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -35,7 +38,7 @@ export function TabLink({
       className={cn(tabVariants(), className)}
     >
       {children}
-      <LinkPending />
+      {pending ? <PendingBar pending /> : <LinkPending />}
     </Link>
   );
 }

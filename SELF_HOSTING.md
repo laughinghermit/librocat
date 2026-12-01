@@ -87,8 +87,11 @@ HTML, PDF, and office documents) with no model.
 It signs you in to librocat.com in your browser, the way an agent does (no
 password typed here), downloads the library open on your librocat.com
 dashboard into `~/.librocat/pull/`, and opens your local Library page:
-choose Import there and pick the downloaded files. It's a copy: version
-history isn't carried, and nothing syncs afterwards. librocat.com lists it
+choose Import there and pick the downloaded files. Each concept's history
+and the change requests come with it (`history.jsonl`, see
+[docs/cloud.md](docs/cloud.md#your-data-export-import-and-delete)); it's a
+copy, and nothing syncs afterwards. The same works the other way: Export on
+your librocat, Import on librocat.com. librocat.com lists it
 under Connect as an agent called "librocat pull"; disconnect it there once
 you're done.
 

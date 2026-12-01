@@ -342,8 +342,13 @@ export const get = mutation({
         if (!concept) return null;
         await linkAnswer(c, ws._id, concept.id, asker);
         const { outbound, inbound } = await model.neighbors(c, ws._id, concept.id);
+        // Each revision with who wrote it and what it changed; emails for an Admin's agent only.
         const revisions = history
-          ? (await model.history(c, ws._id, concept.id, {})).revisions
+          ? (
+              await model.history(c, ws._id, concept.id, {
+                admin: asker.userId ? (await roleIn(c, ws, asker.userId)) === "admin" : false,
+              })
+            ).revisions.map(({ agent: _agent, libro: _libro, approver: _approver, ...r }) => r)
           : undefined;
         return {
           ...concept,
@@ -613,7 +618,12 @@ export const history = mutation({
     revision: v.optional(v.string()),
   },
   handler: async (ctx, { library: slug, id, ...opts }) =>
-    await asReader(ctx, slug, (c, ws) => model.history(c, ws._id, id, opts)),
+    await asReader(ctx, slug, async (c, ws, caller) =>
+      model.history(c, ws._id, id, {
+        ...opts,
+        admin: (await roleIn(c, ws, caller.userId)) === "admin",
+      }),
+    ),
 });
 
 // ---- the 0.1 tools' functions -------------------------------------------

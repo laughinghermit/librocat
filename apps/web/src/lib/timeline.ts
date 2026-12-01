@@ -89,3 +89,15 @@ export function byDay<T>(
   }
   return out;
 }
+
+/** A moment with its day and time, for History: "Nov 30, 2:14 pm" ("Oct 22, 2025, 2:14 pm" before this year). */
+export function momentOf(at: number, now = Date.now(), timeZone = "UTC"): string {
+  const sameYear = yearOf(at, timeZone) === yearOf(now, timeZone);
+  const day = new Date(at).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone,
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
+  return `${day}, ${stampOf(at, true, now, timeZone)}`;
+}

@@ -320,8 +320,11 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       ...TOOLS.get_concept,
       description:
         "Read one concept in full, with its `links` (outbound and inbound). `history: true` " +
-        "adds its revisions, newest first; `revision` reads one revision instead. With " +
-        "`ids`, up to 20 concepts as they are (for copying a library).",
+        "adds its revisions, newest first, each with who wrote it (`person`, `client`) and " +
+        "`changed` (what it did, the fields it changed, body lines added/removed); `revision` " +
+        "reads one revision instead, its `changed` with each field's `from`/`to` and the body " +
+        "as a unified `diff` (capped; `diff_truncated` says so). With `ids`, up to 20 " +
+        "concepts as they are (for copying a library).",
       inputSchema: z.object({
         id: z.string().optional().describe("Concept id, e.g. 'code/auth/login'"),
         ids: z.array(z.string()).min(1).max(20).optional(),

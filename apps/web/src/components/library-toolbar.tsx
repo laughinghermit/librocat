@@ -144,6 +144,57 @@ export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
   );
 }
 
+/** History's kinds of change, as its Filter offers them. */
+export const CHANGE_KINDS = [
+  { value: "create", label: "Created" },
+  { value: "update", label: "Updated" },
+  { value: "rename", label: "Renamed" },
+  { value: "index", label: "Cataloged by Libro" },
+  { value: "approved", label: "Approved changes" },
+] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number]["value"];
+
+/**
+ * History's search, narrowing the changes on the page as you type (a
+ * person, an agent, a concept), and its Filter: the kind of change, with
+ * how many of each are here. Asks nothing.
+ */
+export function HistoryToolbar({
+  kind,
+  setKind,
+  counts,
+}: {
+  kind?: ChangeKind;
+  setKind: (kind: ChangeKind | undefined) => void;
+  counts: Record<ChangeKind, number>;
+}) {
+  const { typed, setTyped } = useTyped();
+  const picked = CHANGE_KINDS.find((k) => k.value === kind);
+  return (
+    <Toolbar chips={picked ? [{ label: picked.label, clear: () => setKind(undefined) }] : []}>
+      <SearchBox value={typed} onChange={setTyped} placeholder="Search history" size="lg" />
+      <FilterMenu pending={false}>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Change</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={kind ?? "all"}
+            onValueChange={(v: unknown) => setKind(v === "all" ? undefined : (v as ChangeKind))}
+          >
+            <DropdownMenuRadioItem closeOnSelect value="all">
+              All
+            </DropdownMenuRadioItem>
+            {CHANGE_KINDS.map((k) => (
+              <DropdownMenuRadioItem key={k.value} closeOnSelect value={k.value}>
+                {k.label} <Count n={counts[k.value]} />
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </FilterMenu>
+    </Toolbar>
+  );
+}
+
 /**
  * A tab's toolbar with the rows on the page (Files, Needs you): its search
  * narrows them as you type, asking nothing, and the Filter holds the

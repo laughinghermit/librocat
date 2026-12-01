@@ -1,3 +1,4 @@
+import { sentenceOf } from "@librocat/core/history";
 import { AlertTriangle, Download, History, Paperclip } from "lucide-react";
 import Link from "next/link";
 import { cache, Fragment } from "react";
@@ -5,8 +6,11 @@ import { ButtonLink } from "@/components/button-link";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { ErrorAlert } from "@/components/error-alert";
+import type { Entry } from "@/components/history-entry";
 import { HistoryToggle } from "@/components/history-toggle";
+import { LocalMoment } from "@/components/local-date";
 import { ReviewShelf } from "@/components/review-shelf";
+import { RevisionChanges } from "@/components/revision-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -59,7 +63,8 @@ export async function ConceptView({
   const concept = page?.concept ?? null;
   const graph = page?.graph ?? null;
   const history = page?.history ?? null;
-  const snapshot = page?.revision?.snapshot ?? null;
+  const read = page?.revision ?? null;
+  const snapshot = read?.snapshot ?? null;
   if (error) {
     return <ErrorAlert>{error}</ErrorAlert>;
   }
@@ -88,16 +93,6 @@ export async function ConceptView({
             "Review by",
             `${formatDate(concept.stale_after.slice(0, 10))}${concept.stale ? " (passed)" : ""}`,
           ] as [string, string],
-        ]
-      : []),
-    ...(!brief && revisions.length >= 2
-      ? [
-          [
-            "History",
-            <HistoryToggle key="history" count={revisions.length}>
-              <Versions id={id} revisions={revisions} />
-            </HistoryToggle>,
-          ] as [string, React.ReactNode],
         ]
       : []),
     ...(outbound.length > 0
@@ -147,30 +142,44 @@ export async function ConceptView({
           />
         </div>
       )}
-      {snapshot && (
-        <Alert>
-          <History />
-          <AlertDescription>
-            You're reading revision {snapshot.revision}, from {dateOf(snapshot.at)}.{" "}
-            <Link href={conceptHref(id)} prefetch={false}>
-              Back to the current version
-            </Link>
-          </AlertDescription>
-        </Alert>
+      {read && snapshot && (
+        <>
+          <Alert>
+            <History />
+            <AlertDescription>
+              You're reading revision {snapshot.revision}, from <LocalMoment at={snapshot.at} />.{" "}
+              {sentenceOf(read.who, read.summary)}
+              {read.who.approver && ` Approved by ${read.who.approver}.`}
+              {read.importedAt && ` Imported ${formatDate(read.importedAt)}.`}{" "}
+              <Link href={conceptHref(id)} prefetch={false}>
+                Back to the current version
+              </Link>
+            </AlertDescription>
+          </Alert>
+          {read.changes.previous !== "none" && <RevisionChanges changes={read.changes} />}
+        </>
       )}
       {body.trim() ? (
         <ConceptBody id={id} body={body} />
       ) : (
         <p className="text-sm text-muted-foreground">This concept is empty.</p>
       )}
-      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-        {facts.map(([name, value]) => (
-          <Fragment key={name}>
-            <dt className="text-muted-foreground">{name}</dt>
-            <dd className="min-w-0">{value}</dd>
-          </Fragment>
-        ))}
-      </dl>
+      <div className="flex flex-col gap-1">
+        <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+          {facts.map(([name, value]) => (
+            <Fragment key={name}>
+              <dt className="text-muted-foreground">{name}</dt>
+              <dd className="min-w-0">{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+        {!brief && revisions.length > 0 && (
+          <HistoryToggle
+            entries={revisions.map((r) => entryOf(id, r))}
+            total={Number(revisions[0]?.revision ?? revisions.length)}
+          />
+        )}
+      </div>
       {!brief && concept.stored_sources.length > 0 && (
         <ItemGroup>
           {concept.stored_sources.map((s) => (
@@ -226,38 +235,18 @@ export async function ConceptView({
 
 type Revision = HistoryOf["revisions"][number];
 
-/** Versions, newest first: one line each, its title the link to read it, then who and when. */
-function Versions({ id, revisions }: { id: string; revisions: Revision[] }) {
-  return (
-    <ul className="flex flex-col gap-2 text-sm">
-      {revisions.map((r) => (
-        <li key={r.revision} className="flex flex-wrap items-baseline gap-x-2">
-          <Link href={`${conceptHref(id)}?rev=${r.revision}`} className={link} prefetch={false}>
-            {r.revision}. {CHANGE[r.kind] ?? r.kind}
-            {r.cid !== id && ` as ${r.cid}`}
-          </Link>
-          <span className="text-muted-foreground">
-            {byOf(r)}, {dateOf(r.at)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
+/** A revision as History tells it: "Maya, with Claude Code, updated the body and tags." */
+function entryOf(id: string, r: Revision): Entry {
+  return {
+    key: r.revision,
+    id,
+    revision: r.revision,
+    sentence: sentenceOf(r, r.changed.summary),
+    at: r.at,
+    approver: r.approver ?? null,
+    importedAt: r.imported_at ?? null,
+  };
 }
-
-/** Who wrote a revision, as About says who wrote the concept: the person, with their agent. */
-function byOf(r: { by: string; client?: string; person?: string | null }): string {
-  if (r.by === "libro" || r.by === "indexer" || r.by.startsWith("libro-")) return "Libro";
-  if (!r.person && !r.client) return r.by === "human" ? "A person, on the dashboard" : "An agent";
-  return whoWrote(r.person ?? null, r.client ?? null);
-}
-
-const CHANGE: Record<string, string> = {
-  create: "Created",
-  update: "Edited",
-  rename: "Renamed",
-  index: "Described by Libro",
-};
 
 /** Only a status worth a glance gets a badge: a stable concept needs none. */
 const STATUS_LABEL: Record<string, string> = { draft: "Draft", deprecated: "Retired" };

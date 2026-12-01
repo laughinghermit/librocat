@@ -462,6 +462,16 @@ export default defineSchema({
     ),
     decidedAt: v.optional(v.number()),
     decidedBy: v.optional(v.string()),
+    // An imported change request (an export's history.jsonl, convex/portable.ts),
+    // as revisions mark theirs: when it was filed in the library it came
+    // from; who asked and who decided as that library recorded them, kept
+    // as text when no member here has that email (else `userId` /
+    // `decidedBy` name the member); and the import that brought it.
+    recordedAt: v.optional(v.number()),
+    person: v.optional(v.string()),
+    decider: v.optional(v.string()),
+    importedAt: v.optional(v.number()),
+    importedBy: v.optional(v.string()),
   })
     .index("by_workspace_status", ["workspaceId", "status"])
     .index("by_workspace_key", ["workspaceId", "kind", "subject", "target"])
@@ -601,6 +611,17 @@ export default defineSchema({
     client: v.optional(v.string()),
     // A change request's write (convex/changes.ts): the Admin who approved it.
     approvedBy: v.optional(v.string()),
+    // An imported revision (an export's history.jsonl, convex/importZip.ts):
+    // when it was first written, in the library it came from; who it was
+    // written for and who approved it as that library recorded them (e.g.
+    // "Maya <maya@acme.test>"), kept as text when no member here has that
+    // email (else `userId` / `approvedBy` name the member); and the import
+    // that brought it: when, and the person who imported it.
+    recordedAt: v.optional(v.number()),
+    person: v.optional(v.string()),
+    approver: v.optional(v.string()),
+    importedAt: v.optional(v.number()),
+    importedBy: v.optional(v.string()),
     frontmatter: v.any(),
     body: v.string(),
   })

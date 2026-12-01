@@ -74,6 +74,9 @@ export type ImportResult = {
   concepts: number;
   terms: number;
   sources: number;
+  /** From the export's history.jsonl: past versions and change requests restored. */
+  revisions?: number;
+  requests?: number;
   failed: number;
   failures: { id: string; error: string }[];
 };

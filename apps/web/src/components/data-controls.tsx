@@ -73,8 +73,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * Bring a library in from the zips Export made, its parts all at once (or
- * any OKF folder zipped): its concepts, tags, kept source text, and attached
- * files. The browser reads each zip and sends it up a piece and a file at a
+ * any OKF folder zipped): its concepts, tags, kept source text, attached
+ * files, and the history of the concepts it adds. The browser reads each zip and sends it up a piece and a file at a
  * time (lib/import-zip.ts), into the library that's open.
  */
 export function ImportButton() {
@@ -84,7 +84,7 @@ export function ImportButton() {
 
   async function bringIn(files: File[]) {
     setBusy("Importing");
-    const total = { concepts: 0, terms: 0, sources: 0, failed: 0 };
+    const total = { concepts: 0, terms: 0, sources: 0, revisions: 0, requests: 0, failed: 0 };
     let firstFailure: { id: string; error: string } | undefined;
     for (const [i, file] of files.entries()) {
       const zip = files.length > 1 ? `zip ${i + 1} of ${files.length}, ` : "";
@@ -93,6 +93,8 @@ export function ImportButton() {
         total.concepts += r.concepts;
         total.terms += r.terms;
         total.sources += r.sources;
+        total.revisions += r.revisions ?? 0;
+        total.requests += r.requests ?? 0;
         total.failed += r.failed;
         firstFailure ??= r.failures[0];
       } catch (exc) {
@@ -102,6 +104,8 @@ export function ImportButton() {
     const parts = [plural(total.concepts, "concept")];
     if (total.sources > 0) parts.push(plural(total.sources, "source"));
     if (total.terms > 0) parts.push(plural(total.terms, "tag term"));
+    if (total.revisions > 0) parts.push(plural(total.revisions, "past version"));
+    if (total.requests > 0) parts.push(plural(total.requests, "change request"));
     toast.success(`Imported ${parts.join(", ")}.`);
     if (firstFailure) {
       toast.error(

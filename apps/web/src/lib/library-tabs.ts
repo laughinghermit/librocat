@@ -2,17 +2,18 @@
 
 import { LIBRARY, REVIEW } from "./hrefs";
 
-/** The Library's three tabs, in the order the row shows them. */
-export type LibraryTab = "needs" | "concepts" | "files";
+/** The Library's four tabs, in the order the row shows them. */
+export type LibraryTab = "needs" | "concepts" | "files" | "history";
 
 /**
- * The tab an address names: Needs you's own page, `?tab=files`, and
+ * The tab an address names: Needs you's own page, `?tab=files`, `?tab=history`, and
  * `/dashboard` with no tab named opens on `landing` (the server's pick:
  * Needs you while something waits, else Concepts). Pure.
  */
 export function tabOf(pathname: string, tab: string | null, landing: LibraryTab): LibraryTab {
   if (pathname === REVIEW || pathname.startsWith(`${REVIEW}/`)) return "needs";
   if (tab === "files") return "files";
+  if (tab === "history") return "history";
   if (pathname === LIBRARY && tab !== "concepts") return landing;
   return "concepts";
 }

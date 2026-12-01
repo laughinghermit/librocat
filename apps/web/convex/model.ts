@@ -42,6 +42,14 @@ import {
   withSources,
 } from "@librocat/core/format";
 import {
+  changeDetail,
+  changeSummary,
+  isLibro,
+  phraseOf,
+  revisionChanges,
+  type Snapshot,
+} from "@librocat/core/history";
+import {
   ADDITIONS_DAYS,
   expandQuery,
   logDay,
@@ -66,6 +74,8 @@ import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { hasAi, modelsInUse } from "./ai";
+import { appLabel } from "./apps";
+import { peopleOf } from "./people";
 import { sizeOf, takeUpTo } from "./size";
 import { payerOf, pooled, poolOf } from "./teamCover";
 
@@ -438,7 +448,7 @@ const ACTOR_PREFIX = /^(human|process):/;
  * process (`process:libro`). The cataloger fills in catalog fields and is not
  * an author.
  */
-function authorKeys(by: Writer): string[] {
+export function authorKeys(by: Writer): string[] {
   const w = writerFields(by);
   if (w.by === "indexer") return [];
   const keys = [...(w.userId ? [`human:${w.userId}`] : []), ...(w.client ? [w.client] : [])];
@@ -1849,6 +1859,8 @@ export type Writer =
       client?: string;
       /** A change request's write: the Admin who approved it (convex/changes.ts). */
       approvedBy?: string;
+      /** An imported change request's asker, as recorded text, when no member here is them. */
+      person?: string;
     };
 
 function writerFields(w: Writer): {
@@ -1856,6 +1868,7 @@ function writerFields(w: Writer): {
   userId?: string;
   client?: string;
   approvedBy?: string;
+  person?: string;
 } {
   return typeof w === "string" ? { by: w } : w;
 }
@@ -1940,24 +1953,103 @@ async function keepRevisions(
   await ctx.db.patch(workspaceId, { revisionCount: Math.max(0, count) });
 }
 
-/** Revision history, newest first; with `revision`, that revision's snapshot. */
+// ---- history: who changed what (the audit trail) -------------------------------------
+
+const snapOf = (r: Doc<"revisions">): Snapshot => ({
+  cid: r.cid,
+  kind: r.kind,
+  frontmatter: r.frontmatter as Record<string, unknown> | null,
+  body: r.body,
+});
+
+/** The revision just before `r`, or null: `r` is the first, or the one before is no longer kept. */
+async function revisionBefore(ctx: QueryCtx, r: Doc<"revisions">) {
+  if (r.seq <= 1) return null;
+  return await ctx.db
+    .query("revisions")
+    .withIndex("by_concept", (q) => q.eq("conceptId", r.conceptId).eq("seq", r.seq - 1))
+    .unique();
+}
+
+/** What `r` changed from `prev`, the revision just before it (null when that isn't kept). */
+export const changesOf = (prev: Doc<"revisions"> | null, r: Doc<"revisions">) =>
+  revisionChanges(prev ? snapOf(prev) : null, snapOf(r));
+
+/**
+ * A recorded name ("Maya <maya@acme.test>", an imported revision's) as the
+ * viewer may read it: the email only for an Admin, as the `status` tool
+ * gives emails (home.ts teamForAgent).
+ */
+function recordedName(text: string, admin: boolean): string {
+  if (admin) return text;
+  const name = text.replace(/<[^>]*>/g, "").trim();
+  return name && !name.includes("@") ? name : "A teammate";
+}
+
+/**
+ * Who wrote each revision and who approved it, as its viewer may read
+ * them: a member's name (an Admin also reads the email when there's no
+ * name; anyone else "A teammate"), an imported revision's recorded text,
+ * the agent's app, and whether it was Libro's own. One batched read of the
+ * people named.
+ */
+export async function revisionPeople(ctx: QueryCtx, revs: Doc<"revisions">[], admin: boolean) {
+  const people = await peopleOf(
+    ctx,
+    revs.flatMap((r) => [r.userId, r.approvedBy].filter((x): x is string => Boolean(x))),
+  );
+  const named = (id: string | undefined, text: string | undefined): string | null => {
+    const p = id ? people.get(id) : undefined;
+    // A "name" that is an email (a sign-up that gave none) is an email too.
+    const name = p?.name.trim();
+    if (p) return name && !name.includes("@") ? name : admin ? p.email : "A teammate";
+    return text ? recordedName(text, admin) : null;
+  };
+  return (r: Doc<"revisions">) => ({
+    libro: isLibro(r.by),
+    person: named(r.userId, r.person),
+    agent: r.client ? appLabel(r.client) : null,
+    approver: r.approvedBy || r.approver ? (named(r.approvedBy, r.approver) ?? "an admin") : null,
+    /** The approver's email, for an Admin (what `approved_by` has always carried). */
+    approverEmail: r.approvedBy ? (people.get(r.approvedBy)?.email ?? null) : null,
+  });
+}
+
+type Who = Awaited<ReturnType<typeof revisionPeople>>;
+
+/** When a revision was written: an imported one, when its own library recorded it. */
+export const revisionAt = (r: Doc<"revisions">) => r.recordedAt ?? r._creationTime;
+
+/**
+ * Revision history, newest first, each with who wrote it (`person`, as
+ * `revisionPeople` lets the viewer read it) and what it changed
+ * (`changed`, compact); with `revision`, that revision's snapshot and what
+ * it changed in full (`changed`: values and a unified diff, capped). Reads
+ * the listed revisions and the one before the oldest, or two snapshots.
+ * `admin`: the viewer is an Admin (emails; `approved_by` by email).
+ */
 export async function history(
   ctx: QueryCtx,
   ws: Id<"workspaces">,
   cid: string,
-  /** `people`: each revision also names the person it was written for, by email (the dashboard). */
-  opts: { limit?: number; revision?: string; people?: boolean },
+  opts: { limit?: number; revision?: string; admin?: boolean },
 ) {
   const row = await getByCid(ctx, ws, cid);
   if (!row) throw await notFound(ctx, ws, cid);
-  // Who approved a change request's write, by email (convex/changes.ts).
-  const approvers = new Map<string, string | null>();
-  const approvedBy = async (r: Doc<"revisions">) => {
-    if (!r.approvedBy) return {};
-    if (!approvers.has(r.approvedBy)) {
-      approvers.set(r.approvedBy, (await userById(ctx, r.approvedBy))?.email ?? null);
-    }
-    return { approved_by: approvers.get(r.approvedBy) ?? "an admin" };
+  const admin = opts.admin ?? false;
+  const meta = (r: Doc<"revisions">, who: Who) => {
+    const w = who(r);
+    return {
+      revision: String(r.seq),
+      at: revisionAt(r),
+      kind: r.kind,
+      by: r.by,
+      ...(r.client ? { client: r.client } : {}),
+      ...(w.approver ? { approved_by: admin ? (w.approverEmail ?? w.approver) : w.approver } : {}),
+      person: w.person,
+      ...(r.importedAt ? { imported_at: r.importedAt } : {}),
+      cid: r.cid,
+    };
   };
   if (opts.revision !== undefined) {
     const seq = Number(opts.revision);
@@ -1966,49 +2058,126 @@ export async function history(
       .withIndex("by_concept", (q) => q.eq("conceptId", row._id).eq("seq", seq))
       .unique();
     if (!rev) throw new Error(`revision not found: ${opts.revision}`);
+    const who = await revisionPeople(ctx, [rev], admin);
+    const changes = changesOf(await revisionBefore(ctx, rev), rev);
     return {
       id: cid,
       revisions: [],
       snapshot: {
-        revision: String(rev.seq),
-        at: rev._creationTime,
-        kind: rev.kind,
-        by: rev.by,
-        ...(rev.client ? { client: rev.client } : {}),
-        ...(await approvedBy(rev)),
-        cid: rev.cid,
+        ...meta(rev, who),
         frontmatter: rev.frontmatter,
         body: rev.body,
+        changed: changeDetail(changes),
       },
     };
   }
+  const limit = opts.limit ?? 20;
+  // One more than shown: the oldest shown one's predecessor, to say what it changed.
   const revs = await ctx.db
     .query("revisions")
     .withIndex("by_concept", (q) => q.eq("conceptId", row._id))
     .order("desc")
-    .take(opts.limit ?? 20);
-  const emails = new Map<string, string | null>();
-  if (opts.people) {
-    for (const r of revs) {
-      if (r.userId && !emails.has(r.userId)) {
-        emails.set(r.userId, (await userById(ctx, r.userId))?.email ?? null);
-      }
-    }
-  }
-  const approved = await Promise.all(revs.map(approvedBy));
+    .take(limit + 1);
+  const shown = revs.slice(0, limit);
+  const who = await revisionPeople(ctx, shown, admin);
   return {
     id: cid,
-    revisions: revs.map((r, i) => ({
-      revision: String(r.seq),
-      at: r._creationTime,
-      kind: r.kind,
-      by: r.by,
-      ...(r.client ? { client: r.client } : {}),
-      ...approved[i],
-      ...(opts.people ? { person: (r.userId && emails.get(r.userId)) || null } : {}),
-      cid: r.cid,
-      title: (r.frontmatter as { title?: string }).title ?? null,
-    })),
+    revisions: shown.map((r, i) => {
+      const next = revs[i + 1];
+      const prev = next && next.seq === r.seq - 1 ? next : null;
+      const w = who(r);
+      return {
+        ...meta(r, who),
+        title: (r.frontmatter as { title?: string }).title ?? null,
+        changed: changeSummary(changesOf(prev, r)),
+        // For the dashboard's sentence: the agent's app, whether it was Libro, the approver's name.
+        agent: w.agent,
+        libro: w.libro,
+        approver: w.approver,
+      };
+    }),
+  };
+}
+
+/** One revision for the dashboard: who and when, and what it changed in full (two snapshots read). */
+export async function revisionView(
+  ctx: QueryCtx,
+  ws: Id<"workspaces">,
+  cid: string,
+  revision: string,
+  admin: boolean,
+) {
+  const row = await getByCid(ctx, ws, cid);
+  if (!row) return null;
+  const rev = await ctx.db
+    .query("revisions")
+    .withIndex("by_concept", (q) => q.eq("conceptId", row._id).eq("seq", Number(revision)))
+    .unique();
+  if (!rev) return null;
+  const w = (await revisionPeople(ctx, [rev], admin))(rev);
+  const changes = changesOf(await revisionBefore(ctx, rev), rev);
+  return {
+    snapshot: {
+      revision: String(rev.seq),
+      at: revisionAt(rev),
+      kind: rev.kind,
+      cid: rev.cid,
+      body: rev.body,
+    },
+    who: { libro: w.libro, person: w.person, agent: w.agent, approver: w.approver },
+    importedAt: rev.importedAt ?? null,
+    changes,
+    summary: phraseOf(changes),
+  };
+}
+
+/** The most rows one page of the library's history reads. */
+export const LIBRARY_HISTORY_PAGE = 100;
+
+/**
+ * The library's changes, newest first (the Library's History tab): one
+ * indexed page of its revisions, each with who wrote it, the concept's
+ * title then and its id now, and the kind of change. What a change did in
+ * detail is read when its row opens (revisionView).
+ */
+export async function libraryHistory(
+  ctx: QueryCtx,
+  ws: Id<"workspaces">,
+  cursor: string | null,
+  admin: boolean,
+) {
+  const page = await ctx.db
+    .query("revisions")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", ws))
+    .order("desc")
+    .paginate({ cursor, numItems: LIBRARY_HISTORY_PAGE });
+  const who = await revisionPeople(ctx, page.page, admin);
+  // A concept's current id, for opening it: a rename moves it, history keeps the row.
+  const ids = new Map<string, string | null>();
+  for (const r of page.page) {
+    if (!ids.has(r.conceptId)) ids.set(r.conceptId, (await ctx.db.get(r.conceptId))?.cid ?? null);
+  }
+  return {
+    rows: page.page.map((r) => {
+      const w = who(r);
+      return {
+        key: `${r.conceptId}:${r.seq}`,
+        id: ids.get(r.conceptId) ?? null,
+        cid: r.cid,
+        revision: String(r.seq),
+        title: (r.frontmatter as { title?: string } | null)?.title || r.cid,
+        kind: r.kind,
+        at: revisionAt(r),
+        // Where it sits in this library's history: when it was written here (an import's, when imported).
+        placedAt: r._creationTime,
+        importedAt: r.importedAt ?? null,
+        libro: w.libro,
+        person: w.person,
+        agent: w.agent,
+        approver: w.approver,
+      };
+    }),
+    cursor: page.isDone ? null : page.continueCursor,
   };
 }
 

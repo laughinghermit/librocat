@@ -8,7 +8,10 @@
     ".": "./src/index.ts",
     "./format": "./src/format.ts",
     "./library": "./src/library.ts",
-    "./sources": "./src/sources.ts"
+    "./sources": "./src/sources.ts",
+    "./history": "./src/history.ts",
+    "./history-file": "./src/history-file.ts",
+    "./line-diff": "./src/line-diff.ts"
   },
   "scripts": {
     "test": "vitest run",
