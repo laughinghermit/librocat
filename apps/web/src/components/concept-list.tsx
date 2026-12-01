@@ -8,7 +8,7 @@ import { useLibraryView } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
 import { Button } from "@/components/ui/button";
 import { ItemGroupLabel } from "@/components/ui/item";
-import { byDay } from "@/lib/timeline";
+import { byDay, stampOf } from "@/lib/timeline";
 
 /** Rows the timeline shows at first, and how many more each Load earlier adds. */
 const STEP = 20;
@@ -48,7 +48,9 @@ export function ConceptList({
     ? items.filter((c) => matchesWords(`${c.row.title} ${c.row.description}`, narrowing))
     : items;
   const shown = matching.slice(0, count);
-  const groups = byDay(shown, (c) => c.row.updatedAt);
+  const zone = useViewerZone();
+  const now = Date.now();
+  const groups = byDay(shown, (c) => c.row.updatedAt, now, zone);
 
   if (matching.length === 0) {
     return (
@@ -58,7 +60,7 @@ export function ConceptList({
     );
   }
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-section">
       {groups.map((g) => (
         <section key={`${g.day}:${g.rows[0]?.row.id}`} className="flex flex-col">
           {g.day && <ItemGroupLabel>{g.day}</ItemGroupLabel>}
@@ -70,7 +72,11 @@ export function ConceptList({
                 href={c.href}
                 listHref={listHref}
                 view={c.view}
-                recent={g.day === "Today" || g.day === "Yesterday"}
+                stamp={
+                  c.row.updatedAt === undefined
+                    ? undefined
+                    : stampOf(c.row.updatedAt, g.recent, now, zone)
+                }
               />
             ))}
           </div>
@@ -96,4 +102,15 @@ export function ConceptList({
       )}
     </div>
   );
+}
+
+/**
+ * The viewer's time zone, for the timeline's headings and its rows' times
+ * and dates alike: UTC on the server and in the first render (so hydration
+ * matches), the browser's own right after.
+ */
+function useViewerZone(): string {
+  const [zone, setZone] = useState("UTC");
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  return zone;
 }

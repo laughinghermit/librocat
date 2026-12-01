@@ -44,7 +44,7 @@ function ProgressTrack({ className, ...props }: React.ComponentProps<typeof Prog
   return (
     <ProgressTrackPrimitive
       className={cn(
-        "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
+        "relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-input",
         className,
       )}
       {...props}
