@@ -1,31 +1,19 @@
 "use client";
 
-import { Plug } from "lucide-react";
 import { Fragment, useTransition } from "react";
 import { revokeAgent } from "@/app/dashboard/connect/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Paged } from "@/components/paged";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import {
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemMedia,
   ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item";
-import { lastConnected } from "@/lib/home";
+import { agentLine } from "@/lib/home";
 import { toast } from "@/lib/toast";
-import { shortDate } from "@/lib/utils";
 
 export type ConnectedAgent = {
   key: string;
@@ -43,9 +31,6 @@ export type ConnectedAgent = {
 /** Agents on one page of the list. */
 const PER_PAGE = 5;
 
-/** "Used today", "Used yesterday", "Used Oct 20", or "Not used yet" (days in UTC, as shortDate). */
-const used = (at: number | null) => (at ? `Used ${lastConnected(at)}` : "Not used yet");
-
 /**
  * Every agent in your libraries, yours first, then your teammates', in the
  * order given (last used first, or oldest first): the app, whose it is, its
@@ -54,24 +39,9 @@ const used = (at: number | null) => (at ? `Used ${lastConnected(at)}` : "Not use
  */
 export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; page: number }) {
   const [pending, start] = useTransition();
-  if (agents.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <Plug />
-          </EmptyMedia>
-          <EmptyTitle>No agents yet</EmptyTitle>
-          <EmptyDescription>
-            Add the address above to your agent. It shows up here.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
   return (
     <Paged
-      base="/dashboard/connect"
+      base="/dashboard/settings/team"
       start={page}
       perPage={PER_PAGE}
       items={agents.map((a, i) => (
@@ -79,24 +49,12 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
           {/* A line between rows, and none above a page's first. */}
           {i % PER_PAGE > 0 && <ItemSeparator />}
           <Item size="sm">
-            <ItemMedia>
-              <Avatar>
-                <AvatarFallback>{(a.person[0] ?? "?").toUpperCase()}</AvatarFallback>
-              </Avatar>
-            </ItemMedia>
-            {/* min-w-0 and max-w-full let a long name truncate, so the badge stays on a phone. */}
+            {/* min-w-0 and max-w-full let a long name truncate on a phone. */}
             <ItemContent className="min-w-0">
               <ItemTitle className="max-w-full">
-                <span className="truncate">
-                  {a.app} · {a.person}
-                </span>
-                {a.you && <Badge variant="secondary">You</Badge>}
+                <span className="truncate">{a.app}</span>
               </ItemTitle>
-              <ItemDescription>
-                {[a.library, used(a.usedAt), a.connectedAt && `Since ${shortDate(a.connectedAt)}`]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </ItemDescription>
+              <ItemDescription>{agentLine(a)}</ItemDescription>
             </ItemContent>
             {a.you && (
               <ItemActions>

@@ -31,12 +31,12 @@ const SITE = configuredOrigin() ?? "https://librocat.com";
 
 // What only the person does, on the dashboard: an agent gives the link (#154).
 const PERSONS_OWN = [
-  `team and roles ${SITE}/dashboard/team`,
+  `team and roles ${SITE}/dashboard/settings/team`,
   ...(selfHost ? [] : [`billing ${SITE}/dashboard/billing`]),
   `deleting the library ${SITE}/dashboard/settings`,
   `their account ${SITE}/dashboard/account`,
   `approving changes ${SITE}/dashboard/review`,
-  `disconnecting agents ${SITE}/dashboard/connect`,
+  `disconnecting agents ${SITE}/dashboard/settings/team`,
 ].join(", ");
 
 // The workflow the tool descriptions can't carry, read once per session.

@@ -3,6 +3,7 @@ import { DeleteAccountControl } from "@/components/delete-account-control";
 import { NameForm } from "@/components/name-form";
 import { PageHeader } from "@/components/page-header";
 import { ReportEmailSwitch } from "@/components/report-email-switch";
+import { Screen } from "@/components/screen";
 import { Section, Sections } from "@/components/section";
 import { SettingsNav } from "@/components/settings-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -41,7 +42,7 @@ export default async function AccountPage({
     !selfHost && me?.workspace?.plan === "free" ? "Once a month, on Free" : "Every Monday";
 
   return (
-    <>
+    <Screen wide>
       <PageHeader title="Settings" />
       <SettingsNav selfHost={selfHost} />
       <div className="flex flex-col gap-6">
@@ -63,15 +64,12 @@ export default async function AccountPage({
         )}
         <Sections>
           {me && (
-            <Section
-              title="Name"
-              description={`What your teammates see, on Team and next to your agents. You sign in with ${me.email}.`}
-            >
+            <Section title="Name" description={`You sign in with ${me.email}.`}>
               <NameForm name={me.name} />
             </Section>
           )}
           {me?.workspace && (
-            <Section title="Email" description={`What librocat sends to ${me.email}.`}>
+            <Section title="Email">
               <ItemGroup>
                 <Item size="sm">
                   <ItemContent>
@@ -104,6 +102,6 @@ export default async function AccountPage({
           </Section>
         </Sections>
       </div>
-    </>
+    </Screen>
   );
 }

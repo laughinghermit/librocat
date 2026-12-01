@@ -342,13 +342,13 @@ export const enterprise = {
 /** Every ceiling, for whoever wants the fine print (docs/cloud.md). */
 export const LIMITS_URL = `${site.repo}/blob/main/docs/cloud.md#plans-and-quota`;
 
-/** The dashboard's bar: six places, Settings last. */
+/**
+ * The dashboard's bar: three places. Needs you and Connect open from Home
+ * (its rows' Review, its Connect an agent); Team is a tab of Settings.
+ */
 export const dashboardNav = [
   { href: "/dashboard", label: "Home" },
-  { href: "/dashboard/review", label: "Needs you" },
   { href: "/dashboard/concepts", label: "Library" },
-  { href: "/dashboard/connect", label: "Connect" },
-  { href: "/dashboard/team", label: "Team" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
 
@@ -373,20 +373,18 @@ export const connectPage = {
     skills:
       "Then the Agent Skills as files, for agents that don't load them from the server (Claude, Claude Code, and VS Code do):",
   },
-  agents: {
-    title: "Connected agents",
-    description:
-      "Every agent in your libraries, yours and your teammates'. Disconnect yours, and it signs in again and picks its library.",
-  },
+  // The dashboard's connect panel (connect-panel.tsx): one line under its title.
+  panel: "The first time your agent uses librocat, your browser opens to sign in. No keys to copy.",
 } as const;
 
 /**
- * Settings' three parts, each its own page so links from Stripe and the
+ * Settings' four parts, each its own page so links from Stripe and the
  * emails keep working (`/dashboard/billing` is Checkout's return URL): the
- * library, its plan, and your account.
+ * library, its people and their agents, its plan, and your account.
  */
 export const settingsNav = [
   { href: "/dashboard/settings", label: "Library" },
+  { href: "/dashboard/settings/team", label: "Team" },
   { href: "/dashboard/billing", label: "Billing" },
   { href: "/dashboard/account", label: "Account" },
 ];

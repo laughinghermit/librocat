@@ -1,29 +1,26 @@
 /**
- * Home, the dashboard's at-a-glance view, and what the MCP `status` tool
- * says of the same things: who is on the library, each person's connected
- * agents and when each last reached it, what changed in the last 7 days,
- * and what waits for a person. Every read is by an index and bounded by
- * what it returns (members, agents, a week's changed concepts, the open
+ * Home, the dashboard's first screen, and what the MCP `status` tool says
+ * of the same people: who is on the library, each person's connected agents
+ * and when each last reached it, and what waits for a person. Every read is
+ * by an index and bounded by what it returns (members, agents, the open
  * shelf), and Home is one counted call (metered.ts).
  */
 
-import { THESAURUS_ID } from "@librocat/core/library";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, type QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
 import { surfaced } from "./errors";
-import { pausedIn, type Role, roleIn } from "./membership";
+import { pausedIn, type Role } from "./membership";
 import { metered } from "./metered";
-import { OPEN_COUNTED, openChanges, openProposals } from "./model";
+import { isChangeKind, OPEN_COUNTED, openChanges, openProposals, titlesOf } from "./model";
 import { peopleOf } from "./people";
 import { authUserId, requireWorkspace } from "./workspaces";
 
-const DAY = 86_400_000;
 /** The most members, and agents, a library's team is read for. */
 const MEMBERS_MAX = 500;
 const AGENTS_MAX = 200;
-/** The most concepts changed in a week that are counted: past it, Home says "500+". */
-export const WEEK_MAX = 500;
+/** The most of what needs a person that Home lists: the rest are one click away, in Needs you. */
+export const NEEDS_LISTED = 5;
 
 /** A connected agent: its app (Claude Code, Grok Build, ...) and when it last reached the library. */
 export type TeamAgent = { app: string; usedAt: number | null; connectedAt: number };
@@ -102,54 +99,57 @@ export async function teamOf(
     );
 }
 
-/** A week's changed concepts, counted: new, updated, and retired (deprecated). Pure. */
-export function weekCounts(
-  docs: Pick<Doc<"concepts">, "cid" | "status" | "_creationTime">[],
-  since: number,
-  capped: boolean,
-) {
-  let added = 0;
-  let updated = 0;
-  let retired = 0;
-  for (const d of docs) {
-    if (d.cid === THESAURUS_ID) continue;
-    if (d.status === "deprecated") retired += 1;
-    else if (d._creationTime >= since) added += 1;
-    else updated += 1;
-  }
-  return { added, updated, retired, capped };
-}
+/** A row of Home's Needs you: what it's about, its kind, and whether it's a change request. */
+export type NeedsItem = {
+  id: string;
+  kind: Doc<"proposals">["kind"];
+  title: string;
+  change: boolean;
+};
 
 /**
- * What changed in the last 7 days: the concepts whose last write is in it,
- * by `by_workspace_updated`, at most WEEK_MAX.
+ * What Home calls a row: a tag pair as itself ("k8s → kubernetes"), a new
+ * concept by the title its agent gave it, any other by its concept's title,
+ * else its id. Pure.
  */
-export async function weekOf(ctx: QueryCtx, ws: Doc<"workspaces">, now: number) {
-  const since = now - 7 * DAY;
-  const docs = await ctx.db
-    .query("concepts")
-    .withIndex("by_workspace_updated", (q) => q.eq("workspaceId", ws._id).gte("updatedAt", since))
-    .take(WEEK_MAX + 1);
-  return weekCounts(docs.slice(0, WEEK_MAX), since, docs.length > WEEK_MAX);
+export function needsTitle(
+  p: Pick<Doc<"proposals">, "kind" | "subject" | "target" | "change">,
+  titles: Record<string, string>,
+): string {
+  if (p.kind === "synonym") return `${p.subject} → ${p.target ?? ""}`;
+  if (p.kind === "add") return p.change?.title || p.subject;
+  return titles[p.subject] ?? p.subject;
 }
 
 /**
- * What waits for a person: change requests (for an Admin), Libro's shelf
- * (its other proposals), and of those, the concepts Libro found past their
- * review date. Each up to OPEN_COUNTED.
+ * What waits for a person: change requests and Libro's shelf (its other
+ * proposals), counted up to OPEN_COUNTED each, and the first NEEDS_LISTED,
+ * change requests first, each with its title.
  */
 export async function needsOf(ctx: QueryCtx, ws: Doc<"workspaces">) {
-  const changes = (await openChanges(ctx, ws._id)).length;
+  const changes = await openChanges(ctx, ws._id);
   const shelf = await openProposals(ctx, ws._id);
+  const first = [...changes, ...shelf].slice(0, NEEDS_LISTED);
+  const titles = await titlesOf(
+    ctx,
+    ws._id,
+    first.filter((p) => p.kind !== "synonym" && p.kind !== "add").map((p) => p.subject),
+  );
   return {
-    changes,
-    shelf: shelf.length,
-    stale: shelf.filter((p) => p.kind === "stale").length,
-    capped: changes >= OPEN_COUNTED || shelf.length >= OPEN_COUNTED,
+    count: changes.length + shelf.length,
+    capped: changes.length >= OPEN_COUNTED || shelf.length >= OPEN_COUNTED,
+    items: first.map(
+      (p): NeedsItem => ({
+        id: p._id,
+        kind: p.kind,
+        title: needsTitle(p, titles),
+        change: isChangeKind(p.kind),
+      }),
+    ),
   };
 }
 
-/** Home in one counted call: the team and its agents, the week's changes, and what needs you. */
+/** Home in one counted call: the team and its agents, and what needs you. */
 export const home = mutation({
   args: {},
   handler: async (ctx) => {
@@ -157,13 +157,10 @@ export const home = mutation({
     const me = await authUserId(ctx);
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
-        const now = Date.now();
         const team = await teamOf(c, ws, me);
         return {
-          role: me ? await roleIn(c, ws, me) : null,
-          // Their emails, as Team shows every member (convex/team.ts overview).
+          // Their emails, as Settings › Team shows every member (convex/team.ts overview).
           members: team.map(({ userId: _, ...m }) => m),
-          week: await weekOf(c, ws, now),
           needs: await needsOf(c, ws),
         };
       }),

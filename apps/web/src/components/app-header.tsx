@@ -22,11 +22,19 @@ import { settingsNav } from "@/lib/site";
 const under = (href: string, pathname: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
-/** Home is its own page; Needs you, Library, and Settings are each one place over several pages. */
+/**
+ * Each place over its pages: Home with what opens from it (Needs you, a
+ * change request, Connect), the Library with its files, and Settings with
+ * its tabs and a new library.
+ */
 export const isActive = (href: string, pathname: string) => {
-  if (href === "/dashboard") return pathname === href;
-  if (href === "/dashboard/review") {
-    return under(href, pathname) || under("/dashboard/libro", pathname);
+  if (href === "/dashboard") {
+    return (
+      pathname === href ||
+      ["/dashboard/review", "/dashboard/libro", "/dashboard/connect"].some((p) =>
+        under(p, pathname),
+      )
+    );
   }
   if (href === "/dashboard/concepts") {
     return under(href, pathname) || under("/dashboard/sources", pathname);
@@ -40,19 +48,22 @@ export const isActive = (href: string, pathname: string) => {
 };
 
 /**
- * The dashboard's one bar: the library, its six places, and you. On a phone
- * the places wrap under it.
+ * The dashboard's one bar: the library, its three places, and you. Home
+ * carries a count while something waits for you (`needs`, up to 10: "9+").
+ * On a phone the places wrap under it.
  */
 export function AppHeader({
   items,
   email,
   libraries,
   selfHost,
+  needs = 0,
 }: {
   items: { href: string; label: string }[];
   email: string;
   libraries: LibraryItem[];
   selfHost: boolean;
+  needs?: number;
 }) {
   const pathname = usePathname();
   return (
@@ -73,7 +84,13 @@ export function AppHeader({
               variant={isActive(item.href, pathname) ? "secondary" : "ghost"}
               aria-current={isActive(item.href, pathname) ? "page" : undefined}
             >
-              {item.label}
+              <span data-slot="nav-label">{item.label}</span>
+              {item.href === "/dashboard" && needs > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground/8 px-1.5 text-xs font-medium text-foreground tabular-nums">
+                  {needs >= 10 ? "9+" : needs}
+                  <span className="sr-only"> waiting for you</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

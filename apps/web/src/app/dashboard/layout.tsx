@@ -17,7 +17,7 @@ import { formatBytes } from "@/lib/utils";
 // A person's own library: never in a search engine.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-// The dashboard shell: one bar on top (four places don't need a sidebar)
+// The dashboard shell: one bar on top (three places don't need a sidebar)
 // and one centered column under it.
 //
 // Every page has its own loading.tsx. A page with pages under it keeps its
@@ -40,6 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           current: l.current,
         }))}
         selfHost={selfHost}
+        needs={me?.workspace?.needs ?? 0}
       />
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16">
         {me?.paused.map((l) => (

@@ -8,6 +8,7 @@ import {
   RenameLibraryForm,
 } from "@/components/library-controls";
 import { PageHeader } from "@/components/page-header";
+import { Screen } from "@/components/screen";
 import { Section, Sections } from "@/components/section";
 import { SettingsNav } from "@/components/settings-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -24,12 +25,12 @@ import { getLibraries, getMe } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 
-export const metadata = { title: "Settings | librocat" };
+export const metadata = { title: "Library settings | librocat" };
 
 /**
  * Settings › Library: its name, Approve changes, export and import, and the
- * way out (empty, leave, delete), as sections under thin rules. Billing and
- * your account are the other two links under the title.
+ * way out (empty, leave, delete), as sections under thin rules. Team,
+ * Billing, and your account are the other tabs under the title.
  */
 export default async function LibrarySettingsPage({
   searchParams,
@@ -59,7 +60,7 @@ export default async function LibrarySettingsPage({
   const imports = !reader && (admin || !approvals);
 
   return (
-    <>
+    <Screen wide>
       <PageHeader title="Settings" />
       <SettingsNav selfHost={selfHost} />
       {!current ? (
@@ -84,10 +85,7 @@ export default async function LibrarySettingsPage({
           )}
           <Sections>
             {admin && (
-              <Section
-                title="Name"
-                description="Renaming keeps the address, so agents keep working."
-              >
+              <Section title="Name">
                 <RenameLibraryForm name={current.name} />
               </Section>
             )}
@@ -95,15 +93,12 @@ export default async function LibrarySettingsPage({
             {admin && ws && (
               <Section
                 title="Approve changes"
-                description="When on, every new concept, edit, and deletion from an agent waits in Needs you until an Admin approves it on the dashboard. It isn't searchable until then. Only Admins can import."
+                description="When on, agents' new concepts, edits, and deletions wait for an Admin to approve them before anyone can search them."
                 action={<ApprovalsSwitch enabled={approvals} />}
               />
             )}
 
-            <Section
-              title="Your data"
-              description="Everything in it is plain Markdown you can take anywhere."
-            >
+            <Section title="Your data">
               <ItemGroup>
                 <Item size="sm">
                   <ItemContent>
@@ -179,6 +174,6 @@ export default async function LibrarySettingsPage({
           </Sections>
         </div>
       )}
-    </>
+    </Screen>
   );
 }

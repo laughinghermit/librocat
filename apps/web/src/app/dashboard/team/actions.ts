@@ -14,7 +14,7 @@ export type InviteResult = { ok: true; code: string } | { ok: false; error: stri
 async function run(fn: (token: string | undefined) => Promise<unknown>): Promise<TeamResult> {
   try {
     await fn(await getToken());
-    revalidatePath("/dashboard/team");
+    revalidatePath("/dashboard/settings/team");
     return { ok: true };
   } catch (exc) {
     return { ok: false, error: errorMessage(exc) };
@@ -51,7 +51,7 @@ export async function addSeat(seats: number): Promise<TeamResult> {
   }
   // The bank asks its cardholder to approve the charge: on Stripe's page.
   if (approve) redirect(approve);
-  revalidatePath("/dashboard/team");
+  revalidatePath("/dashboard/settings/team");
   revalidatePath("/dashboard/billing");
   return { ok: true };
 }

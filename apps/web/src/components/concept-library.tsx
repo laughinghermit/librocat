@@ -6,7 +6,7 @@ import { ConceptView } from "@/components/concept-view";
 import { DoneToast } from "@/components/done-toast";
 import { FileList } from "@/components/file-list";
 import { LibraryAdd } from "@/components/library-add";
-import { ConceptsNear, FirstRun, Models, near, StorageNear } from "@/components/library-status";
+import { FirstConcept, Models } from "@/components/library-status";
 import { LibraryTabs } from "@/components/library-tabs";
 import { LibraryToolbar } from "@/components/library-toolbar";
 import { PageHeader } from "@/components/page-header";
@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/empty";
 import {
   conceptHref,
-  getAgents,
   getLibrary,
   getMe,
   type Library,
@@ -80,7 +79,6 @@ export async function ConceptLibrary({
   error?: string;
 }) {
   const [{ data, error }, { data: me }] = await Promise.all([getLibrary(filters), getMe()]);
-  const admin = me?.workspace?.admin ?? false;
   // A Reader (and their agents) only read: no adding, no deciding.
   const reader = me?.workspace?.role === "reader";
   const items = data?.concepts ?? [];
@@ -102,9 +100,6 @@ export async function ConceptLibrary({
   const conceptTotal = status ? status.concepts - (status.by_type.Thesaurus ?? 0) : 0;
   // A new library: its list is the two steps to a first concept.
   const firstRun = Boolean(status && conceptTotal === 0 && !filtering);
-  // The agents only matter to a new library's Get started (one ticks when
-  // one is connected), so they're asked for only then.
-  const { data: agents } = firstRun ? await getAgents() : { data: null };
 
   const conceptsList = (
     <div className="flex flex-col gap-4 pt-2">
@@ -120,7 +115,7 @@ export async function ConceptLibrary({
       <DropZone disabled={reader}>
         {firstRun ? (
           <>
-            <FirstRun agents={agents?.length ?? 0} reader={reader} />
+            <FirstConcept reader={reader} />
             <RefreshOnReturn />
           </>
         ) : items.length === 0 ? (
@@ -186,18 +181,12 @@ export async function ConceptLibrary({
       <DoneToast messages={DONE} />
       <RefreshWhile active={(data?.sources ?? []).some(stillReading)} />
       <div className="flex flex-col gap-4">
-        {/* One alert slot: what went wrong, else a limit near, else a Reader's word. */}
+        {/* One alert slot: what went wrong, else a Reader's word (said here only). */}
         {saveError || error ? (
           <Alert variant="destructive">
             <AlertTriangle />
             <AlertDescription>{saveError ?? error}</AlertDescription>
           </Alert>
-        ) : status && (near(status, "concepts") || near(status, "storage")) ? (
-          near(status, "concepts") ? (
-            <ConceptsNear status={status} admin={admin} />
-          ) : (
-            <StorageNear status={status} admin={admin} />
-          )
         ) : reader ? (
           <Alert>
             <Info />
@@ -246,11 +235,7 @@ function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
               <FileText />
             </EmptyMedia>
             <EmptyTitle>No files yet</EmptyTitle>
-            <EmptyDescription>
-              Attach documents and pictures, or drop them here: PDFs, Word, spreadsheets, slides,
-              text, and images. On paid plans, Save a link keeps a web page. Libro reads each one
-              you add. For a recording, keep its transcript.
-            </EmptyDescription>
+            <EmptyDescription>Attach documents and pictures, or drop them here.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       </DropZone>
