@@ -48,7 +48,7 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
         <Fragment key={a.key}>
           {/* A line between rows, and none above a page's first. */}
           {i % PER_PAGE > 0 && <ItemSeparator />}
-          <Item size="sm">
+          <Item variant="flush" size="sm">
             {/* min-w-0 and max-w-full let a long name truncate on a phone. */}
             <ItemContent className="min-w-0">
               <ItemTitle className="max-w-full">

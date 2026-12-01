@@ -5,7 +5,7 @@ import { ConvexError } from "convex/values";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getToken } from "@/lib/auth-server";
-import { api } from "../../../../convex/_generated/api";
+import { api } from "../../../../../convex/_generated/api";
 
 /** Start a Stripe Checkout session for a paid plan and redirect to it. */
 export async function startCheckout(

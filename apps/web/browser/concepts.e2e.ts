@@ -1,4 +1,4 @@
-/** The library as the dashboard shows it: its count, the list, search, and one concept opened in it. */
+/** The Library, the main screen: the timeline, typing and searching, and one concept opened in it. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
@@ -23,32 +23,28 @@ const concepts = [
   },
 ];
 
-test("the Library counts the concepts, and the list finds and opens one", async ({
+test("the Library is the main screen: a timeline that narrows as you type, searches on Enter, and opens a row in place", async ({
   app,
   screen,
   browser,
 }) => {
   const who = await signIn(browser, "concepts", "individual");
   await seedConcepts(who, concepts);
-  await app.open("/dashboard/concepts");
-  await expect(screen.getByRole("heading", "Library")).toBeVisible();
-  // Two tabs, Concepts first, and the Library opens on it.
-  const tabs = await browser.evaluate(() =>
-    [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent ?? ""),
-  );
-  expect(tabs[0]).toMatch(/^Concepts/);
-  expect(tabs.some((t) => t.startsWith("Needs you"))).toBe(false);
-  await expect(screen.getByRole("tab", /Concepts/)).toHaveAttribute("aria-selected", "true");
-
-  await app.open("/dashboard/concepts?tab=concepts");
-  await expect(screen.getByRole("heading", "Library")).toBeVisible();
+  await app.open("/dashboard");
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
+  // No tabs: one list, under day headings, newest first.
+  await expect(screen.getByRole("tab")).toBeHidden();
+  await expect(screen.getByRole("heading", "Today")).toBeVisible();
   await expect(screen.getByText("Token refresh")).toBeVisible();
   await expect(screen.getByText("Deploying the site")).toBeVisible();
 
-  // Typing asks nothing of the server; Enter searches (one request).
+  // Typing narrows the rows on screen at once, asking nothing.
   const search = screen.getByLabel("Search your library");
   await search.fill("deploy");
-  await expect(screen.getByText("Token refresh")).toBeVisible();
+  await expect(screen.getByText("Token refresh")).toBeHidden();
+  await expect(screen.getByText("Deploying the site")).toBeVisible();
+  await expect(browser).not.toHaveURL(/q=deploy/);
+  // Enter searches the whole library (one request).
   await search.press("Enter");
   await expect(browser).toHaveURL(/q=deploy/);
   await expect(screen.getByText("Deploying the site")).toBeVisible();
@@ -59,9 +55,13 @@ test("the Library counts the concepts, and the list finds and opens one", async 
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/runbooks\/deploy/, { timeout: 30_000 });
   await expect(screen.getByText(/Vercel builds and runs convex deploy/)).toBeVisible();
   await expect(screen.getByText("Token refresh")).toBeHidden();
+  // The old list address is the same screen.
+  await app.open("/dashboard/concepts");
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
+  await expect(screen.getByText("Token refresh")).toBeVisible();
 });
 
-test("the list shows ten rows a page, and the next page the rest", async ({
+test("the timeline shows twenty rows, and Load earlier adds the rest in place", async ({
   app,
   screen,
   browser,
@@ -69,25 +69,25 @@ test("the list shows ten rows a page, and the next page the rest", async ({
   const who = await signIn(browser, "concepts-pages", "individual");
   await seedConcepts(
     who,
-    Array.from({ length: 12 }, (_, i) => ({
+    Array.from({ length: 25 }, (_, i) => ({
       type: "Note",
       id: `notes/n${String(i + 1).padStart(2, "0")}`,
       title: `Note ${String(i + 1).padStart(2, "0")}`,
     })),
   );
-  await app.open("/dashboard/concepts?tab=concepts");
-  // Newest first: the last written leads, ten a page.
-  await expect(screen.getByRole("button", /Note 03/)).toBeVisible();
-  // Each row's date, the list's order: when it last changed.
-  await expect(screen.getByText(/^Updated \w{3} \d+/).first()).toBeVisible();
-  await expect(screen.getByRole("button", /Note 02/)).toBeHidden();
-  // The pagination links are links (each has its page's address).
-  await screen.getByRole("link", "Go to next page").tap();
+  await app.open("/dashboard");
+  // Newest first: the last written leads, twenty at first.
+  await expect(screen.getByRole("button", /Note 25/)).toBeVisible();
+  await expect(screen.getByRole("button", /Note 06/)).toBeVisible();
+  await expect(screen.getByRole("button", /Note 05/)).toBeHidden();
+  await screen.getByRole("button", "Load earlier").tap();
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
-  await expect(screen.getByRole("button", /Note 12/)).toBeHidden();
-  // Oldest first starts over on the first page, the first written leading.
-  await screen.getByRole("button", "Oldest").tap();
+  await expect(screen.getByRole("button", /Note 25/)).toBeVisible();
+  // Oldest first, from the Filter: the first written leads.
+  await screen.getByRole("button", "Filter").tap();
+  await screen.getByRole("menuitemradio", "Oldest first").tap();
   await expect(browser).toHaveURL(/sort=oldest/);
-  await expect(screen.getByRole("button", /Note 01/)).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByRole("button", /Note 11/)).toBeHidden();
+  await expect(screen.getByRole("button", "Clear Oldest first")).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
+  await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
 });

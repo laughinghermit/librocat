@@ -26,7 +26,7 @@ export default function NotFound() {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <ButtonLink href="/dashboard/concepts" prefetch={false}>
+            <ButtonLink href="/dashboard" prefetch={false}>
               Back to the Library
             </ButtonLink>
           </EmptyContent>

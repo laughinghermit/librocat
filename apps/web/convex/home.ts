@@ -1,26 +1,23 @@
 /**
- * Home, the dashboard's first screen, and what the MCP `status` tool says
- * of the same people: who is on the library, each person's connected agents
- * and when each last reached it, and what waits for a person. Every read is
- * by an index and bounded by what it returns (members, agents, the open
- * shelf), and Home is one counted call (metered.ts).
+ * The people on a library and what waits for them: what the MCP `status`
+ * tool says of the team (each person's connected agents and when each last
+ * reached it), and the few rows of Needs you the Library pins over its
+ * timeline (dashboard.ts library). Every read is by an index and bounded by
+ * what it returns (members, agents, the open shelf).
  */
 
 import type { Doc } from "./_generated/dataModel";
-import { mutation, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
-import { surfaced } from "./errors";
 import { pausedIn, type Role } from "./membership";
-import { metered } from "./metered";
 import { isChangeKind, OPEN_COUNTED, openChanges, openProposals, titlesOf } from "./model";
 import { peopleOf } from "./people";
-import { authUserId, requireWorkspace } from "./workspaces";
 
 /** The most members, and agents, a library's team is read for. */
 const MEMBERS_MAX = 500;
 const AGENTS_MAX = 200;
-/** The most of what needs a person that Home lists: the rest are one click away, in Needs you. */
-export const NEEDS_LISTED = 5;
+/** The most of what needs a person the Library pins over its timeline: the rest are one click away, in Needs you. */
+export const NEEDS_LISTED = 3;
 
 /** A connected agent: its app (Claude Code, Grok Build, ...) and when it last reached the library. */
 export type TeamAgent = { app: string; usedAt: number | null; connectedAt: number };
@@ -148,25 +145,6 @@ export async function needsOf(ctx: QueryCtx, ws: Doc<"workspaces">) {
     ),
   };
 }
-
-/** Home in one counted call: the team and its agents, and what needs you. */
-export const home = mutation({
-  args: {},
-  handler: async (ctx) => {
-    const ws = await requireWorkspace(ctx);
-    const me = await authUserId(ctx);
-    return await metered(ctx, ws, (c) =>
-      surfaced(async () => {
-        const team = await teamOf(c, ws, me);
-        return {
-          // Their emails, as Settings › Team shows every member (convex/team.ts overview).
-          members: team.map(({ userId: _, ...m }) => m),
-          needs: await needsOf(c, ws),
-        };
-      }),
-    );
-  },
-});
 
 /** "2026-11-30": a day, for an agent to read; null for an agent not used yet. */
 const day = (at: number | null) => (at ? new Date(at).toISOString().slice(0, 10) : null);

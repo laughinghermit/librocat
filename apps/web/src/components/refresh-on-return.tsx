@@ -4,18 +4,18 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 /** The least time between two refreshes, however often the tab comes back. */
-const APART = 10_000;
+const APART = 60_000;
 
 /**
- * Refreshes a server-rendered page when its tab comes back into view: a new
- * library's Get started, after a person connects an agent in a terminal or
- * has it save a concept, so it ticks without a reload. Nothing runs while
- * the tab is away, and a quick look back and forth refreshes once.
+ * Fresh on return, not live: when the dashboard's tab comes back into view,
+ * the screen re-reads its data in place (router.refresh: one request, the
+ * page's own reads, no skeleton, the scroll kept), at most once a minute.
+ * Nothing runs while the tab is away, and nothing polls.
  */
 export function RefreshOnReturn() {
   const router = useRouter();
   useEffect(() => {
-    let last = 0;
+    let last = Date.now();
     const back = () => {
       if (document.visibilityState !== "visible" || Date.now() - last < APART) return;
       last = Date.now();

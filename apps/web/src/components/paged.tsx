@@ -46,6 +46,7 @@ export function Paged({
   base,
   more = null,
   moreLabel = "More",
+  gap,
 }: {
   items: ReactNode[];
   /** The list's own address, for each page's link. */
@@ -56,6 +57,8 @@ export function Paged({
   param?: string;
   more?: string | null;
   moreLabel?: string;
+  /** `none`: rows under hairlines, touching (the main screen's lists). */
+  gap?: "none";
 }) {
   const count = Math.max(1, Math.ceil(items.length / perPage));
   const [asked, setAsked] = useState(start);
@@ -83,7 +86,7 @@ export function Paged({
 
   return (
     <div ref={top} className="flex scroll-mt-20 flex-col gap-4">
-      <ItemGroup>{shown}</ItemGroup>
+      {gap === "none" ? <ul className="flex flex-col">{shown}</ul> : <ItemGroup>{shown}</ItemGroup>}
       {(count > 1 || more) && (
         <Pagination>
           <PaginationContent>

@@ -1,6 +1,6 @@
 "use client";
 
-import { deleteAccount } from "@/app/dashboard/billing/actions";
+import { deleteAccount } from "@/app/dashboard/(settings)/billing/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 
 /**

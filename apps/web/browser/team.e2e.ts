@@ -10,8 +10,8 @@ test("a second person joins a Team library through its invite link", async ({
   browser,
 }) => {
   await signIn(browser, "team-owner", "team");
-  await app.open("/dashboard/team");
-  await expect(screen.getByRole("heading", "Team")).toBeVisible();
+  await app.open("/dashboard/settings/team");
+  await expect(screen.getByRole("heading", "Settings")).toBeVisible();
   await expect(screen.getByRole("link", "Team")).toHaveAttribute("aria-current", "page");
   await screen.getByRole("button", "Copy invite link").tap();
   await expect(screen.getByText(/\/invite\//).first()).toBeVisible({ timeout: 15_000 });
@@ -30,8 +30,10 @@ test("a second person joins a Team library through its invite link", async ({
   await app.open(url as string);
   await expect(screen.getByText(/invited you as an Editor/)).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Join").tap();
-  await expect(screen.getByRole("heading", "Home")).toBeVisible({ timeout: 20_000 });
-  await app.open("/dashboard/team");
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  await app.open("/dashboard/settings/team");
   await expect(screen.getByRole("main").getByText(guest.email)).toBeVisible();
   // A member can't delete the team's library, but can leave it.
   await app.open("/dashboard/settings");
@@ -50,7 +52,7 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   browser,
 }) => {
   await signIn(browser, "readers-owner", "team");
-  await app.open("/dashboard/team");
+  await app.open("/dashboard/settings/team");
   await screen.getByRole("button", /^Readers/).tap();
   await screen.getByRole("button", "Copy invite link").tap();
   await expect(screen.getByText(/\/invite\//).first()).toBeVisible({ timeout: 15_000 });
@@ -64,13 +66,19 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   await app.open(url as string);
   await expect(screen.getByText(/invited you as a Reader/)).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Join").tap();
-  await expect(screen.getByRole("heading", "Home")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
   await app.open("/dashboard/concepts");
   await expect(screen.getByText(/You can read this library/)).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("button", "Attach files")).toBeHidden();
-  // Get started gives a Reader a search to try, not a concept to save.
-  await expect(screen.getByText("2. Ask it something")).toBeVisible();
-  await expect(screen.getByText("2. Save your first concept")).toBeHidden();
+  await expect(screen.getByRole("button", "Add")).toBeHidden();
+  // An empty Library with no agent yet: its one step is to connect one.
+  await expect(screen.getByText(/^Connect your first agent\./)).toBeVisible();
+  await expect(screen.getByRole("heading", "Needs you")).toBeHidden();
+  // The old Team address lands on Settings' Team tab.
+  await app.open("/dashboard/team");
+  await expect(browser).toHaveURL(/\/dashboard\/settings\/team/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", "Team")).toHaveAttribute("aria-current", "page");
 });
 
 test("an admin makes a teammate a Reader in two clicks, and the menu closes", async ({
@@ -81,7 +89,7 @@ test("an admin makes a teammate a Reader in two clicks, and the menu closes", as
   const owner = await signIn(browser, "roles-owner", "team");
   const mate = person("roles-mate", "free");
   runDev("dev:addMember", { workspaceId: owner.workspaceId, userId: mate.userId });
-  await app.open("/dashboard/team");
+  await app.open("/dashboard/settings/team");
   await screen.getByRole("button", /'s role$/).tap();
   await screen.getByRole("menuitemradio", /^Reader/).tap();
   await expect(screen.getByText(/is now Reader/).first()).toBeVisible({ timeout: 15_000 });
@@ -99,7 +107,7 @@ test("a full Team says so on its invite card, with one click to add a seat", asy
     const mate = person(label, "free");
     runDev("dev:addMember", { workspaceId: owner.workspaceId, userId: mate.userId });
   }
-  await app.open("/dashboard/team");
+  await app.open("/dashboard/settings/team");
   await expect(screen.getByText(/All 3 seats are taken/)).toBeVisible({ timeout: 15_000 });
   // No Stripe subscription here to read the seat's price from: Billing adds it.
   await expect(screen.getByRole("link", "Add a seat in Billing")).toBeVisible();
@@ -129,15 +137,23 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
       body: "No deploys on Fridays.",
     },
   ]);
-  // Home counts it, and Needs you lists it.
+  // The Library pins it under Needs you, over the timeline; Needs you lists it too.
   await app.open("/dashboard");
-  await expect(screen.getByText(/^1 change request from agents/)).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Needs you")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText("Deploy freeze", { exact: true })).toBeVisible();
   await app.open("/dashboard/review");
   await expect(screen.getByText("New concept: ops/deploy-freeze")).toBeVisible({ timeout: 20_000 });
+  // The pinned row's Review opens the request's own page, with its diff.
+  await app.open("/dashboard");
   await screen.getByRole("link", "Review").first().tap();
+  await expect(browser).toHaveURL(/\/dashboard\/libro\//, { timeout: 20_000 });
   await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Approve").tap();
   await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
+  // Nothing waits now: no Needs you over the timeline, and the concept is on it.
+  await app.open("/dashboard");
+  await expect(screen.getByText("Deploy freeze", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Needs you")).toBeHidden();
   // The old list's address lands on Needs you, now clear.
   await app.open("/dashboard/libro");
   await expect(browser).toHaveURL(/\/dashboard\/review/);

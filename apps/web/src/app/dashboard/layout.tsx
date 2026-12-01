@@ -7,6 +7,7 @@ import { LeaveLibraryControl } from "@/components/library-controls";
 import { LocalDate } from "@/components/local-date";
 import { NotOnPage } from "@/components/not-on-page";
 import { UpgradeButton } from "@/components/plan-cards";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getLibraries, getMe, type Me } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
@@ -18,11 +19,11 @@ import { formatBytes } from "@/lib/utils";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 // The dashboard shell: one bar on top (three places don't need a sidebar)
-// and one centered column under it.
-//
-// Every page has its own loading.tsx. A page with pages under it keeps its
-// page and loading.tsx in an (overview) route group, so opening a page
-// below never flashes the loading state of the one above it.
+// and one column under it. It stays put as a person moves around: the
+// dashboard has no loading.tsx, so a click keeps the screen they're on
+// until the next one is ready (the clicked link shows a thin bar meanwhile,
+// link-pending.tsx), and never flashes grey placeholders. Coming back to
+// the tab re-reads the screen in place, at most once a minute.
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
   const [{ data: me }, { data: libraries }] = await Promise.all([getMe(), getLibraries()]);
@@ -40,7 +41,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
           current: l.current,
         }))}
         selfHost={selfHost}
-        needs={me?.workspace?.needs ?? 0}
       />
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16">
         {me?.paused.map((l) => (
@@ -58,6 +58,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <DashboardBreadcrumb />
         {children}
       </main>
+      <RefreshOnReturn />
     </>
   );
 }

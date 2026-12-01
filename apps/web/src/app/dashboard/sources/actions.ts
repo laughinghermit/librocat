@@ -21,8 +21,8 @@ export async function deleteSource(form: FormData): Promise<void> {
       query = `?error=${encodeURIComponent(errorMessage(exc, "the source could not be deleted"))}`;
     }
   }
-  revalidatePath("/dashboard/concepts");
-  redirect(`/dashboard/concepts${query}`);
+  revalidatePath("/dashboard", "layout");
+  redirect(`/dashboard${query}`);
 }
 
 /** The reading list: librocat fetches the page and keeps its text (paid plans), then opens it. */
@@ -42,9 +42,9 @@ export async function saveLink(form: FormData): Promise<void> {
       query = `?error=${encodeURIComponent(errorMessage(exc, "the page could not be saved"))}`;
     }
   }
-  revalidatePath("/dashboard/concepts");
+  revalidatePath("/dashboard", "layout");
   if (saved) redirect(`${sourceHref(saved)}?done=saved`);
-  redirect(`/dashboard/concepts${query}`);
+  redirect(`/dashboard${query}`);
 }
 
 /** An upload URL for one file: the browser sends the bytes straight to storage. */

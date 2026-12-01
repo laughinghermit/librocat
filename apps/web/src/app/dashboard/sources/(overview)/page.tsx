@@ -8,5 +8,5 @@ export default async function SourcesPage({
 }) {
   const params = new URLSearchParams(await searchParams);
   params.delete("before");
-  redirect(`/dashboard/concepts${params.size ? `?${params}` : ""}`);
+  redirect(`/dashboard${params.size ? `?${params}` : ""}`);
 }

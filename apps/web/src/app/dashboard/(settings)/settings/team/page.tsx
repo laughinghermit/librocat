@@ -1,11 +1,8 @@
 import { ButtonLink } from "@/components/button-link";
 import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
-import { PageHeader } from "@/components/page-header";
 import { CheckoutButton } from "@/components/plan-cards";
-import { Screen } from "@/components/screen";
 import { Section, Sections } from "@/components/section";
-import { SettingsNav } from "@/components/settings-nav";
 import { SortOrder } from "@/components/sort-order";
 import { AddSeat, InviteLink, RemoveMember, RoleMenu } from "@/components/team-controls";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -19,6 +16,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { agentsOf } from "@/lib/home";
 import { getAgents, getMe, getSeatPrice, getTeam } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
@@ -26,6 +24,12 @@ import { usd } from "@/lib/site";
 import { siteOrigin } from "@/lib/site-origin";
 
 export const metadata = { title: "Team | librocat" };
+
+/** A person's agents in a sentence: "Claude Code, Cursor, last connected today." */
+function agentsSentence(agents: { app: string; usedAt: number | null }[]) {
+  const { apps, last } = agentsOf(agents);
+  return `${apps}${last ? `, last connected ${last}` : ""}.`;
+}
 
 /** The roles as people see them (convex/membership.ts Role). */
 const ROLE_LABEL = { admin: "Admin", editor: "Editor", reader: "Reader" } as const;
@@ -62,9 +66,7 @@ export default async function TeamPage({
       : all;
 
   return (
-    <Screen wide>
-      <PageHeader title="Settings" />
-      <SettingsNav selfHost={selfHost} />
+    <>
       {!team ? (
         <ErrorAlert>{error ?? "No library yet."}</ErrorAlert>
       ) : (
@@ -94,7 +96,12 @@ export default async function TeamPage({
                           price={`${usd(seatPrice.cents)} a ${seatPrice.interval}`}
                         />
                       ) : (
-                        <ButtonLink href="/dashboard/billing" size="sm" prefetch={false}>
+                        <ButtonLink
+                          href="/dashboard/billing"
+                          size="sm"
+                          variant="outline"
+                          prefetch={false}
+                        >
                           Add a seat in Billing
                         </ButtonLink>
                       )}
@@ -109,7 +116,12 @@ export default async function TeamPage({
                   !selfHost &&
                   (plan === "individual" ? (
                     <div>
-                      <ButtonLink href="/dashboard/billing" size="sm" prefetch={false}>
+                      <ButtonLink
+                        href="/dashboard/billing"
+                        size="sm"
+                        variant="outline"
+                        prefetch={false}
+                      >
                         Switch to Team
                       </ButtonLink>
                     </div>
@@ -135,7 +147,7 @@ export default async function TeamPage({
           >
             <ItemGroup>
               {team.members.map((m) => (
-                <Item key={m.userId} size="sm">
+                <Item key={m.userId} variant="flush" size="sm">
                   <ItemMedia>
                     <Avatar>
                       <AvatarFallback>
@@ -159,6 +171,7 @@ export default async function TeamPage({
                         <span className="block truncate">{m.email}</span>
                       </ItemDescription>
                     )}
+                    {!m.paused && <ItemDescription>{agentsSentence(m.agents)}</ItemDescription>}
                   </ItemContent>
                   {/* An admin sets what each teammate may do, but not the owner's or their own. */}
                   {team.admin && !m.owner && !m.you && (
@@ -180,6 +193,6 @@ export default async function TeamPage({
           )}
         </Sections>
       )}
-    </Screen>
+    </>
   );
 }

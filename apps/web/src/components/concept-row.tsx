@@ -1,13 +1,11 @@
 "use client";
 
-import { ChevronRight, Paperclip } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openConcept } from "@/app/dashboard/concepts/actions";
 import { useLazyView, ViewSkeleton } from "@/components/lazy-view";
-import { RowDate } from "@/components/row-date";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { Item } from "@/components/ui/item";
 
 export type Row = {
   id: string;
@@ -19,8 +17,10 @@ export type Row = {
   cites: number;
   /** `description` is a search's snippet, its matches in [brackets]. */
   snippet?: boolean;
-  /** When it last changed: the list's order (a search's rows have none). */
+  /** When it last changed: the timeline's order (a search's rows have none). */
   updatedAt?: number;
+  /** Who wrote it, in words: "Maya, Claude Code" (dashboard.ts whoOf). */
+  by?: string | null;
 };
 
 /** Only a status worth a glance gets a badge: a stable concept needs none. */
@@ -44,12 +44,32 @@ function Snippet({ text }: { text: string }) {
     );
 }
 
+const hhmm = (at: number, timeZone?: string) =>
+  new Date(at)
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone })
+    .toLowerCase();
+
 /**
- * One concept in the Library's list, in the box every list uses (Home's
- * too). The whole row opens it, right under the row, fetched once (one
- * counted call) and kept; the address follows, so a refresh or a shared
- * link opens it again. `view` is the concept already rendered, when the
- * page opened on it.
+ * The time of day a row changed, where the viewer is ("2:14 pm"). The
+ * server can't know the viewer's time zone, so it renders UTC's until the
+ * page loads.
+ */
+function TimeOfDay({ at }: { at: number }) {
+  const [text, setText] = useState(() => hhmm(at, "UTC"));
+  useEffect(() => setText(hhmm(at)), [at]);
+  return (
+    <time dateTime={new Date(at).toISOString()} className="tabular-nums">
+      {text}
+    </time>
+  );
+}
+
+/**
+ * One concept on the timeline, under a hairline: its title, one line of
+ * what it says, and who wrote it and when, quiet on the right. The whole
+ * row opens it right under itself, fetched once (one counted call) and
+ * kept; the address follows, so a refresh or a shared link opens it again.
+ * `view` is the concept already rendered, when the page opened on it.
  */
 export function ConceptRow({
   row,
@@ -93,38 +113,34 @@ export function ConceptRow({
     if (next) warm();
   }
 
+  const when = row.updatedAt ? <TimeOfDay at={row.updatedAt} /> : null;
   return (
-    <div ref={self} className="scroll-mt-20 rounded-lg border" onPointerEnter={onPointerEnter}>
+    <div ref={self} className="scroll-mt-20 border-b" onPointerEnter={onPointerEnter}>
       <Collapsible open={open} onOpenChange={toggle}>
-        <CollapsibleTrigger render={<Item size="sm" />}>
-          <ItemContent className="min-w-0">
-            <ItemTitle className="max-w-full">
-              {/* On a phone the badges wrap under a long title, not over it. */}
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-serif">{row.title}</span>
-                <Badge variant="secondary">{row.type}</Badge>
+        <CollapsibleTrigger render={<Item variant="row" size="sm" />}>
+          <div data-slot="concept-row" className="flex w-full min-w-0 flex-col gap-1">
+            <div className="flex items-baseline gap-4">
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="font-serif text-base font-medium">{row.title}</span>
                 {STATUS[row.status] && <Badge variant="outline">{STATUS[row.status]}</Badge>}
-                {row.cites > 0 && (
-                  <Badge variant="outline">
-                    <Paperclip />
-                    {row.cites === 1 ? "1 file" : `${row.cites} files`}
-                  </Badge>
-                )}
-                {row.updatedAt && <RowDate label="Updated" at={row.updatedAt} />}
               </span>
-            </ItemTitle>
+              {(row.by || when) && (
+                <span className="flex shrink-0 gap-3 text-sm text-muted-foreground">
+                  {row.by && <span className="hidden sm:inline">{row.by}</span>}
+                  {when}
+                </span>
+              )}
+            </div>
             {row.description && (
-              <ItemDescription>
+              <p className="line-clamp-1 text-sm text-muted-foreground">
                 {row.snippet ? <Snippet text={row.description} /> : row.description}
-              </ItemDescription>
+              </p>
             )}
-          </ItemContent>
-          <ItemActions>
-            <ChevronRight className="transition-transform in-data-open:rotate-90" />
-          </ItemActions>
+            {row.by && <p className="text-sm text-muted-foreground sm:hidden">{row.by}</p>}
+          </div>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="px-3 pb-3">{view ?? <ViewSkeleton />}</div>
+          <div className="pb-4">{view ?? <ViewSkeleton />}</div>
         </CollapsibleContent>
       </Collapsible>
     </div>

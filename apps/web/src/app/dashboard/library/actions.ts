@@ -47,7 +47,7 @@ export async function deleteLibrary(id: string): Promise<LibraryResult> {
   const result = await run((token) =>
     fetchMutation(api.workspaces.deleteLibrary, { id: id as Id<"workspaces"> }, { token }),
   );
-  if (result.ok) redirect("/dashboard/concepts?done=removed");
+  if (result.ok) redirect("/dashboard?done=removed");
   return result;
 }
 
@@ -56,7 +56,7 @@ export async function leaveLibrary(id: string): Promise<LibraryResult> {
   const result = await run((token) =>
     fetchMutation(api.workspaces.leaveLibrary, { id: id as Id<"workspaces"> }, { token }),
   );
-  if (result.ok) redirect("/dashboard/concepts?done=left");
+  if (result.ok) redirect("/dashboard?done=left");
   return result;
 }
 

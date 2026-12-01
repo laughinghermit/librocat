@@ -1,36 +1,35 @@
-import { AlertTriangle, FileText, Info, SearchX } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
+import Link from "next/link";
 import { AttachProvider, DropZone } from "@/components/attach-files";
 import { ButtonLink } from "@/components/button-link";
 import { ConceptList } from "@/components/concept-list";
 import { ConceptView } from "@/components/concept-view";
+import { ConnectButton } from "@/components/connect-panel";
 import { DoneToast } from "@/components/done-toast";
 import { FileList } from "@/components/file-list";
 import { LibraryAdd } from "@/components/library-add";
 import { FirstConcept, Models } from "@/components/library-status";
-import { LibraryTabs } from "@/components/library-tabs";
-import { LibraryToolbar } from "@/components/library-toolbar";
+import { LibraryView } from "@/components/library-tabs";
+import { LIBRARY, LibraryToolbar } from "@/components/library-toolbar";
+import { LinkPending } from "@/components/link-pending";
 import { PageHeader } from "@/components/page-header";
-import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { RefreshWhile } from "@/components/refresh-while";
+import { KIND } from "@/components/review-shelf";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { needsHref, planLine } from "@/lib/home";
+import { REVIEW } from "@/lib/hrefs";
 import {
   conceptHref,
   getLibrary,
   getMe,
   type Library,
   type LibraryFilters,
+  mcpUrl,
   originOf,
   sourceHref,
 } from "@/lib/librocat";
-import { formatBytes, formatDate, stillReading } from "@/lib/utils";
+import { selfHost } from "@/lib/self-host";
+import { cn, formatBytes, formatDate, stillReading } from "@/lib/utils";
 
 type Source = Library["sources"][number];
 
@@ -50,13 +49,17 @@ const DONE: Record<string, string> = {
   left: "You left the library",
 };
 
+const quiet = "text-sm text-muted-foreground hover:text-foreground";
+
 /**
- * The Library, in two tabs. Concepts: every concept your agents wrote, with
- * search and filters, a row opening in place; `open` is the concept the
- * address names, already open. Until the first concept, the list is the two
- * steps to get there. Files: each opens its own page, with the concepts
- * that came from it. Files come in by Attach files, Save a link, or a drop.
- * What waits for a decision is its own screen, Needs you.
+ * The dashboard's main screen, the Library, top to bottom: its title with
+ * Connect an agent (the one filled button) and a quiet Add; the search,
+ * with one Filter; what needs you, pinned while something does; the
+ * timeline, newest first under day headings, a row opening in place (`open`
+ * is the concept the address names, already open); and one line on the
+ * plan. A new library has no timeline: one sentence, and its first step.
+ * One counted call (convex/dashboard.ts library), and who you are, which
+ * the layout read already.
  */
 export async function ConceptLibrary({
   filters,
@@ -64,13 +67,10 @@ export async function ConceptLibrary({
   rev,
   libro,
   error: saveError,
-  page,
   tab,
 }: {
   filters: LibraryFilters;
-  /** The page of rows to show first (`?page=`). */
-  page?: string;
-  /** `concepts` or `files`: the view picked. With none, Concepts. */
+  /** `concepts` or `files`: what the list shows. With none, concepts. */
   tab?: string;
   open?: string;
   rev?: string;
@@ -78,32 +78,80 @@ export async function ConceptLibrary({
   /** What went wrong saving a link or deleting a file. */
   error?: string;
 }) {
-  const [{ data, error }, { data: me }] = await Promise.all([getLibrary(filters), getMe()]);
+  const { after, ...rest } = filters;
+  const filtering = Object.values(rest).some(Boolean);
+  const [{ data, error }, { data: me }, remote] = await Promise.all([
+    // What needs you, pinned over the timeline, is in the same call.
+    getLibrary(filters, { needs: !filtering && !after }),
+    getMe(),
+    mcpUrl(),
+  ]);
+  const ws = me?.workspace ?? null;
   // A Reader (and their agents) only read: no adding, no deciding.
-  const reader = me?.workspace?.role === "reader";
+  const reader = ws?.role === "reader";
   const items = data?.concepts ?? [];
   const next = data?.cursor ?? null;
-  const { after, ...rest } = filters;
   const keep = new URLSearchParams(
     Object.entries({ ...rest, ...(after ? { after } : {}) }).filter((e): e is [string, string] =>
       Boolean(e[1]),
     ),
   );
   const kept = keep.size > 0 ? `?${keep}` : "";
-  const listHref = `/dashboard/concepts${kept}`;
+  const listHref = `${LIBRARY}${kept}`;
   const openAt = open === undefined ? -1 : items.findIndex((c) => c.id === open);
   const listed = openAt >= 0;
-  const filtering = Object.values(rest).some(Boolean);
   const status = data?.status ?? null;
   // The concepts the list shows: not the thesaurus, librocat's own (Libro
   // keeps it), which the list and the type filters leave out too.
   const conceptTotal = status ? status.concepts - (status.by_type.Thesaurus ?? 0) : 0;
-  // A new library: its list is the two steps to a first concept.
-  const firstRun = Boolean(status && conceptTotal === 0 && !filtering);
+  // A new library: no timeline, its first step instead.
+  const empty = Boolean(status && conceptTotal === 0 && !data?.sources.length && !filtering);
+  // Files but no concept yet: the timeline is the first step, the files a Filter away.
+  const noConcepts = Boolean(status && conceptTotal === 0 && !filtering);
+  // Before any agent: Connect an agent is the screen's one step, in its body.
+  const noAgent = empty && data?.agentConnected === false;
+  const needs = !reader && data?.needs && data.needs.count > 0 ? data.needs : null;
+  const plan = !selfHost && ws ? planLine(ws) : null;
 
-  const conceptsList = (
-    <div className="flex flex-col gap-4 pt-2">
-      {data && !firstRun && <LibraryToolbar types={data.types} />}
+  const needsGroup = needs && (
+    <section aria-labelledby="needs-you" className="flex flex-col">
+      <h2 id="needs-you" className="pb-1 text-sm font-medium">
+        Needs you
+      </h2>
+      <ul className="divide-y border-y">
+        {needs.items.map((item) => (
+          <li key={item.id} className="flex min-h-14 items-center gap-4 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-serif text-base font-medium">{item.title}</p>
+              <p className="text-sm text-muted-foreground">{KIND[item.kind]}</p>
+            </div>
+            <ButtonLink
+              href={needsHref(item)}
+              size="sm"
+              variant="outline"
+              className="relative"
+              prefetch={false}
+            >
+              Review
+              <LinkPending />
+            </ButtonLink>
+          </li>
+        ))}
+        {needs.count > needs.items.length && (
+          <li className="py-3">
+            <Link href={REVIEW} prefetch={false} className={quiet}>
+              {(needs.count - needs.items.length).toLocaleString("en-US")}
+              {needs.capped ? "+" : ""} more need you
+            </Link>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+
+  const timeline = (
+    <div className="flex flex-col gap-10">
+      {needsGroup}
       {data?.capped && (
         <p className="text-sm text-muted-foreground">
           The {data.concepts.length} best matches. Add a word or a filter to narrow it.
@@ -113,40 +161,31 @@ export async function ConceptLibrary({
         <ConceptView id={open} rev={rev} libro={libro} close={listHref} />
       )}
       <DropZone disabled={reader}>
-        {firstRun ? (
-          <>
-            <FirstConcept reader={reader} />
-            <RefreshOnReturn />
-          </>
+        {noConcepts ? (
+          <FirstConcept reader={reader} />
         ) : items.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <SearchX />
-              </EmptyMedia>
-              {/* A batch read by date can hold none of a type's: more are past it. */}
-              <EmptyTitle>{next ? "None here yet" : "Nothing matches"}</EmptyTitle>
-              <EmptyDescription>
-                {next
-                  ? "More concepts are past these. Look further, or try another word or filter."
-                  : "Try another word or filter."}
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
+          <div className="flex flex-col items-start gap-3 py-6">
+            <p className="text-sm text-muted-foreground">
+              {next
+                ? "None here yet: more concepts are further back."
+                : "Nothing matches. Try another word or filter."}
+            </p>
+            <div className="flex gap-2">
               {next && (
-                <ButtonLink href={pageHref({ ...rest, after: next })} prefetch={false}>
+                <ButtonLink
+                  href={pageHref({ ...rest, after: next })}
+                  variant="outline"
+                  size="sm"
+                  prefetch={false}
+                >
                   Look further
                 </ButtonLink>
               )}
-              <ButtonLink
-                href="/dashboard/concepts?tab=concepts"
-                variant="outline"
-                prefetch={false}
-              >
+              <ButtonLink href={LIBRARY} variant="ghost" size="sm" prefetch={false}>
                 Clear filters
               </ButtonLink>
-            </EmptyContent>
-          </Empty>
+            </div>
+          </div>
         ) : (
           <ConceptList
             items={items.map((c) => ({
@@ -159,13 +198,13 @@ export async function ConceptLibrary({
                 status: c.status,
                 cites: c.cites,
                 updatedAt: "updated_at" in c ? c.updated_at : undefined,
+                by: c.by,
               },
               href: `${conceptHref(c.id)}${kept}`,
               view: c.id === open ? <ConceptView id={c.id} rev={rev} libro={libro} /> : undefined,
             }))}
             listHref={listHref}
             openAt={openAt}
-            page={Number(page) || 1}
             more={next ? pageHref({ ...rest, after: next }) : null}
           />
         )}
@@ -177,10 +216,11 @@ export async function ConceptLibrary({
     <AttachProvider>
       <PageHeader title="Library">
         {data && !reader && <LibraryAdd canSaveLinks={data.canSaveLinks} />}
+        {!noAgent && <ConnectButton remote={remote} />}
       </PageHeader>
       <DoneToast messages={DONE} />
       <RefreshWhile active={(data?.sources ?? []).some(stillReading)} />
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-6">
         {/* One alert slot: what went wrong, else a Reader's word (said here only). */}
         {saveError || error ? (
           <Alert variant="destructive">
@@ -197,18 +237,51 @@ export async function ConceptLibrary({
           </Alert>
         ) : null}
         {data && (
-          <LibraryTabs
-            initial={tab === "files" ? "files" : "concepts"}
-            counts={{ concepts: conceptTotal, files: data.sources.length }}
-            concepts={conceptsList}
-            files={
-              <div className="pt-2">
-                <Files sources={data.sources} reader={reader} />
-              </div>
+          <LibraryView
+            initial={tab === "files" && !empty ? "files" : "concepts"}
+            toolbar={
+              !empty && (
+                <LibraryToolbar
+                  types={data.types}
+                  counts={{ concepts: conceptTotal, files: data.sources.length }}
+                />
+              )
             }
+            concepts={
+              empty ? (
+                <div className="flex flex-col gap-10">
+                  {needsGroup}
+                  <DropZone disabled={reader}>
+                    {noAgent ? (
+                      <div className="flex max-w-reading flex-col items-start gap-5 py-6">
+                        <p className="text-base">
+                          Connect your first agent. What it saves here, every agent you connect can
+                          search.
+                        </p>
+                        <ConnectButton remote={remote} />
+                      </div>
+                    ) : (
+                      <FirstConcept reader={reader} />
+                    )}
+                  </DropZone>
+                </div>
+              ) : (
+                timeline
+              )
+            }
+            files={<Files sources={data.sources} reader={reader} />}
           />
         )}
         {status?.models && <Models models={status.models} />}
+        {plan && (
+          <Link
+            href="/dashboard/billing"
+            prefetch={false}
+            className={cn(quiet, "self-start pt-10 tabular-nums", plan.near && "text-destructive")}
+          >
+            {plan.text}
+          </Link>
+        )}
       </div>
     </AttachProvider>
   );
@@ -218,52 +291,38 @@ const pageHref = (filters: LibraryFilters) => {
   const q = new URLSearchParams(
     Object.entries(filters).filter((e): e is [string, string] => Boolean(e[1])),
   );
-  return `/dashboard/concepts${q.size ? `?${q}` : ""}`;
+  return `${LIBRARY}${q.size ? `?${q}` : ""}`;
 };
 
 /**
- * The library's files, newest first, for the Files tab: each its kind and
- * one line, opening its own page. No files yet: where to add them.
+ * The library's files, newest first, when the Filter shows them: each its
+ * kind and one line, opening its own page. No files yet: where to add them.
  */
 function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
-  if (sources.length === 0) {
-    return (
-      <DropZone disabled={reader}>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <FileText />
-            </EmptyMedia>
-            <EmptyTitle>No files yet</EmptyTitle>
-            <EmptyDescription>Attach documents and pictures, or drop them here.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </DropZone>
-    );
-  }
   return (
     <DropZone disabled={reader}>
-      <FileList
-        files={sources.map((s) => {
-          const [kind = "File", ...rest] = originOf(s).split(" · ");
-          return {
-            id: s.id,
-            title: s.title,
-            kind,
-            ...(s.description ? { description: s.description } : {}),
-            line: [
+      {sources.length === 0 ? (
+        <p className="py-6 text-sm text-muted-foreground">
+          No files yet. Attach documents and pictures from Add, or drop them here.
+        </p>
+      ) : (
+        <FileList
+          files={sources.map((s) => {
+            const [kind = "File", ...rest] = originOf(s).split(" · ");
+            return {
+              id: s.id,
+              title: s.title,
               kind,
-              ...rest,
-              formatBytes(s.file ? s.file.bytes : s.bytes),
-              `Added ${formatDate(s.updated_at)}`,
-            ].join(" · "),
-            ...(s.status === "processing" || s.status === "failed"
-              ? { status: { label: statusOf(s), failed: s.status === "failed" } }
-              : {}),
-            href: sourceHref(s.id),
-          };
-        })}
-      />
+              ...(s.description ? { description: s.description } : {}),
+              line: `${[kind, ...rest, formatBytes(s.file ? s.file.bytes : s.bytes)].join(", ")}. Added ${formatDate(s.updated_at)}.`,
+              ...(s.status === "processing" || s.status === "failed"
+                ? { status: { label: statusOf(s), failed: s.status === "failed" } }
+                : {}),
+              href: sourceHref(s.id),
+            };
+          })}
+        />
+      )}
     </DropZone>
   );
 }

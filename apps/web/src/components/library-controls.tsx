@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { useState, useTransition } from "react";
-import { createLibraryAndCheckout } from "@/app/dashboard/billing/actions";
+import { createLibraryAndCheckout } from "@/app/dashboard/(settings)/billing/actions";
 import {
   createLibrary,
   deleteLibrary,

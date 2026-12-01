@@ -1,47 +1,96 @@
 "use client";
 
-import type { ReactNode } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { type ReactNode, useEffect, useState } from "react";
 import { ConceptRow, type Row } from "@/components/concept-row";
-import { Paged } from "@/components/paged";
+import { useLibraryView } from "@/components/library-tabs";
+import { matchesWords } from "@/components/library-toolbar";
+import { Button } from "@/components/ui/button";
+import { byDay } from "@/lib/timeline";
 
-/** Rows on one page of the Library. */
-const PER_PAGE = 10;
+/** Rows the timeline shows at first, and how many more each Load earlier adds. */
+const STEP = 20;
 
 export type Listed = { row: Row; href: string; view?: ReactNode };
 
 /**
- * The Library's rows, PER_PAGE at a time (shadcn's Pagination). Paging is
- * here, with no call: the server loads up to 100 rows, and past them
- * `more` is the next 100's address. It starts on the page holding the open
- * concept, or on `page`.
+ * The main screen's timeline: the rows newest first, under plain day
+ * headings ("Today", "Yesterday", "Nov 28"); a search's, by best match,
+ * with none. What's typed in the search narrows the rows here as you type,
+ * asking nothing. The server loads up to 100 rows: Load earlier shows
+ * STEP more of them in place, and past them `more` is the next 100's
+ * address. It starts with the open concept shown.
  */
 export function ConceptList({
   items,
   listHref,
   openAt,
-  page: asked,
   more,
 }: {
   items: Listed[];
   listHref: string;
-  /** Where the open concept is in `items` (-1: none): its page shows first. */
+  /** Where the open concept is in `items` (-1: none): the list shows it. */
   openAt: number;
-  /** Otherwise the page to show first (1-based, `?page=`). */
-  page: number;
   /** The next 100 rows' address, when there are more. */
   more: string | null;
 }) {
-  const start = openAt >= 0 ? Math.floor(openAt / PER_PAGE) + 1 : asked;
+  const { typed } = useLibraryView();
+  const q = useSearchParams().get("q") ?? "";
+  const [count, setCount] = useState(Math.max(STEP, openAt + 1));
+  // A new list (a filter, an order, the next 100) starts from its top.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new list, not on each render
+  useEffect(() => setCount(Math.max(STEP, openAt + 1)), [items.length, openAt]);
+  // The words typed narrow the rows; a search that has run is already by them.
+  const narrowing = typed.trim() && typed.trim() !== q ? typed.trim() : "";
+  const matching = narrowing
+    ? items.filter((c) => matchesWords(`${c.row.title} ${c.row.description}`, narrowing))
+    : items;
+  const shown = matching.slice(0, count);
+  const groups = byDay(shown, (c) => c.row.updatedAt);
+
+  if (matching.length === 0) {
+    return (
+      <p className="py-6 text-sm text-muted-foreground">
+        Nothing here matches. Press Enter to search the whole library.
+      </p>
+    );
+  }
   return (
-    <Paged
-      items={items.map((c) => (
-        <ConceptRow key={c.row.id} row={c.row} href={c.href} listHref={listHref} view={c.view} />
+    <div className="flex flex-col gap-8">
+      {groups.map((g) => (
+        <section key={`${g.day}:${g.rows[0]?.row.id}`} className="flex flex-col">
+          {g.day && <h2 className="pb-1 text-sm font-medium text-muted-foreground">{g.day}</h2>}
+          <div className="border-t">
+            {g.rows.map((c) => (
+              <ConceptRow
+                key={c.row.id}
+                row={c.row}
+                href={c.href}
+                listHref={listHref}
+                view={c.view}
+              />
+            ))}
+          </div>
+        </section>
       ))}
-      start={start}
-      perPage={PER_PAGE}
-      base={listHref}
-      more={more}
-      moreLabel="Next 100"
-    />
+      {matching.length > count ? (
+        <Button variant="ghost" className="self-start" onClick={() => setCount((n) => n + STEP)}>
+          Load earlier
+        </Button>
+      ) : (
+        more &&
+        !narrowing && (
+          <Link
+            href={more}
+            prefetch={false}
+            scroll={false}
+            className="self-start text-sm text-muted-foreground hover:text-foreground"
+          >
+            Load earlier
+          </Link>
+        )
+      )}
+    </div>
   );
 }

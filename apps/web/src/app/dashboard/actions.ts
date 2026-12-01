@@ -16,5 +16,5 @@ export async function deleteIndex(): Promise<void> {
     redirect("/dashboard/settings?error=empty");
   }
   revalidatePath("/dashboard");
-  redirect("/dashboard/concepts?done=emptied");
+  redirect("/dashboard?done=emptied");
 }

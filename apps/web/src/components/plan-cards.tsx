@@ -2,7 +2,11 @@
 
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { openPortal, startCheckout, switchToTeam } from "@/app/dashboard/billing/actions";
+import {
+  openPortal,
+  startCheckout,
+  switchToTeam,
+} from "@/app/dashboard/(settings)/billing/actions";
 import { ButtonLink } from "@/components/button-link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { SubmitButton } from "@/components/submit-button";
