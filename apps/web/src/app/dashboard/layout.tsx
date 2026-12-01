@@ -2,7 +2,6 @@ import { AlertTriangle, Info } from "lucide-react";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/app-header";
 import { ButtonLink } from "@/components/button-link";
-import { DashboardBreadcrumb } from "@/components/dashboard-breadcrumb";
 import { LeaveLibraryControl } from "@/components/library-controls";
 import { LocalDate } from "@/components/local-date";
 import { NotOnPage } from "@/components/not-on-page";
@@ -39,6 +38,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           name: l.name,
           plan: l.plan,
           current: l.current,
+          role: l.owner ? "owner" : l.role,
         }))}
         selfHost={selfHost}
       />
@@ -55,7 +55,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <CreditsBanner workspace={me.workspace} />
           </NotOnPage>
         )}
-        <DashboardBreadcrumb />
         {children}
       </main>
       <RefreshOnReturn />

@@ -2,6 +2,7 @@
 
 import { LogOut, Settings } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { Brand } from "@/components/brand";
 import { type LibraryItem, LibrarySwitcher } from "@/components/library-switcher";
 import { TabLink } from "@/components/tab-link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
+import { LIBRARY } from "@/lib/hrefs";
 import { settingsNav } from "@/lib/site";
 
 const under = (href: string, pathname: string) =>
@@ -48,7 +50,8 @@ export const isActive = (href: string, pathname: string) => {
 };
 
 /**
- * The dashboard's one bar: the library, its two places (the Library and
+ * The dashboard's one bar: the brand (the mark and "librocat", home to the
+ * Library), a rule, the library selector, its two places (the Library and
  * Settings), and you. It stays put while a person moves around: a click
  * keeps the screen on view until the next is ready, and the clicked place
  * shows a thin bar meanwhile (LinkPending). On a phone the places wrap
@@ -69,16 +72,21 @@ export function AppHeader({
   return (
     <header className="sticky top-0 z-10 border-b bg-background">
       <div className="frame flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
-        {/* Its icon on the page's left edge: the ghost button's padding and border, taken back. */}
-        <div className="-ml-2.75">
-          <LibrarySwitcher libraries={libraries} selfHost={selfHost} />
-        </div>
+        <Brand href={LIBRARY} className="shrink-0 gap-2 text-lg" />
+        {/* The brand and the library are two things: a rule between them. */}
+        <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
+        <LibrarySwitcher libraries={libraries} selfHost={selfHost} />
         <nav
           aria-label="Dashboard"
           className="order-last flex w-full flex-wrap gap-1 md:order-none md:w-auto"
         >
           {items.map((item) => (
-            <TabLink key={item.href} href={item.href} current={isActive(item.href, pathname)}>
+            <TabLink
+              key={item.href}
+              href={item.href}
+              current={isActive(item.href, pathname)}
+              variant="pill"
+            >
               <span data-slot="nav-label">{item.label}</span>
             </TabLink>
           ))}

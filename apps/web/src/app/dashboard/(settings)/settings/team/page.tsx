@@ -164,10 +164,6 @@ export default async function TeamPage({
                       <span className="truncate">{m.name ?? m.email}</span>
                       {m.you && <Badge variant="outline">You</Badge>}
                       {m.paused && <Badge variant="outline">Paused</Badge>}
-                      {/* The owner's word says why their row has no menu and no Remove. */}
-                      {!(team.admin && !m.owner && !m.you) && (
-                        <Badge variant="outline">{m.owner ? "Owner" : ROLE_LABEL[m.role]}</Badge>
-                      )}
                     </ItemTitle>
                     {m.name && (
                       <ItemDescription>
@@ -176,13 +172,18 @@ export default async function TeamPage({
                     )}
                     {!m.paused && <ItemDescription>{agentsSentence(m.agents)}</ItemDescription>}
                   </ItemContent>
-                  {/* An admin sets what each teammate may do, but not the owner's or their own. */}
-                  {team.admin && !m.owner && !m.you && (
-                    <ItemActions>
-                      <RoleMenu userId={m.userId} name={m.name ?? m.email} role={m.role} />
-                      <RemoveMember userId={m.userId} email={m.email} />
-                    </ItemActions>
-                  )}
+                  {/* Every row's role in one place, on the right: an admin's menu on a
+                      teammate, else its word (the owner's says why it has no menu). */}
+                  <ItemActions>
+                    {team.admin && !m.owner && !m.you ? (
+                      <>
+                        <RoleMenu userId={m.userId} name={m.name ?? m.email} role={m.role} />
+                        <RemoveMember userId={m.userId} email={m.email} />
+                      </>
+                    ) : (
+                      <Badge variant="outline">{m.owner ? "Owner" : ROLE_LABEL[m.role]}</Badge>
+                    )}
+                  </ItemActions>
                 </Item>
               ))}
             </ItemGroup>

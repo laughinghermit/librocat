@@ -32,10 +32,13 @@ export function LogoMark({
   );
 }
 
-export function Brand({ className }: { className?: string }) {
+/** The lockup: the mark and the wordmark, a link home (`href`: the dashboard's Library, in its top bar). */
+export function Brand({ className, href = "/" }: { className?: string; href?: string }) {
   return (
     <Link
-      href="/"
+      href={href}
+      // The dashboard's links never prefetch (AGENTS.md); the public header keeps Next's default.
+      prefetch={href === "/" ? undefined : false}
       className={cn(
         "inline-flex items-center gap-2.5 font-mono text-2xl font-semibold tracking-tight lowercase",
         className,
