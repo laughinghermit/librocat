@@ -62,6 +62,12 @@ proposal at a time. For a merge, `propose` it with your draft first, then
 your merges and stop: the user decides in the dashboard's Library, under Needs you. Never
 decide on your own.
 
+When the library approves changes (a write returns `proposed: true`),
+`decide` is refused: an admin decides every proposal on the dashboard,
+and the shelf's `add`, `edit`, and `delete` are agents' writes waiting
+there. Tell the user what's waiting and give them the link
+(`/dashboard/libro`); your own requests are in `your_requests`.
+
 Then `missing`, what the library lacks (no decision needed, so no yes to
 wait for):
 

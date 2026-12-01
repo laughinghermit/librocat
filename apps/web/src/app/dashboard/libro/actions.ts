@@ -70,6 +70,58 @@ export async function approveAll(ids: string[]): Promise<void> {
   refresh();
 }
 
+/**
+ * A change request, on its page (/dashboard/libro/<id>): approve it (an
+ * Admin), reject it with an optional reason for its agent (an Admin), or
+ * withdraw your own. A failure comes back to the page, saying why.
+ */
+async function decideChange(
+  id: string,
+  decision: "approve" | "dismiss",
+  note?: string,
+): Promise<void> {
+  const page = `/dashboard/libro/${encodeURIComponent(id)}`;
+  let failed = false;
+  try {
+    const token = await getToken();
+    await fetchMutation(
+      api.libro.decide,
+      { id: id as Id<"proposals">, decision, ...(note ? { note } : {}) },
+      { token },
+    );
+  } catch {
+    failed = true;
+  }
+  if (failed) redirect(`${page}?libro=decision`);
+  refresh();
+}
+
+export async function approveChange(id: string): Promise<void> {
+  await decideChange(id, "approve");
+}
+
+export async function rejectChange(id: string, form: FormData): Promise<void> {
+  const note = form.get("note");
+  await decideChange(id, "dismiss", typeof note === "string" ? note.trim().slice(0, 1_000) : "");
+}
+
+export async function withdrawChange(id: string): Promise<void> {
+  await decideChange(id, "dismiss");
+}
+
+/** "Approve changes" on or off for the open library (Settings › General; its Admins only). */
+export async function setApprovals(enabled: boolean): Promise<void> {
+  let failed = false;
+  try {
+    const token = await getToken();
+    await fetchMutation(api.changes.setApprovals, { enabled }, { token });
+  } catch {
+    failed = true;
+  }
+  if (failed) redirect("/dashboard/library?error=approvals");
+  refresh();
+}
+
 /** Dismiss a question nothing answered, or a file no concept cites, from Needs you. */
 export async function dismissGap(kind: "question" | "source", key: string): Promise<void> {
   let failed = false;

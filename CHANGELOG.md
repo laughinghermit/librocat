@@ -21,6 +21,18 @@ change a tool argument. A patch version never does.
   Claude Code, or your agent's own way) and add the MCP line instead. The
   skills now live in `skills/` at the repository root; `pnpm run skills`
   replaces `pnpm run plugin`.
+- **Approve changes**, a library's switch in Settings › General (Admins
+  only, every plan, off by default). While it's on, every new concept,
+  edit, and deletion from an agent waits as a change request in Needs you,
+  unsearchable, until an Admin approves it on the dashboard; the change's
+  page shows who asked, through which agent, each changed field, and the
+  body's lines removed and added. `ingest`, `update`, and `delete` then
+  return `proposed: true` with the request's `url`; `review_shelf` gains
+  `your_requests` (each with its status, and an Admin's reason for a
+  rejection); `set_term` and `decide` are refused, and only Admins import.
+  A change to a concept that changed since the request is refused, to be
+  proposed again. Admins get one email when a request arrives and none was
+  waiting (at most daily), and the weekly report counts what's waiting.
 
 ## [0.0.1] - 2026-11-30
 

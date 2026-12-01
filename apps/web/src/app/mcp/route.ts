@@ -49,7 +49,9 @@ const INSTRUCTIONS =
   "returns `possible_duplicates` about the same subject, update that concept or propose a " +
   "merge. Put a kept source's `cite` in the `sources` of each concept written from it. " +
   "After a commit, call `files_changed` with the changed paths. Work `review_shelf` with " +
-  "the person, and `decide` only on their yes. If `status` gives your `library.role` as " +
+  "the person, and `decide` only on their yes. A write that returns `proposed: true` waits " +
+  "for an admin's approval: tell the person, give them its `url`, and don't write it again. " +
+  "If `status` gives your `library.role` as " +
   "`reader`, only read: tell the person their admins can make them an Editor. These are " +
   `the person's own, on the dashboard, so give them the link: ${PERSONS_OWN}. If your host ` +
   `hasn't loaded librocat's skills, read the resource ${WRITE_SKILL_URI} before your first ` +

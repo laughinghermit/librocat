@@ -60,6 +60,8 @@ export async function ConceptView({
 }) {
   const titled = close !== undefined;
   const { data: page, error } = await conceptPage(id, rev);
+  // While the library approves changes, only its Admins decide (as in Needs you).
+  const decides = page?.decides ?? true;
   const concept = page?.concept ?? null;
   const graph = page?.graph ?? null;
   const history = page?.history ?? null;
@@ -108,7 +110,13 @@ export async function ConceptView({
       {!brief && proposals.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">Needs you</p>
-          <ReviewShelf items={proposals} titles={page?.titles ?? {}} back={back} self={id} />
+          <ReviewShelf
+            items={proposals}
+            titles={page?.titles ?? {}}
+            back={back}
+            self={id}
+            decides={decides}
+          />
         </div>
       )}
       {snapshot && (

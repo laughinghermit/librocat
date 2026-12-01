@@ -768,7 +768,7 @@ export async function bodyOf(ctx: QueryCtx, ws: Id<"workspaces">, cid: string) {
 
 // ---- accessions: an id is never reused (Dana, A Library Primer, ch. XIX) ---------
 
-async function tombstoneRow(ctx: QueryCtx, ws: Id<"workspaces">, cid: string) {
+export async function tombstoneRow(ctx: QueryCtx, ws: Id<"workspaces">, cid: string) {
   return await ctx.db
     .query("tombstones")
     .withIndex("by_workspace_cid", (q) => q.eq("workspaceId", ws).eq("cid", cid))
@@ -804,7 +804,7 @@ export async function tombstonesOf(ctx: QueryCtx, ws: Id<"workspaces">): Promise
 }
 
 /** The not-found error for an id, saying what became of it. */
-async function notFound(ctx: QueryCtx, ws: Id<"workspaces">, cid: string): Promise<Error> {
+export async function notFound(ctx: QueryCtx, ws: Id<"workspaces">, cid: string): Promise<Error> {
   return new Error(notFoundMessage(cid, await tombstoneOf(ctx, ws, cid)));
 }
 
@@ -1672,24 +1672,73 @@ async function writeBody(
   else await ctx.db.insert("bodies", { workspaceId: ws, cid, ...fields });
 }
 
-async function writeRow(
-  ctx: MutationCtx,
-  ws: Doc<"workspaces">,
+/**
+ * The checks every concept write passes, before anything is stored: no
+ * secrets, a body and a catalog record within their sizes, a known status, a
+ * review date that is a date, and at most MAX_LINKS links. Pure: a write
+ * runs it (writeRow), and so does a change request when it is filed
+ * (convex/changes.ts), so an agent hears of a mistake when it proposes.
+ * Returns the body's links.
+ */
+export function checkWrite(
   cid: string,
-  args: ConceptArgs,
-  existing: Doc<"concepts"> | null,
-  by: Writer = "agent",
-) {
-  const body = args.body ?? "";
-  // Two types: whatever an agent calls it, a concept is a Note or a Decision.
-  args = { ...args, type: normalType(args.type) };
-  assertNoSecrets(args.title, args.description, body, ...(args.tags ?? []));
-  if (new TextEncoder().encode(body).length > MAX_BODY_BYTES) {
+  w: {
+    title?: string;
+    description?: string;
+    body: string;
+    tags?: string[];
+    status?: string;
+    stale_after?: string;
+    /** The catalog record as it will be stored, when known. */
+    frontmatter?: unknown;
+  },
+): string[] {
+  assertNoSecrets(w.title, w.description, w.body, ...(w.tags ?? []));
+  if (new TextEncoder().encode(w.body).length > MAX_BODY_BYTES) {
     throw new Error(
       `concept body is over ${Math.round(MAX_BODY_BYTES / 1000)} KB. A concept is one idea: ` +
         "summarize, split, and link instead of pasting whole files.",
     );
   }
+  if (w.status) checkStatus(w.status);
+  if (w.stale_after) checkStaleAfter(w.stale_after);
+  if (
+    w.frontmatter !== undefined &&
+    cid !== THESAURUS_ID &&
+    sizeOf(w.frontmatter) > MAX_RECORD_BYTES
+  ) {
+    throw new Error(
+      `concept ${cid}'s catalog record (title, description, tags, sources) is over ` +
+        `${Math.round(MAX_RECORD_BYTES / 1000)} KB: shorten the description, use fewer tags, ` +
+        "or cite fewer sources (cite a directory for many files).",
+    );
+  }
+  const links = extractLinks(w.body, cid);
+  if (links.length > MAX_LINKS) {
+    throw new Error(
+      `concept ${cid} links to ${links.length} concepts, and a concept links to at most ` +
+        `${MAX_LINKS}: split it, each part linking its own.`,
+    );
+  }
+  return links;
+}
+
+/**
+ * A write as it would be stored: its type, tags (through the thesaurus),
+ * status, and catalog record, checked (checkWrite). Stores nothing.
+ */
+export async function prepareWrite(
+  ctx: QueryCtx,
+  ws: Doc<"workspaces">,
+  cid: string,
+  args: ConceptArgs,
+  existing: Doc<"concepts"> | null,
+) {
+  const body = args.body ?? "";
+  // Two types: whatever an agent calls it, a concept is a Note or a Decision.
+  args = { ...args, type: normalType(args.type) };
+  // Secrets first, in what the writer sent, before anything is derived from it.
+  assertNoSecrets(args.title, args.description, body, ...(args.tags ?? []));
   const tags = normalizeTags(args.tags ?? [], await thesaurusOf(ctx, ws._id));
   const status = args.status ? checkStatus(args.status) : "stable";
   // The same frontmatter an OKF file carries (and the export writes): standard keys
@@ -1698,20 +1747,25 @@ async function writeRow(
     existing?.frontmatter as Record<string, unknown> | undefined,
     { ...args, tags, status },
   );
-  if (cid !== THESAURUS_ID && sizeOf(frontmatter) > MAX_RECORD_BYTES) {
-    throw new Error(
-      `concept ${cid}'s catalog record (title, description, tags, sources) is over ` +
-        `${Math.round(MAX_RECORD_BYTES / 1000)} KB: shorten the description, use fewer tags, ` +
-        "or cite fewer sources (cite a directory for many files).",
-    );
-  }
-  const links = extractLinks(body, cid);
-  if (links.length > MAX_LINKS) {
-    throw new Error(
-      `concept ${cid} links to ${links.length} concepts, and a concept links to at most ` +
-        `${MAX_LINKS}: split it, each part linking its own.`,
-    );
-  }
+  const links = checkWrite(cid, { ...args, body, tags, status, frontmatter });
+  return { args, body, tags, status, frontmatter, links };
+}
+
+async function writeRow(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  cid: string,
+  given: ConceptArgs,
+  existing: Doc<"concepts"> | null,
+  by: Writer = "agent",
+) {
+  const { args, body, tags, status, frontmatter, links } = await prepareWrite(
+    ctx,
+    ws,
+    cid,
+    given,
+    existing,
+  );
   const row: Partial<Doc<"concepts">> & { tags: string[]; links: string[] } = {
     workspaceId: ws._id,
     cid,
@@ -1782,9 +1836,22 @@ export function needsIndexing(row: { description?: string; tags: string[]; body:
  * "libro"); an MCP write also names the signed-in user and the OAuth client
  * (the agent) it came through.
  */
-export type Writer = string | { by: string; userId?: string; client?: string };
+export type Writer =
+  | string
+  | {
+      by: string;
+      userId?: string;
+      client?: string;
+      /** A change request's write: the Admin who approved it (convex/changes.ts). */
+      approvedBy?: string;
+    };
 
-function writerFields(w: Writer): { by: string; userId?: string; client?: string } {
+function writerFields(w: Writer): {
+  by: string;
+  userId?: string;
+  client?: string;
+  approvedBy?: string;
+} {
   return typeof w === "string" ? { by: w } : w;
 }
 
@@ -1878,6 +1945,15 @@ export async function history(
 ) {
   const row = await getByCid(ctx, ws, cid);
   if (!row) throw await notFound(ctx, ws, cid);
+  // Who approved a change request's write, by email (convex/changes.ts).
+  const approvers = new Map<string, string | null>();
+  const approvedBy = async (r: Doc<"revisions">) => {
+    if (!r.approvedBy) return {};
+    if (!approvers.has(r.approvedBy)) {
+      approvers.set(r.approvedBy, (await userById(ctx, r.approvedBy))?.email ?? null);
+    }
+    return { approved_by: approvers.get(r.approvedBy) ?? "an admin" };
+  };
   if (opts.revision !== undefined) {
     const seq = Number(opts.revision);
     const rev = await ctx.db
@@ -1894,6 +1970,7 @@ export async function history(
         kind: rev.kind,
         by: rev.by,
         ...(rev.client ? { client: rev.client } : {}),
+        ...(await approvedBy(rev)),
         cid: rev.cid,
         frontmatter: rev.frontmatter,
         body: rev.body,
@@ -1913,14 +1990,16 @@ export async function history(
       }
     }
   }
+  const approved = await Promise.all(revs.map(approvedBy));
   return {
     id: cid,
-    revisions: revs.map((r) => ({
+    revisions: revs.map((r, i) => ({
       revision: String(r.seq),
       at: r._creationTime,
       kind: r.kind,
       by: r.by,
       ...(r.client ? { client: r.client } : {}),
+      ...approved[i],
       ...(opts.people ? { person: (r.userId && emails.get(r.userId)) || null } : {}),
       cid: r.cid,
       title: (r.frontmatter as { title?: string }).title ?? null,
@@ -2052,35 +2131,42 @@ function actorOf(by: Writer): string {
   return `process:${w.by}`;
 }
 
-export async function update(
-  ctx: MutationCtx,
+/** What `update` takes: the fields to change; the rest stay. */
+export type ConceptPatch = {
+  body?: string;
+  title?: string;
+  description?: string;
+  tags?: string[];
+  type?: string;
+  status?: string;
+  superseded_by?: string;
+  /** When to check this concept again; "" clears it. */
+  stale_after?: string;
+  /** The writer checked the concept still holds (OKF `verified`). */
+  verify?: boolean;
+  /** What the concept describes (OKF `sources`), replacing the list; [] clears it. */
+  sources?: string[];
+};
+
+/**
+ * The whole write an `update` makes: the concept as it is, with the patch
+ * over it. Checks the patch's references; stores nothing (a change request
+ * runs it when filed, convex/changes.ts).
+ */
+export async function updateArgs(
+  ctx: QueryCtx,
   ws: Doc<"workspaces">,
-  cid: string,
-  args: {
-    body?: string;
-    title?: string;
-    description?: string;
-    tags?: string[];
-    type?: string;
-    status?: string;
-    superseded_by?: string;
-    /** When to check this concept again; "" clears it. */
-    stale_after?: string;
-    /** The writer checked the concept still holds (OKF `verified`). */
-    verify?: boolean;
-    /** What the concept describes (OKF `sources`), replacing the list; [] clears it. */
-    sources?: string[];
-  },
-  by: Writer = "agent",
-) {
-  const existing = await getByCid(ctx, ws._id, cid);
-  if (!existing) throw await notFound(ctx, ws._id, cid);
+  existing: Doc<"concepts">,
+  args: ConceptPatch,
+  by: Writer,
+): Promise<ConceptArgs> {
+  const cid = existing.cid;
   if (args.superseded_by === cid) throw new Error("a concept cannot supersede itself");
   if (args.superseded_by && !(await getByCid(ctx, ws._id, args.superseded_by))) {
     throw await notFound(ctx, ws._id, args.superseded_by);
   }
   const body = args.body ?? (await bodyOf(ctx, ws._id, cid))?.body ?? "";
-  const merged: ConceptArgs = {
+  return {
     type: args.type ?? existing.type,
     title: args.title ?? existing.title,
     description: args.description ?? existing.description,
@@ -2104,6 +2190,18 @@ export async function update(
         : {}),
     },
   };
+}
+
+export async function update(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  cid: string,
+  args: ConceptPatch,
+  by: Writer = "agent",
+) {
+  const existing = await getByCid(ctx, ws._id, cid);
+  if (!existing) throw await notFound(ctx, ws._id, cid);
+  const merged = await updateArgs(ctx, ws, existing, args, by);
   return await writeRow(ctx, ws, cid, merged, existing, by);
 }
 
@@ -2268,11 +2366,12 @@ export async function fileProposal(
     )
     .first();
   if (existing) return null;
+  const { approvedBy: _, ...who } = writerFields(by);
   return await ctx.db.insert("proposals", {
     workspaceId: ws,
     ...p,
     status: "open",
-    ...writerFields(by),
+    ...who,
   });
 }
 
@@ -2543,11 +2642,62 @@ export async function touchAccess(ctx: MutationCtx, ws: Id<"workspaces">, cid: s
 /** The most open proposals counted: past it, the shelf says "100 or more". */
 export const OPEN_COUNTED = 100;
 
-/** Open-shelf count, for status and the dashboard: up to OPEN_COUNTED. */
-export async function openCount(ctx: QueryCtx, ws: Id<"workspaces">): Promise<number> {
+/** The kinds of a change request (convex/changes.ts): an agent's write, held for an Admin. */
+export const CHANGE_KINDS = ["add", "edit", "delete"] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+export const isChangeKind = (kind: string): kind is ChangeKind =>
+  (CHANGE_KINDS as readonly string[]).includes(kind);
+
+/**
+ * The open change requests, oldest first, up to `limit`: read kind by kind
+ * (by_workspace_status_kind), so a long shelf of Libro's proposals never
+ * hides them.
+ */
+export async function openChanges(
+  ctx: QueryCtx,
+  ws: Id<"workspaces">,
+  limit = OPEN_COUNTED,
+): Promise<Doc<"proposals">[]> {
+  const rows: Doc<"proposals">[] = [];
+  for (const kind of CHANGE_KINDS) {
+    rows.push(
+      ...(await ctx.db
+        .query("proposals")
+        .withIndex("by_workspace_status_kind", (q) =>
+          q.eq("workspaceId", ws).eq("status", "open").eq("kind", kind),
+        )
+        .take(limit)),
+    );
+  }
+  return rows.sort((a, b) => a._creationTime - b._creationTime).slice(0, limit);
+}
+
+/** The open shelf's other proposals (Libro's and agents' `propose`), oldest first, up to OPEN_COUNTED. */
+export async function openProposals(ctx: QueryCtx, ws: Id<"workspaces">) {
   const rows = await ctx.db
     .query("proposals")
     .withIndex("by_workspace_status", (q) => q.eq("workspaceId", ws).eq("status", "open"))
     .take(OPEN_COUNTED);
-  return rows.length;
+  return rows.filter((r) => !isChangeKind(r.kind));
+}
+
+/** Open-shelf count, for status and the dashboard: up to OPEN_COUNTED, change requests first. */
+export async function openCount(ctx: QueryCtx, ws: Id<"workspaces">): Promise<number> {
+  const changes = (await openChanges(ctx, ws)).length;
+  return Math.min(OPEN_COUNTED, changes + (await openProposals(ctx, ws)).length);
+}
+
+/**
+ * A concept's newest revision, as a change request records it (`base`):
+ * null when there is no such concept, 0 when it has no revision kept.
+ */
+export async function latestSeq(ctx: QueryCtx, ws: Id<"workspaces">, cid: string) {
+  const row = await getByCid(ctx, ws, cid);
+  if (!row) return null;
+  const last = await ctx.db
+    .query("revisions")
+    .withIndex("by_concept", (q) => q.eq("conceptId", row._id))
+    .order("desc")
+    .first();
+  return last?.seq ?? 0;
 }

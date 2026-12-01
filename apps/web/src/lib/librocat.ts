@@ -165,6 +165,13 @@ export const shelfOf = (id: string) => {
 export const getConceptPage = (id: string, revision?: string) =>
   mutate(api.dashboard.concept, { id, ...(revision ? { revision } : {}) });
 
+/** One change request, for its page (convex/changes.ts view); null when there's no such request. */
+export const getChange = (id: string) => call(api.changes.view, { id });
+export type ChangeView = NonNullable<FunctionReturnType<typeof api.changes.view>>;
+
+/** The change requests waiting for an Admin, oldest first. */
+export const getWaitingChanges = () => call(api.changes.waiting, {});
+
 /** One kept source: its catalog record, who cites it, and one part of its text. */
 export const readSource = (id: string, part?: number) => mutate(api.sources.read, { id, part });
 

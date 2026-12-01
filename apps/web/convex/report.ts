@@ -31,7 +31,14 @@ import { sendEmail } from "./email";
 import { authUserId } from "./identity";
 import { ROUND_PAGE } from "./libro";
 import { pausedIn } from "./membership";
-import { openCount, paidFeatures, type Scan, scanConcepts, scannedNote } from "./model";
+import {
+  openChanges,
+  openCount,
+  paidFeatures,
+  type Scan,
+  scanConcepts,
+  scannedNote,
+} from "./model";
 import { questionsSince, summarize } from "./reference";
 import { hmac, sameToken } from "./signing";
 import { unreadSources } from "./sources";
@@ -52,6 +59,8 @@ export type Report = {
   updated: number;
   stale: { count: number; ids: string[] };
   shelf: { open: number };
+  /** Change requests waiting for an Admin (convex/changes.ts), up to 100. */
+  changes?: number;
   reading: {
     read_this_week: number;
     never_read: number;
@@ -120,6 +129,7 @@ export async function buildReport(
     updated: docs.filter((d) => d._creationTime < from && (d.updatedAt ?? 0) >= from).length,
     stale: { count: stale.length, ids: stale.slice(0, 5).map((d) => d.cid) },
     shelf: { open },
+    changes: (await openChanges(ctx, ws._id)).length,
     reading: {
       read_this_week: docs.filter((d) => (d.lastAccessedAt ?? 0) >= from).length,
       never_read: live.filter((d) => !d.accessCount).length,
@@ -175,6 +185,7 @@ export function renderReport(
     {
       title: "Needs you",
       lines: [
+        ...(r.changes ? [`${plural(r.changes, "change")} waiting for approval.`] : []),
         ...(r.stale.count
           ? [`${plural(r.stale.count, "concept")} past the review date: ${r.stale.ids.join(", ")}`]
           : []),

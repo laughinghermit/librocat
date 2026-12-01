@@ -225,6 +225,18 @@ became of it (deleted on a date, or renamed to what), and an explicit id
 that takes one says so. librocat keeps them per library, and the export
 writes them as the bundle's `log.md`, OKF's update log.
 
+## Approval before accession (built 2026-11-30)
+
+A library selects before it accessions: a book is ordered, received, and
+checked before it gets its number and goes on the shelf. A library whose
+team wants that check turns on **Approve changes**: an agent's new concept,
+edit, or deletion waits as a change request, outside the catalog (no
+search finds it), until an Admin approves it. Only then is it accessioned:
+written as a revision by the agent that proposed it, with the Admin who
+approved it in its life history (`approvedBy`). A request filed against a
+concept that changed since is not applied over the newer text; it goes back
+to be proposed again. See docs/cloud.md, "Approve changes".
+
 ## Lists of additions (built 2026-09-27)
 
 Dana, ch. XXV: "Print lists of additions." The root finding aid, the

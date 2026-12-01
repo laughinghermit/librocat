@@ -72,6 +72,13 @@ export default defineSchema({
     // Revisions the library keeps (convex/model.ts recordRevision), against
     // REVISIONS_KEPT; unset on a library from before the count.
     revisionCount: v.optional(v.number()),
+    // "Approve changes" (convex/changes.ts): every agent write that changes
+    // a concept waits as a change request until an Admin approves it on the
+    // dashboard. Off when unset, on every plan.
+    approvals: v.optional(v.boolean()),
+    // When the Admins were last emailed that a change request arrived
+    // (changes.ts noticeAdmins): at most one such email a day.
+    approvalNoticeAt: v.optional(v.number()),
   })
     .index("by_owner", ["ownerId"])
     .index("by_covered", ["coveredBy"])
@@ -382,7 +389,17 @@ export default defineSchema({
       v.literal("stale"),
       v.literal("date"),
       v.literal("gap"),
+      v.literal("add"),
+      v.literal("edit"),
+      v.literal("delete"),
     ),
+    // add, edit, delete: a change request (convex/changes.ts), an agent's
+    //        write held while the library approves changes. `subject` is the
+    //        concept (for an add, the id it will take); `change` holds what
+    //        the agent sent (an add: every field; an edit: only those it
+    //        sent, a rename as `new_id`); `base` the concept's newest
+    //        revision when it was filed; `note` an Admin's reason for
+    //        rejecting it.
     // supersede: `subject` (older) is superseded by `target` (newer).
     // deprecate: `subject` should be retired (never read, or already superseded).
     // synonym: tag `subject` is a spelling of preferred tag `target`.
@@ -409,6 +426,23 @@ export default defineSchema({
         body: v.optional(v.string()),
       }),
     ),
+    change: v.optional(
+      v.object({
+        type: v.optional(v.string()),
+        title: v.optional(v.string()),
+        description: v.optional(v.string()),
+        body: v.optional(v.string()),
+        tags: v.optional(v.array(v.string())),
+        status: v.optional(v.string()),
+        stale_after: v.optional(v.string()),
+        sources: v.optional(v.array(v.string())),
+        superseded_by: v.optional(v.string()),
+        new_id: v.optional(v.string()),
+        verify: v.optional(v.boolean()),
+      }),
+    ),
+    base: v.optional(v.number()),
+    note: v.optional(v.string()),
     // merge: Jev's probability that everything the draft says is in its two
     // source concepts (libro.ts checkDraft). Unset until checked, or when Jev
     // could not be asked.
@@ -430,7 +464,11 @@ export default defineSchema({
     decidedBy: v.optional(v.string()),
   })
     .index("by_workspace_status", ["workspaceId", "status"])
-    .index("by_workspace_key", ["workspaceId", "kind", "subject", "target"]),
+    .index("by_workspace_key", ["workspaceId", "kind", "subject", "target"])
+    // The open change requests, kind by kind, past the shelf's first 100.
+    .index("by_workspace_status_kind", ["workspaceId", "status", "kind"])
+    // A person's own requests, newest first (review_shelf `your_requests`).
+    .index("by_workspace_user", ["workspaceId", "userId"]),
 
   // The ready-reference file (convex/reference.ts): the questions agents ask
   // the library (MCP `search` queries) and the concept that answered each, so
@@ -561,6 +599,8 @@ export default defineSchema({
     // the OAuth client (the agent) that made it, e.g. "Claude Code".
     userId: v.optional(v.string()),
     client: v.optional(v.string()),
+    // A change request's write (convex/changes.ts): the Admin who approved it.
+    approvedBy: v.optional(v.string()),
     frontmatter: v.any(),
     body: v.string(),
   })

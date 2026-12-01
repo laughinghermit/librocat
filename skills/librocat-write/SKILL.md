@@ -126,3 +126,20 @@ library's cataloger; one you write yourself is better.
   `shelf`, then `update` what the change made wrong, or `verify` what still
   holds.
 - Tell the user what you saved: each id and title.
+
+## When a write waits for approval
+
+A library can turn on **Approve changes**: then every new concept, edit,
+and deletion from an agent waits as a change request until one of its
+admins approves it on the dashboard. A held write returns
+`proposed: true`, its `request`, a `url`, and a `note`.
+
+- Tell the person it is waiting for an admin, and give them the `url`. It
+  isn't searchable, and `get_concept` doesn't find it, until it's approved.
+- Don't write it again. A second write of the same concept replaces your
+  request (`replaced`), so only send one when something changed.
+- `review_shelf`'s `your_requests` says how each of yours stands:
+  `waiting`, `approved`, `rejected` (with the admin's `note`: fix what it
+  says and propose again), or `withdrawn`.
+- `set_term` is refused while approvals are on: `propose` a `synonym`
+  instead. Kept sources (`add_source`) and `files_changed` are not held.

@@ -12,9 +12,11 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
+import { IMPORT_ADMINS } from "./changes";
 import { surfaced } from "./errors";
+import { personId } from "./identity";
 import { limitCalls } from "./limits";
-import { currentWorkspaceForUserId, requireWriter } from "./membership";
+import { currentWorkspaceForUserId, requireWriter, roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
 import * as sources from "./sources";
@@ -28,6 +30,14 @@ export const uploadUrl = mutation({
   args: { size: v.number() },
   handler: async (ctx, { size }) => {
     const ws = await requireWritableWorkspace(ctx);
+    // While the library approves changes (convex/changes.ts), only its
+    // Admins import, in person.
+    if (ws.approvals) {
+      const userId = await personId(ctx);
+      if (!userId || (await roleIn(ctx, ws, userId)) !== "admin") {
+        throw new ConvexError(IMPORT_ADMINS);
+      }
+    }
     if (size > MAX_IMPORT_BYTES) {
       throw new ConvexError(
         "this piece of the import is over 50 MB: import from the dashboard, which sends a zip in pieces",
@@ -54,6 +64,9 @@ async function sameLibrary(ctx: MutationCtx, workspaceId: Id<"workspaces">, user
     throw new ConvexError("the library changed during the import: open it and import again");
   }
   await requireWriter(ctx, ws, userId);
+  if (ws.approvals && (await roleIn(ctx, ws, userId)) !== "admin") {
+    throw new ConvexError(IMPORT_ADMINS);
+  }
   return ws;
 }
 

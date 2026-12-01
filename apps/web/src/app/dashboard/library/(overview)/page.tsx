@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import { ApprovalsSwitch } from "@/components/approvals-switch";
 import { DeleteIndexButton, ExportButton, ImportButton } from "@/components/data-controls";
 import { ErrorAlert } from "@/components/error-alert";
 import {
@@ -9,7 +10,14 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Item,
   ItemActions,
@@ -48,6 +56,9 @@ export default async function LibrarySettingsPage({
   const admin = current ? current.role === "admin" || current.owner : false;
   // A Reader only reads: export, but no import.
   const reader = current?.role === "reader" && !current.owner;
+  // While the library approves changes, only its Admins import (convex/changes.ts).
+  const approvals = ws?.approvals ?? false;
+  const imports = !reader && (admin || !approvals);
 
   return (
     <>
@@ -57,6 +68,14 @@ export default async function LibrarySettingsPage({
         <ErrorAlert>{error ?? "No library yet."}</ErrorAlert>
       ) : (
         <div className="flex flex-col gap-6">
+          {failed === "approvals" && (
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>
+                Approve changes couldn't be switched. Please try again.
+              </AlertDescription>
+            </Alert>
+          )}
           {failed === "empty" && (
             <Alert variant="destructive">
               <AlertTriangle />
@@ -76,6 +95,22 @@ export default async function LibrarySettingsPage({
               <CardContent>
                 <RenameLibraryForm name={current.name} />
               </CardContent>
+            </Card>
+          )}
+
+          {admin && ws && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Approve changes</CardTitle>
+                <CardDescription>
+                  When on, every new concept, edit, and deletion from an agent waits in Needs you
+                  until an Admin approves it on the dashboard. It isn't searchable until then. Only
+                  Admins can import.
+                </CardDescription>
+                <CardAction>
+                  <ApprovalsSwitch enabled={approvals} />
+                </CardAction>
+              </CardHeader>
             </Card>
           )}
 
@@ -99,7 +134,7 @@ export default async function LibrarySettingsPage({
                     <ExportButton />
                   </ItemActions>
                 </Item>
-                {!reader && (
+                {imports && (
                   <Item variant="outline" size="sm">
                     <ItemContent>
                       <ItemTitle>Import</ItemTitle>

@@ -280,6 +280,8 @@ export const plans: Plan[] = [
       // One Team covers its owner's libraries, which share its limits (convex/teamCover.ts).
       `${MIN_TEAM_SEATS} or more people, up to ${TEAM_LIBRARIES} libraries`,
       "Admins, Editors, and Readers: who can change the library",
+      // Approve changes is on every plan (convex/changes.ts): said so, so it doesn't read as Team's.
+      "Admins approve agents' changes before they're shared (on every plan)",
       "15,000 concepts",
       "25 GB of documents and pictures, 200 MB a file",
       "Save a link, and watch the pages you cite",

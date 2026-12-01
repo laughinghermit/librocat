@@ -130,6 +130,26 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   since an agent's token reaches every public function. Admins set roles on
   the Team page, and an invite link says who joins as what (Editors by
   default). Readers take a seat like everyone.
+- **Approve changes** (`workspaces.approvals`, `convex/changes.ts`; Settings ›
+  General, Admins only, on every plan, off by default): while it's on, every
+  agent write that changes a concept (`ingest`, `update`, `delete` through
+  the MCP) waits as a change request on Libro's shelf (kinds `add`, `edit`,
+  `delete`), unsearchable, until an Admin approves it on the dashboard
+  (`/dashboard/libro/<id>`: who asked through which agent, each changed
+  field, the body's line diff). Approving any proposal then takes an Admin,
+  in person: an Editor can't, an agent's `decide` is refused, and the
+  person who asked may withdraw their own request. The write is made on
+  approval as its agent's revision, the Admin recorded as `approvedBy`; a
+  concept that changed after the request (its newest revision isn't the
+  request's `base`) refuses it, and the agent proposes again. A rejection
+  may carry a reason (`note`) the agent reads in `review_shelf`. `set_term`
+  is refused (propose a synonym), only Admins import, and sources,
+  `files_changed`, and Libro's cataloging are not held. Turning it off
+  leaves open requests on the shelf, to be decided. The Admins get one
+  email when a request arrives and none was waiting, at most once a day
+  per library (`approvalNoticeAt`; off with their report email), and the
+  weekly report counts what's waiting. The switch itself is person-only:
+  an agent can never flip it.
 - What only a person does: an agent's token acts as its person, but names
   its agent (`azp`), and is refused for their account, their libraries
   (create, switch, rename, delete, leave, empty), the team, billing and

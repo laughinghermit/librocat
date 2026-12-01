@@ -2,7 +2,7 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { person, runDev, sessionCookies, signIn } from "./support.ts";
+import { person, runDev, seedConcepts, sessionCookies, signIn } from "./support.ts";
 
 test("a second person joins a Team library through its invite link", async ({
   app,
@@ -103,4 +103,36 @@ test("a full Team says so on its invite card, with one click to add a seat", asy
   await expect(screen.getByRole("link", "Add a seat in Billing")).toBeVisible();
   // The owner's row says Owner: why it has no role menu and no Remove.
   await expect(screen.getByText("Owner", { exact: true })).toBeVisible();
+});
+
+test("Approve changes: an agent's new concept waits in Needs you until an admin approves it", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  const owner = await signIn(browser, "approve-owner", "team");
+  await app.open("/dashboard/library");
+  await expect(screen.getByText("Approve changes")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("switch", "Approve changes").tap();
+  await expect(screen.getByRole("switch", "Approve changes")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  // The owner's own agent writes: held for an admin, as everyone's is.
+  await seedConcepts(owner, [
+    {
+      type: "Note",
+      id: "ops/deploy-freeze",
+      title: "Deploy freeze",
+      body: "No deploys on Fridays.",
+    },
+  ]);
+  await app.open("/dashboard/concepts?tab=review");
+  await expect(screen.getByText("New concept: ops/deploy-freeze")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("link", "Review").first().tap();
+  await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("button", "Approve").tap();
+  await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await app.open("/dashboard/libro");
+  await expect(screen.getByText("No changes waiting.")).toBeVisible({ timeout: 20_000 });
 });

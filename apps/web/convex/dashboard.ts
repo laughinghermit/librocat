@@ -12,6 +12,7 @@ import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { surfaced } from "./errors";
 import { linker } from "./files";
 import { openShelf } from "./libro";
+import { roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
 import { questionsSince, summarize } from "./reference";
@@ -305,11 +306,15 @@ export const concept = mutation({
   args: { id: v.string(), revision: v.optional(v.string()) },
   handler: async (ctx, { id, revision }) => {
     const ws = await requireWorkspace(ctx);
+    const me = await authUserId(ctx);
+    // While the library approves changes, only its Admins decide (libro.ts decideProposal).
+    const decides = !ws.approvals || (me !== null && (await roleIn(ctx, ws, me)) === "admin");
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const concept = await model.getConcept(c, ws._id, id);
         if (!concept) {
           return {
+            decides,
             concept: null,
             graph: null,
             history: null,
@@ -323,6 +328,7 @@ export const concept = mutation({
           (p) => p.kind !== "synonym" && (p.subject === id || p.target === id),
         );
         return {
+          decides,
           concept,
           graph: await model.graphOf(c, ws._id, id, 1),
           history: await model.history(c, ws._id, id, { people: true }),
