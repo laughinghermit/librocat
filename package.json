@@ -15,10 +15,10 @@
     "shots": "node apps/web/scripts/landing-shots.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.4",
-    "@types/node": "^24.19.1",
-    "turbo": "^2.11.10",
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^24.19.4",
+    "turbo": "^2.11.13",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }
