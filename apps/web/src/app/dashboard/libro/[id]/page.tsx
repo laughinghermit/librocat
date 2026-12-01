@@ -23,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { REVIEW } from "@/lib/hrefs";
 import { type ChangeView, getChange, whoWrote } from "@/lib/librocat";
 import { lineDiff } from "@/lib/line-diff";
 import { requireSession } from "@/lib/require-session";
@@ -81,8 +82,8 @@ export default async function ChangePage({ params, searchParams }: Props) {
           </>
         }
       >
-        <ButtonLink href="/dashboard/libro" variant="outline" prefetch={false}>
-          All changes
+        <ButtonLink href={REVIEW} variant="outline" prefetch={false}>
+          Needs you
         </ButtonLink>
       </PageHeader>
       <div className="flex flex-col gap-6">

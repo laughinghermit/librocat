@@ -23,6 +23,7 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item";
+import { lastConnected } from "@/lib/home";
 import { toast } from "@/lib/toast";
 import { shortDate } from "@/lib/utils";
 
@@ -39,18 +40,11 @@ export type ConnectedAgent = {
   usedAt: number | null;
 };
 
-const DAY = 86_400_000;
 /** Agents on one page of the list. */
 const PER_PAGE = 5;
 
 /** "Used today", "Used yesterday", "Used Oct 20", or "Not used yet" (days in UTC, as shortDate). */
-function used(at: number | null): string {
-  if (!at) return "Not used yet";
-  const days = Math.floor(Date.now() / DAY) - Math.floor(at / DAY);
-  if (days <= 0) return "Used today";
-  if (days === 1) return "Used yesterday";
-  return `Used ${shortDate(at)}`;
-}
+const used = (at: number | null) => (at ? `Used ${lastConnected(at)}` : "Not used yet");
 
 /**
  * Every agent in your libraries, yours first, then your teammates', in the
@@ -69,7 +63,7 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
           </EmptyMedia>
           <EmptyTitle>No agents yet</EmptyTitle>
           <EmptyDescription>
-            Install librocat from Ways to connect. Your agent shows up here.
+            Add the address above to your agent. It shows up here.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -77,7 +71,7 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
   }
   return (
     <Paged
-      base="/dashboard/connect?tab=agents"
+      base="/dashboard/connect"
       start={page}
       perPage={PER_PAGE}
       items={agents.map((a, i) => (

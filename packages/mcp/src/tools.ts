@@ -552,9 +552,11 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
     {
       ...TOOLS.status,
       description:
-        "The library: counts, the type and tag vocabulary, links, plan, quota, index " +
-        "credits, kept sources, your role in it (a reader only reads), and the other " +
-        "libraries you can reach.",
+        "The library: counts, the type and tag vocabulary, links, plan, quota, Libro's " +
+        "credits used and left this month, kept sources, your role in it (a reader only " +
+        "reads), its people and each one's connected agents (app, last connected), and " +
+        "the other libraries you can reach. Read-only: access, billing, and approvals " +
+        "change on the dashboard.",
     },
     (ctx) => run(() => be(ctx).status()),
   );

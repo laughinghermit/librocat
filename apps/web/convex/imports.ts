@@ -1,5 +1,5 @@
 /**
- * Import, beside Export (Settings › General): a zip that Export made, or any
+ * Import, beside Export (Settings › Library): a zip that Export made, or any
  * OKF folder zipped. The browser reads it and uploads its text in pieces
  * straight to storage (no site request carries them, so Vercel's request
  * limit doesn't apply), and importZip.ts reads each piece; its files are

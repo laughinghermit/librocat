@@ -3,8 +3,9 @@ import { DeleteAccountControl } from "@/components/delete-account-control";
 import { NameForm } from "@/components/name-form";
 import { PageHeader } from "@/components/page-header";
 import { ReportEmailSwitch } from "@/components/report-email-switch";
+import { Section, Sections } from "@/components/section";
+import { SettingsNav } from "@/components/settings-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Item,
   ItemActions,
@@ -20,7 +21,7 @@ import { site } from "@/lib/site";
 
 export const metadata = { title: "Account | librocat" };
 
-/** Your account, from the user menu: your name, its email, and deleting it. The library's settings are Settings. */
+/** Settings › Account (the user menu opens it too): your name, its email, and deleting it. */
 export default async function AccountPage({
   searchParams,
 }: {
@@ -41,7 +42,8 @@ export default async function AccountPage({
 
   return (
     <>
-      <PageHeader title="Account" description={`You sign in with ${me?.email ?? "your email"}.`} />
+      <PageHeader title="Settings" />
+      <SettingsNav selfHost={selfHost} />
       <div className="flex flex-col gap-6">
         {error === "delete" && (
           <Alert variant="destructive">
@@ -59,28 +61,19 @@ export default async function AccountPage({
             </AlertDescription>
           </Alert>
         )}
-        {me && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Name</CardTitle>
-              <CardDescription>
-                What your teammates see, on Team and next to your agents.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+        <Sections>
+          {me && (
+            <Section
+              title="Name"
+              description={`What your teammates see, on Team and next to your agents. You sign in with ${me.email}.`}
+            >
               <NameForm name={me.name} />
-            </CardContent>
-          </Card>
-        )}
-        {me?.workspace && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Email</CardTitle>
-              <CardDescription>What librocat sends to {me.email}.</CardDescription>
-            </CardHeader>
-            <CardContent>
+            </Section>
+          )}
+          {me?.workspace && (
+            <Section title="Email" description={`What librocat sends to ${me.email}.`}>
               <ItemGroup>
-                <Item variant="outline" size="sm">
+                <Item size="sm">
                   <ItemContent>
                     <ItemTitle>Libro's report</ItemTitle>
                     <ItemDescription>
@@ -92,17 +85,11 @@ export default async function AccountPage({
                   </ItemActions>
                 </Item>
               </ItemGroup>
-            </CardContent>
-          </Card>
-        )}
-        <Card>
-          <CardHeader>
-            <CardTitle>Danger zone</CardTitle>
-            <CardDescription>This can't be undone.</CardDescription>
-          </CardHeader>
-          <CardContent>
+            </Section>
+          )}
+          <Section title="Danger zone" description="This can't be undone.">
             <ItemGroup>
-              <Item variant="outline" size="sm">
+              <Item size="sm">
                 <ItemContent>
                   <ItemTitle>Delete your account</ItemTitle>
                   <ItemDescription>
@@ -114,8 +101,8 @@ export default async function AccountPage({
                 </ItemActions>
               </Item>
             </ItemGroup>
-          </CardContent>
-        </Card>
+          </Section>
+        </Sections>
       </div>
     </>
   );

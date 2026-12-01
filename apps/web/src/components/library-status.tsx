@@ -4,6 +4,7 @@ import { CopyButton } from "@/components/copy-button";
 import { UpgradeButton } from "@/components/plan-cards";
 import { ReviewQueue } from "@/components/review-queue";
 import { approveAllOf, reviewEntries } from "@/components/review-shelf";
+import { Section } from "@/components/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -30,8 +31,8 @@ type Review = NonNullable<Library["review"]>;
 import { selfHost } from "@/lib/self-host";
 import { formatBytes } from "@/lib/utils";
 
-// What Home showed, now in the Library: the first-run steps, the near-limit
-// alerts, the review queue (Needs you), and a self-hosted library's model.
+// The Library's first-run steps and near-limit alerts, Needs you's review
+// queue, and a self-hosted library's model.
 
 /** What to tell an agent first: copied from the first-run card. */
 const FIRST_PROMPT =
@@ -44,46 +45,40 @@ function FirstRun({ agents, reader = false }: { agents: number; reader?: boolean
   const connected = agents > 0;
   const prompt = reader ? READER_PROMPT : FIRST_PROMPT;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Get started</CardTitle>
-        <CardDescription>{connected ? "1 of 2 done" : "Two steps"}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ItemGroup>
-          <Item variant="outline" size="sm">
-            <ItemMedia variant="icon">
-              {connected ? <CheckCircle2 className="text-primary" /> : <Circle />}
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>1. Connect an agent</ItemTitle>
-              <ItemDescription>
-                Claude Code, Codex, Cursor, GitHub Copilot, or any agent you use.
-              </ItemDescription>
-            </ItemContent>
-            {!connected && (
-              <ItemActions>
-                <ButtonLink href="/dashboard/connect" size="sm" prefetch={false}>
-                  Connect
-                </ButtonLink>
-              </ItemActions>
-            )}
-          </Item>
-          <Item variant="outline" size="sm">
-            <ItemMedia variant="icon">
-              <Circle />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>{reader ? "2. Ask it something" : "2. Save your first concept"}</ItemTitle>
-              <ItemDescription>Tell your agent: “{prompt}”</ItemDescription>
-            </ItemContent>
+    <Section title="Get started" description={connected ? "1 of 2 done" : "Two steps"}>
+      <ItemGroup>
+        <Item variant="outline" size="sm">
+          <ItemMedia variant="icon">
+            {connected ? <CheckCircle2 className="text-primary" /> : <Circle />}
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>1. Connect an agent</ItemTitle>
+            <ItemDescription>
+              Claude Code, Codex, Cursor, GitHub Copilot, or any agent you use.
+            </ItemDescription>
+          </ItemContent>
+          {!connected && (
             <ItemActions>
-              <CopyButton value={prompt} text="Copy prompt" />
+              <ButtonLink href="/dashboard/connect" size="sm" variant="outline" prefetch={false}>
+                Connect
+              </ButtonLink>
             </ItemActions>
-          </Item>
-        </ItemGroup>
-      </CardContent>
-    </Card>
+          )}
+        </Item>
+        <Item variant="outline" size="sm">
+          <ItemMedia variant="icon">
+            <Circle />
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>{reader ? "2. Ask it something" : "2. Save your first concept"}</ItemTitle>
+            <ItemDescription>Tell your agent: “{prompt}”</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <CopyButton value={prompt} text="Copy prompt" />
+          </ItemActions>
+        </Item>
+      </ItemGroup>
+    </Section>
   );
 }
 
@@ -91,11 +86,21 @@ function FirstRun({ agents, reader = false }: { agents: number; reader?: boolean
 const NEAR = 0.8;
 const FULL = 0.95;
 
+/** Whether concepts, or documents and pictures, are between 80% and 95% of the plan's. */
+export function near(status: Status, which: "concepts" | "storage"): boolean {
+  if (selfHost) return false;
+  const [used, max] =
+    which === "concepts"
+      ? [status.concepts, status.max_concepts ?? null]
+      : [status.sources.bytes, status.sources.max_bytes ?? null];
+  return max !== null && used >= max * NEAR && used < max * FULL;
+}
+
 /** Documents and pictures at 80% of the plan's storage, below the banner's 95%. */
 export function StorageNear({ status, admin }: { status: Status; admin: boolean }) {
-  const max = status.sources.max_bytes ?? null;
+  const max = status.sources.max_bytes ?? 0;
   const used = status.sources.bytes;
-  if (selfHost || max === null || used < max * NEAR || used >= max * FULL) return null;
+  if (!near(status, "storage")) return null;
   return (
     <Alert>
       <AlertTriangle />
@@ -115,10 +120,8 @@ export function StorageNear({ status, admin }: { status: Status; admin: boolean 
 
 /** Concepts at 80% of the plan's, below the banner's 95%. */
 export function ConceptsNear({ status, admin }: { status: Status; admin: boolean }) {
-  const max = status.max_concepts ?? null;
-  if (selfHost || max === null || status.concepts < max * NEAR || status.concepts >= max * FULL) {
-    return null;
-  }
+  const max = status.max_concepts ?? 0;
+  if (!near(status, "concepts")) return null;
   return (
     <Alert>
       <AlertTriangle />
@@ -172,23 +175,19 @@ export function NeedsYou({
     oldest,
   });
   return entries.length === 0 ? (
-    <Card>
-      <CardContent>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <CheckCircle2 />
-            </EmptyMedia>
-            <EmptyTitle>All clear</EmptyTitle>
-            {/* What comes here, in the words of the tab's chips, for a first visit. */}
-            <EmptyDescription>
-              Nothing needs you right now. What's missing, outdated, or duplicated shows up here.{" "}
-              {found}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </CardContent>
-    </Card>
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CheckCircle2 />
+        </EmptyMedia>
+        <EmptyTitle>All clear</EmptyTitle>
+        {/* What comes here, in the words of the list's chips, for a first visit. */}
+        <EmptyDescription>
+          Nothing needs you right now. Agents' changes waiting for approval, and what's missing,
+          outdated, or duplicated, show up here. {found}
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   ) : (
     <ReviewQueue
       entries={entries}
@@ -197,10 +196,6 @@ export function NeedsYou({
     />
   );
 }
-
-/** How many things wait for the person: the Needs you tab's count. */
-export const needsCount = (review: Review) =>
-  review.shelf.length + review.questions.gaps.length + review.waiting.length;
 
 export type ModelStatus = NonNullable<Status["models"]>;
 

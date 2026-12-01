@@ -309,7 +309,7 @@ export const notice = internalQuery({
         over: work.over.map(({ ws, over }) => ({ name: ws.name, over })),
         kept: work.kept[0]?.name ?? null,
         extra: work.extra.map((w) => w.name),
-        libraryUrl: `${siteUrl()}/dashboard/library`,
+        libraryUrl: `${siteUrl()}/dashboard/settings`,
         billingUrl: `${siteUrl()}/dashboard/billing`,
       }),
     };

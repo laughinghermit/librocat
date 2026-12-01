@@ -10,7 +10,7 @@ test("a library imports an export's zip: its concepts, tags, source text, and fi
   browser,
 }) => {
   await signIn(browser, "import", "individual");
-  await app.open("/dashboard/library");
+  await app.open("/dashboard/settings");
   await expect(screen.getByRole("button", "Import")).toBeVisible();
   // The picker's input is hidden behind its "Import" button.
   await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/import.zip"]);

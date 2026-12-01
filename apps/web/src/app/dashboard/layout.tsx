@@ -145,7 +145,7 @@ function GraceBanner({ workspace: ws }: { workspace: NonNullable<Me["workspace"]
         </AlertDescription>
         <div className="col-start-2 mt-2 flex flex-wrap gap-2">
           <UpgradeButton plan={ws.plan} admin={ws.admin} label="Choose a plan" />
-          <ButtonLink href="/dashboard/library" variant="outline" size="sm" prefetch={false}>
+          <ButtonLink href="/dashboard/settings" variant="outline" size="sm" prefetch={false}>
             Export
           </ButtonLink>
         </div>

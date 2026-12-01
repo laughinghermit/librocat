@@ -8,7 +8,7 @@ import { SortOrder } from "@/components/sort-order";
 import { GROUPS, type Group } from "@/lib/review-groups";
 
 /**
- * The review queue (the Library's Needs you), with the toolbar every tab
+ * The review queue (Needs you), with the toolbar every tab
  * has: a search over the rows and chips for its three groups (Missing,
  * Outdated, Duplicates), the words on the rows' badges, ten rows a page. Both filter here, as you type: the
  * rows are on the page. A decision re-renders the page in place, so the

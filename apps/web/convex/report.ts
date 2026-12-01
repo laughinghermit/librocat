@@ -190,7 +190,7 @@ export function renderReport(
           ? [`${plural(r.stale.count, "concept")} past the review date: ${r.stale.ids.join(", ")}`]
           : []),
         r.shelf.open
-          ? `${plural(r.shelf.open, "thing")} need${r.shelf.open === 1 ? "s" : ""} you, in the Library's Needs you.`
+          ? `${plural(r.shelf.open, "thing")} need${r.shelf.open === 1 ? "s" : ""} you, in Needs you.`
           : "Nothing needs you.",
       ],
     },
@@ -420,7 +420,7 @@ export const sendReport = internalAction({
       if (!unsubscribeUrl) continue;
       const email = renderReport(report, {
         library: data.library,
-        dashboardUrl: `${siteUrl()}/dashboard/concepts?tab=review`,
+        dashboardUrl: `${siteUrl()}/dashboard/review`,
         unsubscribeUrl,
       });
       subject = email.subject;

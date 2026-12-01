@@ -5,23 +5,18 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /**
- * The Library's three views: what needs the person first (its count a
- * filled badge so it stands out), its concepts, and its files. The view shows in the address
- * (`?tab=`), so a link (the weekly email's) opens on it and a refresh
- * keeps it.
+ * The Library's two views: its concepts and its files. The view shows in
+ * the address (`?tab=`), so a link opens on it and a refresh keeps it.
  */
 export function LibraryTabs({
   initial,
   counts,
   concepts,
-  needs,
   files,
 }: {
-  initial: "concepts" | "review" | "files";
-  /** `review` is null until Needs you is read. */
-  counts: { concepts: number; review: number | null; files: number };
+  initial: "concepts" | "files";
+  counts: { concepts: number; files: number };
   concepts: ReactNode;
-  needs: ReactNode;
   files: ReactNode;
 }) {
   const [value, setValue] = useState<string>(initial);
@@ -47,12 +42,7 @@ export function LibraryTabs({
         window.history.replaceState(null, "", url);
       }}
     >
-      {/* What needs the person first: the view the Library opens on. */}
       <TabsList variant="line">
-        <TabsTrigger value="review">
-          Needs you
-          {counts.review ? <Badge>{counts.review}</Badge> : null}
-        </TabsTrigger>
         <TabsTrigger value="concepts">
           Concepts <Badge variant="secondary">{counts.concepts.toLocaleString("en-US")}</Badge>
         </TabsTrigger>
@@ -60,7 +50,6 @@ export function LibraryTabs({
           Files <Badge variant="secondary">{counts.files}</Badge>
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="review">{needs}</TabsContent>
       <TabsContent value="concepts">{concepts}</TabsContent>
       <TabsContent value="files">{files}</TabsContent>
     </Tabs>

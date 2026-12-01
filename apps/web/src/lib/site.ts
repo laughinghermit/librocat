@@ -298,11 +298,14 @@ export const enterprise = {
 /** Every ceiling, for whoever wants the fine print (docs/cloud.md). */
 export const LIMITS_URL = `${site.repo}/blob/main/docs/cloud.md#plans-and-quota`;
 
-/** The dashboard's bar: three places, Settings last. */
+/** The dashboard's bar: six places, Settings last. */
 export const dashboardNav = [
+  { href: "/dashboard", label: "Home" },
+  { href: "/dashboard/review", label: "Needs you" },
   { href: "/dashboard/concepts", label: "Library" },
   { href: "/dashboard/connect", label: "Connect" },
-  { href: "/dashboard/library", label: "Settings" },
+  { href: "/dashboard/team", label: "Team" },
+  { href: "/dashboard/settings", label: "Settings" },
 ];
 
 /** Connect's header and cards, said once for the page and its loading state. */
@@ -335,12 +338,12 @@ export const connectPage = {
 } as const;
 
 /**
- * Settings' tabs, each its own page so links from Stripe and the emails keep
- * working (`/dashboard/billing` is Checkout's return URL). They are the
- * library's; your own account is in the user menu, once.
+ * Settings' three parts, each its own page so links from Stripe and the
+ * emails keep working (`/dashboard/billing` is Checkout's return URL): the
+ * library, its plan, and your account.
  */
 export const settingsNav = [
-  { href: "/dashboard/library", label: "General" },
-  { href: "/dashboard/team", label: "Team" },
+  { href: "/dashboard/settings", label: "Library" },
   { href: "/dashboard/billing", label: "Billing" },
+  { href: "/dashboard/account", label: "Account" },
 ];

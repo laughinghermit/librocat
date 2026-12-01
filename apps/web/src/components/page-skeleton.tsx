@@ -111,14 +111,17 @@ export function ItemSkeleton({
   media = true,
   title,
   description,
+  outline = true,
 }: {
   action?: boolean;
   media?: boolean;
   title?: string;
   description?: string;
+  /** Off for a row in a page's section, which has no box. */
+  outline?: boolean;
 }) {
   return (
-    <Item variant="outline" size="sm">
+    <Item variant={outline ? "outline" : "default"} size="sm">
       {media && (
         <ItemMedia variant="icon">
           <Skeleton className="size-4 rounded-full" />

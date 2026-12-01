@@ -13,7 +13,7 @@ export async function deleteIndex(): Promise<void> {
     const token = await getToken();
     await fetchMutation(api.concepts.deleteAll, {}, { token });
   } catch {
-    redirect("/dashboard/library?error=empty");
+    redirect("/dashboard/settings?error=empty");
   }
   revalidatePath("/dashboard");
   redirect("/dashboard/concepts?done=emptied");

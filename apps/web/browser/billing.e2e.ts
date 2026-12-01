@@ -11,7 +11,7 @@ test("Free sees the plans, and says when Checkout can't start", async ({
 }) => {
   await signIn(browser, "billing-free", "free");
   await app.open("/dashboard/billing");
-  await expect(screen.getByRole("tab", "Billing")).toHaveAttribute("aria-selected", "true");
+  await expect(screen.getByRole("link", "Billing")).toHaveAttribute("aria-current", "page");
   // Free sees only the plans: pay-as-you-go comes with a paid one.
   await expect(screen.getByRole("button", "Current plan")).toBeVisible();
   await expect(screen.getByText("Pay-as-you-go")).toBeHidden();
