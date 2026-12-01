@@ -50,7 +50,12 @@ export function LibraryTabs({
     if (window.location.pathname !== LIBRARY || params.get("tab")) return;
     const url = new URL(hrefs[landing], window.location.href);
     for (const [k, v] of new URLSearchParams(window.location.search)) url.searchParams.set(k, v);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    // Once the router is up (its effects run after this one): it then takes
+    // the new address as its own, and a decision re-renders that one.
+    const later = setTimeout(() =>
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`),
+    );
+    return () => clearTimeout(later);
   }, []);
 
   useEffect(() => {

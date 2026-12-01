@@ -138,7 +138,8 @@ test("the tabs are links the keyboard reaches: a ring for the keyboard, none for
   await app.open("/dashboard/concepts");
   await screen.getByRole("link", /^Files \d/).tap();
   await expect(screen.getByLabel("Search files")).toBeVisible();
-  const ring = () => browser.evaluate(() => document.activeElement?.matches(":focus-visible") ?? false);
+  const ring = () =>
+    browser.evaluate(() => document.activeElement?.matches(":focus-visible") ?? false);
   expect(await ring()).toBe(false);
   // Shift+Tab reaches Concepts, with its ring; Enter opens it.
   await browser.keyboard.press("Shift+Tab");
