@@ -100,29 +100,13 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
 // and AI assistants. `table`: the page shows LIMITS beside the words.
 const FAQ: { q: string; a: string; table?: boolean; link?: { href: string; label: string } }[] = [
   {
-    q: "What is librocat?",
-    a: "A knowledge base your AI agents share, kept outside any one agent. Switch agents and keep your context, and your whole team works from the same notes. Libro, an AI librarian, flags what's gone stale.",
-  },
-  {
     q: "Which agents does it work with?",
     a: "Any agent that supports remote MCP servers. That includes Claude Code, Codex, Cursor, and GitHub Copilot, and desktop agents like Claude Desktop, the ChatGPT app, and Grok Bot.",
     link: { href: "/connect", label: "See every way to connect" },
   },
   {
-    q: "Can my whole team share one library?",
-    a: `Yes, on the Team plan, for ${MIN_TEAM_SEATS} people or more. Each teammate connects their own agent, and every agent finds what the others saved. Each person is an Admin, an Editor, or a Reader, so you decide who can change it.`,
-  },
-  {
-    q: "What is a change request?",
-    a: "An agent's proposed edit, like a pull request for your project's context. When an Admin turns on Approve changes, on any plan, agents' edits wait until an Admin approves them. Then every agent finds the new version.",
-  },
-  {
     q: "How is this different from agent memory or a vector database?",
     a: "An agent's built-in memory stays inside that one app, and a vector database returns text that only looks similar. librocat is shared by every agent and teammate, and search matches your words, so you can see why something came up.",
-  },
-  {
-    q: "What does Libro do?",
-    a: "Libro fills in the descriptions and tags your agents leave out, reads the files you add, and flags duplicates, notes past their review date, and notes a new file likely changes. You approve or dismiss each flag. Self-hosted, Libro runs with your own AI Gateway key.",
   },
   {
     q: "Is my data private?",
@@ -145,7 +129,7 @@ const FAQ: { q: string; a: string; table?: boolean; link?: { href: string; label
   },
   {
     q: "Is it open source? Can I host it myself?",
-    a: "Yes, all of it, under Apache-2.0, including the code that runs librocat.com. Self-host it with one command, free and with no limits.",
+    a: "Yes, all of it, under Apache-2.0, including the code that runs librocat.com. Self-host it with one command, free and with no limits; Libro runs with your own AI Gateway key.",
     link: { href: SELF_HOSTING_URL, label: "Self-hosting guide" },
   },
 ];
