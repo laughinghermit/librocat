@@ -54,7 +54,7 @@ function FirstRun({ agents, reader = false }: { agents: number; reader?: boolean
           <ItemContent>
             <ItemTitle>1. Connect an agent</ItemTitle>
             <ItemDescription>
-              Claude Code, Codex, Cursor, GitHub Copilot, or any agent you use.
+              Claude Code, Codex, Grok Build, GitHub Copilot, or any agent you use.
             </ItemDescription>
           </ItemContent>
           {!connected && (

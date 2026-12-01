@@ -4,7 +4,7 @@
   <p><strong>The Open-Source Shared Knowledge Base for AI Agents</strong></p>
   <p>
     Memory that lives outside your agents.<br />
-    Switch between Claude Code, Codex, Cursor, and Copilot and keep your context.
+    Switch between Claude Code, Codex, Grok Build, and Copilot and keep your context.
     Your whole team shares it, and Libro keeps it current.
   </p>
   <p>
@@ -34,7 +34,7 @@
 - **Change agents, keep your memory.** Your agent's built-in memory stays
   inside that one app. librocat keeps what your agents learn outside them, at
   one MCP address, so a new agent finds everything the old one saved.
-- **Your whole team, in sync.** You on Claude Code, a teammate on Cursor,
+- **Your whole team, in sync.** You on Claude Code, a teammate on Grok Build,
   another on Codex or Copilot: one library, and each agent sees what the
   others saved. Each person is an Admin, an Editor, or a Reader. Turn on
   Approve changes, and each agent's edit arrives as a change request, like a
@@ -59,11 +59,11 @@ browser opens to sign in or make a free account. No API keys.
 | --- | --- |
 | Claude Code | `claude mcp add --transport http --scope user librocat https://librocat.com/mcp` |
 | Codex | `codex mcp add librocat --url https://librocat.com/mcp` |
-| Cursor | `{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}` in `~/.cursor/mcp.json` |
+| Grok Build | `grok mcp add --transport http librocat https://librocat.com/mcp` |
 | GitHub Copilot (VS Code) | `{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}` in `~/.copilot/mcp-config.json` |
 
 The server brings librocat's three Agent Skills with it: Claude, Claude Code,
-and VS Code load them automatically today. Codex and Cursor don't load skills
+and VS Code load them automatically today. Codex and Grok Build don't load skills
 from MCP servers yet; add them as files with
 `npx skills add laughinghermit/librocat`.
 

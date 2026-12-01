@@ -1,19 +1,21 @@
 /**
  * The app behind an agent, from the name its OAuth client registered with
- * (Claude Code, Cursor, ...): the weekly funnel counts agents by it, and
+ * (Claude Code, Grok Build, ...): the weekly funnel counts agents by it, and
  * Connect's list of agents shows it. Pure.
  */
 
 /**
  * The apps an agent's registered name can name, in the order they're tried:
- * Claude Code before Claude, since the second matches both.
+ * Claude Code before Claude, since the second matches both, and Grok Build
+ * before Grok (Grok Bot). Cursor is Grok Build's old name, so an agent that
+ * still registers as Cursor is Grok Build too.
  */
 const APPS: [string[], string][] = [
   [["claude code"], "Claude Code"],
   [["claude"], "Claude"],
   [["codex"], "Codex"],
   [["chatgpt", "openai"], "ChatGPT"],
-  [["cursor"], "Cursor"],
+  [["grok build", "cursor"], "Grok Build"],
   [["copilot", "visual studio code", "vs code", "vscode"], "GitHub Copilot"],
   [["opencode"], "OpenCode"],
   [["antigravity"], "Antigravity"],

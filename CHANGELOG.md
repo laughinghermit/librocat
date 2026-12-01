@@ -17,6 +17,10 @@ change a tool argument. A patch version never does.
   (`self-host/`) and its bundled local model are gone: copy a Docker
   install's libraries over with Export and Import, and give Libro a model
   with `AI_GATEWAY_API_KEY`.
+- Cursor is now Grok Build, everywhere librocat names it: it adds librocat
+  with `grok mcp add --transport http librocat https://librocat.com/mcp`,
+  and its desktop app with `~/.cursor/mcp.json` (on Connect). An agent that
+  still registers as Cursor shows as Grok Build.
 - Each coding agent installs librocat its own native way: Claude Code and
   Codex with their `mcp add` command, Cursor with its "Add to Cursor"
   install link or `~/.cursor/mcp.json`, and Copilot in VS Code with its

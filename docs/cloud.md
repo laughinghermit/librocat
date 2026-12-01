@@ -70,7 +70,7 @@ export/delete, and read-only browsing.
 
 Installing librocat is one MCP line (README, "Install"). Any MCP client
 that speaks remote MCP connects to `https://librocat.com/mcp` and runs the
-OAuth sign-in: the four coding agents (Claude Code, Codex, Cursor, GitHub
+OAuth sign-in: the four coding agents (Claude Code, Codex, Grok Build, GitHub
 Copilot) each add it their own way, the desktop agents take it as a
 connector, and `npx add-mcp https://librocat.com/mcp --name librocat -g`
 writes that entry into every agent on a machine. The server serves the

@@ -8,7 +8,7 @@ test("any other agent: one line adds the MCP server to every agent at once", () 
 });
 
 test("the four coding agents, each adding the MCP server its own native way", () => {
-  const [claude, codex, cursor, copilot] = codingAgents();
+  const [claude, codex, grok, copilot] = codingAgents();
   expect(claude?.command).toBe(
     "claude mcp add --transport http --scope user librocat https://librocat.com/mcp",
   );
@@ -16,13 +16,20 @@ test("the four coding agents, each adding the MCP server its own native way", ()
   expect(codex?.command).toBe("codex mcp add librocat --url https://librocat.com/mcp");
   expect(codex?.skills).toBe(SKILLS_COMMAND);
 
-  // Cursor and Copilot: the entry for their config file.
-  expect(cursor?.where).toBe("Add this to ~/.cursor/mcp.json:");
-  expect(cursor?.config).toEqual({
-    file: "~/.cursor/mcp.json",
-    json: '{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}',
+  // Grok Build (once Cursor): its CLI, and its desktop app's config file on Connect.
+  expect(grok?.agent).toBe("Grok Build");
+  expect(grok?.command).toBe("grok mcp add --transport http librocat https://librocat.com/mcp");
+  expect(grok?.config).toBeUndefined();
+  expect(grok?.alt).toEqual({
+    where: "Or in the Grok Build desktop app, add this to ~/.cursor/mcp.json:",
+    config: {
+      file: "~/.cursor/mcp.json",
+      json: '{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}',
+    },
   });
-  expect(cursor?.skills).toBe(SKILLS_COMMAND);
+  expect(grok?.skills).toBe(SKILLS_COMMAND);
+
+  // Copilot: the entry for its config file.
 
   expect(copilot?.where).toBe("Add this to ~/.copilot/mcp-config.json:");
   expect(copilot?.config).toEqual({
@@ -38,10 +45,11 @@ test("the four coding agents, each adding the MCP server its own native way", ()
 
 test("a coding agent at a self-hosted librocat's own address", () => {
   const self = "http://librocat.localhost:3737/mcp";
-  const [claude, codex, cursor, copilot] = codingAgents(self);
+  const [claude, codex, grok, copilot] = codingAgents(self);
   expect(claude?.command).toBe(`claude mcp add --transport http --scope user librocat ${self}`);
   expect(codex?.command).toBe(`codex mcp add librocat --url ${self}`);
-  expect(JSON.parse(cursor?.config?.json ?? "")).toEqual({
+  expect(grok?.command).toBe(`grok mcp add --transport http librocat ${self}`);
+  expect(JSON.parse(grok?.alt?.config.json ?? "")).toEqual({
     mcpServers: { librocat: { url: self } },
   });
   expect(JSON.parse(copilot?.config?.json ?? "")).toEqual({
@@ -68,6 +76,9 @@ test("at a library's own address: the address quoted", () => {
   const second = `${MCP_URL}?library=acme`;
   expect(everyAgentCommands(second)[0]?.mcp).toBe(`npx add-mcp "${second}" --name librocat -g`);
   expect(codingAgents(second)[1]?.command).toBe(`codex mcp add librocat --url "${second}"`);
+  expect(codingAgents(second)[2]?.command).toBe(
+    `grok mcp add --transport http librocat "${second}"`,
+  );
   expect(everyAgentCommands("http://localhost:3000/mcp")[3]?.mcp).toBe(
     "bunx add-mcp http://localhost:3000/mcp --name librocat -g",
   );

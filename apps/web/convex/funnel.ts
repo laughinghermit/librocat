@@ -252,13 +252,13 @@ export const consentsOf = internalQuery({
 
 /**
  * The big three by their apps: Claude Code and the Claude apps are Claude,
- * Codex and ChatGPT are ChatGPT, and Cursor (whose plugins Grok Bot takes)
- * and Grok are Grok.
+ * Codex and ChatGPT are ChatGPT, and Grok Build (once Cursor, whose plugins
+ * Grok Bot takes) and Grok are Grok.
  */
 const LABS: [string, string[]][] = [
   ["Claude", ["Claude Code", "Claude"]],
   ["ChatGPT", ["Codex", "ChatGPT"]],
-  ["Grok", ["Cursor", "Grok"]],
+  ["Grok", ["Grok Build", "Grok"]],
 ];
 
 /**
@@ -287,7 +287,7 @@ export type Lane = "coding" | "desktop" | "other";
  * your computer.
  */
 const LANES: [Lane, string[]][] = [
-  ["coding", ["Claude Code", "Codex", "Cursor", "GitHub Copilot", "OpenCode", "Antigravity"]],
+  ["coding", ["Claude Code", "Codex", "Grok Build", "GitHub Copilot", "OpenCode", "Antigravity"]],
   ["desktop", ["Claude", "ChatGPT", "Grok"]],
 ];
 

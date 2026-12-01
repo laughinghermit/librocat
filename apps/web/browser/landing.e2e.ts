@@ -11,7 +11,7 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   // The coding agents, the way in: one tab each.
   await expect(
     screen.getByText(
-      /Switch between Claude Code, Codex, Cursor, and Copilot and keep your context/,
+      /Switch between Claude Code, Codex, Grok Build, and Copilot and keep your context/,
     ),
   ).toBeVisible();
   await expect(
@@ -23,12 +23,11 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   await expect(
     screen.getByText("codex mcp add librocat --url https://librocat.com/mcp"),
   ).toBeVisible();
-  // Cursor and VS Code: the entry for their config file.
-  await screen.getByRole("tab", "Cursor").tap();
-  await expect(screen.getByText("Add this to ~/.cursor/mcp.json:")).toBeVisible();
+  await screen.getByRole("tab", "Grok Build").tap();
   await expect(
-    screen.getByText('{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}'),
+    screen.getByText("grok mcp add --transport http librocat https://librocat.com/mcp"),
   ).toBeVisible();
+  // VS Code: the entry for its config file.
   await screen.getByRole("tab", "GitHub Copilot").tap();
   await expect(screen.getByText("Add this to ~/.copilot/mcp-config.json:")).toBeVisible();
   await expect(

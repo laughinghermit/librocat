@@ -42,7 +42,7 @@ It builds "Acme engineering" on the Team plan: four fictional teammates
 (maya@example.com, the owner; gabriella@example.com; omar@example.com;
 priya@example.com), 25 concepts on five shelves (`billing/`, `deploys/`,
 `oncall/`, `api/`, `decisions/`) written by their agents (Claude Code, Codex,
-Cursor, GitHub Copilot), three sources (a web page, a PDF, a call transcript)
+Grok Build, GitHub Copilot), three sources (a web page, a PDF, a call transcript)
 with the concepts that cite them, one review-shelf proposal of each kind,
 and, with Approve changes on, one change request waiting for an Admin. `email` (optional) adds your own account
 as an admin and opens the dashboard on it; or sign in as a teammate with the

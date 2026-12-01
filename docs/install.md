@@ -40,16 +40,20 @@ codex mcp add librocat --url https://librocat.com/mcp
 npx skills add laughinghermit/librocat -g
 ```
 
-**Cursor**: this in `~/.cursor/mcp.json`:
+**Grok Build** (once Cursor), in a terminal
+([the reference](https://docs.grok.com/build/features/mcp-servers)), then the
+skills, which Grok Build doesn't load from MCP yet:
+
+```bash
+grok mcp add --transport http librocat https://librocat.com/mcp
+npx skills add laughinghermit/librocat -g
+```
+
+Grok Build's desktop app, the Agents Window, reads `~/.cursor/mcp.json`
+instead ([the reference](https://docs.grok.com/build/agents-window/mcp)):
 
 ```json
 { "mcpServers": { "librocat": { "url": "https://librocat.com/mcp" } } }
-```
-
-Then the skills, which Cursor doesn't load from MCP yet:
-
-```bash
-npx skills add laughinghermit/librocat -g
 ```
 
 **GitHub Copilot** in VS Code: this in Copilot's `~/.copilot/mcp-config.json`

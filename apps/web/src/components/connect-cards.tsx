@@ -76,7 +76,7 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
 
 /**
  * One coding agent's steps, each the same shape: its command or the config
- * entry to paste, then a line on the skills (the command that adds them,
+ * entry to paste (and, on Connect, its other way), then a line on the skills (the command that adds them,
  * where the agent doesn't load them from MCP).
  */
 function AgentSteps({ agent: c, where }: { agent: CodingAgent; where: Where }) {
@@ -87,6 +87,11 @@ function AgentSteps({ agent: c, where }: { agent: CodingAgent; where: Where }) {
         {c.command && <CopyField value={c.command} command counted={counted} />}
         {c.config && <CopyField value={c.config.json} counted={counted} />}
       </Step>
+      {c.alt && where === "connect" && (
+        <Step label={c.alt.where}>
+          <CopyField value={c.alt.config.json} counted={counted} />
+        </Step>
+      )}
       {c.skills ? (
         <Step label={skillsLines.separate(c.agent)}>
           <CopyField value={c.skills} command counted={{ method: "skills", where }} />

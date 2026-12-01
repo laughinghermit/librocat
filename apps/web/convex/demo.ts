@@ -17,13 +17,13 @@ export const DEMO_PEOPLE = [
 ] as const;
 
 export type DemoPerson = (typeof DEMO_PEOPLE)[number]["email"];
-export const DEMO_AGENTS = ["Claude Code", "Codex", "Cursor", "GitHub Copilot"] as const;
+export const DEMO_AGENTS = ["Claude Code", "Codex", "Grok Build", "GitHub Copilot"] as const;
 export type DemoAgent = (typeof DEMO_AGENTS)[number];
 
 /** The agent apps each teammate connected: a mix, as a real team's would be. */
 export const DEMO_APPS: Record<DemoPerson, string[]> = {
-  "maya@example.com": ["Claude Code", "Cursor"],
-  "gabriella@example.com": ["Codex", "Cursor", "ChatGPT"],
+  "maya@example.com": ["Claude Code", "Grok Build"],
+  "gabriella@example.com": ["Codex", "Grok Build", "ChatGPT"],
   "omar@example.com": ["Claude Code", "GitHub Copilot"],
   "priya@example.com": ["GitHub Copilot", "Codex"],
 };
@@ -78,7 +78,7 @@ export const DEMO_SOURCES: DemoSource[] = [
     kind: "pdf",
     file: { name: "Acme-SOC2-Type-II-2026.pdf", mime: "application/pdf" },
     by: "maya@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     text: [
       "SOC 2 Type II report for Acme, Inc. Period: January 1 to June 30, 2026.",
       "CC6.1 Access to production is reviewed every quarter by the engineering manager.",
@@ -195,7 +195,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     tags: ["billing", "support"],
     body: "We refund a new subscription in full when asked within 14 days of the first charge. After that, we refund the unused part of a yearly plan only when we caused the problem.",
     by: "maya@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     age: 40,
   },
   {
@@ -217,7 +217,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     tags: ["billing", "stripe"],
     body: "Invoices go to the billing contact set in Stripe. A customer who wants them elsewhere changes the contact in the billing portal; we don't forward invoices by hand.",
     by: "gabriella@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     age: 55,
   },
   // deploys/
@@ -264,7 +264,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     tags: ["deploys", "flags"],
     body: "Every feature that changes what customers see ships behind a flag, off. We turn it on for our own workspace first, then for customers who asked, then for everyone. A flag older than 90 days gets removed.",
     by: "gabriella@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     age: 30,
   },
   {
@@ -310,7 +310,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     tags: ["oncall"],
     body: "Each engineer is on call one week in four, Monday to Monday. The handover happens at Monday standup: open incidents, noisy alerts, and anything half done.",
     by: "maya@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     age: 45,
   },
   {
@@ -379,7 +379,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     tags: ["api", "security"],
     body: "An API key belongs to one workspace. Its scope is read or write; a read key can't change anything. Keys are shown once, when made.",
     by: "gabriella@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     age: 50,
   },
   {
@@ -413,7 +413,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     tags: ["tooling"],
     body: "One repository, pnpm workspaces, Turborepo for builds. A change that spans the API and the web app is one pull request.",
     by: "gabriella@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     age: 150,
   },
   {
@@ -435,7 +435,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     tags: ["security", "compliance"],
     body: "From the 2026 report: production access is reviewed every quarter, departing people lose access within one business day, backups are encrypted and test-restored each quarter, and every change goes through a reviewed pull request.",
     by: "maya@example.com",
-    agent: "Cursor",
+    agent: "Grok Build",
     age: 14,
     sources: [cite("soc2-report-2026")],
   },
