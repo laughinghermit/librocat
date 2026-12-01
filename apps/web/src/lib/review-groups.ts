@@ -6,3 +6,9 @@
  */
 export const GROUPS = ["Changes", "Missing", "Outdated", "Duplicates"] as const;
 export type Group = (typeof GROUPS)[number];
+
+/** A kind named in the address (`?kind=missing`), in any case; else none. Pure. */
+export function kindOf(value: string | null | undefined): Group | undefined {
+  const named = value?.trim().toLowerCase();
+  return GROUPS.find((g) => g.toLowerCase() === named);
+}

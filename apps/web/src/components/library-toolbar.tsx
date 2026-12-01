@@ -22,7 +22,6 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CONCEPTS } from "@/lib/hrefs";
 
 /** The Library's filters, as its URL carries them. */
@@ -146,30 +145,42 @@ export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
 }
 
 /**
- * A tab's toolbar with only an order to pick (Files, Needs you): its
- * search narrows the rows on the page as you type, asking nothing, and
- * the Filter holds the order, in the same place as on Concepts.
+ * A tab's toolbar with the rows on the page (Files, Needs you): its search
+ * narrows them as you type, asking nothing, and the Filter holds the
+ * order, in the same place as on Concepts, after the list's own `filters`
+ * (Needs you's kinds), whose `chips` show in use as Concepts' do.
  */
 export function OrderToolbar({
   placeholder,
   value,
   onChange,
-  children,
+  filters,
+  chips = [],
 }: {
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
-  /** Under the search: the list's own choices (Needs you's kinds, its group buttons). */
-  children?: ReactNode;
+  /** The list's own groups in the Filter, before the order. */
+  filters?: ReactNode;
+  /** Those filters in use, each a chip that clears it. */
+  chips?: InUse[];
 }) {
   const order = useOrder();
   return (
     <Toolbar
-      chips={order.oldest ? [{ label: "Oldest first", clear: () => order.setOldest(false) }] : []}
-      more={children}
+      chips={[
+        ...chips,
+        ...(order.oldest ? [{ label: "Oldest first", clear: () => order.setOldest(false) }] : []),
+      ]}
     >
       <SearchBox value={value} onChange={onChange} placeholder={placeholder} size="lg" />
       <FilterMenu pending={order.pending}>
+        {filters && (
+          <>
+            {filters}
+            <DropdownMenuSeparator />
+          </>
+        )}
         <OrderGroup {...order} />
       </FilterMenu>
     </Toolbar>
@@ -177,22 +188,14 @@ export function OrderToolbar({
 }
 
 /** A filter in use, as a chip that clears it. */
-type InUse = { label: string; clear: () => void };
+export type InUse = { label: string; clear: () => void };
 
-/** The search and its Filter in one row; under it, the filters in use as chips, and `more`. */
-function Toolbar({
-  chips,
-  more,
-  children,
-}: {
-  chips: InUse[];
-  more?: ReactNode;
-  children: ReactNode;
-}) {
+/** The search and its Filter in one row; under it, the filters in use as chips. */
+function Toolbar({ chips, children }: { chips: InUse[]; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">{children}</div>
-      {(chips.length > 0 || more) && (
+      {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {chips.map((c) => (
             <Button
@@ -206,7 +209,6 @@ function Toolbar({
               <X aria-hidden />
             </Button>
           ))}
-          {more}
         </div>
       )}
     </div>
@@ -262,11 +264,11 @@ function Count({ n }: { n: number }) {
 export type Choice = { value: string; label: string; count: number };
 
 /**
- * A list's filter (Needs you's groups): a few chips with counts. None
- * picked shows everything; a click picks one, and a second click on it
- * clears it. A chip with nothing to show is left out, unless it's picked.
+ * A list's filter in the Filter menu (Needs you's kinds): All, then each
+ * choice with its count. A choice with nothing to show is left out, unless
+ * it's picked.
  */
-export function FilterChips({
+export function ChoiceGroup({
   label,
   options,
   value,
@@ -278,20 +280,23 @@ export function FilterChips({
   onPick: (value: string | undefined) => void;
 }) {
   const shown = options.filter((o) => o.count > 0 || o.value === value);
-  if (shown.length === 0) return null;
   return (
-    <ToggleGroup
-      aria-label={label}
-      value={value ? [value] : []}
-      onValueChange={(v: string[]) => onPick(v[0])}
-    >
-      {shown.map((o) => (
-        <ToggleGroupItem key={o.value} value={o.value}>
-          {o.label}
-          <span className="text-muted-foreground tabular-nums">{o.count}</span>
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>{label}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={value ?? "all"}
+        onValueChange={(v: unknown) => onPick(v === "all" ? undefined : String(v))}
+      >
+        <DropdownMenuRadioItem closeOnSelect value="all">
+          All
+        </DropdownMenuRadioItem>
+        {shown.map((o) => (
+          <DropdownMenuRadioItem key={o.value} closeOnSelect value={o.value}>
+            {o.label} <Count n={o.count} />
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
   );
 }
 

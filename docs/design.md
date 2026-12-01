@@ -55,7 +55,9 @@ Type, one class per level:
   Settings' do, and switch in place: each tab's list is on the page.
 - A Library tab's toolbar: the search (`SearchBox`, `lg`, naming what
   it searches) and one Filter button beside it, the filters in use as
-  chips under them; then the list, `Paged` under it.
+  chips under them; then a list's actions for a whole group, `outline`
+  `sm` on one line on the right, only when one applies; then the list,
+  `Paged` under it.
 - `Button`: `default` (filled green, at most one a screen), `outline`,
   `ghost`, `secondary`, `destructive` (the step that can't be undone),
   `link` and `quiet` (text with no box). Sizes `sm` in rows and toolbars,

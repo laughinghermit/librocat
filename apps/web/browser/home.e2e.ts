@@ -2,8 +2,8 @@
  * The main screen, the Library: a new library's one step (Connect an agent,
  * in a panel over it), its three tabs (Needs you, Concepts, Files) and
  * which one `/dashboard` opens on, moving around without a reload or a
- * grey flash, and Needs you: a chip per kind of thing waiting, and a
- * decision that keeps the screen.
+ * grey flash, and Needs you: its kinds in the Filter, the one in use a
+ * chip, and a decision that keeps the screen.
  */
 
 import { test } from "@e2e-dev/web";
@@ -162,10 +162,22 @@ test("/dashboard opens on Needs you while something waits; Dismiss takes the row
   await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
   await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
   await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
-  // Four groups, one click: what the library is missing.
-  await screen.getByRole("button", /^Missing/).tap();
+  // No filter in use: no chip under the search.
+  await expect(screen.getByRole("button", "Clear Missing")).toBeHidden();
+  // The kinds are in the Filter, with their counts: what the library is missing.
+  await screen.getByRole("button", "Filter").tap();
+  await screen.getByRole("menuitemradio", /^Missing/).tap();
+  await expect(browser).toHaveURL(/kind=missing/);
   await expect(screen.getByText("zebra crossing rules")).toBeVisible();
   await expect(screen.getByText("Missing", { exact: true }).first()).toBeVisible();
+  // The kind in use shows as a chip under the search: one click clears it.
+  await screen.getByRole("button", "Clear Missing").tap();
+  await expect(browser).not.toHaveURL(/kind=/);
+  await expect(screen.getByRole("button", "Clear Missing")).toBeHidden();
+  // A link that names a kind still filters.
+  await app.open("/dashboard/review?kind=missing");
+  await expect(screen.getByRole("button", "Clear Missing")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText("zebra crossing rules")).toBeVisible();
   // Its date, the list's order: when it was last asked.
   await expect(screen.getByText(/^Last asked \w{3} \d+/)).toBeVisible();
   await screen.getByRole("button", "Dismiss").tap();
