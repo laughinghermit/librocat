@@ -40,10 +40,7 @@ codex mcp add librocat --url https://librocat.com/mcp
 npx skills add laughinghermit/librocat -g
 ```
 
-**Cursor**: the **Add to Cursor** button on
-[librocat.com/connect](https://librocat.com/connect) (Cursor's
-[install link](https://cursor.com/docs/mcp/install-links)), or this in
-`~/.cursor/mcp.json`:
+**Cursor**: this in `~/.cursor/mcp.json`:
 
 ```json
 { "mcpServers": { "librocat": { "url": "https://librocat.com/mcp" } } }
@@ -55,9 +52,7 @@ Then the skills, which Cursor doesn't load from MCP yet:
 npx skills add laughinghermit/librocat -g
 ```
 
-**GitHub Copilot** in VS Code:
-[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522librocat%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Flibrocat.com%252Fmcp%2522%257D)
-(VS Code's install link), or this in Copilot's `~/.copilot/mcp-config.json`
+**GitHub Copilot** in VS Code: this in Copilot's `~/.copilot/mcp-config.json`
 ([the reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)).
 The skills come with the server:
 

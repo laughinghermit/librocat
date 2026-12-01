@@ -54,14 +54,10 @@ export const STANDARDS = {
   "Agent Skills": "https://agentskills.io",
 } as const;
 
-/** Base64 of a string, on the server and in the browser alike (ASCII only: a URL). */
-const base64 = (text: string) => btoa(text);
-
 /**
  * One coding agent's way in, the agent's own (no third-party helper):
  * - `command`: a shell command (Claude Code, Codex).
- * - `button`: a one-click install link the agent's app opens (Cursor,
- *   VS Code), with `config`, the same entry to paste into its config file.
+ * - `config`: the entry to paste into its config file (Cursor, Copilot).
  * - `skills`: the command that adds the skills as files, for an agent that
  *   doesn't load them from the MCP server; absent, they come with the server.
  */
@@ -70,7 +66,6 @@ export type CodingAgent = {
   method: "Claude Code" | "Codex" | "Cursor" | "GitHub Copilot";
   where: string;
   command?: string;
-  button?: { label: string; href: string };
   config?: { file: string; json: string };
   skills?: string;
 };
@@ -89,12 +84,9 @@ export const skillsLines = {
  * 16%). Each adds the MCP server at `url` (librocat.com's, or a self-hosted
  * librocat's own) its own documented way (checked 2026-12-01):
  * - Claude Code and Codex: their own CLI (`claude mcp add`, `codex mcp add`).
- * - Cursor: its MCP install link, `cursor://anysphere.cursor-deeplink/mcp/install`
- *   with the server's entry as base64 JSON, or the same entry in
- *   `~/.cursor/mcp.json` (cursor.com/docs/mcp/install-links, cursor.com/docs/context/mcp).
- * - Copilot in VS Code: its install link, `vscode:mcp/install?` with the
- *   entry as URL-encoded JSON (code.visualstudio.com/api/extension-guides/ai/mcp),
- *   or the entry in Copilot's own user file, `~/.copilot/mcp-config.json`
+ * - Cursor: the server's entry in `~/.cursor/mcp.json` (cursor.com/docs/context/mcp).
+ * - Copilot in VS Code: the entry in Copilot's own user file,
+ *   `~/.copilot/mcp-config.json`
  *   (code.visualstudio.com/docs/agents/reference/mcp-configuration).
  * Codex and Cursor don't load skills from MCP yet, so they add them as files
  * too. In the order the hero names the labs: Claude's, ChatGPT's, Grok's
@@ -102,8 +94,6 @@ export const skillsLines = {
  */
 export function codingAgents(url: string = MCP_URL): CodingAgent[] {
   const at = shellWord(url);
-  const cursorEntry = JSON.stringify({ url });
-  const vscodeEntry = JSON.stringify({ name: "librocat", type: "http", url });
   return [
     {
       agent: "Claude Code",
@@ -121,11 +111,7 @@ export function codingAgents(url: string = MCP_URL): CodingAgent[] {
     {
       agent: "Cursor",
       method: "Cursor",
-      where: "Or add this to ~/.cursor/mcp.json:",
-      button: {
-        label: "Add to Cursor",
-        href: `cursor://anysphere.cursor-deeplink/mcp/install?name=librocat&config=${encodeURIComponent(base64(cursorEntry))}`,
-      },
+      where: "Add this to ~/.cursor/mcp.json:",
       config: {
         file: "~/.cursor/mcp.json",
         json: JSON.stringify({ mcpServers: { librocat: { url } } }),
@@ -135,11 +121,7 @@ export function codingAgents(url: string = MCP_URL): CodingAgent[] {
     {
       agent: "GitHub Copilot",
       method: "GitHub Copilot",
-      where: "Or add this to Copilot's ~/.copilot/mcp-config.json:",
-      button: {
-        label: "Install in VS Code",
-        href: `vscode:mcp/install?${encodeURIComponent(vscodeEntry)}`,
-      },
+      where: "Add this to ~/.copilot/mcp-config.json:",
       config: {
         file: "~/.copilot/mcp-config.json",
         json: JSON.stringify({ mcpServers: { librocat: { type: "http", url } } }),

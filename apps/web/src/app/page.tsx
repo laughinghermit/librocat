@@ -39,10 +39,27 @@ import { link } from "@/lib/utils";
 // demo library (scripts/landing-shots.ts, `pnpm run shots`), at its 1x size.
 type Shot = { src: string; width: number; height: number; alt: string };
 
+// How it works: a real sequence, so it's numbered. A few words each.
+const STEPS = [
+  {
+    title: "1. Connect an agent",
+    body: "Paste one line into Claude Code, Codex, Cursor, or Copilot.",
+  },
+  {
+    title: "2. Sign in once",
+    body: "Your browser opens the first time. No API keys.",
+  },
+  {
+    title: "3. Every agent knows",
+    body: "Your agents save what they learn and find it next time. On Team, your teammates' agents do too.",
+  },
+];
+
 // The three things librocat does for you, in the order a reader feels them:
 // your memory outside any one agent, your team on the same page, and Libro
-// keeping it current. Each with the screen that shows it. `mcp`: shows the
-// one address every agent takes.
+// keeping it current: the problem, then the fix, in two short sentences (the
+// details are in the Questions). Each with the screen that shows it. `mcp`:
+// shows the one address every agent takes.
 const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
   {
     title: "Change agents, keep your memory",
@@ -53,7 +70,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 652,
       alt: "librocat's Connect screen: the agents connected to one library, in different apps, such as Claude Code, Cursor, ChatGPT, and Codex, by different teammates.",
     },
-    body: "Your agent's built-in memory lives inside that one app. Switch apps, and it stays behind. librocat keeps what your agents learn in a knowledge base of its own, at one MCP address. Claude Code, Codex, Cursor, Copilot, and desktop agents like Claude Desktop and the ChatGPT app all connect to it. Connect a new agent, and it finds everything the old one saved. Each agent signs in once in your browser. No API keys.",
+    body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved.",
   },
   {
     title: "Your whole team, in sync",
@@ -63,7 +80,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 401,
       alt: "librocat's Home screen: four teammates, an Owner, Editors, and a Reader, each with their own agents, such as Claude Code, Cursor, Codex, and GitHub Copilot, sharing one library.",
     },
-    body: "When each teammate's agent keeps its own notes, everyone works from a different version of the project. On the Team plan, each teammate connects their own agent, in any app, to the same library, and every agent finds what the others saved. Each person is an Admin, an Editor, or a Reader, so you decide who can change it. Want a say before a change is shared? An Admin turns on Approve changes, on any plan, and each agent's edit arrives as a change request, like a pull request for your project's context. An Admin approves it, and every agent has it on its next search.",
+    body: "On the Team plan, every teammate's agent reads and writes the same library, so nobody works from an old version. Roles decide who can change it, and an Admin can approve each change first, like a pull request.",
   },
   {
     title: "Libro keeps it current",
@@ -73,7 +90,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 593,
       alt: "Needs you in librocat: a teammate's Codex agent asks to change the concept on rolling back a bad release, line by line, and an Admin approves or rejects it.",
     },
-    body: "Notes go stale. A runbook changes, a decision is reversed, and an agent repeats the old answer. On librocat.com, Libro, our AI librarian, reads what your agents save and the files you add. It flags duplicates, notes past their review date, and notes a new file likely changes. After a commit, your agent calls files_changed, and the notes that cite those files come up for review. You approve or dismiss each flag in Needs you, next to your teammates' change requests.",
+    body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one.",
   },
 ];
 
@@ -245,8 +262,7 @@ export default function Home() {
                 Memory that lives outside your agents.
               </span>{" "}
               Switch between Claude Code, Codex, Cursor, and Copilot and keep your context. Your
-              whole team works from the same knowledge base. Libro, our AI librarian, flags what's
-              gone stale, so it stays current.
+              whole team shares it, and Libro keeps it current.
             </p>
             {/* The four coding agents, the way in (site.ts codingAgents). */}
             <CodingTabs className="mt-10 w-full max-w-xl" />
@@ -286,12 +302,23 @@ export default function Home() {
           />
         </section>
 
+        <section id="how" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-16 sm:py-20">
+          <h2 className="text-center font-serif text-4xl font-semibold tracking-tight text-balance">
+            Three steps. Under a minute.
+          </h2>
+          <ol className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-8">
+            {STEPS.map((s) => (
+              <li key={s.title} className="border-t pt-6">
+                <h3 className="text-lg font-semibold">{s.title}</h3>
+                <p className="mt-2 text-muted-foreground">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
         {/* The three promises, a section each: what librocat does, and the
             screen that shows it, beside the words on a wide screen. */}
-        <div
-          id="how"
-          className="mx-auto flex max-w-6xl scroll-mt-16 flex-col gap-12 px-6 pb-16 sm:pb-20 md:gap-16"
-        >
+        <div className="mx-auto flex max-w-6xl flex-col gap-12 px-6 py-16 sm:py-20 md:gap-16">
           {PROMISES.map((p) => (
             <section
               key={p.title}
@@ -370,6 +397,24 @@ export default function Home() {
               </AccordionItem>
             ))}
           </Accordion>
+        </section>
+
+        <section className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-6 py-24 text-center">
+          <h2 className="font-serif text-4xl font-semibold tracking-tight text-balance">
+            Give every agent the same memory.
+          </h2>
+          <p className="text-lg text-muted-foreground">
+            Free to start. No API keys, no card. Set up in a minute.
+          </p>
+          {comingSoon ? (
+            <ButtonLink size="xl" href={site.repo}>
+              View on GitHub
+            </ButtonLink>
+          ) : (
+            <ButtonLink size="xl" href="/sign-up">
+              Start free
+            </ButtonLink>
+          )}
         </section>
       </main>
 

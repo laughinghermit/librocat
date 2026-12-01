@@ -1,6 +1,5 @@
 import { Fragment } from "react";
 import { CopyField } from "@/components/copy-button";
-import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   type CodingAgent,
@@ -11,7 +10,7 @@ import {
   STANDARDS,
   skillsLines,
 } from "@/lib/site";
-import { cn, link } from "@/lib/utils";
+import { link } from "@/lib/utils";
 
 type Where = "landing" | "connect";
 
@@ -42,7 +41,9 @@ export function CodingTabs({ className }: { className?: string }) {
         ))}
       </TabsList>
       {agents.map((c) => (
-        <TabsContent key={c.agent} value={c.agent} className="mt-2 text-left">
+        // Every tab as tall as the tallest (a line and a field, twice), so
+        // the hero doesn't jump when you switch.
+        <TabsContent key={c.agent} value={c.agent} className="mt-2 min-h-39 text-left sm:min-h-34">
           <AgentSteps agent={c} where="landing" />
         </TabsContent>
       ))}
@@ -74,20 +75,14 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
 }
 
 /**
- * One coding agent's steps: its one-click install or its command, the
- * config entry to paste where it has one, then a line on the skills (the
- * command that adds them, where the agent doesn't load them from MCP).
+ * One coding agent's steps, each the same shape: its command or the config
+ * entry to paste, then a line on the skills (the command that adds them,
+ * where the agent doesn't load them from MCP).
  */
 function AgentSteps({ agent: c, where }: { agent: CodingAgent; where: Where }) {
   const counted = { method: c.method, where };
   return (
     <div className="flex flex-col gap-4">
-      {/* The agent's own install link: its app opens and asks before it adds the server. */}
-      {c.button && (
-        <a href={c.button.href} className={cn(buttonVariants({ size: "lg" }), "self-start")}>
-          {c.button.label}
-        </a>
-      )}
       <Step label={c.where}>
         {c.command && <CopyField value={c.command} command counted={counted} />}
         {c.config && <CopyField value={c.config.json} counted={counted} />}

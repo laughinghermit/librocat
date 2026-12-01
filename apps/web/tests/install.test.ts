@@ -16,22 +16,15 @@ test("the four coding agents, each adding the MCP server its own native way", ()
   expect(codex?.command).toBe("codex mcp add librocat --url https://librocat.com/mcp");
   expect(codex?.skills).toBe(SKILLS_COMMAND);
 
-  // Cursor's install link: the server's entry, as base64 JSON.
-  expect(cursor?.button?.label).toBe("Add to Cursor");
-  expect(cursor?.button?.href).toBe(
-    `cursor://anysphere.cursor-deeplink/mcp/install?name=librocat&config=${encodeURIComponent(btoa('{"url":"https://librocat.com/mcp"}'))}`,
-  );
+  // Cursor and Copilot: the entry for their config file.
+  expect(cursor?.where).toBe("Add this to ~/.cursor/mcp.json:");
   expect(cursor?.config).toEqual({
     file: "~/.cursor/mcp.json",
     json: '{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}',
   });
   expect(cursor?.skills).toBe(SKILLS_COMMAND);
 
-  // VS Code's install link: the entry, URL-encoded JSON.
-  expect(copilot?.button?.label).toBe("Install in VS Code");
-  expect(copilot?.button?.href).toBe(
-    `vscode:mcp/install?${encodeURIComponent('{"name":"librocat","type":"http","url":"https://librocat.com/mcp"}')}`,
-  );
+  expect(copilot?.where).toBe("Add this to ~/.copilot/mcp-config.json:");
   expect(copilot?.config).toEqual({
     file: "~/.copilot/mcp-config.json",
     json: '{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}',
@@ -48,11 +41,12 @@ test("a coding agent at a self-hosted librocat's own address", () => {
   const [claude, codex, cursor, copilot] = codingAgents(self);
   expect(claude?.command).toBe(`claude mcp add --transport http --scope user librocat ${self}`);
   expect(codex?.command).toBe(`codex mcp add librocat --url ${self}`);
-  const config = new URL(cursor?.button?.href ?? "").searchParams.get("config") ?? "";
-  expect(JSON.parse(atob(config))).toEqual({ url: self });
-  expect(cursor?.config?.json).toContain(self);
-  const entry = decodeURIComponent((copilot?.button?.href ?? "").split("?")[1] ?? "");
-  expect(JSON.parse(entry)).toEqual({ name: "librocat", type: "http", url: self });
+  expect(JSON.parse(cursor?.config?.json ?? "")).toEqual({
+    mcpServers: { librocat: { url: self } },
+  });
+  expect(JSON.parse(copilot?.config?.json ?? "")).toEqual({
+    mcpServers: { librocat: { type: "http", url: self } },
+  });
 });
 
 test("every agent at once: MCP + Skills, one tab per package manager", () => {
