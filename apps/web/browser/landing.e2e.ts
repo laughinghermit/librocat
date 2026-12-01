@@ -8,8 +8,6 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   await expect(screen.getByRole("heading", { level: 1 })).toContainText(
     "shared knowledge base for AI agents",
   );
-  // The product, in pictures: a team's library under the hero.
-  await expect(screen.getByRole("img", /^A team's library on Needs you/)).toBeVisible();
   // The coding agents, the way in: one tab each.
   await expect(
     screen.getByText(
@@ -33,8 +31,13 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   await expect(
     screen.getByText("npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode"),
   ).toBeVisible();
-  // Another agent finds every way to connect.
+  // Another agent finds every way to connect; or self-host it.
   await expect(screen.getByRole("link", "See every way to connect")).toBeVisible();
+  await expect(screen.getByRole("link", "self-host it")).toBeVisible();
+  // The three promises, a section each.
+  for (const promise of ["Same for everyone", "Switch freely", "Always current"]) {
+    await expect(screen.getByRole("heading", promise)).toBeVisible();
+  }
   await screen.getByRole("link", "Pricing", { visible: true }).first().tap();
   await expect(screen.getByRole("heading", "Pricing")).toBeVisible();
   await expect(screen.getByText(/Sales tax or VAT is added at checkout/)).toBeVisible();
@@ -59,6 +62,8 @@ test("every way to connect, in public: coding agents, every agent at once, deskt
 }) => {
   await app.open("/connect");
   await expect(screen.getByRole("heading", { level: 1 })).toContainText("Connect an agent");
+  // Led by the one line every agent takes.
+  await expect(screen.getByRole("heading", "One line, every agent")).toBeVisible();
   await expect(
     screen.getByText(
       "claude mcp add --transport http --scope user librocat https://librocat.com/mcp",

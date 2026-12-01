@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
+import { AuthPanel } from "@/components/auth-panel";
 import { ConsentForm } from "@/components/consent-form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAuthenticated } from "@/lib/auth-server";
 import { ensureWorkspace, getLibraries, getMe } from "@/lib/librocat";
 
@@ -36,25 +36,22 @@ export default async function ConsentPage({ searchParams }: PageProps<"/consent"
   const strong = "font-medium text-foreground";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h1>Connect an agent</h1>
-        </CardTitle>
-        <CardDescription>
+    <AuthPanel
+      title="Connect an agent"
+      description={
+        <>
           An agent is asking to read and write{" "}
           {several ? "one of your libraries" : <span className={strong}>{only}</span>} as{" "}
           <span className={strong}>{me?.email}</span>.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ConsentForm
-          clientId={clientId}
-          scopes={scope ? scope.split(" ") : []}
-          libraries={several ? choices : []}
-          initial={open}
-        />
-      </CardContent>
-    </Card>
+        </>
+      }
+    >
+      <ConsentForm
+        clientId={clientId}
+        scopes={scope ? scope.split(" ") : []}
+        libraries={several ? choices : []}
+        initial={open}
+      />
+    </AuthPanel>
   );
 }

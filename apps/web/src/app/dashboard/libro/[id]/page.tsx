@@ -9,10 +9,10 @@ import { ErrorAlert } from "@/components/error-alert";
 import { LocalDate } from "@/components/local-date";
 import { PageHeader } from "@/components/page-header";
 import { KIND } from "@/components/review-shelf";
+import { Section, Sections } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Table,
@@ -53,8 +53,8 @@ const STANDING: Record<ChangeView["status"], string> = {
  * One change request (convex/changes.ts): who asked and through which
  * agent, each changed field, and the body's lines removed and added. An
  * Admin approves it, or rejects it with a reason its agent reads; the
- * person who asked may withdraw it. Plain on purpose: the dashboard's
- * screens are rebuilt later.
+ * person who asked may withdraw it. Plain sections, like the other
+ * screens.
  */
 export default async function ChangePage({ params, searchParams }: Props) {
   await requireSession();
@@ -102,70 +102,72 @@ export default async function ChangePage({ params, searchParams }: Props) {
           </Alert>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {c.kind !== "add" && c.exists ? (
-                <ConceptLink id={c.subject}>{c.subject}</ConceptLink>
-              ) : (
-                <span className="font-mono">{c.subject}</span>
-              )}{" "}
-              <Badge variant={decided ? "outline" : "secondary"}>{STANDING[c.status]}</Badge>
-            </CardTitle>
-            <CardDescription>
-              {c.reason}
-              {decided && c.decidedAt && (
-                <>
-                  {" "}
-                  {STANDING[c.status]}
-                  {c.decidedBy && c.status !== "withdrawn" ? ` by ${c.decidedBy}` : ""}{" "}
-                  <LocalDate at={c.decidedAt} />.
-                </>
-              )}
-              {c.note && <> Reason: {c.note}</>}
-            </CardDescription>
-          </CardHeader>
-          {!decided && (
-            <CardContent className="flex flex-col gap-4">
-              {c.canDecide ? (
-                <>
-                  {!c.conflict && (
-                    <form action={approveChange.bind(null, c.id)}>
-                      <SubmitButton size="sm">Approve</SubmitButton>
+        <Sections>
+          <Section
+            title={
+              <>
+                {c.kind !== "add" && c.exists ? (
+                  <ConceptLink id={c.subject}>{c.subject}</ConceptLink>
+                ) : (
+                  <span className="font-mono">{c.subject}</span>
+                )}{" "}
+                <Badge variant={decided ? "outline" : "secondary"}>{STANDING[c.status]}</Badge>
+              </>
+            }
+            description={
+              <>
+                {c.reason}
+                {decided && c.decidedAt && (
+                  <>
+                    {" "}
+                    {STANDING[c.status]}
+                    {c.decidedBy && c.status !== "withdrawn" ? ` by ${c.decidedBy}` : ""}{" "}
+                    <LocalDate at={c.decidedAt} />.
+                  </>
+                )}
+                {c.note && <> Reason: {c.note}</>}
+              </>
+            }
+          >
+            {!decided && (
+              <div className="flex flex-col gap-4">
+                {c.canDecide ? (
+                  <>
+                    {!c.conflict && (
+                      <form action={approveChange.bind(null, c.id)}>
+                        <SubmitButton size="sm">Approve</SubmitButton>
+                      </form>
+                    )}
+                    <form action={rejectChange.bind(null, c.id)} className="flex flex-col gap-2">
+                      <Field>
+                        <FieldLabel htmlFor="note">
+                          Reason (optional, the agent reads it)
+                        </FieldLabel>
+                        <Textarea id="note" name="note" maxLength={1000} rows={2} />
+                      </Field>
+                      <div>
+                        <SubmitButton size="sm" variant="outline">
+                          Reject
+                        </SubmitButton>
+                      </div>
                     </form>
-                  )}
-                  <form action={rejectChange.bind(null, c.id)} className="flex flex-col gap-2">
-                    <Field>
-                      <FieldLabel htmlFor="note">Reason (optional, the agent reads it)</FieldLabel>
-                      <Textarea id="note" name="note" maxLength={1000} rows={2} />
-                    </Field>
-                    <div>
-                      <SubmitButton size="sm" variant="outline">
-                        Reject
-                      </SubmitButton>
-                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Waiting for an admin.</p>
+                )}
+                {c.canWithdraw && (
+                  <form action={withdrawChange.bind(null, c.id)}>
+                    <SubmitButton size="sm" variant="outline">
+                      Withdraw
+                    </SubmitButton>
                   </form>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">Waiting for an admin.</p>
-              )}
-              {c.canWithdraw && (
-                <form action={withdrawChange.bind(null, c.id)}>
-                  <SubmitButton size="sm" variant="outline">
-                    Withdraw
-                  </SubmitButton>
-                </form>
-              )}
-            </CardContent>
-          )}
-        </Card>
+                )}
+              </div>
+            )}
+          </Section>
 
-        {c.fields.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Fields</CardTitle>
-            </CardHeader>
-            <CardContent>
+          {c.fields.length > 0 && (
+            <Section title="Fields">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -190,21 +192,18 @@ export default async function ChangePage({ params, searchParams }: Props) {
                   ))}
                 </TableBody>
               </Table>
-            </CardContent>
-          </Card>
-        )}
+            </Section>
+          )}
 
-        {diff && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Body</CardTitle>
-              <CardDescription>
-                {c.body?.before === null
+          {diff && (
+            <Section
+              title="Body"
+              description={
+                c.body?.before === null
                   ? "The body it asked for."
-                  : "Lines removed are marked −, lines added +."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+                  : "Lines removed are marked −, lines added +."
+              }
+            >
               {diff.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No body.</p>
               ) : (
@@ -227,9 +226,9 @@ export default async function ChangePage({ params, searchParams }: Props) {
                   ))}
                 </pre>
               )}
-            </CardContent>
-          </Card>
-        )}
+            </Section>
+          )}
+        </Sections>
       </div>
     </>
   );

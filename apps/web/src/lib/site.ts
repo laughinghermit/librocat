@@ -312,8 +312,6 @@ export const dashboardNav = [
 export const connectPage = {
   description:
     "Install librocat once. The first time your agent uses it, your browser opens to sign in and pick its library. No keys to copy.",
-  /** Its two tabs: how to connect, and who's connected. */
-  tabs: { connect: "Ways to connect", agents: "Connected agents" },
   coding: {
     title: "Coding agents",
     description: "Each one adds librocat's MCP server its own way.",

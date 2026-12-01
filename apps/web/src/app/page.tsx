@@ -1,15 +1,9 @@
-import { FileText, RefreshCw, Unlock, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import agentsShot from "@/assets/landing/agents.webp";
-import exportShot from "@/assets/landing/export.webp";
-import filesShot from "@/assets/landing/files.webp";
-import libraryShot from "@/assets/landing/library.webp";
-import libroShot from "@/assets/landing/libro.webp";
 import { LogoMark } from "@/components/brand";
 import { ButtonLink } from "@/components/button-link";
 import { CodingTabs } from "@/components/connect-cards";
+import { CopyField } from "@/components/copy-button";
 import { PlanCards } from "@/components/plan-cards";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import {
@@ -29,6 +23,7 @@ import {
 import { comingSoon } from "@/lib/coming-soon";
 import {
   LIMITS_URL,
+  MCP_URL,
   MIN_TEAM_SEATS,
   PRICES,
   riskReversal,
@@ -37,54 +32,23 @@ import {
   taxNote,
   unitsNote,
 } from "@/lib/site";
-import { cn, link } from "@/lib/utils";
+import { link } from "@/lib/utils";
 
-// How it works: a real sequence, so it's numbered.
-const STEPS = [
+// The three promises, in the order the hero names them, each with what
+// librocat does to keep it. `mcp`: shows the one address every agent takes.
+const PROMISES: { title: string; body: string; mcp?: boolean }[] = [
   {
-    title: "1. Install it",
-    body: "Add librocat's MCP server to your coding agent with one command, sign in once in your browser, and pick a library. No API keys to copy.",
+    title: "Same for everyone",
+    body: "On the Team plan, each teammate connects their own agent to the same library, in any mix of apps, and every agent finds what the others saved. Everyone signs in as themselves, as an Admin, an Editor, or a Reader. On every plan, Admins can approve agents' changes before they're shared.",
   },
   {
-    title: "2. Tell it once",
-    body: "Say “remember this” about a decision, a runbook, or a document, and your agent files it in your library.",
+    title: "Switch freely",
+    mcp: true,
+    body: "librocat is one MCP address, and any agent that speaks MCP takes it: Claude Code, Codex, Cursor, Copilot, and desktop agents like Claude Desktop and the ChatGPT app. Change apps, connect the new one, and it reads the same library. Each agent signs in once in your browser. No API keys.",
   },
   {
-    title: "3. Every agent knows",
-    body: "Ask any agent, tomorrow or a year from now. It finds the answer, and Libro flags anything out of date.",
-  },
-];
-
-// What you get, and what makes it safe to try, each beside a picture of it
-// (the demo library; scripts/landing-shots.ts takes them again).
-const BENEFITS = [
-  {
-    icon: Users,
-    title: "Every agent, every teammate",
-    body: "You on Claude Code, a teammate on Cursor, another on Codex or Copilot: you all share one library, and every agent sees what the others saved. Nobody starts from zero.",
-    shot: agentsShot,
-    alt: "A team's connected agents: Cursor, ChatGPT, Claude Code, and Codex, each teammate's, used today and yesterday.",
-  },
-  {
-    icon: RefreshCw,
-    title: "Kept current by Libro",
-    body: "Libro, our AI librarian, catalogs what your agents save and reads the files you add. It flags duplicates, stale answers, and anything a new file changes, and you approve or dismiss each one.",
-    shot: libroShot,
-    alt: "A concept Libro flagged: an older runbook this one replaces, with Replace and Dismiss, and the report the concept cites.",
-  },
-  {
-    icon: FileText,
-    title: "Your documents, findable",
-    body: "Attach PDFs, docs, slides, and pictures. Your agents find them by their words and titles, and cite them in their answers.",
-    shot: filesShot,
-    alt: "A library's files: a Markdown note, a call transcript, a PDF report, and a saved web page.",
-  },
-  {
-    icon: Unlock,
-    title: "Yours to keep",
-    body: "Everything is plain Markdown that you can export or import anytime. It's open source, and free to self-host.",
-    shot: exportShot,
-    alt: "Your data in Settings: export everything as Markdown with your files, or import an export.",
+    title: "Always current",
+    body: "Libro, our AI librarian, catalogs what your agents save and reads the files you add. It flags duplicates, answers past their review date, and concepts a new file likely changes, and you approve or dismiss each one. After a commit, your agent calls files_changed, and the concepts that cite those files come up for review. Every agent sees a change on its next search.",
   },
 ];
 
@@ -94,24 +58,12 @@ const BENEFITS = [
 // structured data below).
 const FAQ: { q: string; a: string; table?: boolean }[] = [
   {
-    q: "What is librocat?",
-    a: "librocat is an open-source knowledge base shared by all your AI agents and everyone on your team. Tell one agent something once, and every agent knows it. Libro, an AI librarian, keeps it organized and up to date. It's free to start at librocat.com, and free to self-host.",
-  },
-  {
     q: "Which agents does it work with?",
     a: `Coding and desktop agents: any agent that speaks MCP (not web chat). Claude Code, Codex, Cursor, and GitHub Copilot each add librocat's MCP server with one command, shown at the top of this page; ${site.install} adds it to every agent on your computer at once. The server brings librocat's Agent Skills with it: Claude, Claude Code, and VS Code load them automatically today, and other agents can add them with npx skills add laughinghermit/librocat. Desktop agents take the same address as a connector: Claude Desktop and Cowork, the ChatGPT desktop app, and Grok Bot. Each agent signs in once in your browser, where you pick its library. There are no API keys.`,
   },
   {
-    q: "Can my whole team share one library?",
-    a: "Yes, on the Team plan. Each teammate connects their own agent to the same library, in any mix: two of you on Claude Code and one on Cursor, or everyone on the same agent. Whatever one agent saves, every teammate's agent can find. Everyone signs in as themselves, as an Admin, an Editor, or a Reader.",
-  },
-  {
     q: "How is this different from agent memory or a vector database?",
     a: "An agent's memory belongs to that one agent, and a vector database returns text that only looks similar. librocat is shared by all your agents and your whole team, and it's organized like a real library, with a catalog of titles, descriptions, and tags, a thesaurus, links, review dates, and a librarian. Search matches the words you asked for, in any of their forms, so you can see why something came up and whether it's still true.",
-  },
-  {
-    q: "What does Libro do?",
-    a: "Libro is librocat's librarian (and a cat). When an agent saves a concept without a description or tags, Libro fills them in. It reads every file you add from start to finish, describes it, and flags the concepts it likely changes. Each week it flags duplicates and answers past their review date (on Free, in the weeks your agents write), suggests what to replace, retire, or give a review date, and checks the merges your agents draft. You approve or dismiss each one in Needs you, and every change is saved as a new version.",
   },
   {
     q: "Is my data private?",
@@ -258,7 +210,7 @@ export default function Home() {
                 ? "librocat opens soon. Self-hosting works today."
                 : "Installs in a minute. No API keys. Free up to 1,000 concepts."}
             </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3 lg:justify-start">
+            <div className="mt-6 flex flex-col items-center gap-4 lg:items-start">
               {comingSoon ? (
                 <ButtonLink size="xl" href={site.repo}>
                   View on GitHub
@@ -268,16 +220,18 @@ export default function Home() {
                   Start free
                 </ButtonLink>
               )}
-              <ButtonLink size="xl" variant="outline" href={SELF_HOSTING_URL}>
-                Self-host
-              </ButtonLink>
+              <p className="text-sm text-muted-foreground">
+                Another agent?{" "}
+                <Link href="/connect" className={`whitespace-nowrap ${link}`}>
+                  See every way to connect
+                </Link>
+                . Or{" "}
+                <a href={SELF_HOSTING_URL} className={`whitespace-nowrap ${link}`}>
+                  self-host it
+                </a>
+                .
+              </p>
             </div>
-            <p className="mt-6 text-sm text-muted-foreground">
-              Another agent?{" "}
-              <Link href="/connect" className={`whitespace-nowrap ${link}`}>
-                See every way to connect
-              </Link>
-            </p>
           </div>
           {/* Libro on the book: the one place the whole drawing appears. */}
           <LogoMark
@@ -287,56 +241,19 @@ export default function Home() {
           />
         </section>
 
-        {/* The product itself: a team's library, on what Libro flagged for it. */}
-        <section className="mx-auto max-w-6xl px-6 pb-8">
-          <Shot
-            src={libraryShot}
-            alt="A team's library on Needs you: questions agents asked that have no answer yet, an outdated price and review date, and a duplicate tag, each with what to do."
-          />
-        </section>
-
-        <section id="how" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-16 sm:py-20">
-          <h2 className="text-center font-serif text-4xl font-semibold tracking-tight text-balance">
-            Three steps. Under a minute.
-          </h2>
-          <ol className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-8">
-            {STEPS.map((s) => (
-              <li key={s.title} className="border-t pt-6">
-                <h3 className="text-lg font-semibold">{s.title}</h3>
-                <p className="mt-2 text-muted-foreground">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
-          <h2 className="text-center font-serif text-4xl font-semibold tracking-tight text-balance">
-            Everything your agents learn, in one library you own.
-          </h2>
-          {/* A row each, the picture beside its words and wider than them (so
-              its text reads): on alternate sides from md up, under them on a
-              phone. */}
-          <ul className="mt-12 flex flex-col gap-16 md:gap-24">
-            {BENEFITS.map((b, i) => (
-              <li
-                key={b.title}
-                className={cn(
-                  "grid items-center gap-8 md:gap-12",
-                  i % 2 === 1 ? "md:grid-cols-[3fr_2fr]" : "md:grid-cols-[2fr_3fr]",
-                )}
-              >
-                <div className={cn("flex gap-4", i % 2 === 1 && "md:order-last")}>
-                  <b.icon className="mt-1 size-5 shrink-0 text-primary" />
-                  <div>
-                    <h3 className="text-lg font-semibold">{b.title}</h3>
-                    <p className="mt-1 text-muted-foreground">{b.body}</p>
-                  </div>
-                </div>
-                <Shot src={b.shot} alt={b.alt} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        {/* The three promises, a section each: what librocat does, and its proof. */}
+        <div
+          id="how"
+          className="mx-auto grid max-w-6xl scroll-mt-16 grid-cols-1 gap-10 px-6 pb-16 sm:pb-20 md:grid-cols-3 md:gap-8"
+        >
+          {PROMISES.map((p) => (
+            <section key={p.title} className="flex flex-col gap-3 border-t pt-6">
+              <h2 className="font-serif text-2xl font-semibold tracking-tight">{p.title}</h2>
+              <p className="text-muted-foreground">{p.body}</p>
+              {p.mcp && <CopyField value={MCP_URL} counted={{ method: "mcp", where: "landing" }} />}
+            </section>
+          ))}
+        </div>
 
         <section id="pricing" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-16 sm:py-20">
           <h2 className="text-center font-serif text-4xl font-semibold tracking-tight text-balance">
@@ -377,46 +294,10 @@ export default function Home() {
             ))}
           </Accordion>
         </section>
-
-        <section className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-6 py-24 text-center">
-          <h2 className="font-serif text-4xl font-semibold tracking-tight text-balance">
-            Stop repeating yourself.
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            Give every agent the same library. Free to start. No card. Set up in a minute.
-          </p>
-          {comingSoon ? (
-            <ButtonLink size="xl" href={site.repo}>
-              View on GitHub
-            </ButtonLink>
-          ) : (
-            <ButtonLink size="xl" href="/sign-up">
-              Start free
-            </ButtonLink>
-          )}
-        </section>
       </main>
 
       <SiteFooter />
     </>
-  );
-}
-
-/**
- * A picture of the product, on a pale green mat like the app's tinted
- * surfaces. The files are already small WebP (scripts/landing-shots.ts), so
- * they're served as they are, with no image optimization to pay for.
- */
-function Shot({ src, alt }: { src: StaticImageData; alt: string }) {
-  return (
-    <div className="rounded-2xl bg-muted p-2 ring-1 ring-border sm:p-3">
-      <Image
-        src={src}
-        alt={alt}
-        unoptimized
-        className="h-auto w-full rounded-lg border bg-background"
-      />
-    </div>
   );
 }
 

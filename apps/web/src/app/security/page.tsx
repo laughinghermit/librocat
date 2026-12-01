@@ -1,5 +1,4 @@
-import { SitePage } from "@/components/site-chrome";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Prose, SitePage } from "@/components/site-chrome";
 import { site } from "@/lib/site";
 
 export const metadata = {
@@ -96,14 +95,7 @@ export default function SecurityPage() {
       title="Security"
       lede={`What runs where, who can see what, and how to report a problem. Plain statements. No certification claimed. Last updated ${site.legalUpdated}.`}
     >
-      {sections.map((s) => (
-        <Card key={s.title}>
-          <CardHeader>
-            <CardTitle>{s.title}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">{s.body}</CardContent>
-        </Card>
-      ))}
+      <Prose sections={sections} />
     </SitePage>
   );
 }
