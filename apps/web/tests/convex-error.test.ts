@@ -2,7 +2,27 @@
 
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
-import { errorMessage, UNREACHABLE } from "../src/lib/convex-error";
+import { errorMessage, isSkewError, requestId, UNREACHABLE } from "../src/lib/convex-error";
+
+describe("a site deployment the backend moved past", () => {
+  it("knows a call the backend refused for its shape", () => {
+    expect(
+      isSkewError(
+        new Error(
+          "[CONVEX M(dashboard:library)] ArgumentValidationError: Object contains extra field `needs` that is not in the validator.",
+        ),
+      ),
+    ).toBe(true);
+    expect(isSkewError(new Error("Could not find public function for 'home:home'"))).toBe(true);
+    expect(isSkewError(new Error("only a library's admin can do that"))).toBe(false);
+  });
+
+  it("reads the id out of Convex's redacted Server Error, and nothing else", () => {
+    expect(requestId("[Request ID: 3f9a1b2c] Server Error")).toBe("3f9a1b2c");
+    expect(requestId("Server Error")).toBeNull();
+    expect(requestId("the card on file was declined")).toBeNull();
+  });
+});
 
 describe("errorMessage", () => {
   it("reads a ConvexError's message", () => {

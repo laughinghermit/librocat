@@ -1,5 +1,5 @@
 import { displayable, isUrl, previewKind } from "@librocat/core/sources";
-import { AlertTriangle, Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -10,11 +10,11 @@ import { CountOnce } from "@/components/counted";
 import { DeleteSource } from "@/components/delete-source";
 import { DoneToast } from "@/components/done-toast";
 import { DownloadParts } from "@/components/download-parts";
+import { ErrorAlert } from "@/components/error-alert";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
 import { Section, Sections } from "@/components/section";
 import { SourcePreview } from "@/components/source-preview";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Item,
@@ -76,12 +76,7 @@ export default async function SourcePage(props: Props) {
   ]);
   if (!data) {
     if (error?.includes("no kept source")) notFound();
-    return (
-      <Alert variant="destructive">
-        <AlertTriangle />
-        <AlertDescription>{error ?? "This source could not be read."}</AlertDescription>
-      </Alert>
-    );
+    return <ErrorAlert>{error ?? "This source could not be read."}</ErrorAlert>;
   }
   const src = data;
   const current = src.part;
