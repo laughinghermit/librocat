@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { pickLibrary } from "@/app/(auth)/consent/actions";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { count } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 
 type PublicClient = { client_name?: string; client_uri?: string };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastRegion, Toast, ToastDescription, ToastTitle } from "@ui-sdk/react/toast";
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -7,36 +8,33 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { toast } from "@/lib/toast";
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const ICON = "hidden size-4 shrink-0";
+
+/** Where `toast()` shows: the bottom corner, newest in front, the rest stacked behind. */
+const Toaster = () => {
   return (
-    <Sonner
-      // The site has one theme, light (globals.css), whatever the device prefers.
-      theme="light"
-      className="toaster group"
-      icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
-      }}
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as React.CSSProperties
-      }
-      toastOptions={{
-        classNames: {
-          toast: "cn-toast",
-        },
-      }}
-      {...props}
-    />
+    <ToastRegion
+      toaster={toast}
+      side="bottom"
+      align="end"
+      className="fixed right-4 bottom-4 left-4 z-50 h-(--toast-front-height) transition-[height] duration-300 data-expanded:h-[calc(var(--toast-stack-height)+(var(--toast-count)-1)*8px)] sm:right-6 sm:bottom-6 sm:left-auto sm:w-89 motion-reduce:transition-none"
+    >
+      {() => (
+        <Toast className="group/toast absolute inset-x-0 bottom-0 z-[calc(100-var(--toast-index))] flex h-(--toast-height) translate-x-(--toast-swipe-x,0px) translate-y-[calc(var(--toast-index)*-14px+var(--toast-swipe-y,0px))] scale-[calc(1-var(--toast-index)*0.05)] items-center gap-1.5 overflow-hidden rounded-lg border border-border bg-popover p-4 text-[13px] text-popover-foreground shadow-lg transition-[translate,scale,opacity,height] duration-400 select-none not-data-front:not-data-expanded:h-(--toast-front-height) data-expanded:translate-y-[calc(-1*(var(--toast-offset)+var(--toast-index)*8px)+var(--toast-swipe-y,0px))] data-expanded:scale-100 data-starting-style:transition-none data-starting-style:data-front:translate-y-full data-ending-style:opacity-0 data-starting-style:not-data-front:opacity-0 data-swiping:transition-none motion-reduce:transition-opacity">
+          <CircleCheckIcon className={`${ICON} group-data-[type=success]/toast:block`} aria-hidden="true" />
+          <InfoIcon className={`${ICON} group-data-[type=info]/toast:block`} aria-hidden="true" />
+          <TriangleAlertIcon className={`${ICON} group-data-[type=warning]/toast:block`} aria-hidden="true" />
+          <OctagonXIcon className={`${ICON} group-data-[type=error]/toast:block`} aria-hidden="true" />
+          <Loader2Icon className={`${ICON} animate-spin group-data-[type=loading]/toast:block`} aria-hidden="true" />
+          <div className="flex flex-col gap-0.5">
+            <ToastTitle className="font-medium" />
+            <ToastDescription className="text-muted-foreground" />
+          </div>
+        </Toast>
+      )}
+    </ToastRegion>
   );
 };
 

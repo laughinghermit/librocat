@@ -3,7 +3,6 @@
 import { Download, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { deleteIndex } from "@/app/dashboard/actions";
 import { exportParts } from "@/app/dashboard/library/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -18,6 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { count } from "@/lib/analytics";
 import { type FilePart, partHref } from "@/lib/export-parts";
 import { importZip } from "@/lib/import-zip";
+import { toast } from "@/lib/toast";
 import { formatBytes } from "@/lib/utils";
 
 const size = formatBytes;

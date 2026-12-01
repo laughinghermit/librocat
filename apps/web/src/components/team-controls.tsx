@@ -2,7 +2,6 @@
 
 import { ChevronDown } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
-import { toast } from "sonner";
 import {
   acceptInvite,
   addSeat,
@@ -27,6 +26,7 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { count } from "@/lib/analytics";
+import { toast } from "@/lib/toast";
 import { sentence } from "@/lib/utils";
 
 export type Role = "admin" | "editor" | "reader";

@@ -2,7 +2,6 @@
 
 import { Plug } from "lucide-react";
 import { Fragment, useTransition } from "react";
-import { toast } from "sonner";
 import { revokeAgent } from "@/app/dashboard/connect/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Paged } from "@/components/paged";
@@ -24,6 +23,7 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item";
+import { toast } from "@/lib/toast";
 import { shortDate } from "@/lib/utils";
 
 export type ConnectedAgent = {

@@ -1,14 +1,33 @@
+@layer ui-sdk;
+
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 /*
  * librocat has one theme, light: white and library green on every device
  * (the layout's viewport says `only light`, so browsers don't darken it
- * either). Nothing sets `.dark`, so the `dark:` classes inside the shadcn
- * components never apply.
+ * either). Nothing sets `.dark`, so the `dark:` classes inside the components
+ * never apply.
  */
 @custom-variant dark (&:is(.dark *));
+
+/*
+ * UI SDK (src/components/ui) writes state as empty attributes (`data-open`,
+ * `data-selected`), which Tailwind's own `data-*` variants match. Orientation
+ * has a value, so these two name it.
+ */
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
+
+/* A line that scrolls sideways without a bar (CopyField's command). */
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 /*
  * Type: IBM Plex Sans for everything in the app, titles included

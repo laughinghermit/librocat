@@ -43,9 +43,7 @@ export function ReviewRow({
     <div className="rounded-lg border" onPointerEnter={onPointerEnter}>
       <Collapsible open={open} onOpenChange={toggle}>
         <Item size="sm">
-          <CollapsibleTrigger nativeButton={false} render={<ItemContent />}>
-            {head}
-          </CollapsibleTrigger>
+          <CollapsibleTrigger render={<ItemContent />}>{head}</CollapsibleTrigger>
           <ItemActions className="basis-full flex-wrap sm:basis-auto">
             {actions}
             <CollapsibleTrigger
@@ -53,7 +51,7 @@ export function ReviewRow({
                 <Button variant="ghost" size="icon" aria-label={open ? "Show less" : "Show more"} />
               }
             >
-              <ChevronRight className="transition-transform in-data-panel-open:rotate-90" />
+              <ChevronRight className="transition-transform in-data-open:rotate-90" />
             </CollapsibleTrigger>
           </ItemActions>
         </Item>

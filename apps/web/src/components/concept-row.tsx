@@ -98,7 +98,7 @@ export function ConceptRow({
   return (
     <div ref={self} className="scroll-mt-20 rounded-lg border" onPointerEnter={onPointerEnter}>
       <Collapsible open={open} onOpenChange={toggle}>
-        <CollapsibleTrigger nativeButton={false} render={<Item size="sm" />}>
+        <CollapsibleTrigger render={<Item size="sm" />}>
           <ItemContent className="min-w-0">
             <ItemTitle className="max-w-full">
               {/* On a phone the badges wrap under a long title, not over it. */}
@@ -123,7 +123,7 @@ export function ConceptRow({
             )}
           </ItemContent>
           <ItemActions>
-            <ChevronRight className="transition-transform in-data-panel-open:rotate-90" />
+            <ChevronRight className="transition-transform in-data-open:rotate-90" />
           </ItemActions>
         </CollapsibleTrigger>
         <CollapsibleContent>

@@ -2,7 +2,6 @@
 
 import { AlertTriangle } from "lucide-react";
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
 import { createLibraryAndCheckout } from "@/app/dashboard/billing/actions";
 import {
   createLibrary,
@@ -17,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { count, countRedirect } from "@/lib/analytics";
+import { toast } from "@/lib/toast";
 import { sentence } from "@/lib/utils";
 
 function useAction() {

@@ -13,12 +13,7 @@ export function SettingsTabs({ selfHost = false }: { selfHost?: boolean }) {
     <Tabs value={pathname} className="mb-6">
       <TabsList variant="line">
         {tabs.map((t) => (
-          <TabsTrigger
-            key={t.href}
-            value={t.href}
-            nativeButton={false}
-            render={<Link href={t.href} prefetch={false} />}
-          >
+          <TabsTrigger key={t.href} value={t.href} render={<Link href={t.href} prefetch={false} />}>
             {t.label}
           </TabsTrigger>
         ))}

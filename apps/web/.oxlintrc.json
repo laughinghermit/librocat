@@ -25,10 +25,25 @@
     "shadcn/no-raw-colors": "error",
     "shadcn/no-arbitrary-values": ["error", { "allow": ["grid-cols-*"] }],
     "shadcn/no-inline-styles": "error",
-    "shadcn/no-unknown-classes": ["error", { "allow": ["toaster", "cn-input-otp"] }],
-    "shadcn/require-static-classes": "error"
+    "shadcn/no-unknown-classes": "error",
+    "shadcn/require-static-classes": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@ui-sdk/**"],
+            "message": "Use the wrapper in src/components/ui (toast from @/lib/toast): only those files import UI SDK."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
+    {
+      "files": ["src/components/ui/**", "src/lib/toast.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    },
     {
       "files": ["src/components/ui/**"],
       "rules": {
