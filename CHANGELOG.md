@@ -7,6 +7,14 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- The Library has three tabs under its title: Needs you, Concepts, and
+  Files, each with its count (Needs you's green while something waits),
+  each its own search and Filter, and page numbers instead of "Load
+  earlier". `/dashboard` opens on Needs you while something waits for
+  you, else on Concepts; switching tabs asks the server nothing. Files
+  left the Filter for their own tab, and the rows pinned over the
+  timeline and the footer link to Needs you are gone. A file's page and a
+  change request's lead back to their tab. The old addresses still work.
 - The dashboard is two places, Library and Settings. The Library is the
   main screen at `/dashboard`: search (typing narrows the list, Enter
   searches) with one Filter, what needs you pinned over the list while

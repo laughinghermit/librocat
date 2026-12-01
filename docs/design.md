@@ -47,9 +47,15 @@ Type, one class per level:
   draw a hairline between them. `ItemEntry` for a concept's or a file's
   title, `ItemGroupLabel` over a list (a day, Needs you).
 - Tabs, one look for every tab-like control: `ui/tabs.tsx` (`Tabs`,
-  `tabVariants`), `ToggleGroup` (Newest/Oldest, a filter), and `TabLink`
-  for navs of links (the top bar, Settings). Quiet words; the chosen one
-  on a pale pill.
+  `tabVariants`), `ToggleGroup` (a filter), and `TabLink` for navs of
+  links (the top bar, Settings, the Library). Quiet words; the chosen one
+  on a pale pill. A tab may carry its count beside its name, muted; the
+  one coloured count is Needs you's, green while something waits. The
+  Library's tabs (`library-tabs.tsx`) sit in `PageHeader`'s `nav`, as
+  Settings' do, and switch in place: each tab's list is on the page.
+- A Library tab's toolbar: the search (`SearchBox`, `lg`, naming what
+  it searches) and one Filter button beside it, the filters in use as
+  chips under them; then the list, `Paged` under it.
 - `Button`: `default` (filled green, at most one a screen), `outline`,
   `ghost`, `secondary`, `destructive` (the step that can't be undone),
   `link` and `quiet` (text with no box). Sizes `sm` in rows and toolbars,
