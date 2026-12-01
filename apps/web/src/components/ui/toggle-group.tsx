@@ -12,8 +12,7 @@ import { tabVariants, tabsListClass } from "@/components/ui/tabs"
 
 /**
  * A few choices, one or none pressed (Newest/Oldest, a filter, who new
- * people join as): the same look as Tabs (ui/tabs.tsx), so every
- * tab-like control reads as one.
+ * people join as): the pill look of ui/tabs.tsx, as shadcn's toggles.
  */
 function ToggleGroup({
   className,
@@ -41,11 +40,11 @@ function ToggleGroupItem({
   size,
   onPointerDown,
   ...props
-}: React.ComponentProps<typeof TogglePrimitive> & VariantProps<typeof tabVariants>) {
+}: React.ComponentProps<typeof TogglePrimitive> & Pick<VariantProps<typeof tabVariants>, "size">) {
   return (
     <TogglePrimitive
       onPointerDown={quietFocus(onPointerDown)}
-      className={cn(tabVariants({ size }), "focus-visible:z-10", className)}
+      className={cn(tabVariants({ variant: "pill", size }), "focus-visible:z-10", className)}
       {...props}
     >
       {children}

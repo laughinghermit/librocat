@@ -38,21 +38,31 @@ function Tabs({
 }
 
 /*
- * One look for every tab-like control (docs/design.md): Tabs here, the
- * ToggleGroup's choices (Newest/Oldest, a filter), and the navs that are
- * links (the top bar, Settings' tabs, via `tabVariants`). Quiet grey
- * words; the chosen one ink on a pale grey pill. No track, no underline.
+ * Two looks, after shadcn/ui's (docs/design.md):
+ * - `line`, a page's tabs (the Library's, Settings', a file's Preview and
+ *   Text): words at 60% ink, the chosen one in ink with a 2px rule under
+ *   it, as shadcn's line tabs.
+ * - `pill`, a choice of a few (the top bar's two places, a ToggleGroup,
+ *   Connect's agents, Monthly or Annual): the chosen one on a pale pill,
+ *   as shadcn's toggles and ghost buttons.
+ * The chosen one is whichever the SDK or the link marks: `data-selected`,
+ * `data-pressed`, or `aria-current=page`.
  */
 const tabVariants = cva(
-  "hit-area relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-[current=page]:bg-secondary aria-[current=page]:text-foreground data-pressed:bg-secondary data-pressed:text-foreground data-selected:bg-secondary data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "hit-area relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent font-medium whitespace-nowrap transition-colors outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
+      variant: {
+        pill: "text-muted-foreground hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground data-pressed:bg-muted data-pressed:text-foreground data-selected:bg-muted data-selected:text-foreground",
+        line: "text-foreground/60 after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 after:transition-opacity aria-[current=page]:text-foreground aria-[current=page]:after:opacity-100 data-selected:text-foreground data-selected:after:opacity-100",
+      },
       size: {
         default: "h-8 px-3 text-sm",
         sm: "h-7 px-2.5 text-sm",
       },
     },
-    defaultVariants: { size: "default" },
+    compoundVariants: [{ variant: "line", class: "h-9 px-2" }],
+    defaultVariants: { variant: "pill", size: "default" },
   }
 )
 
@@ -67,13 +77,19 @@ const tabsListClass = "flex flex-wrap items-center gap-1"
 function TabsList({
   className,
   scroll = false,
+  variant = "pill",
   ...props
-}: React.ComponentProps<typeof TabsListPrimitive> & { scroll?: boolean }) {
+}: React.ComponentProps<typeof TabsListPrimitive> & {
+  scroll?: boolean
+  /** `line`: a page's tabs, their words on the column's edge (give each trigger `line` too). */
+  variant?: "line" | "pill"
+}) {
   return (
     <TabsListPrimitive
       data-scroll={scroll || undefined}
       className={cn(
         tabsListClass,
+        variant === "line" && "-mx-2 gap-0",
         "group-data-vertical/tabs:flex-col group-data-vertical/tabs:items-stretch",
         scroll && "max-lg:no-scrollbar max-lg:fade-end max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:pr-6",
         className
@@ -97,6 +113,7 @@ function TabsTrigger({
   onClick,
   onFocus,
   size,
+  variant,
   ...props
 }: React.ComponentProps<typeof TabsTabPrimitive> & VariantProps<typeof tabVariants>) {
   return (
@@ -110,7 +127,7 @@ function TabsTrigger({
         intoView(e)
         onFocus?.(e as never)
       }}
-      className={cn(tabVariants({ size }), "group-data-vertical/tabs:justify-start", className)}
+      className={cn(tabVariants({ variant, size }), "group-data-vertical/tabs:justify-start", className)}
       {...props}
     />
   )
