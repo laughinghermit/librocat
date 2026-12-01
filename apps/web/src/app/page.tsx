@@ -235,13 +235,15 @@ export default function Home() {
       <SiteHeader home />
 
       <main className="flex-1">
-        <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-6 pt-12 pb-16 lg:grid-cols-[1fr_auto] lg:gap-16 lg:pt-24 lg:pb-20">
+        <section className="frame grid grid-cols-1 items-center gap-10 pt-10 pb-16 lg:grid-cols-[1fr_auto] lg:gap-16 lg:pt-24 lg:pb-20">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
             {/* What it is, in big letters; then what it does for you. */}
-            <h1 className="max-w-3xl font-serif text-4xl font-semibold tracking-tight text-balance sm:text-6xl xl:text-7xl">
-              The open-source shared knowledge base for AI agents.
+            <h1 className="type-display">
+              {/* "open-source" kept whole: a phone breaks the line after its hyphen otherwise. */}
+              The <span className="whitespace-nowrap">open-source</span> shared knowledge base for
+              AI agents.
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
+            <p className="type-lede mt-6 max-w-reading">
               <span className="font-medium text-foreground">
                 Memory that lives outside your agents.
               </span>{" "}
@@ -249,7 +251,7 @@ export default function Home() {
               whole team shares it, and Libro keeps it current.
             </p>
             {/* The four coding agents, the way in (site.ts codingAgents). */}
-            <CodingTabs className="mt-10 w-full max-w-xl" />
+            <CodingTabs className="mt-10 w-full max-w-reading" />
             <p className="mt-3 text-sm text-muted-foreground">
               {comingSoon
                 ? "librocat opens soon. Self-hosting works today."
@@ -286,14 +288,12 @@ export default function Home() {
           />
         </section>
 
-        <section id="how" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-16 sm:py-20">
-          <h2 className="text-center font-serif text-4xl font-semibold tracking-tight text-balance">
-            Three steps. Under a minute.
-          </h2>
+        <section id="how" className="frame scroll-mt-16 py-12 sm:py-20">
+          <h2 className="type-title text-center">Three steps. Under a minute.</h2>
           <ol className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-8">
             {STEPS.map((s) => (
               <li key={s.title} className="border-t pt-6">
-                <h3 className="text-lg font-semibold">{s.title}</h3>
+                <h3 className="type-heading">{s.title}</h3>
                 <p className="mt-2 text-muted-foreground">{s.body}</p>
               </li>
             ))}
@@ -302,14 +302,14 @@ export default function Home() {
 
         {/* The three promises, a section each: what librocat does, and the
             screen that shows it, beside the words on a wide screen. */}
-        <div className="mx-auto flex max-w-6xl flex-col gap-12 px-6 py-16 sm:py-20 md:gap-16">
+        <div className="frame flex flex-col gap-12 py-12 sm:py-20 md:gap-16">
           {PROMISES.map((p) => (
             <section
               key={p.title}
-              className="grid grid-cols-1 gap-6 border-t pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,640px)] md:gap-12"
+              className="grid grid-cols-1 gap-6 border-t pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,var(--container-reading))] md:gap-12"
             >
               <div className="flex flex-col gap-3">
-                <h2 className="font-serif text-2xl font-semibold tracking-tight">{p.title}</h2>
+                <h2 className="type-subtitle">{p.title}</h2>
                 <p className="text-muted-foreground">{p.body}</p>
                 {p.mcp && (
                   <CopyField value={MCP_URL} counted={{ method: "mcp", where: "landing" }} />
@@ -332,11 +332,9 @@ export default function Home() {
           ))}
         </div>
 
-        <section id="pricing" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-16 sm:py-20">
-          <h2 className="text-center font-serif text-4xl font-semibold tracking-tight text-balance">
-            Pricing
-          </h2>
-          <p className="mt-4 text-center text-lg text-muted-foreground">
+        <section id="pricing" className="frame scroll-mt-16 py-12 sm:py-20">
+          <h2 className="type-title text-center">Pricing</h2>
+          <p className="type-lede mt-4 text-center">
             Start free, no card. Pay when you need more room, another library, or your whole team.
           </p>
           <div className="mt-10">
@@ -348,10 +346,10 @@ export default function Home() {
               Self-host it
             </a>
           </p>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-muted-foreground">
+          <p className="mx-auto mt-4 max-w-reading text-center text-sm text-muted-foreground">
             {unitsNote}
           </p>
-          <p className="mt-4 text-center text-muted-foreground">{riskReversal}</p>
+          <p className="mt-4 text-center text-sm text-muted-foreground">{riskReversal}</p>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             {taxNote}{" "}
             <a href={LIMITS_URL} className={link}>
@@ -360,13 +358,11 @@ export default function Home() {
           </p>
         </section>
 
-        <section id="faq" className="mx-auto max-w-3xl scroll-mt-16 px-6 py-16 sm:py-20">
-          <h2 className="text-center font-serif text-4xl font-semibold tracking-tight">
-            Questions
-          </h2>
+        <section id="faq" className="frame scroll-mt-16 py-12 sm:py-20">
+          <h2 className="type-title text-center">Questions</h2>
           {/* hiddenUntilFound keeps every answer in the page, closed: find in
               page opens it, and crawlers that run no script read it. */}
-          <Accordion className="mt-10" hiddenUntilFound>
+          <Accordion className="mx-auto mt-10 max-w-reading" hiddenUntilFound>
             {FAQ.map((f) => (
               <AccordionItem key={f.q} value={f.q}>
                 <AccordionTrigger className="text-base">{f.q}</AccordionTrigger>
@@ -394,13 +390,9 @@ export default function Home() {
           </Accordion>
         </section>
 
-        <section className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-6 py-24 text-center">
-          <h2 className="font-serif text-4xl font-semibold tracking-tight text-balance">
-            Give every agent the same memory.
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            Free to start. No API keys, no card. Set up in a minute.
-          </p>
+        <section className="frame flex flex-col items-center gap-6 py-12 text-center sm:py-24">
+          <h2 className="type-title">Give every agent the same memory.</h2>
+          <p className="type-lede">Free to start. No API keys, no card. Set up in a minute.</p>
           {comingSoon ? (
             <ButtonLink size="xl" href={site.repo}>
               View on GitHub

@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/button-link";
 import { SiteMenu } from "@/components/site-menu";
 import { comingSoon } from "@/lib/coming-soon";
 import { site } from "@/lib/site";
+import { quiet } from "@/lib/utils";
 
 // The public site's header and footer, shared by the landing page and the
 // standalone pages (About, Terms, Privacy, Security, Disclaimer), so they
@@ -18,7 +19,7 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
   ];
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+      <div className="frame flex h-16 items-center justify-between gap-2">
         <Brand />
         <nav className="flex items-center gap-1">
           {sections.map(({ href, label }) => (
@@ -65,12 +66,12 @@ const FOOTER_LINKS = [
 export function SiteFooter() {
   return (
     <footer className="border-t">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-12 text-sm text-muted-foreground">
+      <div className="frame flex flex-col gap-6 py-12 text-sm text-muted-foreground">
         <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
           <Brand />
           <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             {FOOTER_LINKS.map((l) => (
-              <a key={l.label} href={l.href} className="hover:text-foreground">
+              <a key={l.label} href={l.href} className={quiet}>
                 {l.label}
               </a>
             ))}
@@ -85,25 +86,31 @@ export function SiteFooter() {
 }
 
 // The standalone page shell: a title, one line under it, then what the page
-// holds, at one reading width.
+// holds, at reading width (prose), or, `wide`, the frame's (sections in two
+// columns, as Connect's).
 export function SitePage({
   title,
   lede,
+  wide = false,
   children,
 }: {
   title: string;
   lede: string;
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-10 px-6 py-16">
-        <div className="flex flex-col gap-3">
-          <h1 className="font-serif text-4xl font-semibold tracking-tight text-balance">{title}</h1>
-          <p className="text-lg text-muted-foreground">{lede}</p>
+      {/* The page's frame, its words at reading width on its left edge. */}
+      <main className="frame flex flex-1 flex-col py-16">
+        <div className={wide ? "flex flex-col gap-10" : "flex max-w-reading flex-col gap-10"}>
+          <div className="flex max-w-reading flex-col gap-3">
+            <h1 className="type-title">{title}</h1>
+            <p className="type-lede">{lede}</p>
+          </div>
+          {children}
         </div>
-        {children}
       </main>
       <SiteFooter />
     </>
@@ -116,7 +123,7 @@ export function Prose({ sections }: { sections: { title: string; body: React.Rea
     <div className="flex flex-col gap-8">
       {sections.map((s) => (
         <section key={s.title} className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{s.title}</h2>
+          <h2 className="type-heading">{s.title}</h2>
           <p className="leading-relaxed text-muted-foreground">{s.body}</p>
         </section>
       ))}

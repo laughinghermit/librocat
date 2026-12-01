@@ -28,7 +28,8 @@ export function CodingTabs({ className }: { className?: string }) {
   const agents = codingAgents();
   return (
     <Tabs defaultValue={agents[0]?.agent} className={className}>
-      <TabsList>
+      {/* Centered under the centered hero on a phone, on its left edge beside the cat. */}
+      <TabsList className="justify-center lg:justify-start">
         {agents.map((c) => (
           <TabsTrigger key={c.agent} value={c.agent}>
             {c.agent}

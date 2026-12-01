@@ -22,7 +22,7 @@ export default function PublicConnectPage() {
   // A self-hosted librocat has its own address, which its dashboard's Connect shows.
   if (selfHost) redirect("/dashboard/connect");
   return (
-    <SitePage title="Connect an agent" lede={connectPage.description}>
+    <SitePage wide title="Connect an agent" lede={connectPage.description}>
       <Sections>
         <Section
           title="One line, every agent"
@@ -31,7 +31,7 @@ export default function PublicConnectPage() {
           <CopyField value={MCP_URL} counted={{ method: "mcp", where: "landing" }} />
         </Section>
         <Section title="Step by step" description="Each agent's own way to add it.">
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-section">
             <CodingAgentsCard remote={MCP_URL} where="landing" />
             <DesktopAgentsCard remote={MCP_URL} where="landing" />
             <EveryAgentCard remote={MCP_URL} where="landing" />
