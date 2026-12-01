@@ -137,7 +137,7 @@ export function CopyField({
       )}
       <code
         data-slot="input-group-control"
-        className="no-scrollbar min-w-0 flex-1 overflow-x-auto px-2.5 font-mono text-sm whitespace-nowrap"
+        className="no-scrollbar fade-end min-w-0 flex-1 overflow-x-auto pr-6 pl-2.5 font-mono text-sm whitespace-nowrap"
       >
         {value}
       </code>
