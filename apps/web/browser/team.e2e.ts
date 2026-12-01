@@ -74,7 +74,7 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   await expect(screen.getByRole("button", "Add")).toBeHidden();
   // An empty Library with no agent yet: its one step is to connect one.
   await expect(screen.getByText(/^Connect your first agent\./)).toBeVisible();
-  await expect(screen.getByRole("heading", "Needs you")).toBeHidden();
+  await expect(screen.getByRole("navigation", "Library")).toBeHidden();
   // The old Team address lands on Settings' Team tab.
   await app.open("/dashboard/team");
   await expect(browser).toHaveURL(/\/dashboard\/settings\/team/, { timeout: 20_000 });
@@ -137,25 +137,25 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
       body: "No deploys on Fridays.",
     },
   ]);
-  // The Library pins it under Needs you, over the timeline; Needs you lists it too.
+  // It waits for an admin: the Library opens on Needs you, its count in green.
   await app.open("/dashboard");
-  await expect(screen.getByRole("heading", "Needs you")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByText("Deploy freeze", { exact: true })).toBeVisible();
-  await app.open("/dashboard/review");
+  await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
   await expect(screen.getByText("New concept: ops/deploy-freeze")).toBeVisible({ timeout: 20_000 });
-  // The pinned row's Review opens the request's own page, with its diff.
-  await app.open("/dashboard");
-  await screen.getByRole("link", "Review").first().tap();
+  // Its Review opens the request's own page, with its diff, and a way back to Needs you.
+  await screen.getByRole("link", "Review").tap();
   await expect(browser).toHaveURL(/\/dashboard\/libro\//, { timeout: 20_000 });
   await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("link", "Needs you")).toHaveAttribute("href", "/dashboard/review");
   await screen.getByRole("button", "Approve").tap();
   await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
-  // Nothing waits now: no Needs you over the timeline, and the concept is on it.
+  // Nothing waits now: the Library opens on Concepts, the concept on it.
   await app.open("/dashboard");
-  await expect(screen.getByText("Deploy freeze", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("heading", "Needs you")).toBeHidden();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts/, { timeout: 20_000 });
+  await expect(screen.getByRole("button", /^Deploy freeze/)).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("link", /^Needs you 0/)).toBeVisible();
   // The old list's address lands on Needs you, now clear.
   await app.open("/dashboard/libro");
   await expect(browser).toHaveURL(/\/dashboard\/review/);
-  await expect(screen.getByText("All clear")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText("Nothing needs you.")).toBeVisible({ timeout: 20_000 });
 });

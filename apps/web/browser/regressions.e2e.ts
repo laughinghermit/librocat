@@ -66,15 +66,28 @@ test("an unknown page says so, with a way home", async ({ app, screen }) => {
   await expect(screen.getByRole("link", "Go to the home page")).toBeVisible();
 });
 
-test("on a phone, the Library fits the screen", { session: "library" }, async ({
-  app,
-  browser,
-  screen,
-}) => {
-  await browser.setViewport({ width: 390, height: 844 });
-  await app.open("/dashboard/concepts");
-  await expect(screen.getByRole("heading", "Library")).toBeVisible();
-  expect(await browser.evaluate(noSideScroll)).toBe(true);
+test("on a phone, the Library and its three tabs fit the screen, the tabs in one row", {
+  session: "library",
+}, async ({ app, browser, screen }) => {
+  for (const width of [360, 390, 430]) {
+    await browser.setViewport({ width, height: 844 });
+    await app.open("/dashboard/concepts");
+    await expect(screen.getByRole("heading", "Library")).toBeVisible();
+    expect(await browser.evaluate(noSideScroll)).toBe(true);
+    const rows = await browser.evaluate(
+      () =>
+        new Set(
+          Array.from(document.querySelectorAll('nav[aria-label="Library"] a')).map((a) =>
+            Math.round(a.getBoundingClientRect().y),
+          ),
+        ).size,
+    );
+    expect(rows).toBe(1);
+    for (const tab of [/^Files \d/, /^Needs you \d/, /^Concepts \d/]) {
+      await screen.getByRole("link", tab).tap();
+      expect(await browser.evaluate(noSideScroll)).toBe(true);
+    }
+  }
 });
 
 test("on a phone, the Library and a search fit the screen", {
@@ -181,6 +194,12 @@ test("the dashboard's address opens the Library, with the two places in the bar"
     ["/dashboard/team", /\/dashboard\/settings\/team$/],
     ["/dashboard/connect", /\/dashboard\/connect$/],
     ["/dashboard/review", /\/dashboard\/review$/],
+    ["/dashboard?tab=files", /\/dashboard\?tab=files$/],
+    ["/dashboard?tab=concepts", /\/dashboard\?tab=concepts$/],
+    ["/dashboard?tab=review", /\/dashboard\/review$/],
+    ["/dashboard/concepts", /\/dashboard\/concepts$/],
+    ["/dashboard/concepts/ops/deploy", /\/dashboard\/concepts\/ops\/deploy$/],
+    ["/dashboard/sources", /\/dashboard\?tab=files$/],
     ["/dashboard/billing", /\/dashboard\/billing$/],
     ["/dashboard/account", /\/dashboard\/account$/],
   ] as const) {

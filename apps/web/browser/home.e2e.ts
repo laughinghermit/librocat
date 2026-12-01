@@ -1,8 +1,9 @@
 /**
  * The main screen, the Library: a new library's one step (Connect an agent,
- * in a panel over it), moving around without a reload or a grey flash, and
- * Needs you: a chip per kind of thing waiting, and a decision that keeps
- * the screen.
+ * in a panel over it), its three tabs (Needs you, Concepts, Files) and
+ * which one `/dashboard` opens on, moving around without a reload or a
+ * grey flash, and Needs you: a chip per kind of thing waiting, and a
+ * decision that keeps the screen.
  */
 
 import { test } from "@e2e-dev/web";
@@ -17,10 +18,10 @@ test("a new library is one step: Connect an agent, in a panel that Escape closes
   await signIn(browser, "home-fresh", "free");
   await app.open("/dashboard");
   await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
-  // Nothing waits, and no timeline yet: one sentence and one button.
-  await expect(screen.getByRole("heading", "Needs you")).toBeHidden();
+  // Nothing waits, and no timeline yet: no tabs, one sentence and one button.
   await expect(screen.getByText(/^Connect your first agent\./)).toBeVisible();
-  await expect(screen.getByLabel("Search your library")).toBeHidden();
+  await expect(screen.getByRole("navigation", "Library")).toBeHidden();
+  await expect(screen.getByLabel("Search concepts")).toBeHidden();
   await expect(screen.getByText(/^Free plan\. 0 of 1,000 concepts/)).toBeVisible();
   // The panel opens over the screen, with the agents' tabs, and closes on Escape.
   await screen.getByRole("button", "Connect an agent").tap();
@@ -40,7 +41,7 @@ test("a new library is one step: Connect an agent, in a panel that Escape closes
 test("moving around is one page: no grey placeholders, the bar never redrawn or moved", {
   session: "library",
 }, async ({ app, screen, browser }) => {
-  await app.open("/dashboard");
+  await app.open("/dashboard/concepts");
   await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
   // Watch the page from here on: the bar's node, and any placeholder that shows.
   await browser.evaluate(() => {
@@ -59,11 +60,47 @@ test("moving around is one page: no grey placeholders, the bar never redrawn or 
   const edge = () =>
     browser.evaluate(() => document.querySelector("header > div")?.getBoundingClientRect().x ?? -1);
   const edges = [await edge()];
+  // The Library's title, its buttons, and its tab row: where each sits.
+  const header = () =>
+    browser.evaluate(() =>
+      [
+        "main h1",
+        'main button[aria-haspopup="menu"]',
+        'nav[aria-label="Library"]',
+        'nav[aria-label="Library"] a:last-child',
+      ]
+        .map((s) => {
+          const r = document.querySelector(s)?.getBoundingClientRect();
+          return r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}` : "none";
+        })
+        .join(" "),
+    );
+  const still = await header();
   // Every request answers 400ms later, as on a slow network.
   await browser.route(/localhost/, async (route) => {
     await new Promise((r) => setTimeout(r, 400));
     await route.continue();
   });
+  // The three tabs switch in place: the title, the buttons and the tabs stay put.
+  await screen.getByRole("link", /^Files \d/).tap();
+  await expect(screen.getByLabel("Search files")).toBeVisible();
+  await expect(browser).toHaveURL(/\/dashboard\?tab=files/);
+  expect(await header()).toBe(still);
+  await screen.getByRole("link", /^Needs you \d/).tap();
+  await expect(screen.getByRole("link", /^Needs you \d/)).toHaveAttribute("aria-current", "page");
+  await expect(browser).toHaveURL(/\/dashboard\/review/);
+  await expect(screen.getByLabel("Search concepts")).toBeHidden();
+  expect(await header()).toBe(still);
+  await screen.getByRole("link", /^Concepts \d/).tap();
+  await expect(screen.getByLabel("Search concepts")).toBeVisible();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts/);
+  expect(await header()).toBe(still);
+  // Back returns to the tab before.
+  await browser.back();
+  await expect(browser).toHaveURL(/\/dashboard\/review/);
+  await screen.getByRole("link", /^Concepts \d/).tap();
+  await expect(screen.getByLabel("Search concepts")).toBeVisible();
+
   await screen.getByRole("link", "Settings").tap();
   await expect(screen.getByRole("heading", "Settings", { level: 1 })).toBeVisible({
     timeout: 20_000,
@@ -81,6 +118,7 @@ test("moving around is one page: no grey placeholders, the bar never redrawn or 
   });
   edges.push(await edge());
   // A concept opens in place once its text is here, still slow: no placeholder meanwhile.
+  await screen.getByRole("link", /^Concepts \d/).tap();
   await screen.getByRole("button", /^Sessions/).tap();
   await expect(screen.getByText("Sessions last 30 days.", { exact: false })).toBeVisible({
     timeout: 20_000,
@@ -94,7 +132,23 @@ test("moving around is one page: no grey placeholders, the bar never redrawn or 
   expect(new Set(edges).size).toBe(1);
 });
 
-test("Needs you filters by kind, and Dismiss takes the row away", async ({
+test("the tabs are links the keyboard reaches: a ring for the keyboard, none for a click", {
+  session: "library",
+}, async ({ app, screen, browser }) => {
+  await app.open("/dashboard/concepts");
+  await screen.getByRole("link", /^Files \d/).tap();
+  await expect(screen.getByLabel("Search files")).toBeVisible();
+  const ring = () => browser.evaluate(() => document.activeElement?.matches(":focus-visible") ?? false);
+  expect(await ring()).toBe(false);
+  // Shift+Tab reaches Concepts, with its ring; Enter opens it.
+  await browser.keyboard.press("Shift+Tab");
+  expect(await ring()).toBe(true);
+  await browser.keyboard.press("Enter");
+  await expect(screen.getByLabel("Search concepts")).toBeVisible();
+  await expect(screen.getByRole("link", /^Concepts \d/)).toHaveAttribute("aria-current", "page");
+});
+
+test("/dashboard opens on Needs you while something waits; Dismiss takes the row away, and then it opens on Concepts", async ({
   app,
   screen,
   browser,
@@ -102,19 +156,23 @@ test("Needs you filters by kind, and Dismiss takes the row away", async ({
   const who = await signIn(browser, "home-queue", "individual");
   await seedConcepts(who, [{ type: "Note", id: "notes/hello", title: "Hello" }]);
   await askUnanswered(who, "zebra crossing rules");
-  // Needs you is a page of its own, out of the bar: the Library's foot opens it
-  // (a question with no answer isn't one of the pinned rows).
+  // A question with no answer waits for the person: the Library opens on it.
   await app.open("/dashboard");
-  await screen.getByRole("link", "Everything that needs you").tap();
   await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
-  await expect(screen.getByRole("heading", "Needs you")).toBeVisible();
+  await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
   await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
-  // Three groups, one click: what the library is missing.
+  // Four groups, one click: what the library is missing.
   await screen.getByRole("button", /^Missing/).tap();
   await expect(screen.getByText("zebra crossing rules")).toBeVisible();
   await expect(screen.getByText("Missing", { exact: true }).first()).toBeVisible();
   // Its date, the list's order: when it was last asked.
   await expect(screen.getByText(/^Last asked \w{3} \d+/)).toBeVisible();
   await screen.getByRole("button", "Dismiss").tap();
-  await expect(screen.getByText("All clear")).toBeVisible({ timeout: 20_000 });
+  // The tab stays, clear, its count down without a reload.
+  await expect(screen.getByText("Nothing needs you.")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("link", /^Needs you 0/)).toBeVisible();
+  // Nothing waits: the Library opens on Concepts.
+  await app.open("/dashboard");
+  await expect(browser).toHaveURL(/\/dashboard\/concepts/, { timeout: 20_000 });
+  await expect(screen.getByRole("button", /^Hello/)).toBeVisible();
 });
