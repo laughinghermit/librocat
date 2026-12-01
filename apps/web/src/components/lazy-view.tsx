@@ -1,7 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /**
  * A row's view, fetched once when it's first wanted: on hover (a pointer
@@ -9,41 +8,60 @@ import { Skeleton } from "@/components/ui/skeleton";
  * fetch, so the open usually finds it ready: at most one request a row, the
  * top bar's rule (AGENTS.md "Requests cost"). `ready`: a view the page
  * already brought.
+ *
+ * Opening never shows grey placeholders: `ask()` opens the row once its view
+ * is here (`open`), and meanwhile `pending` is true, for the row's thin
+ * line (PendingBar), as a link shows its page coming.
  */
 export function useLazyView(load: (() => Promise<ReactNode>) | null, ready?: ReactNode) {
   const [view, setView] = useState<ReactNode>(ready ?? null);
+  const [loading, setLoading] = useState(false);
+  const [wanted, setWanted] = useState(false);
   const started = useRef<Promise<void> | null>(ready ? Promise.resolve() : null);
   const warm = () => {
     if (!load || started.current) return;
+    setLoading(true);
     started.current = load()
-      .then(setView)
+      .then((v) => {
+        setView(v);
+        setLoading(false);
+      })
       .catch(() => {
-        // A failed fetch tries again on the next open.
+        // A failed fetch tries again on the next open; the row stays closed.
         started.current = null;
+        setLoading(false);
+        setWanted(false);
       });
   };
+  const has = view !== null && view !== undefined;
+  // Asked to open before the view came: it opens the moment it does.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (wanted && has) {
+      setWanted(false);
+      setOpened(true);
+    }
+  }, [wanted, has]);
   return {
     view,
     setView,
     warm,
+    /** Ask to open: at once if the view is here, else when it comes. */
+    ask: () => {
+      if (has) return true;
+      setWanted(true);
+      warm();
+      return false;
+    },
+    /** The view came after `ask()`: open now (then call `settle()`). */
+    arrived: opened,
+    settle: () => setOpened(false),
+    /** Cancel an open still waiting for its view. */
+    cancel: () => setWanted(false),
+    pending: wanted && (loading || !has),
     /** Hover handler: only for a mouse or a pen, never a touch's emulated hover. */
     onPointerEnter: (e: { pointerType: string }) => {
       if (e.pointerType !== "touch") warm();
     },
   };
-}
-
-/** A concept's view while it loads: its text lines and its footer, in gray. */
-export function ViewSkeleton() {
-  return (
-    <div role="status" className="flex flex-col gap-2 pt-1" aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-4 w-full" />
-      <Skeleton className="h-4 w-11/12" />
-      <Skeleton className="h-4 w-2/3" />
-      <div className="flex gap-2 pt-2">
-        <Skeleton className="h-7 w-20 rounded-md" />
-        <Skeleton className="h-7 w-24 rounded-md" />
-      </div>
-    </div>
-  );
 }

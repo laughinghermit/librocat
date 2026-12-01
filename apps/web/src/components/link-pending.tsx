@@ -12,6 +12,14 @@ import { cn } from "@/lib/utils";
  */
 export function LinkPending() {
   const { pending } = useLinkStatus();
+  return <PendingBar pending={pending} />;
+}
+
+/**
+ * The same thin line for anything else on its way: a row whose concept is
+ * coming before it opens (lazy-view.tsx). Inside a `relative` box.
+ */
+export function PendingBar({ pending, className }: { pending: boolean; className?: string }) {
   return (
     <span
       aria-hidden
@@ -20,6 +28,7 @@ export function LinkPending() {
       className={cn(
         "pointer-events-none absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary opacity-0",
         "transition-opacity delay-150 duration-200 data-pending:opacity-100 motion-reduce:transition-none",
+        className,
       )}
     />
   );

@@ -16,7 +16,7 @@
           { "pattern": "^CardHeader$", "allow": ["layout", "spacing"] },
           { "pattern": "^AccordionTrigger$", "allow": ["layout", "typography"] },
           { "pattern": "^(TableRow|SidebarMenuButton)$", "allow": ["layout", "color"] },
-          { "pattern": "^(Avatar|AvatarFallback|Skeleton)$", "allow": ["layout", "shape"] },
+          { "pattern": "^(Avatar|AvatarFallback)$", "allow": ["layout", "shape"] },
           { "pattern": "^Input$", "allow": ["layout", "pl-9"] },
           { "pattern": "^(InputGroupInput|InputGroupText)$", "allow": ["layout", "typography"] }
         ]

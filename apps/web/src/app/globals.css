@@ -30,6 +30,15 @@
 }
 
 /*
+ * A line that runs on past its box fades out at its end, so a clipped
+ * command reads as one that scrolls (CopyField). Its end padding is wider
+ * than the fade: scrolled to the end, the last characters are clear.
+ */
+@utility fade-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+}
+
+/*
  * The frame every screen shares: centered, the page's width, one gutter.
  * The dashboard's top bar and pages, the public header, footer and
  * sections all sit in it, so their edges line up at every width.
@@ -248,5 +257,9 @@
   }
   html {
     @apply font-sans;
+    /* The scrollbar's room is kept on every page, long or short, so the
+       frame never shifts sideways between screens (or when a dialog
+       locks the scroll, which keeps the same gutter). */
+    scrollbar-gutter: stable;
   }
 }

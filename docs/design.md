@@ -74,6 +74,11 @@ Type, one class per level:
    self-contained object (a plan card, a code field, a document, a
    screenshot). One filled button a screen.
 
+No grey placeholders anywhere: what's on its way shows the thin green
+line (`LinkPending`, `PendingBar`) and the screen stays as it is until it's
+here. The page keeps the scrollbar's room (`scrollbar-gutter: stable`),
+so the frame never shifts between a long screen and a short one.
+
 Keyboard focus shows a ring; a mouse click leaves none (`quietFocus` in
 `src/lib/utils.ts`). On a phone every control has at least 44px to touch
 (`hit-area`), and nothing scrolls the page sideways.
