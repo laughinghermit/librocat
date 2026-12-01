@@ -10,8 +10,11 @@
  * It starts the e2e harness's stack (scripts/e2e.sh with E2E_SERVE=1: a
  * local Convex backend, the fake AI Gateway, and `next dev` on 3100, 3200,
  * or 3300, never 3000 or 3001), seeds the demo with Maya, its owner, signed
- * in, takes each picture at twice the pixels in light mode, saves it as WebP
- * in public/landing/, and stops everything it started.
+ * in, takes each picture in light mode at the width the landing page shows
+ * it (so its text is the real size) with three times the pixels (crisp on
+ * 2x and fractionally scaled screens), saves it as lossless WebP in
+ * public/landing/ (lossy smears small text), and stops everything it
+ * started.
  */
 
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
@@ -25,8 +28,10 @@ const out = new URL("../public/landing/", import.meta.url).pathname;
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** The window's width for every picture: the landing page shows each at about this size. */
+/** The window's width for every picture: the landing page shows each at this size. */
 const WIDTH = 640;
+/** Device pixels per CSS pixel: room for 2x and fractionally scaled screens. */
+const SCALE = 3;
 
 /**
  * What each picture shows, beside its promise (page.tsx PROMISES): the page,
@@ -178,7 +183,7 @@ const browser = await chromium.launch();
 try {
   const context = await browser.newContext({
     viewport: { width: WIDTH, height: 900 },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: SCALE,
     colorScheme: "light",
   });
   await context.addCookies(cookies);
@@ -210,7 +215,7 @@ try {
       caret: "hide",
     });
     const file = `${out}${shot.name}.webp`;
-    const info = await sharp(png).webp({ quality: 80, effort: 6 }).toFile(file);
+    const info = await sharp(png).webp({ lossless: true, effort: 6 }).toFile(file);
     console.log(
       `shots: ${shot.name}.webp ${info.width}×${info.height} ${Math.round(info.size / 1024)} KB`,
     );

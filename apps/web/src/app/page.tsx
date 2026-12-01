@@ -87,7 +87,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/changes.webp",
       width: 640,
-      height: 593,
+      height: 592,
       alt: "Needs you in librocat: a teammate's Codex agent asks to change the concept on rolling back a bad release, line by line, and an Admin approves or rejects it.",
     },
     body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one.",
@@ -320,8 +320,13 @@ export default function Home() {
                 width={p.shot.width}
                 height={p.shot.height}
                 alt={p.shot.alt}
-                sizes="(min-width: 768px) 640px, 100vw"
-                className="h-auto w-full rounded-lg border"
+                // Lossless, with three device pixels to each CSS pixel
+                // (scripts/landing-shots.ts): served as is, since the
+                // optimizer's resizing and lossy re-encoding blur the text.
+                unoptimized
+                // A ring, not a border: a border takes 2px off the picture's
+                // width, and scaling it down that little softens it too.
+                className="h-auto w-full rounded-lg ring-1 ring-border"
               />
             </section>
           ))}
@@ -337,7 +342,13 @@ export default function Home() {
           <div className="mt-10">
             <PlanCards variant="landing" comingSoon={comingSoon} />
           </div>
-          <p className="mx-auto mt-8 max-w-2xl text-center text-sm text-muted-foreground">
+          <p className="mt-8 text-center text-sm text-muted-foreground">
+            Or run it on your own computer: free, open source, no limits.{" "}
+            <a href={SELF_HOSTING_URL} className={`whitespace-nowrap ${link}`}>
+              Self-host it
+            </a>
+          </p>
+          <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-muted-foreground">
             {unitsNote}
           </p>
           <p className="mt-4 text-center text-muted-foreground">{riskReversal}</p>
