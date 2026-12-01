@@ -76,6 +76,7 @@ export function ConceptRow({
   href,
   listHref,
   view: initial,
+  recent = true,
 }: {
   row: Row;
   /** The concept's own address. */
@@ -83,6 +84,8 @@ export function ConceptRow({
   /** The list's address, for when it closes. */
   listHref: string;
   view?: ReactNode;
+  /** Changed today or yesterday: its time of day shows; older, its day heading says enough. */
+  recent?: boolean;
 }) {
   const [open, setOpen] = useState(initial !== undefined);
   const { view, setView, warm, onPointerEnter } = useLazyView(() => openConcept(row.id), initial);
@@ -113,7 +116,7 @@ export function ConceptRow({
     if (next) warm();
   }
 
-  const when = row.updatedAt ? <TimeOfDay at={row.updatedAt} /> : null;
+  const when = row.updatedAt && recent ? <TimeOfDay at={row.updatedAt} /> : null;
   return (
     <div ref={self} className="scroll-mt-20 border-b" onPointerEnter={onPointerEnter}>
       <Collapsible open={open} onOpenChange={toggle}>

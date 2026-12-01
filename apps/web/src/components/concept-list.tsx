@@ -69,6 +69,7 @@ export function ConceptList({
                 href={c.href}
                 listHref={listHref}
                 view={c.view}
+                recent={g.day === "Today" || g.day === "Yesterday"}
               />
             ))}
           </div>
