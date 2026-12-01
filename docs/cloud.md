@@ -170,8 +170,8 @@ only a person makes (access, billing, approvals).
   of tabs) and a quiet **Add** (Attach files, Save a link); then one row
   of three tabs, each a link with its count: **Needs you**
   (`/dashboard/review`: change requests, Libro's review shelf, and what
-  agents couldn't find, with kind chips, bulk approvals, and each row's
-  decision; its count green while something waits), **Concepts**
+  agents couldn't find, its kinds in the Filter (`?kind=`), bulk
+  approvals over the list, and each row's decision; its count green while something waits), **Concepts**
   (`/dashboard/concepts`: the timeline, newest first under day and month
   headings, each row who wrote it and when, opening in place at
   `/dashboard/concepts/<id>`; typing narrows the rows, Enter searches the

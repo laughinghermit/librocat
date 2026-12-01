@@ -6,7 +6,17 @@
 
 import { describe, expect, test } from "vitest";
 import { pagesAround, tabOf } from "../src/lib/library-tabs";
+import { kindOf } from "../src/lib/review-groups";
 import { nextFrom } from "../src/lib/timeline";
+
+describe("the kind Needs you's address names", () => {
+  test("?kind= in any case; anything else is all", () => {
+    expect(kindOf("missing")).toBe("Missing");
+    expect(kindOf(" Duplicates ")).toBe("Duplicates");
+    expect(kindOf("nothing")).toBeUndefined();
+    expect(kindOf(null)).toBeUndefined();
+  });
+});
 
 describe("the tab an address names", () => {
   test("Needs you's page, Files by ?tab=, Concepts by its own address", () => {
