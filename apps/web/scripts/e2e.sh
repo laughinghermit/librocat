@@ -192,6 +192,7 @@ convex env remove AI_GATEWAY_API_KEY
 suite dashboard
 suite approvals
 suite compat
+suite history
 suite oauth LIBROCAT_MCP_URL="$mcp"
 
 failed=$status
