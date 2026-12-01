@@ -6,6 +6,24 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * A pointer press focuses the control quietly, with no keyboard ring. UI
+ * SDK's accordion, collapsible, tab, and roving toggle focus the pressed
+ * control with a plain `focus()`, which Firefox and Safari draw as
+ * :focus-visible after a mouse click; focusing it first, with
+ * `focusVisible: false`, leaves the SDK nothing to focus. Tab still rings it.
+ */
+export function quietFocus<E extends HTMLElement>(
+  onPointerDown?: (event: React.PointerEvent<E>) => void,
+) {
+  return (event: React.PointerEvent<E>) => {
+    onPointerDown?.(event);
+    const el = event.currentTarget;
+    if (event.defaultPrevented || event.button !== 0 || document.activeElement === el) return;
+    el.focus({ preventScroll: true, focusVisible: false });
+  };
+}
+
+/**
  * A day, one way everywhere: "Oct 20, 2026". In UTC, so a server render and
  * a date-only value ("2027-01-01") read the same for everyone.
  */

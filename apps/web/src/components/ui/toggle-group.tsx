@@ -6,7 +6,7 @@ import {
   ToggleGroup as ToggleGroupPrimitive,
 } from "@ui-sdk/react/toggle"
 import { type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils"
+import { cn, quietFocus } from "@/lib/utils"
 
 import { toggleVariants } from "@/components/ui/toggle"
 
@@ -64,6 +64,7 @@ function ToggleGroupItem({
   children,
   variant = "default",
   size = "default",
+  onPointerDown,
   ...props
 }: React.ComponentProps<typeof TogglePrimitive> &
   VariantProps<typeof toggleVariants>) {
@@ -71,6 +72,7 @@ function ToggleGroupItem({
 
   return (
     <TogglePrimitive
+      onPointerDown={quietFocus(onPointerDown)}
       data-variant={context.variant || variant}
       data-size={context.size || size}
       data-spacing={context.spacing}

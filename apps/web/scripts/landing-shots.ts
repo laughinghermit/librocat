@@ -35,16 +35,16 @@ const WIDTH = 640;
  * when absent).
  */
 const SHOTS: { name: string; path: string; open?: string; from?: string; until?: string }[] = [
-  // Same for everyone: the people, each with their own agents, on Home.
+  // Your whole team, in sync: the people, each with their own agents, on Home.
   { name: "team", path: "/dashboard", from: "Same for everyone", until: "Same for everyone" },
-  // Switch freely: every agent in the library, in several apps.
+  // Change agents, keep your memory: every agent in the library, in several apps.
   {
     name: "agents",
     path: "/dashboard/connect",
     from: "Connected agents",
     until: "Connected agents",
   },
-  // Always current: a teammate's agent's change, waiting for an Admin.
+  // Libro keeps it current: a teammate's agent's change, waiting for an Admin.
   {
     name: "changes",
     path: "/dashboard/review",

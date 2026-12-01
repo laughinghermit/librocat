@@ -11,7 +11,7 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   // The coding agents, the way in: one tab each.
   await expect(
     screen.getByText(
-      /Switch between Claude Code, Codex, Cursor, and Copilot without losing context/,
+      /Switch between Claude Code, Codex, Cursor, and Copilot and keep your context/,
     ),
   ).toBeVisible();
   await expect(
@@ -40,7 +40,11 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   await expect(screen.getByRole("link", "See every way to connect")).toBeVisible();
   await expect(screen.getByRole("link", "self-host it")).toBeVisible();
   // The three promises, a section each.
-  for (const promise of ["Same for everyone", "Switch freely", "Always current"]) {
+  for (const promise of [
+    "Change agents, keep your memory",
+    "Your whole team, in sync",
+    "Libro keeps it current",
+  ]) {
     await expect(screen.getByRole("heading", promise)).toBeVisible();
   }
   await screen.getByRole("link", "Pricing", { visible: true }).first().tap();
