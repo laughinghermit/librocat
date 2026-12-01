@@ -17,7 +17,7 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
-  await expect(screen.getByRole("link", "Install in VS Code")).toBeVisible();
+  await expect(screen.getByText("Add this to ~/.copilot/mcp-config.json:")).toBeVisible();
   await expect(
     screen.getByText(/^\{"mcpServers":\{"librocat":\{"type":"http","url":"\S+\/mcp"\}\}\}$/),
   ).toBeVisible();

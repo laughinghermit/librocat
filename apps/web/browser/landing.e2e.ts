@@ -23,14 +23,14 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   await expect(
     screen.getByText("codex mcp add librocat --url https://librocat.com/mcp"),
   ).toBeVisible();
-  // Cursor and VS Code: their own one-click install, or the config entry.
+  // Cursor and VS Code: the entry for their config file.
   await screen.getByRole("tab", "Cursor").tap();
-  await expect(screen.getByRole("link", "Add to Cursor")).toBeVisible();
+  await expect(screen.getByText("Add this to ~/.cursor/mcp.json:")).toBeVisible();
   await expect(
     screen.getByText('{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}'),
   ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
-  await expect(screen.getByRole("link", "Install in VS Code")).toBeVisible();
+  await expect(screen.getByText("Add this to ~/.copilot/mcp-config.json:")).toBeVisible();
   await expect(
     screen.getByText(
       '{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}',
@@ -39,7 +39,8 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   // Another agent finds every way to connect; or self-host it.
   await expect(screen.getByRole("link", "See every way to connect")).toBeVisible();
   await expect(screen.getByRole("link", "self-host it")).toBeVisible();
-  // The three promises, a section each.
+  // How it works, then the three promises, a section each.
+  await expect(screen.getByRole("heading", "Three steps. Under a minute.")).toBeVisible();
   for (const promise of [
     "Change agents, keep your memory",
     "Your whole team, in sync",

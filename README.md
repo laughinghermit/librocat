@@ -5,8 +5,7 @@
   <p>
     Memory that lives outside your agents.<br />
     Switch between Claude Code, Codex, Cursor, and Copilot and keep your context.
-    Your whole team works from the same knowledge base. Libro, our AI librarian,
-    flags what's gone stale, so it stays current.
+    Your whole team shares it, and Libro keeps it current.
   </p>
   <p>
     <a href="https://librocat.com"><strong>librocat.com</strong></a>
@@ -60,8 +59,8 @@ browser opens to sign in or make a free account. No API keys.
 | --- | --- |
 | Claude Code | `claude mcp add --transport http --scope user librocat https://librocat.com/mcp` |
 | Codex | `codex mcp add librocat --url https://librocat.com/mcp` |
-| Cursor | Add to Cursor on [librocat.com/connect](https://librocat.com/connect), or `{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}` in `~/.cursor/mcp.json` |
-| GitHub Copilot (VS Code) | [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522librocat%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Flibrocat.com%252Fmcp%2522%257D), or `{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}` in `~/.copilot/mcp-config.json` |
+| Cursor | `{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}` in `~/.cursor/mcp.json` |
+| GitHub Copilot (VS Code) | `{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}` in `~/.copilot/mcp-config.json` |
 
 The server brings librocat's three Agent Skills with it: Claude, Claude Code,
 and VS Code load them automatically today. Codex and Cursor don't load skills
