@@ -41,9 +41,9 @@ export function CodingTabs({ className }: { className?: string }) {
         ))}
       </TabsList>
       {agents.map((c) => (
-        // Every tab as tall as the tallest (a line and a field, twice), so
-        // the hero doesn't jump when you switch.
-        <TabsContent key={c.agent} value={c.agent} className="mt-2 min-h-39 text-left sm:min-h-34">
+        // Every tab as tall as the tallest (a line and a field, twice; Grok
+        // Build's skills line takes two), so the hero doesn't jump when you switch.
+        <TabsContent key={c.agent} value={c.agent} className="mt-2 min-h-39 text-left">
           <AgentSteps agent={c} where="landing" />
         </TabsContent>
       ))}
@@ -66,7 +66,7 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
         </TabsList>
         {agents.map((c) => (
           <TabsContent key={c.agent} value={c.agent} className="mt-3">
-            <AgentSteps agent={c} where={where} />
+            <AgentSteps agent={c} where={where} alt />
           </TabsContent>
         ))}
       </Tabs>
@@ -76,10 +76,19 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
 
 /**
  * One coding agent's steps, each the same shape: its command or the config
- * entry to paste (and, on Connect, its other way), then a line on the skills (the command that adds them,
- * where the agent doesn't load them from MCP).
+ * entry to paste (and, with `alt`, on Connect, its other way), then a line on
+ * the skills (the command that adds them, where the agent doesn't load them
+ * from MCP).
  */
-function AgentSteps({ agent: c, where }: { agent: CodingAgent; where: Where }) {
+function AgentSteps({
+  agent: c,
+  where,
+  alt = false,
+}: {
+  agent: CodingAgent;
+  where: Where;
+  alt?: boolean;
+}) {
   const counted = { method: c.method, where };
   return (
     <div className="flex flex-col gap-4">
@@ -87,7 +96,7 @@ function AgentSteps({ agent: c, where }: { agent: CodingAgent; where: Where }) {
         {c.command && <CopyField value={c.command} command counted={counted} />}
         {c.config && <CopyField value={c.config.json} counted={counted} />}
       </Step>
-      {c.alt && where === "connect" && (
+      {alt && c.alt && (
         <Step label={c.alt.where}>
           <CopyField value={c.alt.config.json} counted={counted} />
         </Step>
