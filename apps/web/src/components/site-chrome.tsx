@@ -84,8 +84,8 @@ export function SiteFooter() {
   );
 }
 
-// The standalone page shell: a title, one line under it, then the sections
-// as cards, at one reading width.
+// The standalone page shell: a title, one line under it, then what the page
+// holds, at one reading width.
 export function SitePage({
   title,
   lede,
@@ -98,8 +98,8 @@ export function SitePage({
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-16">
-        <div className="flex flex-col gap-3 pb-4">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-10 px-6 py-16">
+        <div className="flex flex-col gap-3">
           <h1 className="font-serif text-4xl font-semibold tracking-tight text-balance">{title}</h1>
           <p className="text-lg text-muted-foreground">{lede}</p>
         </div>
@@ -107,5 +107,19 @@ export function SitePage({
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/** A standalone page's text (About and the legal pages): a heading and its words, as plain prose. */
+export function Prose({ sections }: { sections: { title: string; body: React.ReactNode }[] }) {
+  return (
+    <div className="flex flex-col gap-8">
+      {sections.map((s) => (
+        <section key={s.title} className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{s.title}</h2>
+          <p className="leading-relaxed text-muted-foreground">{s.body}</p>
+        </section>
+      ))}
+    </div>
   );
 }

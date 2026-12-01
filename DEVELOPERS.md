@@ -50,14 +50,6 @@ the library's contents. The other `dev:` helpers (`seed`, `createBrowserUser`,
 `issueTestAccessToken`, `bulkIngest`) are the e2e suites' fixtures
 (`convex/dev.ts`).
 
-The landing page's pictures of the product come from this demo
-(`src/assets/landing/`). After a UI change, take them again with the app
-running, signed in as the account you seeded with (an admin):
-
-```bash
-LANDING_EMAIL=you@example.com LANDING_PASSWORD=… node scripts/landing-shots.ts
-```
-
 To run it as your own service rather than a dev copy, set
 `LIBROCAT_SELF_HOST=1` on the Convex deployment (no plans, no quotas) and on
 the Next.js app (no Billing tab). Automatic cataloging and Libro's screens

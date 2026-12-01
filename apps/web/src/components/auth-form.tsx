@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CodeInput } from "@/components/code-input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -17,12 +16,10 @@ import { link } from "@/lib/utils";
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
     return (
-      <Card>
-        <CardContent className="py-6 text-sm text-muted-foreground">
-          Sign-in is not available: this deployment has no workspace backend yet (set{" "}
-          <code>NEXT_PUBLIC_CONVEX_URL</code>).
-        </CardContent>
-      </Card>
+      <p className="text-center text-sm text-muted-foreground">
+        Sign-in is not available: this deployment has no workspace backend yet (set{" "}
+        <code>NEXT_PUBLIC_CONVEX_URL</code>).
+      </p>
     );
   }
   return <BetterAuthForm mode={mode} />;
