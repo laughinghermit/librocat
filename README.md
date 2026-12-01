@@ -46,30 +46,26 @@
 
 ## Install
 
-One line adds librocat's MCP server to every agent on your computer. The
-first time an agent uses librocat, your browser opens to sign in or make a
-free account. No API keys.
-
-```bash
-npx add-mcp https://librocat.com/mcp --name librocat -g
-```
-
-Or in one agent:
+librocat is one MCP server, `https://librocat.com/mcp`, added the way your
+agent adds any MCP server. The first time an agent uses librocat, your
+browser opens to sign in or make a free account. No API keys.
 
 | Agent | Install |
 | --- | --- |
 | Claude Code | `claude mcp add --transport http --scope user librocat https://librocat.com/mcp` |
 | Codex | `codex mcp add librocat --url https://librocat.com/mcp` |
-| Cursor | `npx add-mcp https://librocat.com/mcp --name librocat -g -a cursor` |
-| GitHub Copilot (VS Code) | `npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode` |
+| Cursor | Add to Cursor on [librocat.com/connect](https://librocat.com/connect), or `{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}` in `~/.cursor/mcp.json` |
+| GitHub Copilot (VS Code) | [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522librocat%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Flibrocat.com%252Fmcp%2522%257D), or `{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}` in `~/.copilot/mcp-config.json` |
 
 The server brings librocat's three Agent Skills with it: Claude, Claude Code,
-and VS Code load them automatically today. Other agents get the tools and the
-instructions, and can add the skills with
+and VS Code load them automatically today. Codex and Cursor don't load skills
+from MCP servers yet; add them as files with
 `npx skills add laughinghermit/librocat`.
 
-OpenCode, Windsurf, Gemini CLI, the desktop agents (Claude Desktop, ChatGPT),
-any other MCP client, and a self-hosted librocat:
+Any other agent: `npx add-mcp https://librocat.com/mcp --name librocat -g`
+adds the server to every agent on your computer at once. OpenCode, Windsurf,
+Gemini CLI, the desktop agents (Claude Desktop, ChatGPT), any other MCP
+client, and a self-hosted librocat:
 [docs/install.md](./docs/install.md), or
 [librocat.com/connect](https://librocat.com/connect).
 

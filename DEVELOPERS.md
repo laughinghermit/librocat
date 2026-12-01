@@ -38,12 +38,13 @@ For a dashboard that looks like a real team's, seed the demo library
 pnpm exec convex run dev:seedDemo '{"email":"you@example.com"}'
 ```
 
-It builds "Acme engineering" on the Team plan: three teammates
-(maya@acme.test, the owner; dev@acme.test; ops@acme.test), 25 concepts on
-five shelves (`billing/`, `deploys/`, `oncall/`, `api/`, `decisions/`)
-written by their agents (Claude Code, Codex, Cursor), three sources (a web
-page, a PDF, a call transcript) with the concepts that cite them, and one
-review-shelf proposal of each kind. `email` (optional) adds your own account
+It builds "Acme engineering" on the Team plan: four fictional teammates
+(maya@example.com, the owner; gabriella@example.com; omar@example.com;
+priya@example.com), 25 concepts on five shelves (`billing/`, `deploys/`,
+`oncall/`, `api/`, `decisions/`) written by their agents (Claude Code, Codex,
+Cursor, GitHub Copilot), three sources (a web page, a PDF, a call transcript)
+with the concepts that cite them, one review-shelf proposal of each kind,
+and, with Approve changes on, one change request waiting for an Admin. `email` (optional) adds your own account
 as an admin and opens the dashboard on it; or sign in as a teammate with the
 code `AUTH_DEV_LOG_CODES` writes to the Convex log. Running it again replaces
 the library's contents. The other `dev:` helpers (`seed`, `createBrowserUser`,

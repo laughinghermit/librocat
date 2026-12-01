@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
-import { site } from "@/lib/site";
+import { MCP_URL, site } from "@/lib/site";
 
 /**
  * The link-preview card (1200 × 630), and GitHub's social preview padded to
  * 1280 × 640: the landing page's hero as a card. The header's lockup, what
- * librocat is, the hero's line, and the install command on the left; Libro's
+ * librocat is, the hero's line, and the MCP address on the left; Libro's
  * tile on the right. In the site's own
  * colors (globals.css, as hex). Rendered once at build.
  */
@@ -25,7 +25,8 @@ const LINE = [
   "Your whole team's agents share one memory.",
   "Switch agents without losing context.",
 ];
-const COMMAND = site.install;
+// The one address every agent takes (each adds it its own way).
+const COMMAND = MCP_URL;
 
 // Satori needs the font bytes. Google Fonts serves TTF (which Satori reads)
 // to a non-browser fetch, subset to the glyphs the card uses.
@@ -46,7 +47,7 @@ export default async function Image() {
   const [heading, sans, mono, monoBold, tile, head] = await Promise.all([
     font("Literata", 600, HEADLINE.join(" ")),
     font("IBM Plex Sans", 400, LINE.join(" ")),
-    font("IBM Plex Mono", 400, `$ ${COMMAND}`),
+    font("IBM Plex Mono", 400, `MCP ${COMMAND}`),
     // Bold: the header's wordmark is semibold over a 500 face (the site loads
     // 400 and 500), which the browser thickens; 700 is the true weight nearest it.
     font("IBM Plex Mono", 700, site.name),
@@ -115,7 +116,7 @@ export default async function Image() {
             <span key={l}>{l}</span>
           ))}
         </div>
-        {/* The hero's command box: a muted prompt, the command in ink. */}
+        {/* The address box: a muted label, the address in ink. */}
         <div
           style={{
             display: "flex",
@@ -128,7 +129,7 @@ export default async function Image() {
             borderRadius: 12,
           }}
         >
-          <span style={{ color: MUTED, marginRight: 16 }}>$</span>
+          <span style={{ color: MUTED, marginRight: 16 }}>MCP</span>
           <span>{COMMAND}</span>
         </div>
       </div>

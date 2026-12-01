@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { LogoMark } from "@/components/brand";
 import { ButtonLink } from "@/components/button-link";
@@ -34,20 +35,43 @@ import {
 } from "@/lib/site";
 import { link } from "@/lib/utils";
 
+// A picture of the product keeping a promise: a dashboard screen from the
+// demo library (scripts/landing-shots.ts, `pnpm run shots`), at its 1x size.
+type Shot = { src: string; width: number; height: number; alt: string };
+
 // The three promises, in the order the hero names them, each with what
-// librocat does to keep it. `mcp`: shows the one address every agent takes.
-const PROMISES: { title: string; body: string; mcp?: boolean }[] = [
+// librocat does to keep it, and the screen that shows it. `mcp`: shows the
+// one address every agent takes.
+const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
   {
     title: "Same for everyone",
+    shot: {
+      src: "/landing/team.webp",
+      width: 640,
+      height: 401,
+      alt: "librocat's Home screen: four teammates, each with their own agents, such as Claude Code, Cursor, Codex, and GitHub Copilot, sharing one library.",
+    },
     body: "On the Team plan, each teammate connects their own agent to the same library, in any mix of apps, and every agent finds what the others saved. Everyone signs in as themselves, as an Admin, an Editor, or a Reader. On every plan, Admins can approve agents' changes before they're shared.",
   },
   {
     title: "Switch freely",
     mcp: true,
+    shot: {
+      src: "/landing/agents.webp",
+      width: 640,
+      height: 652,
+      alt: "librocat's Connect screen: the agents connected to one library, in different apps, such as Claude Code, Cursor, ChatGPT, and Codex, by different teammates.",
+    },
     body: "librocat is one MCP address, and any agent that speaks MCP takes it: Claude Code, Codex, Cursor, Copilot, and desktop agents like Claude Desktop and the ChatGPT app. Change apps, connect the new one, and it reads the same library. Each agent signs in once in your browser. No API keys.",
   },
   {
     title: "Always current",
+    shot: {
+      src: "/landing/changes.webp",
+      width: 640,
+      height: 593,
+      alt: "A change request in librocat: a teammate's Codex agent asks to update the concept on rolling back a bad release, and an Admin approves or rejects it.",
+    },
     body: "Libro, our AI librarian, catalogs what your agents save and reads the files you add. It flags duplicates, answers past their review date, and concepts a new file likely changes, and you approve or dismiss each one. After a commit, your agent calls files_changed, and the concepts that cite those files come up for review. Every agent sees a change on its next search.",
   },
 ];
@@ -59,7 +83,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean }[] = [
 const FAQ: { q: string; a: string; table?: boolean }[] = [
   {
     q: "Which agents does it work with?",
-    a: `Coding and desktop agents: any agent that speaks MCP (not web chat). Claude Code, Codex, Cursor, and GitHub Copilot each add librocat's MCP server with one command, shown at the top of this page; ${site.install} adds it to every agent on your computer at once. The server brings librocat's Agent Skills with it: Claude, Claude Code, and VS Code load them automatically today, and other agents can add them with npx skills add laughinghermit/librocat. Desktop agents take the same address as a connector: Claude Desktop and Cowork, the ChatGPT desktop app, and Grok Bot. Each agent signs in once in your browser, where you pick its library. There are no API keys.`,
+    a: `Coding and desktop agents: any agent that speaks MCP (not web chat). Claude Code, Codex, Cursor, and GitHub Copilot each add librocat's MCP server their own way, shown at the top of this page: a command in Claude Code and Codex, a one-click install in Cursor and VS Code. For any other agent, ${site.install} adds it to every agent on your computer at once. The server brings librocat's Agent Skills with it: Claude, Claude Code, and VS Code load them automatically today, and other agents, like Codex and Cursor, can add them with npx skills add laughinghermit/librocat. Desktop agents take the same address as a connector: Claude Desktop and Cowork, the ChatGPT desktop app, and Grok Bot. Each agent signs in once in your browser, where you pick its library. There are no API keys.`,
   },
   {
     q: "How is this different from agent memory or a vector database?",
@@ -241,16 +265,32 @@ export default function Home() {
           />
         </section>
 
-        {/* The three promises, a section each: what librocat does, and its proof. */}
+        {/* The three promises, a section each: what librocat does, and the
+            screen that shows it, beside the words on a wide screen. */}
         <div
           id="how"
-          className="mx-auto grid max-w-6xl scroll-mt-16 grid-cols-1 gap-10 px-6 pb-16 sm:pb-20 md:grid-cols-3 md:gap-8"
+          className="mx-auto flex max-w-6xl scroll-mt-16 flex-col gap-12 px-6 pb-16 sm:pb-20 md:gap-16"
         >
           {PROMISES.map((p) => (
-            <section key={p.title} className="flex flex-col gap-3 border-t pt-6">
-              <h2 className="font-serif text-2xl font-semibold tracking-tight">{p.title}</h2>
-              <p className="text-muted-foreground">{p.body}</p>
-              {p.mcp && <CopyField value={MCP_URL} counted={{ method: "mcp", where: "landing" }} />}
+            <section
+              key={p.title}
+              className="grid grid-cols-1 gap-6 border-t pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,640px)] md:gap-12"
+            >
+              <div className="flex flex-col gap-3">
+                <h2 className="font-serif text-2xl font-semibold tracking-tight">{p.title}</h2>
+                <p className="text-muted-foreground">{p.body}</p>
+                {p.mcp && (
+                  <CopyField value={MCP_URL} counted={{ method: "mcp", where: "landing" }} />
+                )}
+              </div>
+              <Image
+                src={p.shot.src}
+                width={p.shot.width}
+                height={p.shot.height}
+                alt={p.shot.alt}
+                sizes="(min-width: 768px) 640px, 100vw"
+                className="h-auto w-full rounded-lg border"
+              />
             </section>
           ))}
         </div>

@@ -7,6 +7,8 @@ export const site = {
   // the 160 characters it shows. `description` stays the long one.
   summary:
     "Your whole team's agents share one memory. Switch agents without losing context. An open-source knowledge base, kept current by an AI librarian.",
+  // Any other agent, every one on this computer at once (add-mcp, a
+  // third-party helper): the four coding agents each have their own way.
   install: "npx add-mcp https://librocat.com/mcp --name librocat -g",
   // The public repository: this monorepo.
   repo: "https://github.com/laughinghermit/librocat",
@@ -39,7 +41,7 @@ export const shellWord = (url: string) => (url.includes("?") ? `"${url}"` : url)
 export const SKILLS_COMMAND = "npx skills add laughinghermit/librocat -g";
 
 // Connect, the hero, and the README, in three parts: the four coding agents
-// (each adds the MCP server its own way), the desktop agents that work on
+// (each adds the MCP server its own native way), the desktop agents that work on
 // your computer (Claude Desktop, the ChatGPT app, Grok Bot: the address as a
 // connector), and every agent at once with a package manager. The server
 // serves librocat's Agent Skills itself (the MCP Skills extension): Claude,
@@ -52,57 +54,106 @@ export const STANDARDS = {
   "Agent Skills": "https://agentskills.io",
 } as const;
 
+/** Base64 of a string, on the server and in the browser alike (ASCII only: a URL). */
+const base64 = (text: string) => btoa(text);
+
+/**
+ * One coding agent's way in, the agent's own (no third-party helper):
+ * - `command`: a shell command (Claude Code, Codex).
+ * - `button`: a one-click install link the agent's app opens (Cursor,
+ *   VS Code), with `config`, the same entry to paste into its config file.
+ * - `skills`: the command that adds the skills as files, for an agent that
+ *   doesn't load them from the MCP server; absent, they come with the server.
+ */
+export type CodingAgent = {
+  agent: string;
+  method: "Claude Code" | "Codex" | "Cursor" | "GitHub Copilot";
+  where: string;
+  command?: string;
+  button?: { label: string; href: string };
+  config?: { file: string; json: string };
+  skills?: string;
+};
+
+/** What each agent says about the skills: a line each. */
+export const skillsLines = {
+  bundled: "The skills come with the server: nothing else to install.",
+  separate: (agent: string) =>
+    `Then add the skills: ${agent} doesn't load them from MCP servers yet, so they go in as files.`,
+};
+
 /**
  * The four coding agents librocat focuses on, where the paying teams are:
  * every 2026 survey puts them far ahead of the rest (Stack Overflow's:
  * Claude Code 65.5%, GitHub Copilot 58.7%, Codex 29.5%, Cursor 25.5%, then
  * 16%). Each adds the MCP server at `url` (librocat.com's, or a self-hosted
- * librocat's own): Claude Code and Codex with their own CLI, Cursor and
- * Copilot in VS Code with add-mcp (`-a cursor`, `-a vscode`). Codex and
- * Cursor don't load skills from MCP yet, so they add them as files too. In
- * the order the hero names the labs: Claude's, ChatGPT's, Grok's (SpaceXAI
- * owns Cursor), then GitHub's.
+ * librocat's own) its own documented way (checked 2026-12-01):
+ * - Claude Code and Codex: their own CLI (`claude mcp add`, `codex mcp add`).
+ * - Cursor: its MCP install link, `cursor://anysphere.cursor-deeplink/mcp/install`
+ *   with the server's entry as base64 JSON, or the same entry in
+ *   `~/.cursor/mcp.json` (cursor.com/docs/mcp/install-links, cursor.com/docs/context/mcp).
+ * - Copilot in VS Code: its install link, `vscode:mcp/install?` with the
+ *   entry as URL-encoded JSON (code.visualstudio.com/api/extension-guides/ai/mcp),
+ *   or the entry in Copilot's own user file, `~/.copilot/mcp-config.json`
+ *   (code.visualstudio.com/docs/agents/reference/mcp-configuration).
+ * Codex and Cursor don't load skills from MCP yet, so they add them as files
+ * too. In the order the hero names the labs: Claude's, ChatGPT's, Grok's
+ * (SpaceXAI owns Cursor), then GitHub's.
  */
-export function codingAgents(url: string = MCP_URL) {
+export function codingAgents(url: string = MCP_URL): CodingAgent[] {
   const at = shellWord(url);
+  const cursorEntry = JSON.stringify({ url });
+  const vscodeEntry = JSON.stringify({ name: "librocat", type: "http", url });
   return [
     {
       agent: "Claude Code",
-      where: "In a terminal. Claude Code loads librocat's skills with the server:",
-      shell: true,
-      steps: [`claude mcp add --transport http --scope user librocat ${at}`],
       method: "Claude Code",
+      where: "In a terminal:",
+      command: `claude mcp add --transport http --scope user librocat ${at}`,
     },
     {
       agent: "Codex",
-      where: "In a terminal: the server, then the skills, which Codex doesn't load from MCP yet:",
-      shell: true,
-      steps: [`codex mcp add librocat --url ${at}`, SKILLS_COMMAND],
       method: "Codex",
+      where: "In a terminal:",
+      command: `codex mcp add librocat --url ${at}`,
+      skills: SKILLS_COMMAND,
     },
     {
       agent: "Cursor",
-      where: "In a terminal: the server, then the skills, which Cursor doesn't load from MCP yet:",
-      shell: true,
-      steps: [`${runners.npm} add-mcp ${at} --name librocat -g -a cursor`, SKILLS_COMMAND],
       method: "Cursor",
+      where: "Or add this to ~/.cursor/mcp.json:",
+      button: {
+        label: "Add to Cursor",
+        href: `cursor://anysphere.cursor-deeplink/mcp/install?name=librocat&config=${encodeURIComponent(base64(cursorEntry))}`,
+      },
+      config: {
+        file: "~/.cursor/mcp.json",
+        json: JSON.stringify({ mcpServers: { librocat: { url } } }),
+      },
+      skills: SKILLS_COMMAND,
     },
     {
       agent: "GitHub Copilot",
-      where:
-        "In a terminal, for Copilot in VS Code, which loads librocat's skills with the server:",
-      shell: true,
-      steps: [`${runners.npm} add-mcp ${at} --name librocat -g -a vscode`],
       method: "GitHub Copilot",
+      where: "Or add this to Copilot's ~/.copilot/mcp-config.json:",
+      button: {
+        label: "Install in VS Code",
+        href: `vscode:mcp/install?${encodeURIComponent(vscodeEntry)}`,
+      },
+      config: {
+        file: "~/.copilot/mcp-config.json",
+        json: JSON.stringify({ mcpServers: { librocat: { type: "http", url } } }),
+      },
     },
-  ] as const;
+  ];
 }
 
 /** How each package manager runs a package without installing it. */
 export const runners = { npm: "npx", pnpm: "pnpm dlx", yarn: "yarn dlx", bun: "bunx" } as const;
 
 /**
- * Every agent at once, one entry per package manager: add-mcp
+ * Any other agent, all at once, one entry per package manager (never the
+ * lead for the four above, which each have their own way): add-mcp
  * (neon-solutions/add-mcp) writes the server at `url` into every agent it
  * finds, then skills (vercel-labs/skills) adds the skills as files, for the
  * agents that don't load them from the server.
@@ -321,8 +372,9 @@ export const connectPage = {
     description: "Each one takes librocat's address as a connector in its desktop app.",
   },
   everyAgent: {
-    title: "Every agent at once",
-    description: "With your package manager, in every agent on this computer: MCP + Agent Skills.",
+    title: "Any other agent",
+    description:
+      "Every agent on this computer at once, with your package manager: MCP + Agent Skills.",
     // Each standard named here links to its site (STANDARDS).
     mcp: "The MCP server, in every agent it finds:",
     skills:

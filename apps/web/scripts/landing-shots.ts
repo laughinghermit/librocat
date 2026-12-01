@@ -1,0 +1,221 @@
+/**
+ * The landing page's pictures of the product (src/app/page.tsx), one beside
+ * each promise, taken from a throwaway local stack with the demo library:
+ * Acme engineering (convex/demo.ts), four fictional teammates at
+ * example.com, their agents in several apps, a change request waiting, and
+ * a week of changes. From the repository root:
+ *
+ *   pnpm run shots              # HEAD: the stack is a worktree of a commit
+ *
+ * It starts the e2e harness's stack (scripts/e2e.sh with E2E_SERVE=1: a
+ * local Convex backend, the fake AI Gateway, and `next dev` on 3100, 3200,
+ * or 3300, never 3000 or 3001), seeds the demo with Maya, its owner, signed
+ * in, takes each picture at twice the pixels in light mode, saves it as WebP
+ * in public/landing/, and stops everything it started.
+ */
+
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { chromium, type Page } from "playwright";
+import sharp from "sharp";
+
+const web = new URL("..", import.meta.url).pathname;
+const out = new URL("../public/landing/", import.meta.url).pathname;
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** The window's width for every picture: the landing page shows each at about this size. */
+const WIDTH = 640;
+
+/**
+ * What each picture shows, beside its promise (page.tsx PROMISES): the page,
+ * a link to follow there (`open`), and the part to keep, from the section
+ * that shows `from` to the one that shows `until` (the page's main column
+ * when absent).
+ */
+const SHOTS: { name: string; path: string; open?: string; from?: string; until?: string }[] = [
+  // Same for everyone: the people, each with their own agents, on Home.
+  { name: "team", path: "/dashboard", from: "Same for everyone", until: "Same for everyone" },
+  // Switch freely: every agent in the library, in several apps.
+  {
+    name: "agents",
+    path: "/dashboard/connect",
+    from: "Connected agents",
+    until: "Connected agents",
+  },
+  // Always current: a teammate's agent's change, waiting for an Admin.
+  {
+    name: "changes",
+    path: "/dashboard/review",
+    open: "Edit: deploys/rollback",
+    until: "Lines removed are marked",
+  },
+];
+
+const children: ChildProcess[] = [];
+/** Stop what this script started: the harness's trap stops its own services. */
+function stopAll() {
+  for (const c of children) if (c.exitCode === null) c.kill("SIGTERM");
+}
+process.on("exit", stopAll);
+for (const sig of ["SIGINT", "SIGTERM"] as const) {
+  process.on(sig, () => {
+    stopAll();
+    process.exit(1);
+  });
+}
+
+/** Start the e2e stack and wait until it serves: its site and its worktree. */
+async function startStack(): Promise<{ site: string; cwd: string; convexLog: string }> {
+  const ref = process.argv[2] ?? "HEAD";
+  const child = spawn("bash", ["scripts/e2e.sh", ref], {
+    cwd: web,
+    env: { ...process.env, E2E_SERVE: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  children.push(child);
+  let text = "";
+  return await new Promise((resolve, reject) => {
+    const read = (chunk: Buffer) => {
+      process.stderr.write(chunk);
+      text += chunk.toString();
+      const m =
+        /e2e: in (\S+) with .*LIBROCAT_E2E_SITE_URL=(\S+) LIBROCAT_E2E_CONVEX_LOG=(\S+)/.exec(text);
+      if (m?.[1] && m[2] && m[3])
+        resolve({ cwd: m[1].replace(/,$/, ""), site: m[2], convexLog: m[3] });
+    };
+    child.stdout?.on("data", read);
+    child.stderr?.on("data", read);
+    child.on("exit", (code) => reject(new Error(`the e2e stack stopped (${code})`)));
+  });
+}
+
+/** An internal Convex function against the stack's local deployment. */
+function runDev<T>(cwd: string, fn: string, args: Record<string, unknown>): T {
+  const r = spawnSync("node_modules/.bin/convex", ["run", fn, JSON.stringify(args)], {
+    cwd,
+    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
+    encoding: "utf8",
+  });
+  if (r.status !== 0) throw new Error(`convex run ${fn} failed: ${r.stderr}`);
+  return (r.stdout.trim() ? JSON.parse(r.stdout) : null) as T;
+}
+
+/**
+ * The box from the top of the section that shows `from` to the bottom of the
+ * one that shows `until`, as wide as the page's main column; either end, the
+ * main column's own when absent.
+ */
+async function part(page: Page, from?: string, until?: string): Promise<Box> {
+  if (until) await page.getByText(until).first().waitFor();
+  const box = await page.evaluate(
+    ([top, bottom]) => {
+      const main = document.querySelector("main") ?? document.body;
+      // A text exactly `needle`, else the first that holds it.
+      const find = (needle: string) => {
+        for (const exact of [true, false]) {
+          const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const t = n.textContent?.trim() ?? "";
+            if (exact ? t === needle : t.includes(needle)) return n.parentElement;
+          }
+        }
+        return null;
+      };
+      // The section around each: the nearest <section>, else the element.
+      const around = (needle: string | undefined) => {
+        if (!needle) return main;
+        const el = find(needle);
+        return el?.closest("section") ?? el;
+      };
+      const a = around(top);
+      const b = around(bottom);
+      if (!a || !b) return null;
+      const m = main.getBoundingClientRect();
+      const pad = 16;
+      // A section starts at its top rule, which stays out of the picture.
+      const top0 = a.getBoundingClientRect().y + window.scrollY;
+      const y = a === main ? top0 : top0 + 2;
+      const x = Math.max(0, m.x - pad);
+      return {
+        x,
+        y,
+        width: Math.min(document.documentElement.clientWidth - x, m.width + 2 * pad),
+        height: b.getBoundingClientRect().bottom + window.scrollY + pad - y,
+      };
+    },
+    [from, until] as const,
+  );
+  if (!box) throw new Error(`nothing on ${page.url()} shows "${from}" and "${until}"`);
+  return box;
+}
+
+const { site, cwd } = await startStack();
+console.log(`shots: the stack is up at ${site}`);
+
+// Maya, the demo's owner, with a password, then the demo around her.
+const email = "maya@example.com";
+const password = `shots-${randomBytes(9).toString("base64url")}`;
+runDev(cwd, "dev:createBrowserUser", { email, password, plan: "team" });
+console.log("shots: seeding the demo library", runDev(cwd, "dev:seedDemo", {}));
+
+const res = await fetch(`${site}/api/auth/sign-in/email`, {
+  method: "POST",
+  redirect: "manual",
+  headers: { "content-type": "application/json", origin: site },
+  body: JSON.stringify({ email, password }),
+});
+if (!res.ok) throw new Error(`sign-in answered ${res.status}`);
+const cookies = res.headers.getSetCookie().map((c) => {
+  const [pair = ""] = c.split(";");
+  const i = pair.indexOf("=");
+  return { name: pair.slice(0, i).trim(), value: pair.slice(i + 1), url: site };
+});
+
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch();
+try {
+  const context = await browser.newContext({
+    viewport: { width: WIDTH, height: 900 },
+    deviceScaleFactor: 2,
+    colorScheme: "light",
+  });
+  await context.addCookies(cookies);
+  const page = await context.newPage();
+  for (const shot of SHOTS) {
+    await page.goto(`${site}${shot.path}`, { waitUntil: "networkidle" });
+    if (shot.open) {
+      // A link the dashboard follows in place: wait for the new page.
+      const link = page.getByRole("link", { name: shot.open }).first();
+      const href = (await link.getAttribute("href")) ?? "";
+      await page.goto(new URL(href, site).toString(), { waitUntil: "networkidle" });
+    }
+    // The dev server's badge and the scrollbar aren't the product.
+    await page.addStyleTag({
+      content: "nextjs-portal { display: none !important } ::-webkit-scrollbar { display: none }",
+    });
+    await page.evaluate(() => document.fonts.ready);
+    // SHOTS_PAGES=<dir>: each whole page too, to choose what to take.
+    if (process.env.SHOTS_PAGES) {
+      await page.screenshot({
+        path: `${process.env.SHOTS_PAGES}/${shot.name}.png`,
+        fullPage: true,
+      });
+    }
+    const png = await page.screenshot({
+      fullPage: true,
+      clip: await part(page, shot.from, shot.until),
+      animations: "disabled",
+      caret: "hide",
+    });
+    const file = `${out}${shot.name}.webp`;
+    const info = await sharp(png).webp({ quality: 80, effort: 6 }).toFile(file);
+    console.log(
+      `shots: ${shot.name}.webp ${info.width}×${info.height} ${Math.round(info.size / 1024)} KB`,
+    );
+  }
+} finally {
+  await browser.close();
+  stopAll();
+}

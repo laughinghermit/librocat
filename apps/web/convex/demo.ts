@@ -1,22 +1,32 @@
 /**
  * The demo library `dev:seedDemo` builds: one believable team's knowledge,
- * so the dashboard reads like a real one. Acme's engineering team, three
- * people, their agents, five shelves, four sources (one no concept cites),
- * one review-shelf proposal of each kind, and a week of their agents'
+ * so the dashboard reads like a real one. Acme's engineering team, four
+ * people (fictional, at example.com), their agents, five shelves, four
+ * sources (one no concept cites), one review-shelf proposal of each kind,
+ * one change request waiting for an Admin, and a week of their agents'
  * searches. Data only; dev.ts writes it.
  */
 
 export const DEMO_LIBRARY = "Acme engineering";
 
 export const DEMO_PEOPLE = [
-  { email: "maya@acme.test", name: "Maya", role: "admin" },
-  { email: "dev@acme.test", name: "Gabriella", role: "member" },
-  { email: "ops@acme.test", name: "Omar", role: "reader" },
+  { email: "maya@example.com", name: "Maya", role: "admin" },
+  { email: "gabriella@example.com", name: "Gabriella", role: "member" },
+  { email: "omar@example.com", name: "Omar", role: "reader" },
+  { email: "priya@example.com", name: "Priya", role: "member" },
 ] as const;
 
 export type DemoPerson = (typeof DEMO_PEOPLE)[number]["email"];
-export const DEMO_AGENTS = ["Claude Code", "Codex", "Cursor"] as const;
+export const DEMO_AGENTS = ["Claude Code", "Codex", "Cursor", "GitHub Copilot"] as const;
 export type DemoAgent = (typeof DEMO_AGENTS)[number];
+
+/** The agent apps each teammate connected: a mix, as a real team's would be. */
+export const DEMO_APPS: Record<DemoPerson, string[]> = {
+  "maya@example.com": ["Claude Code", "Cursor"],
+  "gabriella@example.com": ["Codex", "Cursor", "ChatGPT"],
+  "omar@example.com": ["Claude Code", "GitHub Copilot"],
+  "priya@example.com": ["GitHub Copilot", "Codex"],
+};
 
 export type DemoConcept = {
   id: string;
@@ -50,7 +60,7 @@ export const DEMO_SOURCES: DemoSource[] = [
     title: "Incident response handbook",
     location: "https://handbook.acme.test/incident-response",
     kind: "html",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Claude Code",
     text: [
       "# Incident response",
@@ -67,7 +77,7 @@ export const DEMO_SOURCES: DemoSource[] = [
     location: "Acme-SOC2-Type-II-2026.pdf",
     kind: "pdf",
     file: { name: "Acme-SOC2-Type-II-2026.pdf", mime: "application/pdf" },
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Cursor",
     text: [
       "SOC 2 Type II report for Acme, Inc. Period: January 1 to June 30, 2026.",
@@ -84,7 +94,7 @@ export const DEMO_SOURCES: DemoSource[] = [
     location: "support-planning-2026-09-12.vtt",
     kind: "transcript",
     file: { name: "support-planning-2026-09-12.vtt", mime: "text/vtt" },
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Codex",
     text: [
       "Maya: Customers keep asking when we answer. Let's write it down.",
@@ -99,7 +109,7 @@ export const DEMO_SOURCES: DemoSource[] = [
     title: "New hire notes",
     location: "new-hire-notes.md",
     kind: "md",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Claude Code",
     text: [
       "# New hire notes",
@@ -161,7 +171,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "What a Team seat costs, monthly and yearly, and how seat changes are billed.",
     tags: ["billing", "pricing"],
     body: "Team is $15 a person a month, or $12.50 a month billed yearly.\n\nAdding or removing a seat is prorated and billed at once. Failed payments are retried by Stripe: see [Replaying a failed Stripe webhook](/billing/stripe-webhooks.md).",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Claude Code",
     age: 1,
   },
@@ -173,7 +183,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
       "Find the failed event in Stripe, replay it, and check the customer's plan changed.",
     tags: ["billing", "stripe"],
     body: "1. In Stripe, open Developers › Events and filter by failed deliveries.\n2. Open the event and click Resend.\n3. Check the customer's plan in the admin panel.\n\nIf it fails again, page the on-call engineer: [Incident checklist](/oncall/incident-checklist.md).",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Codex",
     age: 21,
   },
@@ -184,7 +194,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "A new subscription is refunded in full within 14 days, no questions asked.",
     tags: ["billing", "support"],
     body: "We refund a new subscription in full when asked within 14 days of the first charge. After that, we refund the unused part of a yearly plan only when we caused the problem.",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Cursor",
     age: 40,
   },
@@ -195,7 +205,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "The three codes sales used in the 2025 campaign, all expired on Dec 1, 2025.",
     tags: ["billing", "marketing"],
     body: "BF25-TEAM (30% off Team, first year), BF25-IND (20% off Individual), BF25-EDU (50% off for schools). All three expired on Dec 1, 2025.",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Claude Code",
     age: 320,
   },
@@ -206,7 +216,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Stripe sends invoices to the billing contact on the account, not to every admin.",
     tags: ["billing", "stripe"],
     body: "Invoices go to the billing contact set in Stripe. A customer who wants them elsewhere changes the contact in the billing portal; we don't forward invoices by hand.",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Cursor",
     age: 55,
   },
@@ -218,7 +228,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Merge to main; GitHub Actions builds, deploys, and runs the smoke tests.",
     tags: ["deploys", "ci", "kubernetes"],
     body: "1. Merge the pull request to main.\n2. GitHub Actions builds the image and deploys it to the cluster.\n3. Watch the smoke tests in the Actions run, then check /health.\n\nIf it goes wrong: [Rolling back a bad release](/deploys/rollback.md).",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Claude Code",
     age: 2,
     // SOC 2's CC8.1: every change to production goes through a reviewed pull request.
@@ -231,7 +241,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "The old way: SSH to the app server, pull, and restart the service.",
     tags: ["deploys", "k8s"],
     body: "ssh deploy@app1.acme.test, then git pull and sudo systemctl restart acme. Written before we moved to Kubernetes.",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Codex",
     age: 400,
   },
@@ -242,7 +252,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Redeploy the previous image from GitHub Actions; it takes under five minutes.",
     tags: ["deploys", "kubernetes", "incident"],
     body: "In GitHub Actions, open the last good run of Deploy and click Re-run all jobs. The cluster rolls back to that image. Then tell #incidents what happened.",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Codex",
     age: 12,
   },
@@ -253,7 +263,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "New features ship dark behind a flag, then turn on for one customer at a time.",
     tags: ["deploys", "flags"],
     body: "Every feature that changes what customers see ships behind a flag, off. We turn it on for our own workspace first, then for customers who asked, then for everyone. A flag older than 90 days gets removed.",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Cursor",
     age: 30,
   },
@@ -264,7 +274,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "staging.acme.test mirrors production, with a nightly copy of anonymized data.",
     tags: ["deploys", "k8s"],
     body: "Staging runs the same images as production on a smaller cluster. Its database is restored every night from an anonymized copy of production.",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Claude Code",
     age: 65,
   },
@@ -275,8 +285,8 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     title: "Escalation contacts",
     description: "Who to page after the on-call engineer, in order, with their hours.",
     tags: ["oncall", "incident"],
-    body: "1. The on-call engineer (PagerDuty).\n2. Ops lead: ops@acme.test, 8 to 6 Eastern.\n3. Engineering manager: maya@acme.test, any time for an outage.",
-    by: "ops@acme.test",
+    body: "1. The on-call engineer (PagerDuty).\n2. Ops lead: omar@example.com, 8 to 6 Eastern.\n3. Engineering manager: maya@example.com, any time for an outage.",
+    by: "omar@example.com",
     agent: "Claude Code",
     age: 120,
   },
@@ -287,7 +297,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Declare it, name a lead, open the status page, and keep a timeline.",
     tags: ["oncall", "incident"],
     body: "1. Declare it in #incidents with /incident.\n2. The first responder leads until they hand off.\n3. Open the status page within 15 minutes.\n4. Keep a timeline as you go.\n\nWho to call next: [Escalation contacts](/oncall/escalation-contacts.md). To undo a release: [Rolling back](/deploys/rollback.md).",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Claude Code",
     age: 3,
     sources: [cite("incident-handbook")],
@@ -299,7 +309,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "One engineer a week, Monday to Monday, handed over at standup.",
     tags: ["oncall"],
     body: "Each engineer is on call one week in four, Monday to Monday. The handover happens at Monday standup: open incidents, noisy alerts, and anything half done.",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Cursor",
     age: 45,
   },
@@ -310,7 +320,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Impact, timeline, cause, and follow-ups with owners, written without blame.",
     tags: ["oncall", "incident"],
     body: "## Impact\nWho was affected, and for how long.\n\n## Timeline\nFrom the incident channel.\n\n## Cause\nWhat let it happen, not who.\n\n## Follow-ups\nEach with an owner and a date.",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Codex",
     age: 25,
     sources: [cite("incident-handbook")],
@@ -322,7 +332,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Alerts that don't affect customers go to Slack, not to the pager.",
     tags: ["oncall", "alerts"],
     body: "The pager is for problems customers feel: errors, slowness, or data loss. Everything else (disk at 70%, a slow batch job) goes to #alerts and is looked at during the day.",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Claude Code",
     age: 80,
     sources: [cite("incident-handbook"), cite("support-call-2026-09-12")],
@@ -335,7 +345,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "100 requests a minute per API key, answered with 429 and Retry-After past it.",
     tags: ["api", "limits"],
     body: "Each API key may make 100 requests a minute. Past that the API answers 429 Too Many Requests with a Retry-After header in seconds.",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Codex",
     age: 4,
   },
@@ -346,7 +356,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "A token bucket per API key: bursts up to 100, refilled over a minute.",
     tags: ["api", "limits"],
     body: "Every API key has a token bucket that holds 100 requests and refills over one minute, so a client can burst and then settle at the rate.",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Claude Code",
     age: 0,
   },
@@ -357,7 +367,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Each breaking change gets a dated version; old versions live 12 months.",
     tags: ["api"],
     body: "A client pins a version with the Acme-Version header, such as 2026-06-01. A breaking change ships as a new dated version, and each old one keeps working for 12 months.",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Claude Code",
     age: 90,
   },
@@ -368,7 +378,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Keys belong to a workspace; a scope limits a key to reading or writing.",
     tags: ["api", "security"],
     body: "An API key belongs to one workspace. Its scope is read or write; a read key can't change anything. Keys are shown once, when made.",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Cursor",
     age: 50,
   },
@@ -379,7 +389,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Every error is JSON with a code, a message, and a link to the docs.",
     tags: ["api"],
     body: 'Errors look like {"error": {"code": "rate_limited", "message": "...", "docs": "https://docs.acme.test/errors#rate_limited"}}. See [API rate limits](/api/rate-limits.md).',
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Codex",
     age: 33,
   },
@@ -391,7 +401,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Chosen in 2024 for transactions and joins across the billing tables.",
     tags: ["database"],
     body: "Billing needs transactions across invoices, seats, and credits, and reports need joins. Postgres gives both; we chose it over MongoDB in March 2024.",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Claude Code",
     age: 200,
   },
@@ -402,7 +412,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Every service and the web app live in one repository, built with Turborepo.",
     tags: ["tooling"],
     body: "One repository, pnpm workspaces, Turborepo for builds. A change that spans the API and the web app is one pull request.",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Cursor",
     age: 150,
   },
@@ -413,7 +423,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "We moved from VMs to managed Kubernetes in 2025 for autoscaling.",
     tags: ["kubernetes", "k8s"],
     body: "In May 2025 we moved from three VMs to a managed Kubernetes cluster, so the API scales with traffic. See [Release process](/deploys/release-process.md).",
-    by: "ops@acme.test",
+    by: "omar@example.com",
     agent: "Codex",
     age: 160,
   },
@@ -424,7 +434,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
     description: "Quarterly access reviews, encrypted backups, and offboarding within a day.",
     tags: ["security", "compliance"],
     body: "From the 2026 report: production access is reviewed every quarter, departing people lose access within one business day, backups are encrypted and test-restored each quarter, and every change goes through a reviewed pull request.",
-    by: "maya@acme.test",
+    by: "maya@example.com",
     agent: "Cursor",
     age: 14,
     sources: [cite("soc2-report-2026")],
@@ -437,7 +447,7 @@ export const DEMO_CONCEPTS: DemoConcept[] = [
       "Support answers within one business day, 9 to 5 Eastern; weekends are pager only.",
     tags: ["support"],
     body: "We answer support within one business day, 9 to 5 Eastern. On weekends only outages are handled, through the pager: see [Page only for customer impact](/oncall/pager-noise.md).",
-    by: "dev@acme.test",
+    by: "gabriella@example.com",
     agent: "Codex",
     age: 5,
     sources: [cite("support-call-2026-09-12")],
@@ -476,7 +486,7 @@ export const DEMO_PROPOSALS: DemoProposal[] = [
     reason: "Both say how the API limits requests per key. One concept is easier to keep right.",
     by: "agent",
     agent: "Codex",
-    person: "dev@acme.test",
+    person: "gabriella@example.com",
     support: 0.93,
     draft: {
       title: "API rate limits",
@@ -504,3 +514,14 @@ export const DEMO_PROPOSALS: DemoProposal[] = [
   { kind: "stale", subject: "oncall/escalation-contacts", reason: "", by: "libro" },
   { kind: "date", subject: "billing/team-pricing", reason: "", by: "libro" },
 ];
+
+/**
+ * A teammate's agent's edit, held while the library approves changes
+ * (convex/changes.ts): it waits in Needs you for an Admin.
+ */
+export const DEMO_CHANGE = {
+  id: "deploys/rollback",
+  by: "gabriella@example.com",
+  agent: "Codex",
+  body: "In GitHub Actions, open the last good run of Deploy and click Re-run all jobs. The cluster rolls back to that image in about three minutes. Then post in #incidents what happened and which run you re-ran.",
+} as const satisfies { id: string; by: DemoPerson; agent: DemoAgent; body: string };

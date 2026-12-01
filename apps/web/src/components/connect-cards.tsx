@@ -1,14 +1,17 @@
 import { Fragment } from "react";
 import { CopyField } from "@/components/copy-button";
+import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  type CodingAgent,
   codingAgents,
   connectPage,
   desktopAgents,
   everyAgentCommands,
   STANDARDS,
+  skillsLines,
 } from "@/lib/site";
-import { link } from "@/lib/utils";
+import { cn, link } from "@/lib/utils";
 
 type Where = "landing" | "connect";
 
@@ -19,18 +22,18 @@ const TRIGGER = "h-auto after:hidden";
 
 /**
  * Connect's ways in (site.ts): the four coding agents and the desktop
- * agents, each adding librocat's MCP server its own way, then every agent
- * at once with a package manager. `remote`: the MCP address, librocat.com's
+ * agents, each adding librocat's MCP server its own way, then any other
+ * agent, every one at once with a package manager. `remote`: the MCP address, librocat.com's
  * (every library of it: the agent's person picks one when it signs in) or a
  * self-hosted librocat's own.
  */
 type Props = { remote: string; where?: Where };
 
-/** The hero's install: the four coding agents, one or two short commands each. */
+/** The hero's install: the four coding agents, each its own way. */
 export function CodingTabs({ className }: { className?: string }) {
   const agents = codingAgents();
   return (
-    <Tabs defaultValue={agents[0].agent} className={className}>
+    <Tabs defaultValue={agents[0]?.agent} className={className}>
       <TabsList className={LIST}>
         {agents.map((c) => (
           <TabsTrigger key={c.agent} value={c.agent} className={TRIGGER}>
@@ -39,18 +42,8 @@ export function CodingTabs({ className }: { className?: string }) {
         ))}
       </TabsList>
       {agents.map((c) => (
-        <TabsContent key={c.agent} value={c.agent}>
-          <div className="flex flex-col gap-2 text-left">
-            <p className="text-sm text-muted-foreground">{c.where}</p>
-            {c.steps.map((step) => (
-              <CopyField
-                key={step}
-                value={step}
-                command={c.shell}
-                counted={{ method: c.method, where: "landing" }}
-              />
-            ))}
-          </div>
+        <TabsContent key={c.agent} value={c.agent} className="mt-2 text-left">
+          <AgentSteps agent={c} where="landing" />
         </TabsContent>
       ))}
     </Tabs>
@@ -62,7 +55,7 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
   const agents = codingAgents(remote);
   return (
     <Section title={connectPage.coding.title} description={connectPage.coding.description}>
-      <Tabs defaultValue={agents[0].agent}>
+      <Tabs defaultValue={agents[0]?.agent}>
         <TabsList className={LIST}>
           {agents.map((c) => (
             <TabsTrigger key={c.agent} value={c.agent} className={TRIGGER}>
@@ -72,16 +65,7 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
         </TabsList>
         {agents.map((c) => (
           <TabsContent key={c.agent} value={c.agent} className="mt-3">
-            <Step label={c.where}>
-              {c.steps.map((step) => (
-                <CopyField
-                  key={step}
-                  value={step}
-                  command={c.shell}
-                  counted={{ method: c.method, where }}
-                />
-              ))}
-            </Step>
+            <AgentSteps agent={c} where={where} />
           </TabsContent>
         ))}
       </Tabs>
@@ -90,8 +74,38 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
 }
 
 /**
- * Every agent on this computer at once, one tab per package manager: the
- * MCP server into every agent add-mcp finds, then the skills as files for
+ * One coding agent's steps: its one-click install or its command, the
+ * config entry to paste where it has one, then a line on the skills (the
+ * command that adds them, where the agent doesn't load them from MCP).
+ */
+function AgentSteps({ agent: c, where }: { agent: CodingAgent; where: Where }) {
+  const counted = { method: c.method, where };
+  return (
+    <div className="flex flex-col gap-4">
+      {/* The agent's own install link: its app opens and asks before it adds the server. */}
+      {c.button && (
+        <a href={c.button.href} className={cn(buttonVariants({ size: "lg" }), "self-start")}>
+          {c.button.label}
+        </a>
+      )}
+      <Step label={c.where}>
+        {c.command && <CopyField value={c.command} command counted={counted} />}
+        {c.config && <CopyField value={c.config.json} counted={counted} />}
+      </Step>
+      {c.skills ? (
+        <Step label={skillsLines.separate(c.agent)}>
+          <CopyField value={c.skills} command counted={{ method: "skills", where }} />
+        </Step>
+      ) : (
+        <p className="text-sm text-muted-foreground">{skillsLines.bundled}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Any other agent: every one on this computer at once, one tab per package
+ * manager, the MCP server into every agent add-mcp finds, then the skills as files for
  * the agents that don't load them from the server.
  */
 export function EveryAgentCard({ remote, where = "connect" }: Props) {

@@ -3,32 +3,56 @@
 import { expect, test } from "vitest";
 import { codingAgents, everyAgentCommands, MCP_URL, SKILLS_COMMAND, site } from "../src/lib/site";
 
-test("the hero's one line adds the MCP server to every agent", () => {
+test("any other agent: one line adds the MCP server to every agent at once", () => {
   expect(site.install).toBe("npx add-mcp https://librocat.com/mcp --name librocat -g");
 });
 
-test("the four coding agents, each adding the MCP server its own way", () => {
-  expect(codingAgents().map((c) => [c.agent, c.steps])).toEqual([
-    [
-      "Claude Code",
-      ["claude mcp add --transport http --scope user librocat https://librocat.com/mcp"],
-    ],
-    ["Codex", ["codex mcp add librocat --url https://librocat.com/mcp", SKILLS_COMMAND]],
-    [
-      "Cursor",
-      ["npx add-mcp https://librocat.com/mcp --name librocat -g -a cursor", SKILLS_COMMAND],
-    ],
-    ["GitHub Copilot", ["npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode"]],
-  ]);
+test("the four coding agents, each adding the MCP server its own native way", () => {
+  const [claude, codex, cursor, copilot] = codingAgents();
+  expect(claude?.command).toBe(
+    "claude mcp add --transport http --scope user librocat https://librocat.com/mcp",
+  );
+  expect(claude?.skills).toBeUndefined();
+  expect(codex?.command).toBe("codex mcp add librocat --url https://librocat.com/mcp");
+  expect(codex?.skills).toBe(SKILLS_COMMAND);
+
+  // Cursor's install link: the server's entry, as base64 JSON.
+  expect(cursor?.button?.label).toBe("Add to Cursor");
+  expect(cursor?.button?.href).toBe(
+    `cursor://anysphere.cursor-deeplink/mcp/install?name=librocat&config=${encodeURIComponent(btoa('{"url":"https://librocat.com/mcp"}'))}`,
+  );
+  expect(cursor?.config).toEqual({
+    file: "~/.cursor/mcp.json",
+    json: '{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}',
+  });
+  expect(cursor?.skills).toBe(SKILLS_COMMAND);
+
+  // VS Code's install link: the entry, URL-encoded JSON.
+  expect(copilot?.button?.label).toBe("Install in VS Code");
+  expect(copilot?.button?.href).toBe(
+    `vscode:mcp/install?${encodeURIComponent('{"name":"librocat","type":"http","url":"https://librocat.com/mcp"}')}`,
+  );
+  expect(copilot?.config).toEqual({
+    file: "~/.copilot/mcp-config.json",
+    json: '{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}',
+  });
+  expect(copilot?.skills).toBeUndefined();
   expect(SKILLS_COMMAND).toBe("npx skills add laughinghermit/librocat -g");
+
+  // No third-party helper for the four.
+  expect(JSON.stringify(codingAgents())).not.toContain("add-mcp");
 });
 
 test("a coding agent at a self-hosted librocat's own address", () => {
-  const steps = codingAgents("https://kb.example.com/mcp").map((c) => c.steps[0]);
-  expect(steps[0]).toBe(
-    "claude mcp add --transport http --scope user librocat https://kb.example.com/mcp",
-  );
-  expect(steps[1]).toBe("codex mcp add librocat --url https://kb.example.com/mcp");
+  const self = "http://librocat.localhost:3737/mcp";
+  const [claude, codex, cursor, copilot] = codingAgents(self);
+  expect(claude?.command).toBe(`claude mcp add --transport http --scope user librocat ${self}`);
+  expect(codex?.command).toBe(`codex mcp add librocat --url ${self}`);
+  const config = new URL(cursor?.button?.href ?? "").searchParams.get("config") ?? "";
+  expect(JSON.parse(atob(config))).toEqual({ url: self });
+  expect(cursor?.config?.json).toContain(self);
+  const entry = decodeURIComponent((copilot?.button?.href ?? "").split("?")[1] ?? "");
+  expect(JSON.parse(entry)).toEqual({ name: "librocat", type: "http", url: self });
 });
 
 test("every agent at once: MCP + Skills, one tab per package manager", () => {
@@ -49,7 +73,7 @@ test("at a library's own address: the address quoted", () => {
   // zsh reads an unquoted `?` as a pattern and stops: "no matches found".
   const second = `${MCP_URL}?library=acme`;
   expect(everyAgentCommands(second)[0]?.mcp).toBe(`npx add-mcp "${second}" --name librocat -g`);
-  expect(codingAgents(second)[1]?.steps[0]).toBe(`codex mcp add librocat --url "${second}"`);
+  expect(codingAgents(second)[1]?.command).toBe(`codex mcp add librocat --url "${second}"`);
   expect(everyAgentCommands("http://localhost:3000/mcp")[3]?.mcp).toBe(
     "bunx add-mcp http://localhost:3000/mcp --name librocat -g",
   );
