@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Files are in the Library now, by its File filter: an old link lands there. */
+/** Files are the Library's Files tab now: an old link lands there. */
 export default async function SourcesPage({
   searchParams,
 }: {
@@ -8,5 +8,6 @@ export default async function SourcesPage({
 }) {
   const params = new URLSearchParams(await searchParams);
   params.delete("before");
-  redirect(`/dashboard${params.size ? `?${params}` : ""}`);
+  params.set("tab", "files");
+  redirect(`/dashboard?${params}`);
 }

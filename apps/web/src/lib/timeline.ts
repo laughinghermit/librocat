@@ -9,6 +9,16 @@
  * the same zone, so a heading and the time under it always agree.
  */
 
+/** Rows a page of the timeline holds (concept-list.tsx); headings group each page's own. */
+export const TIMELINE_PAGE = 20;
+
+/**
+ * The page number the next read starts at: a read's `rows` page on from
+ * `from`, so the next read's first page follows its last. Pure.
+ */
+export const nextFrom = (from: number, rows: number) =>
+  from + Math.max(1, Math.ceil(rows / TIMELINE_PAGE));
+
 /** A calendar day in a zone, as a whole number (days since 1970-01-01 there). */
 function dayNumber(at: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {

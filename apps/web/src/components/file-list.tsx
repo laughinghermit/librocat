@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useLibraryView } from "@/components/library-tabs";
-import { matchesWords } from "@/components/library-toolbar";
+import { useTyped } from "@/components/library-tabs";
+import { matchesWords, OrderToolbar } from "@/components/library-toolbar";
 import { Paged } from "@/components/paged";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,6 +13,7 @@ import {
   ItemEntryTitle,
   ItemTitle,
 } from "@/components/ui/item";
+import { FILES } from "@/lib/hrefs";
 
 export type FileRow = {
   id: string;
@@ -29,12 +30,12 @@ export type FileRow = {
 };
 
 /**
- * The library's files, newest first, when the Filter shows them: what's
+ * The library's files, newest first (Files, a Library tab): what's
  * typed in the search narrows them as you type. Each row opens the file's
  * page (preview, download, its concepts, Delete).
  */
 export function FileList({ files }: { files: FileRow[] }) {
-  const { typed } = useLibraryView();
+  const { typed } = useTyped();
   const shown = files.filter(
     (f) => !typed || matchesWords(`${f.title} ${f.description ?? ""} ${f.line}`, typed),
   );
@@ -42,7 +43,7 @@ export function FileList({ files }: { files: FileRow[] }) {
   return (
     <Paged
       key={typed}
-      base="/dashboard?tab=files"
+      base={FILES}
       param="fpage"
       gap="none"
       items={shown.map((f) => (
@@ -67,4 +68,10 @@ export function FileList({ files }: { files: FileRow[] }) {
       ))}
     />
   );
+}
+
+/** Files' search, narrowing the rows on the page as you type, and its Filter (the order). */
+export function FilesToolbar() {
+  const { typed, setTyped } = useTyped();
+  return <OrderToolbar placeholder="Search files" value={typed} onChange={setTyped} />;
 }

@@ -1,4 +1,5 @@
 import * as React from "react"
+import Link from "next/link"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
@@ -35,27 +36,36 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 
 type PaginationLinkProps = {
   isActive?: boolean
+  /** A page the server reads (another part of a long list): a Next.js link, never prefetched. */
+  navigate?: boolean
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
   React.ComponentProps<"a">
 
 function PaginationLink({
   className,
   isActive,
+  navigate = false,
   size = "icon",
+  href = "",
   ...props
 }: PaginationLinkProps) {
+  const shared = {
+    "aria-current": isActive ? ("page" as const) : undefined,
+    "data-slot": "pagination-link",
+    "data-active": isActive,
+    ...props,
+  }
   return (
     <Button
       variant={isActive ? "outline" : "ghost"}
       size={size}
       className={cn(className)}
       render={
-        <a
-          aria-current={isActive ? "page" : undefined}
-          data-slot="pagination-link"
-          data-active={isActive}
-          {...props}
-        />
+        navigate ? (
+          <Link href={href} prefetch={false} {...shared} />
+        ) : (
+          <a href={href} {...shared} />
+        )
       }
     />
   )

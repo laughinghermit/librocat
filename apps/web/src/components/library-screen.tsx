@@ -1,0 +1,387 @@
+import { AlertTriangle, Info } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AttachProvider, DropZone } from "@/components/attach-files";
+import { ButtonLink } from "@/components/button-link";
+import { ConceptList } from "@/components/concept-list";
+import { ConceptView } from "@/components/concept-view";
+import { ConnectButton } from "@/components/connect-panel";
+import { DoneToast } from "@/components/done-toast";
+import { FileList, FilesToolbar } from "@/components/file-list";
+import { LibraryAdd } from "@/components/library-add";
+import { FirstConcept, Models, NeedsYou } from "@/components/library-status";
+import {
+  LibraryNav,
+  LibraryPanel,
+  type LibraryTab,
+  LibraryTabs,
+  ListSearch,
+} from "@/components/library-tabs";
+import { ConceptsToolbar } from "@/components/library-toolbar";
+import { PageBody, PageHeader } from "@/components/page-header";
+import { RefreshWhile } from "@/components/refresh-while";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { planLine } from "@/lib/home";
+import { CONCEPTS, FILES, REVIEW } from "@/lib/hrefs";
+import {
+  conceptHref,
+  getLibrary,
+  getMe,
+  type Library,
+  type LibraryFilters,
+  mcpUrl,
+  originOf,
+  sourceHref,
+} from "@/lib/librocat";
+import { requireSession } from "@/lib/require-session";
+import { selfHost } from "@/lib/self-host";
+import { nextFrom } from "@/lib/timeline";
+import { cn, formatBytes, formatDate, quiet, stillReading } from "@/lib/utils";
+
+type Source = Library["sources"][number];
+
+/** One plain word or two for where a file stands. */
+export function statusOf(s: { status?: string; unread?: boolean }): string {
+  if (s.status === "processing") return "Reading…";
+  if (s.status === "failed") return "Couldn't read it";
+  if (s.unread) return "Not cited yet";
+  return "Ready";
+}
+
+/** What a Settings action did, from `?done=` (they land here), and a file's deletion. */
+const DONE: Record<string, string> = {
+  deleted: "File deleted",
+  emptied: "The library is empty",
+  removed: "The library is deleted",
+  left: "You left the library",
+};
+
+/** What a decision in Needs you failed on, from `?libro=` (dashboard/libro/actions.ts). */
+const DECISION_ERRORS: Record<string, string> = {
+  decision: "That decision couldn't be saved. Please try again.",
+  date: "Pick a review date after today.",
+};
+
+const n = (x: number) => x.toLocaleString("en-US");
+
+/** What the Library's addresses carry. */
+export type LibraryParams = LibraryFilters & { error?: string; tab?: string; libro?: string };
+
+/**
+ * `/dashboard` (`landing`) and `/dashboard/concepts`: the tab the address
+ * names (`?tab=files`, `?tab=concepts`; `/dashboard/concepts` is Concepts),
+ * or, at `/dashboard` with none named, the one the screen picks.
+ */
+export async function libraryPage(params: LibraryParams, landing: boolean) {
+  await requireSession();
+  const { error, tab, libro, q, type, tag, shelf, after, from, sort } = params;
+  // Needs you was this page's tab (the weekly email linked it): it's its own address.
+  if (tab === "review") {
+    const keep = new URLSearchParams(
+      Object.entries({ libro, sort }).filter((e): e is [string, string] => Boolean(e[1])),
+    );
+    redirect(`${REVIEW}${keep.size ? `?${keep}` : ""}`);
+  }
+  const named: LibraryTab | undefined =
+    tab === "files" ? "files" : tab === "concepts" || !landing ? "concepts" : undefined;
+  return (
+    <LibraryScreen
+      filters={{ q, type, tag, shelf, after, from, sort }}
+      error={error}
+      tab={named}
+      libro={libro}
+    />
+  );
+}
+
+/**
+ * The dashboard's main screen, the Library, top to bottom: its title with
+ * Connect an agent (the one filled button) and a quiet Add; one row of
+ * three tabs, each with its count: Needs you (what waits for the person,
+ * its count green while something does), Concepts (the timeline, newest
+ * first under day and month headings, a row opening in place), and Files;
+ * each tab its own search and Filter over one list with page numbers; and
+ * one line on the plan. `/dashboard` opens on Needs you while something
+ * waits for the person, else on Concepts; `tab` is the tab an address
+ * names. A new library has no tabs: one sentence, and its first step.
+ *
+ * One counted call (convex/dashboard.ts library, with what needs the
+ * person) brings all three tabs, so switching tabs asks nothing; who you
+ * are, the layout read already.
+ */
+export async function LibraryScreen({
+  filters,
+  tab,
+  open,
+  rev,
+  libro,
+  decision,
+  error: saveError,
+}: {
+  filters: LibraryFilters;
+  /** The tab the address names; none: `/dashboard`, which picks one. */
+  tab?: LibraryTab;
+  /** The concept the address names, already open in the timeline. */
+  open?: string;
+  rev?: string;
+  /** What went wrong on an open concept (concept-view.tsx). */
+  libro?: string;
+  /** What went wrong deciding in Needs you. */
+  decision?: string;
+  /** What went wrong saving a link or deleting a file. */
+  error?: string;
+}) {
+  const { after, from: fromParam, ...rest } = filters;
+  const filtering = Object.values(rest).some(Boolean);
+  const [{ data, error }, { data: me }, remote] = await Promise.all([
+    getLibrary(filters, { review: true }),
+    getMe(),
+    mcpUrl(),
+  ]);
+  const ws = me?.workspace ?? null;
+  // A Reader (and their agents) only read: no adding, no deciding.
+  const reader = ws?.role === "reader";
+  const items = data?.concepts ?? [];
+  const next = data?.cursor ?? null;
+  // The page this read's rows start at: the Library numbers its pages across reads.
+  const from = after ? Math.max(1, Math.floor(Number(fromParam)) || 1) : 1;
+  const keep = new URLSearchParams(
+    Object.entries({ ...rest, ...(after ? { after, from: String(from) } : {}) }).filter(
+      (e): e is [string, string] => Boolean(e[1]),
+    ),
+  );
+  const kept = keep.size > 0 ? `?${keep}` : "";
+  const listHref = `${CONCEPTS}${kept}`;
+  const openAt = open === undefined ? -1 : items.findIndex((c) => c.id === open);
+  const listed = openAt >= 0;
+  const status = data?.status ?? null;
+  // The concepts the list shows: not the thesaurus, librocat's own (Libro
+  // keeps it), which the list and the type filters leave out too.
+  const conceptTotal = status ? status.concepts - (status.by_type.Thesaurus ?? 0) : 0;
+  const fileTotal = Math.max(status?.sources.count ?? 0, data?.sources.length ?? 0);
+  const review = data?.review ?? null;
+  const waiting = review
+    ? review.shelf.length + review.questions.gaps.length + review.waiting.length
+    : 0;
+  // Files but no concept yet: Concepts' first step.
+  const noConcepts = Boolean(status && conceptTotal === 0 && !filtering);
+  // A new library: no tabs, its first step instead (unless something waits, or it's Needs you's page).
+  const empty = Boolean(noConcepts && !data?.sources.length && waiting === 0 && tab !== "needs");
+  // Before any agent: Connect an agent is the screen's one step, in its body.
+  const noAgent = empty && data?.agentConnected === false;
+  // `/dashboard`: Needs you while something waits for this person to decide, else Concepts.
+  const landing: LibraryTab =
+    tab ?? (!reader && waiting > 0 && !filtering && !after ? "needs" : "concepts");
+  const plan = !selfHost && ws ? planLine(ws) : null;
+  const sorted = rest.sort === "oldest" ? "sort=oldest" : "";
+  const hrefs: Record<LibraryTab, string> = {
+    needs: `${REVIEW}${sorted ? `?${sorted}` : ""}`,
+    concepts: listHref,
+    files: `${FILES}${sorted ? `&${sorted}` : ""}`,
+  };
+  const pageHref = (more: LibraryFilters) => {
+    const q = new URLSearchParams(
+      Object.entries({ ...rest, ...more }).filter((e): e is [string, string] => Boolean(e[1])),
+    );
+    return `${CONCEPTS}${q.size ? `?${q}` : ""}`;
+  };
+  const moreHref = next
+    ? pageHref({ after: next, from: String(nextFrom(from, items.length)) })
+    : null;
+
+  const concepts = (
+    <>
+      {data?.capped && (
+        <p className="text-sm text-muted-foreground">
+          The {data.concepts.length} best matches. Add a word or a filter to narrow it.
+        </p>
+      )}
+      {open !== undefined && !listed && (
+        <ConceptView id={open} rev={rev} libro={libro} close={listHref} />
+      )}
+      <DropZone disabled={reader}>
+        {noConcepts ? (
+          <FirstConcept reader={reader} />
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-start gap-inner">
+            <p className="text-sm text-muted-foreground">
+              {next
+                ? "None here yet: more concepts are further back."
+                : "Nothing matches. Try another word or filter."}
+            </p>
+            <div className="flex gap-2">
+              {moreHref && (
+                <ButtonLink href={moreHref} variant="outline" size="sm" prefetch={false}>
+                  Look further
+                </ButtonLink>
+              )}
+              <ButtonLink href={CONCEPTS} variant="ghost" size="sm" prefetch={false}>
+                Clear filters
+              </ButtonLink>
+            </div>
+          </div>
+        ) : (
+          <ConceptList
+            key={listHref}
+            items={items.map((c) => ({
+              row: {
+                id: c.id,
+                title: c.title || c.id,
+                description: ("snippet" in c && c.snippet) || c.description || "",
+                snippet: "snippet" in c && Boolean(c.snippet),
+                type: c.type,
+                status: c.status,
+                cites: c.cites,
+                updatedAt: "updated_at" in c ? c.updated_at : undefined,
+                by: c.by,
+              },
+              href: `${conceptHref(c.id)}${kept}`,
+              view: c.id === open ? <ConceptView id={c.id} rev={rev} libro={libro} /> : undefined,
+            }))}
+            listHref={listHref}
+            openAt={openAt}
+            more={moreHref}
+            offset={from - 1}
+            first={from > 1 ? pageHref({}) : undefined}
+          />
+        )}
+      </DropZone>
+    </>
+  );
+
+  return (
+    <AttachProvider>
+      <LibraryTabs landing={landing} hrefs={hrefs}>
+        <PageHeader
+          title="Library"
+          nav={
+            data &&
+            !empty && (
+              <LibraryNav
+                hrefs={hrefs}
+                counts={{ needs: n(waiting), concepts: n(conceptTotal), files: n(fileTotal) }}
+                waiting={waiting > 0 && !reader}
+              />
+            )
+          }
+        >
+          {data && !reader && <LibraryAdd canSaveLinks={data.canSaveLinks} />}
+          {!noAgent && <ConnectButton remote={remote} />}
+        </PageHeader>
+        <DoneToast messages={DONE} />
+        <RefreshWhile active={(data?.sources ?? []).some(stillReading)} />
+        <PageBody>
+          {/* One alert slot: what went wrong, else a Reader's word (said here only). */}
+          {saveError || error ? (
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>{saveError ?? error}</AlertDescription>
+            </Alert>
+          ) : reader ? (
+            <Alert>
+              <Info />
+              <AlertDescription>
+                You can read this library. Its admins can make you an Editor, so your agents can add
+                to it.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {data &&
+            (empty ? (
+              <DropZone disabled={reader}>
+                {noAgent ? (
+                  <div className="flex max-w-reading flex-col items-start gap-inner">
+                    <p className="type-lede">
+                      Connect your first agent. What it saves here, every agent you connect can
+                      search.
+                    </p>
+                    <ConnectButton remote={remote} />
+                  </div>
+                ) : (
+                  <FirstConcept reader={reader} />
+                )}
+              </DropZone>
+            ) : (
+              <>
+                <LibraryPanel tab="needs">
+                  {decision && (
+                    <Alert variant="destructive">
+                      <AlertTriangle />
+                      <AlertDescription>
+                        {DECISION_ERRORS[decision] ?? "Something went wrong. Please try again."}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  {review && (
+                    <NeedsYou
+                      review={review}
+                      back={REVIEW}
+                      readOnly={reader}
+                      admin={ws?.admin ?? false}
+                      approvals={ws?.approvals ?? false}
+                      oldest={rest.sort === "oldest"}
+                    />
+                  )}
+                </LibraryPanel>
+                <LibraryPanel tab="concepts">
+                  <ListSearch>
+                    <ConceptsToolbar types={data.types} />
+                    {concepts}
+                  </ListSearch>
+                </LibraryPanel>
+                <LibraryPanel tab="files">
+                  <ListSearch>
+                    <FilesToolbar />
+                    <Files sources={data.sources} reader={reader} />
+                  </ListSearch>
+                </LibraryPanel>
+              </>
+            ))}
+          {status?.models && <Models models={status.models} />}
+          {plan && (
+            <Link
+              href="/dashboard/billing"
+              prefetch={false}
+              className={cn(quiet, "self-start tabular-nums", plan.near && "text-destructive")}
+            >
+              {plan.text}
+            </Link>
+          )}
+        </PageBody>
+      </LibraryTabs>
+    </AttachProvider>
+  );
+}
+
+/**
+ * The library's files, newest first: each its kind and one line, opening
+ * its own page. No files yet: where to add them.
+ */
+function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
+  return (
+    <DropZone disabled={reader}>
+      {sources.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No files yet. Attach documents and pictures from Add, or drop them here.
+        </p>
+      ) : (
+        <FileList
+          files={sources.map((s) => {
+            const [kind = "File", ...rest] = originOf(s).split(" · ");
+            return {
+              id: s.id,
+              title: s.title,
+              kind,
+              ...(s.description ? { description: s.description } : {}),
+              line: `${[kind, ...rest, formatBytes(s.file ? s.file.bytes : s.bytes)].join(", ")}. Added ${formatDate(s.updated_at)}.`,
+              ...(s.status === "processing" || s.status === "failed"
+                ? { status: { label: statusOf(s), failed: s.status === "failed" } }
+                : {}),
+              href: sourceHref(s.id),
+            };
+          })}
+        />
+      )}
+    </DropZone>
+  );
+}

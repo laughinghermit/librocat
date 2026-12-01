@@ -21,7 +21,7 @@ const buttonVariants = cva(
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:hover:bg-destructive/50 dark:focus-visible:ring-destructive/40",
         // A button that reads as a link (src/lib/utils.ts `link`): green, underlined, no box.
         link: "text-primary underline underline-offset-4 hover:text-primary/80",
-        // Muted words that darken on hover, at the text's edge: a list's "Load earlier".
+        // Muted words that darken on hover, at the text's edge.
         quiet: "font-normal text-muted-foreground hover:text-foreground",
       },
       // One radius for every control (rounded-md); one type size (14px) but on the

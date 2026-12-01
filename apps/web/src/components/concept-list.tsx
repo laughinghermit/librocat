@@ -2,55 +2,52 @@
 
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { ButtonLink } from "@/components/button-link";
 import { ConceptRow, type Row } from "@/components/concept-row";
-import { useLibraryView } from "@/components/library-tabs";
+import { useTyped } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
-import { Button } from "@/components/ui/button";
+import { Paged } from "@/components/paged";
 import { ItemGroupLabel } from "@/components/ui/item";
-import { byDay, stampOf } from "@/lib/timeline";
-
-/** Rows the timeline shows at first, and how many more each Load earlier adds. */
-const STEP = 20;
+import { byDay, TIMELINE_PAGE as PER_PAGE, stampOf } from "@/lib/timeline";
 
 export type Listed = { row: Row; href: string; view?: ReactNode };
 
 /**
- * The main screen's timeline: the rows newest first, under plain day
- * headings ("Today", "Yesterday", "Nov 28"); a search's, by best match,
- * with none. What's typed in the search narrows the rows here as you type,
- * asking nothing. The server loads up to 100 rows: Load earlier shows
- * STEP more of them in place, and past them `more` is the next 100's
- * address. It starts with the open concept shown.
+ * Concepts' timeline: the rows newest first, under plain day headings
+ * ("Today", "Yesterday", "Nov 28"), each page's own; a search's, by best
+ * match, with none. What's typed in the search narrows the rows here as
+ * you type, asking nothing. A read brings up to 100 rows: they page here,
+ * PER_PAGE at a time, with no call, and past them `more` is the next
+ * read's address, its pages numbered on from these (`offset`). It opens
+ * on the page that holds the open concept.
  */
 export function ConceptList({
   items,
   listHref,
   openAt,
   more,
+  offset,
+  first,
 }: {
   items: Listed[];
   listHref: string;
-  /** Where the open concept is in `items` (-1: none): the list shows it. */
+  /** Where the open concept is in `items` (-1: none): the list shows its page. */
   openAt: number;
   /** The next 100 rows' address, when there are more. */
   more: string | null;
+  /** Pages of earlier reads, before these rows. */
+  offset: number;
+  /** Page 1's address, when there are earlier reads. */
+  first?: string;
 }) {
-  const { typed } = useLibraryView();
+  const { typed } = useTyped();
   const q = useSearchParams().get("q") ?? "";
-  const [count, setCount] = useState(Math.max(STEP, openAt + 1));
-  // A new list (a filter, an order, the next 100) starts from its top.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new list, not on each render
-  useEffect(() => setCount(Math.max(STEP, openAt + 1)), [items.length, openAt]);
   // The words typed narrow the rows; a search that has run is already by them.
   const narrowing = typed.trim() && typed.trim() !== q ? typed.trim() : "";
   const matching = narrowing
     ? items.filter((c) => matchesWords(`${c.row.title} ${c.row.description}`, narrowing))
     : items;
-  const shown = matching.slice(0, count);
   const zone = useViewerZone();
   const now = Date.now();
-  const groups = byDay(shown, (c) => c.row.updatedAt, now, zone);
 
   if (matching.length === 0) {
     return (
@@ -60,47 +57,41 @@ export function ConceptList({
     );
   }
   return (
-    <div className="flex flex-col gap-section">
-      {groups.map((g) => (
-        <section key={`${g.day}:${g.rows[0]?.row.id}`} className="flex flex-col">
-          {g.day && <ItemGroupLabel>{g.day}</ItemGroupLabel>}
-          <div className="border-t">
-            {g.rows.map((c) => (
-              <ConceptRow
-                key={c.row.id}
-                row={c.row}
-                href={c.href}
-                listHref={listHref}
-                view={c.view}
-                stamp={
-                  c.row.updatedAt === undefined
-                    ? undefined
-                    : stampOf(c.row.updatedAt, g.recent, now, zone)
-                }
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-      {matching.length > count ? (
-        <Button variant="quiet" className="self-start" onClick={() => setCount((n) => n + STEP)}>
-          Load earlier
-        </Button>
-      ) : (
-        more &&
-        !narrowing && (
-          <ButtonLink
-            href={more}
-            prefetch={false}
-            scroll={false}
-            variant="quiet"
-            className="self-start"
-          >
-            Load earlier
-          </ButtonLink>
-        )
+    <Paged
+      key={narrowing}
+      base={listHref}
+      perPage={PER_PAGE}
+      start={openAt >= 0 && !narrowing ? Math.floor(openAt / PER_PAGE) + 1 : undefined}
+      offset={narrowing ? 0 : offset}
+      first={first}
+      more={narrowing ? null : more}
+      total={matching.length}
+      render={(from, to) => (
+        <div className="flex flex-col gap-section">
+          {byDay(matching.slice(from, to), (c) => c.row.updatedAt, now, zone).map((g) => (
+            <section key={`${g.day}:${g.rows[0]?.row.id}`} className="flex flex-col">
+              {g.day && <ItemGroupLabel>{g.day}</ItemGroupLabel>}
+              <div className="border-t">
+                {g.rows.map((c) => (
+                  <ConceptRow
+                    key={c.row.id}
+                    row={c.row}
+                    href={c.href}
+                    listHref={listHref}
+                    view={c.view}
+                    stamp={
+                      c.row.updatedAt === undefined
+                        ? undefined
+                        : stampOf(c.row.updatedAt, g.recent, now, zone)
+                    }
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
-    </div>
+    />
   );
 }
 

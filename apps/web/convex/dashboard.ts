@@ -12,7 +12,6 @@ import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
 import { surfaced } from "./errors";
 import { linker } from "./files";
-import { needsOf } from "./home";
 import { openShelf } from "./libro";
 import { roleIn } from "./membership";
 import { metered } from "./metered";
@@ -235,21 +234,19 @@ export const library = mutation({
     tag: v.optional(v.string()),
     shelf: v.optional(v.string()),
     cursor: v.union(v.string(), v.null()),
-    /** Also what needs the person: the Library's first page, or its Needs you tab. */
-    review: v.optional(v.boolean()),
     /**
-     * Also the few rows pinned over the timeline (home.ts needsOf: counts,
-     * and the first ones with their titles), and, for an empty library,
-     * whether an agent is connected yet: the main screen's, in this call.
+     * Also what needs the person (the Library's Needs you tab, and its
+     * count on the tab) and, for an empty library, whether an agent is
+     * connected yet: the Library's three tabs, in this one call.
      */
-    needs: v.optional(v.boolean()),
+    review: v.optional(v.boolean()),
     /**
      * The concepts and files by when each last changed or came in, newest
      * or oldest first (the Library's sort). None: concepts by id (A–Z).
      */
     order: v.optional(v.union(v.literal("newest"), v.literal("oldest"))),
   },
-  handler: async (ctx, { query, cursor, review, needs, order, ...filters }) => {
+  handler: async (ctx, { query, cursor, review, order, ...filters }) => {
     const ws = await requireWorkspace(ctx);
     const me = (await authUserId(ctx)) ?? undefined;
     return await metered(ctx, ws, (c) =>
@@ -286,10 +283,9 @@ export const library = mutation({
           concepts: page.concepts
             .filter((c) => c.id !== THESAURUS_ID)
             .map(({ authors, ...c }) => ({ ...c, by: authors ? who(authors) : null })),
-          // The main screen's pinned Needs you, and an empty library's first step.
-          needs: needs ? await needsOf(c, ws) : null,
+          // An empty library's first step: connect an agent, until one is.
           agentConnected:
-            needs && empty
+            review && empty
               ? (await c.db
                   .query("agents")
                   .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))

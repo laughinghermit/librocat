@@ -64,6 +64,9 @@ export const changeHref = (id: string) => `/dashboard/libro/${id}`;
 /** A row of Needs you; `at`, when it came up (asked, added, or proposed). */
 export type Entry = { key: string; group: Group; text: string; at: number; node: ReactNode };
 
+/** How a row sits: `flush` in a section, `line` under its own hairline (item.tsx). */
+type Rows = "flush" | "line";
+
 /** The two rows for an agent: what it couldn't find, and a file no concept cites. */
 const COULDNT_FIND = "Couldn't find";
 const FILE_WAITING = "File waiting";
@@ -83,6 +86,7 @@ export function reviewEntries({
   readOnly = false,
   decides = true,
   oldest = false,
+  rows = "flush",
 }: {
   items: Proposal[];
   /** On a concept's own view: that concept, named without a link to itself. */
@@ -100,6 +104,8 @@ export function reviewEntries({
   decides?: boolean;
   /** Oldest first; else newest first (the list's sort). */
   oldest?: boolean;
+  /** `line`: rows each under their own hairline (Needs you, as the Library's other tabs); `flush`: in a section. */
+  rows?: Rows;
 }): Entry[] {
   const ask = gaps.map((g) => ({
     key: `gap:${g.key}`,
@@ -115,6 +121,7 @@ export function reviewEntries({
         prompt={`Save to librocat what you know about '${g.text}'.`}
         dismiss={dismissGap.bind(null, "question", g.key)}
         readOnly={readOnly}
+        rows={rows}
       />
     ),
   }));
@@ -136,6 +143,7 @@ export function reviewEntries({
         prompt={`Read the source '${w.title}' in librocat and save what matters as concepts.`}
         dismiss={dismissGap.bind(null, "source", w.id)}
         readOnly={readOnly}
+        rows={rows}
       />
     ),
   }));
@@ -148,7 +156,7 @@ export function reviewEntries({
       p.target ? (titles[p.target] ?? p.target) : "",
       KIND[p.kind],
     ].join(" "),
-    node: proposalRow(p, titles, back, self, readOnly, !readOnly && !decides),
+    node: proposalRow(p, titles, back, self, readOnly, !readOnly && !decides, rows),
   }));
   return [...ask, ...files, ...proposals].sort((a, b) => (oldest ? a.at - b.at : b.at - a.at));
 }
@@ -166,9 +174,10 @@ function proposalRow(
   readOnly: boolean,
   /** An Editor while the library approves changes: no buttons, and who decides instead. */
   waiting = false,
+  rows: Rows = "flush",
 ) {
   // A change request opens its page, where its proposer may withdraw it.
-  if (isChange(p)) return changeRow(p);
+  if (isChange(p)) return changeRow(p, rows);
   const head = (
     <>
       <ItemTitle className="max-w-full">
@@ -196,7 +205,7 @@ function proposalRow(
   );
   if (self !== undefined || p.kind === "synonym") {
     return (
-      <Item variant="flush" size="sm">
+      <Item variant={rows} size="sm">
         <ItemContent className="min-w-0">{head}</ItemContent>
         {actions && (
           <ItemActions className="basis-full flex-wrap sm:basis-auto">{actions}</ItemActions>
@@ -215,9 +224,9 @@ function proposalRow(
  * A change request's row: what it does and who asked, and a link to its
  * page, where it's read in full and decided.
  */
-function changeRow(p: Proposal) {
+function changeRow(p: Proposal, rows: Rows) {
   return (
-    <Item variant="flush" size="sm">
+    <Item variant={rows} size="sm">
       <ItemContent className="min-w-0">
         <ItemTitle className="max-w-full">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -292,6 +301,7 @@ function ForAgent({
   prompt,
   dismiss,
   readOnly = false,
+  rows = "flush",
 }: {
   title: ReactNode;
   kind: string;
@@ -301,9 +311,10 @@ function ForAgent({
   prompt: string;
   dismiss: () => Promise<void>;
   readOnly?: boolean;
+  rows?: Rows;
 }) {
   return (
-    <Item variant="flush" size="sm">
+    <Item variant={rows} size="sm">
       <ItemContent className="min-w-0">
         <ItemTitle className="max-w-full">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
