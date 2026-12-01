@@ -59,27 +59,57 @@ const tabVariants = cva(
 /** The row the choices sit in: it wraps on a narrow screen, every choice whole. */
 const tabsListClass = "flex flex-wrap items-center gap-1"
 
+/**
+ * `scroll`: one row that scrolls sideways on a narrow screen, with no bar
+ * and its end fading out, instead of wrapping a tab onto a line of its own;
+ * the chosen tab scrolls into view (TabsTrigger). From `lg` it's a plain row.
+ */
 function TabsList({
   className,
+  scroll = false,
   ...props
-}: React.ComponentProps<typeof TabsListPrimitive>) {
+}: React.ComponentProps<typeof TabsListPrimitive> & { scroll?: boolean }) {
   return (
     <TabsListPrimitive
-      className={cn(tabsListClass, "group-data-vertical/tabs:flex-col group-data-vertical/tabs:items-stretch", className)}
+      data-scroll={scroll || undefined}
+      className={cn(
+        tabsListClass,
+        "group-data-vertical/tabs:flex-col group-data-vertical/tabs:items-stretch",
+        scroll && "max-lg:no-scrollbar max-lg:fade-end max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:pr-6",
+        className
+      )}
       {...props}
     />
   )
 }
 
+/** In a list that scrolls, the tab chosen (or reached with the arrows) scrolls into view. */
+function intoView(e: React.SyntheticEvent<HTMLElement>) {
+  const list = e.currentTarget.parentElement
+  if (list && list.scrollWidth > list.clientWidth) {
+    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }
+}
+
 function TabsTrigger({
   className,
   onPointerDown,
+  onClick,
+  onFocus,
   size,
   ...props
 }: React.ComponentProps<typeof TabsTabPrimitive> & VariantProps<typeof tabVariants>) {
   return (
     <TabsTabPrimitive
       onPointerDown={quietFocus(onPointerDown)}
+      onClick={(e: React.MouseEvent<HTMLElement>) => {
+        intoView(e)
+        onClick?.(e as never)
+      }}
+      onFocus={(e: React.FocusEvent<HTMLElement>) => {
+        intoView(e)
+        onFocus?.(e as never)
+      }}
       className={cn(tabVariants({ size }), "group-data-vertical/tabs:justify-start", className)}
       {...props}
     />

@@ -28,8 +28,8 @@ export function CodingTabs({ className }: { className?: string }) {
   const agents = codingAgents();
   return (
     <Tabs defaultValue={agents[0]?.agent} className={className}>
-      {/* Centered under the centered hero on a phone, on its left edge beside the cat. */}
-      <TabsList className="justify-center lg:justify-start">
+      {/* One row: on a phone it scrolls sideways rather than wrap a tab alone. */}
+      <TabsList scroll>
         {agents.map((c) => (
           <TabsTrigger key={c.agent} value={c.agent}>
             {c.agent}
@@ -37,9 +37,8 @@ export function CodingTabs({ className }: { className?: string }) {
         ))}
       </TabsList>
       {agents.map((c) => (
-        // Every tab as tall as the tallest (a line and a field, twice; Grok
-        // Build's skills line takes two), so the hero doesn't jump when you switch.
-        <TabsContent key={c.agent} value={c.agent} className="min-h-40 text-left">
+        // Each tab its own height: the hero puts nothing but one line under it.
+        <TabsContent key={c.agent} value={c.agent} className="text-left">
           <AgentSteps agent={c} where="landing" />
         </TabsContent>
       ))}

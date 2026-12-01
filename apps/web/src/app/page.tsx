@@ -68,7 +68,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/library.webp",
       width: 480,
-      height: 790,
+      height: 765,
       alt: "librocat's Library: a timeline of concepts, newest first, each saying who wrote it with which agent, such as Gabriella with Claude Code, Omar with Claude Code, and Gabriella with Codex.",
     },
     body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved.",
@@ -237,7 +237,10 @@ export default function Home() {
 
       <main className="flex-1">
         <section className="frame grid grid-cols-1 items-center gap-10 pt-10 pb-16 lg:grid-cols-[1fr_auto] lg:gap-16 lg:pt-24 lg:pb-20">
-          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          {/* Left-aligned at every width. The one block whose height changes (the
+              agent tabs) comes last but a line, so switching tabs moves nothing
+              above it, and nothing is held open below it. */}
+          <div className="flex flex-col items-start text-left">
             {/* What it is, in big letters; then what it does for you. */}
             <h1 className="type-display">
               {/* "open-source" kept whole: a phone breaks the line after its hyphen otherwise. */}
@@ -251,14 +254,7 @@ export default function Home() {
               Switch between Claude Code, Codex, Grok Build, and Copilot and keep your context. Your
               whole team shares it, and Libro keeps it current.
             </p>
-            {/* The four coding agents, the way in (site.ts codingAgents). */}
-            <CodingTabs className="mt-10 w-full max-w-reading" />
-            <p className="mt-3 text-sm text-muted-foreground">
-              {comingSoon
-                ? "librocat opens soon. Self-hosting works today."
-                : "Installs in a minute. No API keys, no card. Free up to 1,000 concepts."}
-            </p>
-            <div className="mt-6 flex flex-col items-center gap-4 lg:items-start">
+            <div className="mt-8 flex flex-col items-start gap-x-5 gap-y-3 sm:flex-row sm:items-center">
               {comingSoon ? (
                 <ButtonLink size="xl" href={site.repo}>
                   View on GitHub
@@ -268,24 +264,31 @@ export default function Home() {
                   Start free
                 </ButtonLink>
               )}
-              <p className="text-sm text-muted-foreground">
-                Another agent?{" "}
-                <Link href="/connect" className={`whitespace-nowrap ${link}`}>
-                  See every way to connect
-                </Link>
-                . Or{" "}
-                <a href={SELF_HOSTING_URL} className={`whitespace-nowrap ${link}`}>
-                  self-host it
-                </a>
-                .
+              <p className="max-w-form text-sm text-muted-foreground">
+                {comingSoon
+                  ? "librocat opens soon. Self-hosting works today."
+                  : "Installs in a minute. No API keys, no card. Free up to 1,000 concepts."}
               </p>
             </div>
+            {/* The four coding agents, the way in (site.ts codingAgents). */}
+            <CodingTabs className="mt-10 w-full max-w-reading" />
+            <p className="mt-4 text-sm text-muted-foreground">
+              Another agent?{" "}
+              <Link href="/connect" className={`whitespace-nowrap ${link}`}>
+                See every way to connect
+              </Link>
+              . Or{" "}
+              <a href={SELF_HOSTING_URL} className={`whitespace-nowrap ${link}`}>
+                self-host it
+              </a>
+              .
+            </p>
           </div>
           {/* Libro on the book: the one place the whole drawing appears. */}
           <LogoMark
             line
             alt="Libro, the library cat, sitting on a book"
-            className="order-first mx-auto size-28 sm:size-36 lg:order-none lg:size-80 xl:size-96"
+            className="order-first size-24 sm:size-32 lg:order-none lg:size-80 xl:size-96"
           />
         </section>
 
