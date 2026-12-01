@@ -30,9 +30,12 @@ this file keeps what an agent tends to forget.
   button.tsx's hover.
 - Requests cost: each is a Vercel function, and most are counted Convex
   calls, against the library's allowance too. Dashboard links don't
-  prefetch (`prefetch={false}`), but the top bar's and a
-  Library row's load on hover (`app-header.tsx`, `lazy-view.tsx`). Nothing polls but a file being read
-  (`refresh-while.tsx`, backing off and stopping), the proxy matches only
+  prefetch (`prefetch={false}`), but a Library row's concept loads on hover
+  (`lazy-view.tsx`). The dashboard has no `loading.tsx`: a click keeps the
+  screen until the next is ready (`link-pending.tsx` shows the wait), so
+  don't add one. Nothing polls but a file being read (`refresh-while.tsx`,
+  backing off and stopping); coming back to the tab re-reads the screen at
+  most once a minute (`refresh-on-return.tsx`), the proxy matches only
   the pages it guards, and a page reads each thing once. Keep it that way.
 
 ## Running librocat.com

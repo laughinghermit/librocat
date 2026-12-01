@@ -7,6 +7,16 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- The dashboard is two places, Library and Settings. The Library is the
+  main screen at `/dashboard`: search (typing narrows the list, Enter
+  searches) with one Filter, what needs you pinned over the list while
+  something waits, and the concepts newest first under day headings, each
+  with who wrote it and when. Connect an agent opens a panel over it.
+  Home is gone: the people and their agents are in Settings › Team, with
+  Disconnect, roles, and invites; `/dashboard/team` and the other old
+  addresses still work. Moving around keeps the screen until the next is
+  ready, with no grey placeholders, and a tab you come back to refreshes
+  in place.
 - Self-hosting is one command with no Docker: `git clone
   https://github.com/laughinghermit/librocat.git && cd librocat &&
   ./librocat`, with only Node and pnpm installed. It builds librocat, runs
