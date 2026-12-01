@@ -116,23 +116,25 @@ test("Files is a tab: its own search narrows the files, and one opens", {
   await expect(screen.getByRole("link", /^Files \d/)).toHaveAttribute("aria-current", "page", {
     timeout: 20_000,
   });
+  // As it was left: its search still typed.
+  await expect(screen.getByLabel("Search files")).toHaveValue("notes.md");
 });
 
 test("Files flip to oldest first, and the address keeps it", async ({ app, screen, browser }) => {
   const who = await signIn(browser, "files-sort", "individual");
-  // Eleven files, added in turn: ten a page.
+  // Twenty-one files, added in turn: twenty a page, as every Library tab.
   await seedSources(
     who,
-    Array.from({ length: 11 }, (_, i) => `File ${String(i + 1).padStart(2, "0")}`),
+    Array.from({ length: 21 }, (_, i) => `File ${String(i + 1).padStart(2, "0")}`),
   );
   await app.open("/dashboard?tab=files");
-  await expect(screen.getByRole("link", /^Files 11/)).toHaveAttribute("aria-current", "page");
-  await expect(screen.getByText("File 11", { visible: true })).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByRole("link", /^Files 21/)).toHaveAttribute("aria-current", "page");
+  await expect(screen.getByText("File 21", { visible: true })).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByText("File 01", { visible: true })).toBeHidden();
   await screen.getByRole("button", "Filter").tap();
   await screen.getByRole("menuitemradio", "Oldest first").tap();
   await expect(browser).toHaveURL(/sort=oldest/);
   await expect(browser).toHaveURL(/tab=files/);
   await expect(screen.getByText("File 01", { visible: true })).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByText("File 11", { visible: true })).toBeHidden();
+  await expect(screen.getByText("File 21", { visible: true })).toBeHidden();
 });

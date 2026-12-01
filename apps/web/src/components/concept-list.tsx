@@ -1,38 +1,33 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
 import { ConceptRow, type Row } from "@/components/concept-row";
+import { DayGroups } from "@/components/library-list";
 import { useTyped } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
-import { useViewerZone } from "@/components/local-date";
 import { Paged } from "@/components/paged";
-import { ItemGroupLabel } from "@/components/ui/item";
-import { byDay, TIMELINE_PAGE as PER_PAGE, stampOf } from "@/lib/timeline";
+import { EmptyLine } from "@/components/ui/empty";
+import { TIMELINE_PAGE as PER_PAGE } from "@/lib/timeline";
 
-export type Listed = { row: Row; href: string; view?: ReactNode };
+export type Listed = { row: Row; href: string };
 
 /**
- * Concepts' timeline: the rows newest first, under plain day headings
- * ("Today", "Yesterday", "Nov 28"), each page's own; a search's, by best
- * match, with none. What's typed in the search narrows the rows here as
- * you type, asking nothing. A read brings up to 100 rows: they page here,
- * PER_PAGE at a time, with no call, and past them `more` is the next
- * read's address, its pages numbered on from these (`offset`). It opens
- * on the page that holds the open concept.
+ * Concepts' timeline: the rows newest first, under the timeline's headings
+ * (DayGroups), each page's own; a search's, by best match, with none. What's
+ * typed in the search narrows the rows here as you type, asking nothing. A
+ * read brings up to 100 rows: they page here, PER_PAGE at a time, with no
+ * call, and past them `more` is the next read's address, its pages
+ * numbered on from these (`offset`).
  */
 export function ConceptList({
   items,
   listHref,
-  openAt,
   more,
   offset,
   first,
 }: {
   items: Listed[];
   listHref: string;
-  /** Where the open concept is in `items` (-1: none): the list shows its page. */
-  openAt: number;
   /** The next 100 rows' address, when there are more. */
   more: string | null;
   /** Pages of earlier reads, before these rows. */
@@ -47,50 +42,28 @@ export function ConceptList({
   const matching = narrowing
     ? items.filter((c) => matchesWords(`${c.row.title} ${c.row.description}`, narrowing))
     : items;
-  const zone = useViewerZone();
-  const now = Date.now();
 
   if (matching.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Nothing here matches. Press Enter to search the whole library.
-      </p>
-    );
+    return <EmptyLine>Nothing on this page matches. Press Enter to search the library.</EmptyLine>;
   }
   return (
     <Paged
       key={narrowing}
       base={listHref}
       perPage={PER_PAGE}
-      start={openAt >= 0 && !narrowing ? Math.floor(openAt / PER_PAGE) + 1 : undefined}
       offset={narrowing ? 0 : offset}
       first={first}
       more={narrowing ? null : more}
       total={matching.length}
       render={(from, to) => (
-        <div className="flex flex-col gap-section">
-          {byDay(matching.slice(from, to), (c) => c.row.updatedAt, now, zone).map((g) => (
-            <section key={`${g.day}:${g.rows[0]?.row.id}`} className="flex flex-col">
-              {g.day && <ItemGroupLabel>{g.day}</ItemGroupLabel>}
-              <div className="border-t">
-                {g.rows.map((c) => (
-                  <ConceptRow
-                    key={c.row.id}
-                    row={c.row}
-                    href={c.href}
-                    listHref={listHref}
-                    view={c.view}
-                    stamp={
-                      c.row.updatedAt === undefined
-                        ? undefined
-                        : stampOf(c.row.updatedAt, g.recent, now, zone)
-                    }
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        <DayGroups
+          rows={matching.slice(from, to)}
+          at={(c) => c.row.updatedAt}
+          rowKey={(c) => c.row.id}
+          row={(c) => (
+            <ConceptRow row={c.row} href={c.href} listHref={listHref} when={c.row.updatedAt} />
+          )}
+        />
       )}
     />
   );

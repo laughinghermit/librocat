@@ -181,6 +181,35 @@ function ItemEntryTitle({ className, ...props }: React.ComponentProps<"span">) {
   return <span data-slot="item-entry-title" className={cn("type-entry", className)} {...props} />
 }
 
+/**
+ * A row's quiet facts on the right of its title: who, then when. Who
+ * drops on a phone, where the row keeps its title and its time.
+ */
+function ItemMeta({
+  who,
+  when,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"span">, "children"> & {
+  who?: React.ReactNode
+  when?: React.ReactNode
+}) {
+  if (!who && !when) return null
+  return (
+    <span
+      data-slot="item-meta"
+      className={cn(
+        "ml-auto flex shrink-0 items-baseline gap-3 text-sm font-normal text-muted-foreground tabular-nums",
+        className
+      )}
+      {...props}
+    >
+      {who && <span className="hidden max-w-80 truncate sm:inline">{who}</span>}
+      {when}
+    </span>
+  )
+}
+
 /** A list's label over its rows: a day in the timeline, Needs you. */
 function ItemGroupLabel({ className, ...props }: React.ComponentProps<"h2">) {
   return (
@@ -242,4 +271,5 @@ export {
   ItemEntry,
   ItemEntryTitle,
   ItemGroupLabel,
+  ItemMeta,
 }

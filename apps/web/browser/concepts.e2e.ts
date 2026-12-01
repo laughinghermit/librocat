@@ -87,10 +87,14 @@ test("the timeline pages twenty rows at a time, and its order is in the Filter",
   await expect(browser).toHaveURL(/page=2/);
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
-  // A concept opens in place on its page, and its address opens there again.
+  // A concept opens in place on its page; its address is its own page, whose
+  // way back returns to the list as it was left, on page 2.
   await screen.getByRole("button", /Note 03/).tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/notes\/n03/, { timeout: 30_000 });
   await app.open("/dashboard/concepts/notes/n03");
+  await expect(screen.getByRole("heading", "Note 03", { level: 1 })).toBeVisible();
+  await screen.getByRole("link", "Concepts").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts\?page=2$/, { timeout: 20_000 });
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
   await screen.getByRole("link", "1").tap();

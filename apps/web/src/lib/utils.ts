@@ -68,6 +68,9 @@ export const link = "font-medium text-primary underline underline-offset-4 hover
 /** The other link: muted words that darken on hover, for a list's foot ("4 more need you", the plan line, the footer). */
 export const quiet = "text-sm text-muted-foreground hover:text-foreground";
 
+/** A row's title that is a link (a file waiting in Needs you, a change request): ink, underlined on hover. */
+export const entryLink = "underline-offset-4 hover:underline";
+
 /**
  * A file librocat may still be reading: one in "processing" attached in the
  * last 10 minutes, the longest a read runs. Its page refreshes while it is

@@ -5,22 +5,15 @@ import { ButtonLink } from "@/components/button-link";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
+import { RowText } from "@/components/library-list";
 import { ReviewRow } from "@/components/review-row";
-import { RowDate } from "@/components/row-date";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemGroup } from "@/components/ui/item";
 import { type Gap, type Proposal, sourceHref, type Waiting } from "@/lib/librocat";
 import type { Group } from "@/lib/review-groups";
-import { link } from "@/lib/utils";
+import { entryLink } from "@/lib/utils";
 
 /** Each kind of proposal in a person's words, in the order the shelf shows them. */
 export const KIND: Record<Proposal["kind"], string> = {
@@ -114,9 +107,9 @@ export function reviewEntries({
     text: `${g.text} ${COULDNT_FIND}`,
     node: (
       <ForAgent
-        title={<span>{g.text}</span>}
+        title={g.text}
         kind="Missing"
-        when={<RowDate label="Last asked" at={g.at} />}
+        when={g.at}
         about={g.count > 1 ? `Asked ${g.count} times, no answer yet.` : "Asked, no answer yet."}
         prompt={`Save to librocat what you know about '${g.text}'.`}
         dismiss={dismissGap.bind(null, "question", g.key)}
@@ -133,13 +126,13 @@ export function reviewEntries({
     node: (
       <ForAgent
         title={
-          <Link href={sourceHref(w.id)} className={link} prefetch={false}>
+          <Link href={`${sourceHref(w.id)}?back=needs`} className={entryLink} prefetch={false}>
             {w.title}
           </Link>
         }
         kind="Missing"
-        when={<RowDate label="Added" at={w.at} />}
-        about="No concepts cite it yet. Copy the prompt into your agent, and it writes them from it."
+        when={w.at}
+        about="No concepts cite it yet."
         prompt={`Read the source '${w.title}' in librocat and save what matters as concepts.`}
         dismiss={dismissGap.bind(null, "source", w.id)}
         readOnly={readOnly}
@@ -179,24 +172,22 @@ function proposalRow(
   // A change request opens its page, where its proposer may withdraw it.
   if (isChange(p)) return changeRow(p, rows);
   const head = (
-    <>
-      <ItemTitle className="max-w-full">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Subjects proposal={p} titles={titles} self={self} />
-          <Badge variant="outline">{GROUP[p.kind]}</Badge>
-          <RowDate label="Proposed" at={p.created_at} />
-        </span>
-      </ItemTitle>
-      <ItemDescription>
-        {p.reason}
-        {p.kind === "merge" && (
-          <>
-            {" "}
-            <DraftCheck support={p.support} />
-          </>
-        )}
-      </ItemDescription>
-    </>
+    <RowText
+      title={<Subjects proposal={p} titles={titles} self={self} />}
+      badges={<Badge variant="outline">{GROUP[p.kind]}</Badge>}
+      when={p.created_at}
+      line={
+        <>
+          {p.reason}
+          {p.kind === "merge" && (
+            <>
+              {" "}
+              <DraftCheck support={p.support} />
+            </>
+          )}
+        </>
+      }
+    />
   );
   const actions = waiting ? (
     <span className="text-sm text-muted-foreground">Waiting for an admin.</span>
@@ -228,19 +219,16 @@ function changeRow(p: Proposal, rows: Rows) {
   return (
     <Item variant={rows} size="sm">
       <ItemContent className="min-w-0">
-        <ItemTitle className="max-w-full">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href={changeHref(p.id)} className={link} prefetch={false}>
+        <RowText
+          title={
+            <Link href={changeHref(p.id)} className={entryLink} prefetch={false}>
               {KIND[p.kind]}: {p.subject}
             </Link>
-            <Badge variant="outline">{GROUP[p.kind]}</Badge>
-            <RowDate label="Asked" at={p.created_at} />
-          </span>
-        </ItemTitle>
-        <ItemDescription>
-          {p.reason}
-          {p.client ? ` From ${p.client}.` : ""}
-        </ItemDescription>
+          }
+          badges={<Badge variant="outline">{GROUP[p.kind]}</Badge>}
+          when={p.created_at}
+          line={`${p.reason}${p.client ? ` From ${p.client}.` : ""}`}
+        />
       </ItemContent>
       <ItemActions className="basis-full flex-wrap sm:basis-auto">
         <ButtonLink href={changeHref(p.id)} size="sm" variant="outline" prefetch={false}>
@@ -305,8 +293,8 @@ function ForAgent({
 }: {
   title: ReactNode;
   kind: string;
-  /** Its date on the list ("Last asked Oct 23"). */
-  when: ReactNode;
+  /** When it came up (ms): its stamp on the right. */
+  when: number;
   about: string;
   prompt: string;
   dismiss: () => Promise<void>;
@@ -316,14 +304,12 @@ function ForAgent({
   return (
     <Item variant={rows} size="sm">
       <ItemContent className="min-w-0">
-        <ItemTitle className="max-w-full">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {title}
-            <Badge variant="outline">{kind}</Badge>
-            {when}
-          </span>
-        </ItemTitle>
-        <ItemDescription>{about}</ItemDescription>
+        <RowText
+          title={title}
+          badges={<Badge variant="outline">{kind}</Badge>}
+          when={when}
+          line={about}
+        />
       </ItemContent>
       {!readOnly && (
         <ItemActions className="basis-full flex-wrap sm:basis-auto">
