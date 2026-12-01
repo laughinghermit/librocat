@@ -36,7 +36,8 @@ import {
 import { link } from "@/lib/utils";
 
 // A picture of the product keeping a promise: a dashboard screen from the
-// demo library (scripts/landing-shots.ts, `pnpm run shots`), at its 1x size.
+// demo library (scripts/landing-shots.ts, `pnpm run shots`), at its 1x size
+// (480 wide, the column it sits in).
 type Shot = { src: string; width: number; height: number; alt: string };
 
 // How it works: a real sequence, so it's numbered. A few words each.
@@ -65,10 +66,10 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     title: "Change agents, keep your memory",
     mcp: true,
     shot: {
-      src: "/landing/agents.webp",
-      width: 640,
-      height: 646,
-      alt: "librocat's Settings › Team: the agents connected to one library, in different apps, such as Claude Code, Grok Build, ChatGPT, and Codex, by different teammates.",
+      src: "/landing/library.webp",
+      width: 480,
+      height: 790,
+      alt: "librocat's Library: a timeline of concepts, newest first, each saying who wrote it with which agent, such as Gabriella with Claude Code, Omar with Claude Code, and Gabriella with Codex.",
     },
     body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved.",
   },
@@ -76,9 +77,9 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     title: "Your whole team, in sync",
     shot: {
       src: "/landing/team.webp",
-      width: 640,
-      height: 529,
-      alt: "librocat's Settings › Team: four teammates, an Owner, Editors, and a Reader, each with their own agents, such as Claude Code, Grok Build, Codex, and GitHub Copilot, sharing one library.",
+      width: 480,
+      height: 527,
+      alt: "librocat's Settings › Team: four teammates, an Owner, Editors, and a Reader, each with the agents they connected, such as Claude Code, Grok Build, Codex, ChatGPT, and GitHub Copilot, sharing one library.",
     },
     body: "On the Team plan, every teammate's agent reads and writes the same library, so nobody works from an old version. Roles decide who can change it, and an Admin can approve each change first, like a pull request.",
   },
@@ -86,9 +87,9 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     title: "Libro keeps it current",
     shot: {
       src: "/landing/changes.webp",
-      width: 640,
-      height: 656,
-      alt: "Needs you in librocat: a teammate's Codex agent asks to change the concept on rolling back a bad release, line by line, and an Admin approves or rejects it.",
+      width: 480,
+      height: 778,
+      alt: "A change request in librocat: Gabriella's Codex agent asks to edit the concept on rolling back a bad release, the lines it removes and adds shown one by one, for an Admin to approve or reject.",
     },
     body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one.",
   },
@@ -306,7 +307,7 @@ export default function Home() {
           {PROMISES.map((p) => (
             <section
               key={p.title}
-              className="grid grid-cols-1 gap-6 border-t pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,var(--container-reading))] md:gap-12"
+              className="grid grid-cols-1 gap-6 border-t pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] md:gap-12"
             >
               <div className="flex flex-col gap-3">
                 <h2 className="type-subtitle">{p.title}</h2>
