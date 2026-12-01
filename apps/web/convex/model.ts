@@ -2135,7 +2135,7 @@ export async function revisionView(
 export const LIBRARY_HISTORY_PAGE = 100;
 
 /**
- * The library's changes, newest first (the Library's History tab): one
+ * The library's changes, newest (or oldest) first (the Library's History tab): one
  * indexed page of its revisions, each with who wrote it, the concept's
  * title then and its id now, and the kind of change. What a change did in
  * detail is read when its row opens (revisionView).
@@ -2145,11 +2145,12 @@ export async function libraryHistory(
   ws: Id<"workspaces">,
   cursor: string | null,
   admin: boolean,
+  order: "newest" | "oldest" = "newest",
 ) {
   const page = await ctx.db
     .query("revisions")
     .withIndex("by_workspace", (q) => q.eq("workspaceId", ws))
-    .order("desc")
+    .order(order === "oldest" ? "asc" : "desc")
     .paginate({ cursor, numItems: LIBRARY_HISTORY_PAGE });
   const who = await revisionPeople(ctx, page.page, admin);
   // A concept's current id, for opening it: a rename moves it, history keeps the row.

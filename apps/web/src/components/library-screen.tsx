@@ -158,7 +158,9 @@ export async function LibraryScreen({
     getLibrary(filters, { review: true }),
     getMe(),
     mcpUrl(),
-    tab === "history" ? getLibraryHistory(history?.after ?? null) : null,
+    tab === "history"
+      ? getLibraryHistory(history?.after ?? null, filters.sort === "oldest" ? "oldest" : "newest")
+      : null,
   ]);
   const historyFrom = history?.after ? Math.max(1, Math.floor(Number(history.from)) || 1) : 1;
   const ws = me?.workspace ?? null;
@@ -201,7 +203,7 @@ export async function LibraryScreen({
     needs: `${REVIEW}${sorted ? `?${sorted}` : ""}`,
     concepts: listHref,
     files: `${FILES}${sorted ? `&${sorted}` : ""}`,
-    history: HISTORY,
+    history: `${HISTORY}${sorted ? `&${sorted}` : ""}`,
   };
   const pageHref = (more: LibraryFilters) => {
     const q = new URLSearchParams(
@@ -365,6 +367,7 @@ export async function LibraryScreen({
                       </Alert>
                     ) : (
                       <HistoryTab
+                        key={rest.sort ?? ""}
                         initial={changes?.data ?? undefined}
                         offset={historyFrom - 1}
                         first={historyFrom > 1 ? HISTORY : undefined}

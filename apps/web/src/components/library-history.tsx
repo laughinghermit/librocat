@@ -1,16 +1,12 @@
 "use client";
 
 import { sentenceOf } from "@librocat/core/history";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { loadHistory } from "@/app/dashboard/concepts/actions";
 import { type Entry, HistoryEntry } from "@/components/history-entry";
 import { useLibraryTab, usePrepareTab, useTyped } from "@/components/library-tabs";
-import {
-  CHANGE_KINDS,
-  type ChangeKind,
-  HistoryToolbar,
-  matchesWords,
-} from "@/components/library-toolbar";
+import { ChoiceGroup, matchesWords, OrderToolbar } from "@/components/library-toolbar";
 import { useViewerZone } from "@/components/local-date";
 import { Paged } from "@/components/paged";
 import { ItemGroupLabel } from "@/components/ui/item";
@@ -19,6 +15,16 @@ import type { LibraryHistory } from "@/lib/librocat";
 import { byDay, TIMELINE_PAGE as PER_PAGE } from "@/lib/timeline";
 
 type Row = LibraryHistory["rows"][number];
+
+/** History's kinds of change, as its Filter offers them. */
+const CHANGE_KINDS = [
+  { value: "create", label: "Created" },
+  { value: "update", label: "Updated" },
+  { value: "rename", label: "Renamed" },
+  { value: "index", label: "Cataloged by Libro" },
+  { value: "approved", label: "Approved changes" },
+] as const;
+type ChangeKind = (typeof CHANGE_KINDS)[number]["value"];
 
 /** A change as the Library's History says it: "Maya, with Claude Code, updated Rolling back a bad release." */
 export function rowSentence(r: Row): string {
@@ -37,7 +43,7 @@ const kindOf = (r: Row, k: ChangeKind) => (k === "approved" ? Boolean(r.approver
 
 /**
  * The Library's History tab: every change to the library's concepts,
- * newest first, under the timeline's day, week and month headings, each a
+ * newest first (or oldest, the Filter's order), under the timeline's headings, each a
  * sentence of who did what and when, opening in place to what it changed.
  * Its rows are read the first time the tab opens (one counted call: an
  * indexed page of 100 changes), or came with the page when the address
@@ -58,7 +64,9 @@ export function HistoryTab({
   const [data, setData] = useState<LibraryHistory | null>(initial ?? null);
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState<ChangeKind | undefined>();
-  const { typed } = useTyped();
+  const { typed, setTyped } = useTyped();
+  // The order every tab's Filter sets (`?sort=oldest`): the page reads it again.
+  const order = useSearchParams().get("sort") === "oldest" ? "oldest" : "newest";
   const tab = useLibraryTab();
   const prepare = usePrepareTab();
   const zone = useViewerZone();
@@ -70,7 +78,7 @@ export function HistoryTab({
     prepare("history", async () => {
       if (loaded.current) return;
       try {
-        setData(await loadHistory(null));
+        setData(await loadHistory(null, order));
         loaded.current = true;
         setFailed(false);
       } catch {
@@ -78,18 +86,18 @@ export function HistoryTab({
       }
     });
     return () => prepare("history", null);
-  }, [prepare]);
+  }, [prepare, order]);
   // Opened without the tab's switch (Back, after a refresh elsewhere): read it now.
   useEffect(() => {
     if (tab !== "history" || loaded.current) return;
     loaded.current = true;
-    loadHistory(null)
+    loadHistory(null, order)
       .then(setData)
       .catch(() => {
         loaded.current = false;
         setFailed(true);
       });
-  }, [tab]);
+  }, [tab, order]);
 
   if (failed && !data) {
     return (
@@ -110,13 +118,39 @@ export function HistoryTab({
     .filter(({ r, sentence }) => !words || matchesWords(`${sentence} ${r.cid}`, words));
   const narrowing = Boolean(words || kind);
   const more = data.cursor
-    ? `${HISTORY}&hafter=${encodeURIComponent(data.cursor)}&hfrom=${offset + Math.max(1, Math.ceil(rows.length / PER_PAGE)) + 1}`
+    ? `${HISTORY}${order === "oldest" ? "&sort=oldest" : ""}&hafter=${encodeURIComponent(data.cursor)}&hfrom=${offset + Math.max(1, Math.ceil(rows.length / PER_PAGE)) + 1}`
     : null;
   const now = Date.now();
 
   return (
     <>
-      <HistoryToolbar kind={kind} setKind={setKind} counts={counts} />
+      <OrderToolbar
+        placeholder="Search history"
+        value={typed}
+        onChange={setTyped}
+        filters={
+          <ChoiceGroup
+            label="Change"
+            options={CHANGE_KINDS.map((k) => ({
+              value: k.value,
+              label: k.label,
+              count: counts[k.value],
+            }))}
+            value={kind}
+            onPick={(v) => setKind(v as ChangeKind | undefined)}
+          />
+        }
+        chips={
+          kind
+            ? [
+                {
+                  label: CHANGE_KINDS.find((k) => k.value === kind)?.label ?? kind,
+                  clear: () => setKind(undefined),
+                },
+              ]
+            : []
+        }
+      />
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No changes yet.</p>
       ) : shown.length === 0 ? (

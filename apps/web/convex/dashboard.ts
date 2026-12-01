@@ -428,11 +428,16 @@ export const revision = mutation({
  * the tab is opened.
  */
 export const history = mutation({
-  args: { cursor: v.optional(v.union(v.string(), v.null())) },
-  handler: async (ctx, { cursor }) => {
+  args: {
+    cursor: v.optional(v.union(v.string(), v.null())),
+    order: v.optional(v.union(v.literal("newest"), v.literal("oldest"))),
+  },
+  handler: async (ctx, { cursor, order }) => {
     const ws = await requireWorkspace(ctx);
     const admin = await isAdmin(ctx, ws);
-    return await metered(ctx, ws, (c) => model.libraryHistory(c, ws._id, cursor ?? null, admin));
+    return await metered(ctx, ws, (c) =>
+      model.libraryHistory(c, ws._id, cursor ?? null, admin, order ?? "newest"),
+    );
   },
 });
 

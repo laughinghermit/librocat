@@ -180,8 +180,8 @@ export const getRevision = (id: string, revision: string) =>
   mutate(api.dashboard.revision, { id, revision });
 
 /** The library's changes, newest first, a page at a time (the Library's History tab). */
-export const getLibraryHistory = (cursor: string | null) =>
-  mutate(api.dashboard.history, { cursor });
+export const getLibraryHistory = (cursor: string | null, order: "newest" | "oldest" = "newest") =>
+  mutate(api.dashboard.history, { cursor, order });
 export type LibraryHistory = FunctionReturnType<typeof api.dashboard.history>;
 
 /** One change request, for its page (convex/changes.ts view); null when there's no such request. */
