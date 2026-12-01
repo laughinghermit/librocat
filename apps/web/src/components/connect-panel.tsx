@@ -72,6 +72,14 @@ export function ConnectTabs({ remote }: { remote: string }) {
                 <CopyField value={c.config.json} counted={{ method: c.method, where: "connect" }} />
               )}
             </Step>
+            {c.alt && (
+              <Step label={c.alt.where}>
+                <CopyField
+                  value={c.alt.config.json}
+                  counted={{ method: c.method, where: "connect" }}
+                />
+              </Step>
+            )}
             {c.skills ? (
               <Step label={skillsLines.separate(c.agent)}>
                 <CopyField
