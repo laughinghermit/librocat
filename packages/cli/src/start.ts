@@ -21,6 +21,7 @@ import {
   chooseSiteUrl,
   deployMarker,
   homeDir,
+  isLocalAddress,
   isLoopback,
   mcpLine,
   newConfig,
@@ -197,11 +198,14 @@ async function deploy(config: Config, settings: Record<string, string>) {
   const env = cliEnv(config);
   const convex = (what: string, args: string[], input?: string) =>
     must(what, process.execPath, [convexCli, ...args], { cwd: web, env, quiet: true, input });
-  // With no email service, sign-up needs no code (LIBROCAT_LOCAL), and a
-  // password reset's code goes to the log.
+  // With no email service, codes go to the log; on this machine's own
+  // address, sign-up needs none (LIBROCAT_LOCAL). A public one keeps them.
   const email: Record<string, string> = settings.AUTH_RESEND_KEY
     ? { AUTH_RESEND_KEY: settings.AUTH_RESEND_KEY }
-    : { AUTH_DEV_LOG_CODES: "1", LIBROCAT_LOCAL: "1" };
+    : {
+        AUTH_DEV_LOG_CODES: "1",
+        ...(isLocalAddress(config.siteUrl) ? { LIBROCAT_LOCAL: "1" } : {}),
+      };
   const values: Record<string, string> = {
     SITE_URL: config.siteUrl,
     BETTER_AUTH_SECRET: config.betterAuthSecret,
@@ -328,6 +332,9 @@ export async function startLocal() {
   console.log(`\nlibrocat is running at ${config.siteUrl}`);
   if (config.siteUrl.startsWith("http://localhost:")) {
     console.log("(librocat.localhost doesn't resolve on this machine, so it's localhost.)");
+  }
+  if (!settingsOf(config, process.env).AUTH_RESEND_KEY && !isLocalAddress(config.siteUrl)) {
+    console.log(`Sign-up codes go to ${path.join(logs, "functions.log")} (no AUTH_RESEND_KEY).`);
   }
   console.log(`\nConnect an agent:\n  ${mcpLine(config.siteUrl)}\n`);
   console.log(`Data: ${home}. Logs: ${logs}. Ctrl+C stops librocat.`);
