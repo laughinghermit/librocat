@@ -26,3 +26,10 @@ overrides:
 
 patchedDependencies:
   "@convex-dev/better-auth@0.12.6": patches/@convex-dev__better-auth@0.12.6.patch
+
+# pnpm added these when UI SDK was pinned on the day beta.23 came out (it is
+# younger than pnpm's default minimum release age). Drop them once it is a
+# few days old, or when the pin moves.
+minimumReleaseAgeExclude:
+  - "@ui-sdk/core@0.1.0-beta.23"
+  - "@ui-sdk/react@0.1.0-beta.23"

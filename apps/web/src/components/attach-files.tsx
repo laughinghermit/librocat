@@ -3,10 +3,10 @@
 import { acceptedExtensions, fileKind, mimeOf } from "@librocat/core/sources";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
-import { toast } from "sonner";
 import { finishUpload, startUpload } from "@/app/dashboard/sources/actions";
 import { count, sizeBucket } from "@/lib/analytics";
 import { sourceHref } from "@/lib/hrefs";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /** What the picker offers: text and pictures, the only files librocat keeps. */

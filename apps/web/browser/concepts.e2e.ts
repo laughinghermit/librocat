@@ -35,7 +35,7 @@ test("the Library counts the concepts, and the list finds and opens one", async 
   await expect(screen.getByRole("tab", /Concepts/)).toBeVisible();
   // Needs you first, and the Library opens on it.
   const tabs = await browser.evaluate(() =>
-    [...document.querySelectorAll('[data-slot="tabs-trigger"]')].map((t) => t.textContent ?? ""),
+    [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent ?? ""),
   );
   expect(tabs[0]).toMatch(/^Needs you/);
   await expect(screen.getByRole("tab", /Needs you/)).toHaveAttribute("aria-selected", "true");
@@ -81,8 +81,8 @@ test("the list shows ten rows a page, and the next page the rest", async ({
   // Each row's date, the list's order: when it last changed.
   await expect(screen.getByText(/^Updated \w{3} \d+/).first()).toBeVisible();
   await expect(screen.getByRole("button", /Note 02/)).toBeHidden();
-  // shadcn's Pagination links read as buttons.
-  await screen.getByRole("button", "Go to next page").tap();
+  // The pagination links are links (each has its page's address).
+  await screen.getByRole("link", "Go to next page").tap();
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 12/)).toBeHidden();
   // Oldest first starts over on the first page, the first written leading.

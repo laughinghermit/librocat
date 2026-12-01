@@ -38,3 +38,6 @@ apps/web/next-env.d.ts
 
 # A maintainer's own notes for Claude Code (loaded with CLAUDE.md, never committed)
 CLAUDE.local.md
+
+# Claude Code agent worktrees (local only)
+.claude/worktrees/

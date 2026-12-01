@@ -1,6 +1,5 @@
 "use client";
 
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Fragment } from "react";
 import {
   InputOTP,
@@ -10,7 +9,7 @@ import {
 } from "@/components/ui/input-otp";
 
 /**
- * The emailed sign-in code: eight digits (otpLength in convex/auth.ts), shadcn's InputOTP,
+ * The emailed sign-in code: eight digits (otpLength in convex/auth.ts), InputOTP,
  * as wide as the form's button: two groups of four that share the width, on a phone too.
  */
 export function CodeInput({ id = "code", name = "code" }: { id?: string; name?: string }) {
@@ -19,7 +18,7 @@ export function CodeInput({ id = "code", name = "code" }: { id?: string; name?: 
       id={id}
       name={name}
       maxLength={8}
-      pattern={REGEXP_ONLY_DIGITS}
+      pattern="digits"
       autoComplete="one-time-code"
       required
       containerClassName="w-full"

@@ -18,11 +18,16 @@ this file keeps what an agent tends to forget.
   `apps/web` (`apps/web/.oxlintrc.json`). Use a component's variants instead
   of restyling it; add a variant in `src/components/ui` only when the design
   calls for one.
-- After `pnpm exec shadcn add`, check what it wrote. It has imported `cn`
-  from the unrelated `cn` npm package, and added that package to
-  package.json: import from `@/lib/utils`, and remove the package. Say no
-  when it asks to overwrite a component we have (`yes n | pnpm exec shadcn
-  add …`): ours carry fixes, such as button.tsx's hover.
+- The components in `apps/web/src/components/ui` are our own files, shadcn's
+  look and names over Vercel Labs' UI SDK (`@ui-sdk/react`, headless, pinned
+  to an exact beta). They aren't added with `shadcn add` any more: write a
+  new one there from UI SDK's part, after reading
+  `node_modules/@ui-sdk/react/docs/llms.txt` and the component's page. Only
+  those files and `src/lib/toast.ts` (`toast()`) import `@ui-sdk/*` (an
+  oxlint rule); everything else imports the wrappers. Style a part by its
+  state attributes, which are present or absent (`data-open:`,
+  `data-selected:`), never the SDK's `web.css`. Keep their fixes, such as
+  button.tsx's hover.
 - Requests cost: each is a Vercel function, and most are counted Convex
   calls, against the library's allowance too. Dashboard links don't
   prefetch (`prefetch={false}`), but the top bar's and a

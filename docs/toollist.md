@@ -35,7 +35,7 @@ on 2026-09-14 and kept current by Dependabot since (checked 2026-09-28).
 | yaml | 2.9 | OKF frontmatter | `packages/core` |
 | Next.js | 16.4 | The site, the dashboard, the remote MCP route | `apps/web` |
 | React | 19.3 | UI | `apps/web` |
-| shadcn/ui + Tailwind CSS | 4.22 / 4.3 | Components and styling | `apps/web` |
+| UI SDK (`@ui-sdk/react`, `@ui-sdk/core`) + Tailwind CSS | 0.1.0-beta.23 (pinned exactly) / 4.3 | Headless components (keyboard, focus, ARIA), styled with Tailwind in `src/components/ui` in shadcn's look | `apps/web` |
 | Convex | 1.48 | Database, functions, scheduled indexation, crons | `apps/web/convex` |
 | Better Auth (`better-auth`, `@convex-dev/better-auth`, `@better-auth/oauth-provider`) | 1.6.33 / 0.12.6 / 1.6.33 | Dashboard sign-in (email + password, emailed codes) and the OAuth 2.1 authorization server agents sign in through (dynamic client registration, PKCE, RS256 JWTs). Pinned: the Convex component supports Better Auth below 1.7; `patches/` fixes its null matching for refresh tokens | `apps/web/convex/auth.ts`, `convex/betterAuth/` |
 | Resend | API | Sign-in and verification codes | `apps/web/convex/email.ts` |

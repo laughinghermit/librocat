@@ -4,8 +4,9 @@ The hosted librocat: the landing page, the dashboard (control plane +
 read-only browsing), the remote MCP endpoint, the OAuth authorization
 server, and the Convex backend.
 
-- `src/` — Next.js App Router, shadcn/ui components (`pnpm exec shadcn add <name>`
-  to add more). `src/app/mcp/route.ts` is the remote MCP
+- `src/` — Next.js App Router. `src/components/ui` holds the components:
+  shadcn's look over Vercel Labs' UI SDK (`@ui-sdk/react`; AGENTS.md says how
+  to add one). `src/app/mcp/route.ts` is the remote MCP
   (mcp-handler over MCP SDK v2, the tool table from `@librocat/server/tools`);
   `src/lib/mcp-backend.ts` maps it onto Convex.
 - `convex/` — the backend: schema, queries/mutations, Better Auth (`auth.ts`,

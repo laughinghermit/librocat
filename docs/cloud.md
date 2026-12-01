@@ -13,7 +13,7 @@ export/delete, and read-only browsing.
 | Remote MCP endpoint | Next.js route on Vercel (`/mcp`): [mcp-handler](https://github.com/vercel/mcp-handler) 2.x over the official MCP SDK v2 |
 | Database + functions + scheduled indexation | Convex |
 | Auth | Better Auth on Convex (`@convex-dev/better-auth`): email + password with emailed codes for the dashboard, and the OAuth 2.1 authorization server for the MCP |
-| Dashboard + landing | Next.js on Vercel (shadcn/ui) |
+| Dashboard + landing | Next.js on Vercel (UI SDK + Tailwind) |
 | Billing | Stripe Checkout + a Billing Meter for pay-as-you-go descriptions and tags |
 | Automatic indexation and Libro's screens | Vercel AI Gateway: Jev (`typesafe-ai/jev`, typed judgments), the one model. No writing model: the person's agent writes. No embedding model: search goes by words |
 

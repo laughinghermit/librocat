@@ -3,7 +3,6 @@
 import { Check, ChevronsUpDown, Library, Plus, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { toast } from "sonner";
 import { switchLibrary } from "@/app/dashboard/library/actions";
 import { LogoMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/lib/toast";
 
 export type LibraryItem = { id: string; name: string; plan: string; current: boolean };
 

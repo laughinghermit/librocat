@@ -93,11 +93,11 @@ test("Connect lists five agents a page, and the next pages the rest", async ({
   await app.open("/dashboard/connect?tab=agents");
   await expect(screen.getByText(/^Agent 05 · /)).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByText(/^Agent 06 · /)).toBeHidden();
-  // shadcn's Pagination links read as buttons.
-  await screen.getByRole("button", "Go to next page").tap();
+  // The pagination links are links (each has its page's address).
+  await screen.getByRole("link", "Go to next page").tap();
   await expect(screen.getByText(/^Agent 10 · /)).toBeVisible();
   await expect(screen.getByText(/^Agent 01 · /)).toBeHidden();
-  await screen.getByRole("button", "Go to next page").tap();
+  await screen.getByRole("link", "Go to next page").tap();
   await expect(screen.getByText(/^Agent 12 · /)).toBeVisible();
   // Oldest first: none was used, so the first connected leads, from page 1.
   await screen.getByRole("button", "Oldest").tap();
