@@ -14,7 +14,8 @@
  * HTTP: Better Auth answers under /api/auth/* on the Convex site
  * (convex/http.ts); the Next.js app proxies the same paths on librocat.com.
  * Env on the deployment: SITE_URL (the public origin), BETTER_AUTH_SECRET,
- * AUTH_RESEND_KEY.
+ * AUTH_RESEND_KEY. LIBROCAT_LOCAL=1 (./librocat on a machine with no email
+ * service): sign-up needs no emailed code.
  */
 
 import { oauthProvider } from "@better-auth/oauth-provider";
@@ -32,6 +33,9 @@ import { sendAuthCode } from "./email";
 import { ensureWorkspace } from "./membership";
 
 const siteUrl = process.env.SITE_URL ?? "http://localhost:3000";
+
+/** ./librocat with no email service: an address is taken as given, with no code. */
+const verifyEmail = process.env.LIBROCAT_LOCAL !== "1";
 
 /** The protected resource MCP access tokens are bound to (their `aud`). */
 export const mcpResource = () => `${siteUrl}/mcp`;
@@ -137,7 +141,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
     disabledPaths: ["/token", "/sign-in/email-otp"],
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: true,
+      requireEmailVerification: verifyEmail,
       minPasswordLength: 8,
     },
     // An address longer than RFC 5321's 254 characters can never receive
@@ -156,7 +160,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
     },
     // A sign-in with an unverified address sends a fresh code instead of a
     // dead end; verifying it signs the user in.
-    emailVerification: { autoSignInAfterVerification: true, sendOnSignIn: true },
+    emailVerification: { autoSignInAfterVerification: true, sendOnSignIn: verifyEmail },
     plugins: [
       // Required for Convex: mints the dashboard's session JWT.
       convex({ authConfig }),
@@ -173,7 +177,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
       emailOTP({
         otpLength: 8,
         overrideDefaultEmailVerification: true,
-        sendVerificationOnSignUp: true,
+        sendVerificationOnSignUp: verifyEmail,
         sendVerificationOTP: ({ email, otp, type }) => sendAuthCode(email, otp, type),
       }),
       renameEndpoints(

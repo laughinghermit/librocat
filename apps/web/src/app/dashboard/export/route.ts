@@ -8,6 +8,8 @@ import {
 import { configure, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { fetchMutation } from "convex/nextjs";
 import { getToken } from "@/lib/auth-server";
+import { fileParts } from "@/lib/export-parts";
+import { verifyMcpToken } from "@/lib/oauth";
 import { api } from "../../../../convex/_generated/api";
 import { errorMessage } from "../../../lib/convex-error";
 
@@ -91,13 +93,36 @@ export async function GET(req: Request): Promise<Response> {
   if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
     return new Response("Convex is not configured", { status: 503 });
   }
-  const token = await getToken();
+  // The dashboard's session, or an access token from the OAuth flow agents
+  // use (./librocat pull): it reads what the person's dashboard Export does.
+  const bearer = /^Bearer (.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+  const token = bearer ? (await verifyMcpToken(req, bearer)) && bearer : await getToken();
   if (!token) return new Response("not signed in", { status: 401 });
   const q = new URL(req.url).searchParams;
+  if (q.has("parts")) return await listParts(token);
   const from = q.get("from");
   const to = q.get("to");
   if (from !== null && to !== null) return filePart(token, from, to, q.get("part"), q.get("of"));
   return await libraryPart(token);
+}
+
+/** The file parts to download (src/lib/export-parts.ts), as JSON. */
+async function listParts(token: string): Promise<Response> {
+  try {
+    const files: { id: string; bytes: number }[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: { files: { id: string; bytes: number }[]; cursor: string | null } =
+        await fetchMutation(api.sources.exportFileSizes, { cursor }, { token });
+      files.push(...page.files);
+      cursor = page.cursor;
+    } while (cursor);
+    return Response.json({ parts: fileParts(files) });
+  } catch (exc) {
+    return new Response(errorMessage(exc, "the export's parts could not be listed"), {
+      status: 500,
+    });
+  }
 }
 
 /** The library part: concepts, finding aids, the update log, and the kept sources' text. */

@@ -19,7 +19,9 @@ export function proxy(request: NextRequest) {
     return isClosed(path) ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();
   }
   const signedIn = Boolean(getSessionCookie(request));
-  if (isProtected(path) && process.env.NEXT_PUBLIC_CONVEX_URL && !signedIn) {
+  // Export checks an access token itself (./librocat pull sends one).
+  const bearer = path === "/dashboard/export" && request.headers.has("authorization");
+  if (isProtected(path) && process.env.NEXT_PUBLIC_CONVEX_URL && !signedIn && !bearer) {
     // Back to where they were going once they've signed in (auth-form.tsx nextPath).
     const to = new URL("/sign-in", request.url);
     to.searchParams.set("next", `${path}${request.nextUrl.search}`);
