@@ -42,7 +42,8 @@ and data show a "backend not connected" state.
   page is the whole site, `/dashboard`, `/sign-in`, and `/sign-up` redirect to
   `/`, the header and the pricing grid say "coming soon" (`src/lib/coming-soon.ts`).
 - `.env.local` (written by `convex dev`): `NEXT_PUBLIC_CONVEX_URL`. Optional:
-  `NEXT_PUBLIC_LIBROCAT_MCP_URL` (override the advertised MCP URL),
+  `LIBROCAT_SITE_URL` (the address the site names itself by, read at start;
+  `./librocat` sets it; `NEXT_PUBLIC_LIBROCAT_MCP_URL` at build still works),
   `LIBROCAT_SELF_HOST=1` (self-hosting: hides Billing and plan limits).
 - On the Convex deployment (`pnpm exec convex env set`): `SITE_URL`,
   `BETTER_AUTH_SECRET`, `AUTH_RESEND_KEY`, `STRIPE_SECRET_KEY`,

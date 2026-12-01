@@ -11,8 +11,8 @@ Please give us 90 days before public disclosure.
 
 ## Scope
 
-- This repository: the Agent Skills, the service's code, and the self-host
-  bundle (`self-host/`).
+- This repository: the Agent Skills, the service's code, and `./librocat`,
+  which runs it on your own machine (`packages/cli`).
 - The hosted service: https://librocat.com, the dashboard, and the remote
   MCP endpoint https://librocat.com/mcp with its OAuth authorization server
   (https://librocat.com/api/auth).

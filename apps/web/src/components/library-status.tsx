@@ -211,7 +211,7 @@ export function Models({ models }: { models: ModelStatus }) {
     <Card>
       <CardHeader>
         <CardTitle>Model</CardTitle>
-        <CardDescription>Set in self-host/.env. Check it with ./models.sh.</CardDescription>
+        <CardDescription>Set with AI_GATEWAY_API_KEY (SELF_HOSTING.md).</CardDescription>
       </CardHeader>
       <CardContent>
         <ItemGroup>

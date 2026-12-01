@@ -2,7 +2,7 @@
 
 librocat.com: the managed knowledge base, and the default way to use
 librocat. A remote MCP endpoint on Vercel, backed by Convex. The same code
-self-hosts with Docker (SELF_HOSTING.md), the way Supabase does. The dashboard (Next.js on
+self-hosts with one command, `./librocat` (SELF_HOSTING.md). The dashboard (Next.js on
 Vercel) is the control plane: billing, connected agents, the team,
 export/delete, and read-only browsing.
 
@@ -756,8 +756,8 @@ come to at most about $0.06 of model time a month.
 - Self-hosting: `LIBROCAT_SELF_HOST=1` on the Convex deployment lifts every
   limit, and on the Next.js app it hides Billing and the plan bars. Without
   the flag the plan limits apply, so a hosted deployment never falls open by
-  accident. `self-host/` runs the whole service with Docker Compose on a
-  self-hosted Convex, with the flag set ([SELF_HOSTING.md](../SELF_HOSTING.md)).
+  accident. `./librocat` (`packages/cli`) runs the whole service on the
+  open-source Convex backend, with the flag set ([SELF_HOSTING.md](../SELF_HOSTING.md)).
 
 ## Your data: export, import, and delete
 

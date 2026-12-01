@@ -1,14 +1,14 @@
 # Architecture
 
 One TypeScript monorepo (pnpm workspaces + Turborepo + Biome). One service,
-run two ways, like Supabase: librocat at librocat.com, or self-hosted
-with Docker (`self-host/`, SELF_HOSTING.md). One tool surface.
+run two ways: librocat at librocat.com, or self-hosted with one command,
+`./librocat` (`packages/cli`, SELF_HOSTING.md). One tool surface.
 
 ```text
 packages/mcp/src/tools.ts               ← ONE tool table (MCP SDK v2)
 packages/core/src/format.ts             ← ONE pure core: OKF text, ids, links,
             │                              snippets, statuses, weeding, stats, graph
-Service: apps/web/src/app/mcp/route.ts (Vercel or self-host/, mcp-handler, Streamable HTTP, OAuth)
+Service: apps/web/src/app/mcp/route.ts (Vercel or ./librocat, mcp-handler, Streamable HTTP, OAuth)
           → apps/web/convex/mcp.ts (functions authenticated by the agent's OAuth token)
           → apps/web/convex/model.ts (storage glue over @librocat/core/format + /library)
           → Convex tables (concepts, links, revisions, proposals)

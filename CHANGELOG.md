@@ -7,6 +7,20 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Self-hosting is one command with no Docker: `git clone
+  https://github.com/laughinghermit/librocat.git && cd librocat &&
+  ./librocat`, with only Node and pnpm installed. It builds librocat, runs
+  the open-source Convex backend and the site on this machine at
+  http://librocat.localhost:3737 (or http://localhost:3737), keeps data in
+  `~/.librocat`, and sign-up there needs no emailed code
+  ([SELF_HOSTING.md](./SELF_HOSTING.md)). The Docker Compose setup
+  (`self-host/`) and its bundled local model are gone: copy a Docker
+  install's libraries over with Export and Import, and give Libro a model
+  with `AI_GATEWAY_API_KEY`.
+- `./librocat pull` signs in to librocat.com in the browser and downloads
+  your library for Import on your own librocat. The dashboard's Export also
+  accepts an agent's access token.
+
 - Installing librocat is one MCP line:
   `npx add-mcp https://librocat.com/mcp --name librocat -g`, or the agent's
   own (`claude mcp add --transport http --scope user librocat

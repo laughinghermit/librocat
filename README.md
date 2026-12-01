@@ -77,15 +77,15 @@ any other MCP client, and a self-hosted librocat:
 
 ```bash
 git clone https://github.com/laughinghermit/librocat.git
-cd librocat/self-host && ./setup.sh
-npx add-mcp http://localhost:3000/mcp --name librocat -g
-npx skills add laughinghermit/librocat -g
+cd librocat && ./librocat
+npx add-mcp http://librocat.localhost:3737/mcp --name librocat -g
 ```
 
-The same site, dashboard, and MCP on your own server, with Docker or Podman.
-No limits and no billing. Bring your own models, or none: it also runs
-offline. See [SELF_HOSTING.md](./SELF_HOSTING.md). The dashboard's Export and
-Import move a library between your server and librocat.com.
+The same site, dashboard, and MCP on your own machine, with one command and
+no Docker: it needs Node and pnpm. No limits and no billing. See
+[SELF_HOSTING.md](./SELF_HOSTING.md). `./librocat pull` copies your library
+down from librocat.com, and the dashboard's Export and Import move one
+either way.
 
 ## Pricing
 
@@ -123,7 +123,7 @@ apps/web          librocat.com: the landing page, the dashboard, the remote MCP,
 packages/core     OKF, the library rules, and sources, used by the backend
 packages/mcp      the MCP tool table (src/tools.ts) and skills extension that /mcp serves
 skills/           the Agent Skills, served by /mcp and by npx skills add
-self-host/        Docker Compose for self-hosting
+packages/cli      ./librocat: librocat on your own machine, no Docker
 docs/             how it all works
 ```
 
