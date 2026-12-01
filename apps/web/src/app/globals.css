@@ -61,8 +61,8 @@
   font-family: var(--font-serif);
   font-weight: 600;
   letter-spacing: -0.025em;
-  line-height: 1.08;
-  font-size: 2.5rem;
+  line-height: 1.1;
+  font-size: 2.25rem;
   text-wrap: balance;
 
   @media (width >= 40rem) {
