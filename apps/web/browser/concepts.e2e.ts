@@ -1,4 +1,4 @@
-/** The Library, the main screen: the timeline, typing and searching, and one concept opened in it. */
+/** The Library's Concepts tab: the timeline, typing and searching, its pages, and one concept opened in it. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
@@ -30,38 +30,41 @@ test("the Library is the main screen: a timeline that narrows as you type, searc
 }) => {
   const who = await signIn(browser, "concepts", "individual");
   await seedConcepts(who, concepts);
+  // Nothing waits for the person: the Library opens on Concepts.
   await app.open("/dashboard");
+  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
-  // No tabs: one list, under day headings, newest first.
-  await expect(screen.getByRole("tab")).toBeHidden();
+  await expect(screen.getByRole("link", /^Concepts 2/)).toHaveAttribute("aria-current", "page");
+  await expect(screen.getByRole("link", /^Needs you 0/)).toBeVisible();
+  // One list, under day headings, newest first.
   await expect(screen.getByRole("heading", "Today")).toBeVisible();
-  await expect(screen.getByText("Token refresh")).toBeVisible();
-  await expect(screen.getByText("Deploying the site")).toBeVisible();
+  await expect(screen.getByText("Token refresh", { visible: true })).toBeVisible();
+  await expect(screen.getByText("Deploying the site", { visible: true })).toBeVisible();
 
   // Typing narrows the rows on screen at once, asking nothing.
-  const search = screen.getByLabel("Search your library");
+  const search = screen.getByLabel("Search concepts");
   await search.fill("deploy");
-  await expect(screen.getByText("Token refresh")).toBeHidden();
-  await expect(screen.getByText("Deploying the site")).toBeVisible();
+  await expect(screen.getByText("Token refresh", { visible: true })).toBeHidden();
+  await expect(screen.getByText("Deploying the site", { visible: true })).toBeVisible();
   await expect(browser).not.toHaveURL(/q=deploy/);
   // Enter searches the whole library (one request).
   await search.press("Enter");
   await expect(browser).toHaveURL(/q=deploy/);
-  await expect(screen.getByText("Deploying the site")).toBeVisible();
-  await expect(screen.getByText("Token refresh")).toBeHidden();
+  await expect(screen.getByText("Deploying the site", { visible: true })).toBeVisible();
+  await expect(screen.getByText("Token refresh", { visible: true })).toBeHidden();
 
   await screen.getByRole("button", /Deploying the site/).tap();
   // It opens in place, and the address follows.
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/runbooks\/deploy/, { timeout: 30_000 });
   await expect(screen.getByText(/Vercel builds and runs convex deploy/)).toBeVisible();
-  await expect(screen.getByText("Token refresh")).toBeHidden();
-  // The old list address is the same screen.
-  await app.open("/dashboard/concepts");
+  await expect(screen.getByText("Token refresh", { visible: true })).toBeHidden();
+  // Concepts' own address, and an old one, are the same screen.
+  await app.open("/dashboard/concepts?tab=concepts");
   await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
-  await expect(screen.getByText("Token refresh")).toBeVisible();
+  await expect(screen.getByText("Token refresh", { visible: true })).toBeVisible();
 });
 
-test("the timeline shows twenty rows, and Load earlier adds the rest in place", async ({
+test("the timeline pages twenty rows at a time, and its order is in the Filter", async ({
   app,
   screen,
   browser,
@@ -75,13 +78,22 @@ test("the timeline shows twenty rows, and Load earlier adds the rest in place", 
       title: `Note ${String(i + 1).padStart(2, "0")}`,
     })),
   );
-  await app.open("/dashboard");
-  // Newest first: the last written leads, twenty at first.
+  await app.open("/dashboard/concepts");
+  // Newest first: the last written leads, twenty a page.
   await expect(screen.getByRole("button", /Note 25/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 06/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 05/)).toBeHidden();
-  await screen.getByRole("button", "Load earlier").tap();
+  await screen.getByRole("link", "2").tap();
+  await expect(browser).toHaveURL(/page=2/);
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
+  await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
+  // A concept opens in place on its page, and its address opens there again.
+  await screen.getByRole("button", /Note 03/).tap();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts\/notes\/n03/, { timeout: 30_000 });
+  await app.open("/dashboard/concepts/notes/n03");
+  await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
+  await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
+  await screen.getByRole("link", "1").tap();
   await expect(screen.getByRole("button", /Note 25/)).toBeVisible();
   // Oldest first, from the Filter: the first written leads.
   await screen.getByRole("button", "Filter").tap();

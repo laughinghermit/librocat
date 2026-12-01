@@ -1,0 +1,39 @@
+/**
+ * The Library's tabs and pages (src/lib/library-tabs.ts,
+ * src/lib/timeline.ts): which tab an address names, and how
+ * the timeline numbers its pages across reads.
+ */
+
+import { describe, expect, test } from "vitest";
+import { pagesAround, tabOf } from "../src/lib/library-tabs";
+import { nextFrom } from "../src/lib/timeline";
+
+describe("the tab an address names", () => {
+  test("Needs you's page, Files by ?tab=, Concepts by its own address", () => {
+    expect(tabOf("/dashboard/review", null, "concepts")).toBe("needs");
+    expect(tabOf("/dashboard", "files", "needs")).toBe("files");
+    expect(tabOf("/dashboard/concepts", "files", "needs")).toBe("files");
+    expect(tabOf("/dashboard/concepts", null, "needs")).toBe("concepts");
+    expect(tabOf("/dashboard/concepts/ops/deploy", null, "needs")).toBe("concepts");
+    expect(tabOf("/dashboard", "concepts", "needs")).toBe("concepts");
+  });
+
+  test("/dashboard with no tab named opens on the one the screen picked", () => {
+    expect(tabOf("/dashboard", null, "needs")).toBe("needs");
+    expect(tabOf("/dashboard", null, "concepts")).toBe("concepts");
+  });
+});
+
+describe("the timeline's pages", () => {
+  test("a read of 100 rows is five pages: the next read starts at the sixth", () => {
+    expect(nextFrom(1, 100)).toBe(6);
+    expect(nextFrom(6, 99)).toBe(11);
+    expect(nextFrom(1, 0)).toBe(2);
+  });
+
+  test("the first, the last, and the pages around the current one are numbered", () => {
+    expect(pagesAround(1, 1)).toEqual([1]);
+    expect(pagesAround(1, 5)).toEqual([1, 2, null, 5]);
+    expect(pagesAround(4, 8)).toEqual([1, null, 3, 4, 5, null, 8]);
+  });
+});
