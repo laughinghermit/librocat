@@ -275,6 +275,8 @@ export async function ConceptLibrary({
                     review={review}
                     back="/dashboard/concepts?tab=review"
                     readOnly={reader}
+                    admin={admin}
+                    approvals={me?.workspace?.approvals ?? false}
                     oldest={oldest}
                   />
                 </div>

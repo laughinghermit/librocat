@@ -300,6 +300,8 @@ export const me = query({
         admin: role === "admin",
         // What they may do here: Readers only read (membership.ts canWrite).
         role,
+        // "Approve changes": agents' writes wait for an Admin (convex/changes.ts).
+        approvals: ws.approvals === true,
         plan: ws.plan,
         // This library's own; `usage` has what counts against the plan.
         conceptCount: ws.conceptCount,

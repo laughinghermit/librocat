@@ -23,6 +23,7 @@ export const DASHBOARD_PAGES = [
   "/dashboard/connect",
   "/dashboard/library",
   "/dashboard/library/new",
+  "/dashboard/libro",
   "/dashboard/sources",
   "/dashboard/team",
 ];
@@ -31,6 +32,7 @@ export const DASHBOARD_PAGES = [
 const NAMED: [RegExp, string][] = [
   [/^\/dashboard\/concepts\/./, "/dashboard/concepts/[...id]"],
   [/^\/dashboard\/sources\/./, "/dashboard/sources/[id]"],
+  [/^\/dashboard\/libro\/./, "/dashboard/libro/[id]"],
   [/^\/invite\/./, "/invite/[code]"],
 ];
 

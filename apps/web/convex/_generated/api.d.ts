@@ -16,6 +16,7 @@ import type * as attachments from "../attachments.js";
 import type * as auth from "../auth.js";
 import type * as authCleanup from "../authCleanup.js";
 import type * as billing from "../billing.js";
+import type * as changes from "../changes.js";
 import type * as concepts from "../concepts.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
@@ -75,6 +76,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   authCleanup: typeof authCleanup;
   billing: typeof billing;
+  changes: typeof changes;
   concepts: typeof concepts;
   crons: typeof crons;
   dashboard: typeof dashboard;

@@ -57,14 +57,19 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { hasAi } from "./ai";
+import { ADMINS_DECIDE, applyChange, checkNote, conflictFor, DECIDE_ON_DASHBOARD } from "./changes";
 import { type Evaluation, evaluate, type Question, yes } from "./jev";
+import { roleIn } from "./membership";
 import {
   bodyOf,
   fileProposal,
   getByCid,
   getConcept,
+  isChangeKind,
   MAX_BODY_BYTES,
   OPEN_COUNTED,
+  openChanges,
+  openProposals,
   paidFeatures,
   retag,
   scanConcepts,
@@ -211,7 +216,14 @@ async function applyProposal(
   ws: Doc<"workspaces">,
   p: Doc<"proposals">,
   date?: string,
+  /** Who approved it: on a change request's revision (convex/changes.ts). */
+  approver?: string,
 ) {
+  // A change request: the agent's own write, made now (convex/changes.ts).
+  if (isChangeKind(p.kind)) {
+    await applyChange(ctx, ws, p, approver);
+    return;
+  }
   // The proposal's author writes it: Libro, or the agent that filed it.
   const by: Writer = { by: p.by ?? "libro", userId: p.userId, client: p.client };
   if (p.kind === "supersede") {
@@ -1379,11 +1391,12 @@ export const runNow = mutation({
 
 /** A workspace's open shelf, oldest first: the dashboard's and the agent's (`review_shelf`). */
 export async function openShelf(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
-  // The oldest OPEN_COUNTED: a shelf longer than that is worked from its oldest.
-  const rows = await ctx.db
-    .query("proposals")
-    .withIndex("by_workspace_status", (q) => q.eq("workspaceId", workspaceId).eq("status", "open"))
-    .take(OPEN_COUNTED);
+  // The oldest OPEN_COUNTED: a shelf longer than that is worked from its
+  // oldest. Change requests are read on their own, so none is hidden past it.
+  const rows = [
+    ...(await openChanges(ctx, workspaceId)),
+    ...(await openProposals(ctx, workspaceId)),
+  ];
   return rows.map((r) => ({
     id: r._id,
     kind: r.kind,
@@ -1426,12 +1439,30 @@ export async function decideProposal(
   ws: Doc<"workspaces">,
   id: Id<"proposals">,
   decision: Decision,
-  who: { userId?: string; writer: Writer },
+  /** `viaAgent`: the decision comes through an agent (MCP `decide`, or an agent's token). */
+  who: { userId?: string; writer: Writer; viaAgent?: boolean },
   /** A review date in place of the suggested one, on approving a `date` proposal. */
   date?: string,
+  /** Why a change request is rejected, for its agent (convex/changes.ts). */
+  note?: string,
 ): Promise<{ status: string }> {
   const p = await ctx.db.get(id);
   if (!p || p.workspaceId !== ws._id) throw new Error("proposal not found");
+  const change = isChangeKind(p.kind);
+  // While a library approves changes, and always for a change request, an
+  // Admin decides, on the dashboard; a change request's proposer may
+  // withdraw it.
+  if (ws.approvals || change) {
+    if (who.viaAgent) throw new ConvexError(DECIDE_ON_DASHBOARD);
+    const own = change && decision === "dismiss" && !!who.userId && p.userId === who.userId;
+    if (!own && (!who.userId || (await roleIn(ctx, ws, who.userId)) !== "admin")) {
+      throw new ConvexError(ADMINS_DECIDE);
+    }
+  }
+  const reason = checkNote(note);
+  if (reason !== undefined && (!change || decision !== "dismiss")) {
+    throw new ConvexError("a reason goes only with rejecting a change request");
+  }
   if (p.status !== "open") return { status: p.status };
   if (date !== undefined) {
     if (p.kind !== "date" || decision !== "approve") {
@@ -1445,11 +1476,11 @@ export async function decideProposal(
     if (p.kind !== "stale") throw new Error("only a stale concept can be verified");
     await update(ctx, ws, p.subject, { verify: true }, who.writer);
   }
-  if (decision === "approve") await applyProposal(ctx, ws, p, date);
+  if (decision === "approve") await applyProposal(ctx, ws, p, date, who.userId);
   const status =
     decision === "approve" ? "approved" : decision === "verify" ? "verified" : "dismissed";
   const decided = { decidedAt: Date.now(), decidedBy: who.userId ?? "unknown" };
-  await ctx.db.patch(id, { status, ...decided });
+  await ctx.db.patch(id, { status, ...decided, ...(reason ? { note: reason } : {}) });
   if (decision === "approve" && p.kind === "merge") {
     // The merge settles the pair: a screen's supersede of the same two
     // concepts closes with it, approved when it pointed the same way.
@@ -1481,8 +1512,10 @@ export const decide = mutation({
     id: v.id("proposals"),
     decision: v.union(v.literal("approve"), v.literal("dismiss"), v.literal("verify")),
     date: v.optional(v.string()),
+    /** Rejecting a change request: why, for its agent. */
+    note: v.optional(v.string()),
   },
-  handler: async (ctx, { id, decision, date }) => {
+  handler: async (ctx, { id, decision, date, note }) => {
     const ws = await requireWritableWorkspace(ctx);
     const userId = await authUserId(ctx);
     const writer = { by: "human", ...(userId ? { userId } : {}) };
@@ -1491,16 +1524,23 @@ export const decide = mutation({
       ws,
       id,
       decision,
-      { userId: userId ?? undefined, writer },
+      { userId: userId ?? undefined, writer, viaAgent: await viaAgent(ctx) },
       date,
+      note,
     );
   },
 });
 
+/** Whether the caller is an agent's token (it names its OAuth client, `azp`), not the dashboard. */
+async function viaAgent(ctx: QueryCtx): Promise<boolean> {
+  return typeof (await ctx.auth.getUserIdentity())?.azp === "string";
+}
+
 /**
- * Approve a group at once, on the dashboard: the tag pairs, or the review
- * dates as suggested. Only those two kinds, whose approval rewrites no
- * concept's text; anything else is decided one at a time.
+ * Approve a group at once, on the dashboard: the tag pairs, the review
+ * dates as suggested, or new concepts an agent asked to add (a change
+ * request whose id was taken meanwhile is left, to decide on its own).
+ * Anything else is decided one at a time.
  */
 export const approveAll = mutation({
   args: { ids: v.array(v.id("proposals")) },
@@ -1509,16 +1549,28 @@ export const approveAll = mutation({
     const ws = await requireWritableWorkspace(ctx);
     const userId = await authUserId(ctx);
     const writer = { by: "human", ...(userId ? { userId } : {}) };
+    const agent = await viaAgent(ctx);
     let approved = 0;
+    let left = 0;
     for (const id of ids) {
       const p = await ctx.db.get(id);
       if (!p || p.workspaceId !== ws._id || p.status !== "open") continue;
-      if (p.kind !== "synonym" && p.kind !== "date") {
-        throw new ConvexError("only tag pairs and review dates are approved together");
+      if (p.kind !== "synonym" && p.kind !== "date" && p.kind !== "add") {
+        throw new ConvexError(
+          "only tag pairs, review dates, and new concepts are approved together",
+        );
       }
-      await decideProposal(ctx, ws, id, "approve", { userId: userId ?? undefined, writer });
+      if (p.kind === "add" && (await conflictFor(ctx, ws, p))) {
+        left += 1;
+        continue;
+      }
+      await decideProposal(ctx, ws, id, "approve", {
+        userId: userId ?? undefined,
+        writer,
+        viaAgent: agent,
+      });
       approved += 1;
     }
-    return { approved };
+    return { approved, left };
   },
 });

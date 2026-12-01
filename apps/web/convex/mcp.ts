@@ -18,6 +18,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { agentAllowed, noteUse, pickOf } from "./agents";
+import { requestChange, requestsOf, SET_TERM_HELD } from "./changes";
 import { questionsOf, waitingOf } from "./dashboard";
 import { surfaced } from "./errors";
 import * as files from "./files";
@@ -488,9 +489,19 @@ export const ingest = mutation({
     duplicates: v.optional(v.boolean()),
   },
   handler: async (ctx, { library: slug, duplicates, ...args }) =>
-    await asWriter(ctx, slug, (c, ws, writer) =>
-      model.ingest(c, ws, args, writer, { duplicates: duplicates ?? true }),
-    ),
+    await asWriter(ctx, slug, async (c, ws, writer) => {
+      // "Approve changes" on: the write waits for an Admin (convex/changes.ts).
+      if (ws.approvals) {
+        return await requestChange(
+          c,
+          ws,
+          writer,
+          { kind: "add", change: args },
+          { duplicates: duplicates ?? true },
+        );
+      }
+      return await model.ingest(c, ws, args, writer, { duplicates: duplicates ?? true });
+    }),
 });
 
 export const update = mutation({
@@ -512,6 +523,14 @@ export const update = mutation({
   },
   handler: async (ctx, { library: slug, id, new_id, ...args }) =>
     await asWriter(ctx, slug, async (c, ws, writer) => {
+      if (ws.approvals) {
+        const move = new_id !== undefined && new_id !== id ? { new_id } : {};
+        return await requestChange(c, ws, writer, {
+          kind: "edit",
+          id,
+          change: { ...args, ...move },
+        });
+      }
       if (new_id === undefined || new_id === id) return await model.update(c, ws, id, args, writer);
       // The move first, then the fields at the new id, in one transaction.
       const moved = await model.rename(c, ws, id, new_id, writer);
@@ -554,7 +573,10 @@ export const setTerm = mutation({
     ),
   },
   handler: async (ctx, { library: slug, tag, term }) =>
-    await asWriter(ctx, slug, (c, ws, writer) => model.setTerm(c, ws, tag, term, writer)),
+    await asWriter(ctx, slug, async (c, ws, writer) => {
+      if (ws.approvals) throw new ConvexError(SET_TERM_HELD);
+      return await model.setTerm(c, ws, tag, term, writer);
+    }),
 });
 
 export const findingAid = mutation({
@@ -566,12 +588,12 @@ export const findingAid = mutation({
 export const remove = mutation({
   args: { library, id: v.string() },
   handler: async (ctx, { library: slug, id }) =>
-    await asWriter(ctx, slug, (c, ws) =>
-      // `source:<id>` deletes a kept source copy (convex/sources.ts).
-      id.trim().startsWith("source:")
-        ? sources.removeSource(c, ws, id.trim())
-        : model.deleteConcept(c, ws, id),
-    ),
+    await asWriter(ctx, slug, async (c, ws, writer) => {
+      // `source:<id>` deletes a kept source copy (convex/sources.ts): never held.
+      if (id.trim().startsWith("source:")) return await sources.removeSource(c, ws, id.trim());
+      if (ws.approvals) return await requestChange(c, ws, writer, { kind: "delete", id });
+      return await model.deleteConcept(c, ws, id);
+    }),
 });
 
 /** A concept's revisions, newest first; with `revision`, that revision's snapshot (`get_concept`). */
@@ -601,7 +623,12 @@ export const neighbors = mutation({
 export const rename = mutation({
   args: { library, id: v.string(), new_id: v.string() },
   handler: async (ctx, { library: slug, id, new_id }) =>
-    await asWriter(ctx, slug, (c, ws, writer) => model.rename(c, ws, id, new_id, writer)),
+    await asWriter(ctx, slug, async (c, ws, writer) => {
+      if (ws.approvals) {
+        return await requestChange(c, ws, writer, { kind: "edit", id, change: { new_id } });
+      }
+      return await model.rename(c, ws, id, new_id, writer);
+    }),
 });
 
 export const weedReport = mutation({
@@ -751,12 +778,16 @@ export const shelf = mutation({
     days: v.optional(v.number()),
   },
   handler: async (ctx, { library: slug, kind, limit, days }) =>
-    await asReader(ctx, slug, async (c, ws) => {
+    await asReader(ctx, slug, async (c, ws, caller) => {
       const open = await openShelf(c, ws._id);
       const rows = kind ? open.filter((p) => p.kind === kind) : open;
       const n = Math.min(Math.max(Math.floor(limit ?? 50), 1), 200);
       const weeding = await model.keptWeedReport(c, ws, { days, limit: n });
-      if (kind) return { total: rows.length, proposals: rows.slice(0, n), weeding };
+      // The caller's own change requests, newest first: waiting, approved,
+      // rejected (with the Admin's reason), or withdrawn (convex/changes.ts).
+      const mine = await requestsOf(c, ws._id, caller.userId);
+      const yours = mine.length > 0 || ws.approvals ? { your_requests: mine } : {};
+      if (kind) return { total: rows.length, proposals: rows.slice(0, n), weeding, ...yours };
       const now = Date.now();
       const { gaps } = await questionsOf(c, ws, now);
       const files = await waitingOf(c, ws, now);
@@ -769,6 +800,7 @@ export const shelf = mutation({
           // Its `cite`: what `get_source` reads, and what a concept's `sources` name.
           files: files.map((f) => ({ cite: `source:${f.id}`, title: f.title, added: f.at })),
         },
+        ...yours,
       };
     }),
 });
@@ -817,6 +849,14 @@ export const decide = mutation({
       const proposal = c.db.normalizeId("proposals", id);
       if (!proposal) throw new ConvexError(`no proposal ${id} on the shelf: see review_shelf`);
       const userId = typeof writer === "string" ? undefined : writer.userId;
-      return await decideProposal(c, ws, proposal, decision, { userId, writer }, date);
+      // Through an agent: refused while the library approves changes (libro.ts decideProposal).
+      return await decideProposal(
+        c,
+        ws,
+        proposal,
+        decision,
+        { userId, writer, viaAgent: true },
+        date,
+      );
     }),
 });

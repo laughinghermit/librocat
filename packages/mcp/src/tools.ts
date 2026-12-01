@@ -414,7 +414,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "in full (`update` changes some fields). A new concept may come back with " +
         "`possible_duplicates`, concepts that share its words: if one is the same subject, " +
         "`update` it and `delete` the new one, or `propose` a merge. `concepts` writes up to " +
-        `100, with a result per item (the first ${BATCH_DUPLICATE_LOOKUPS} get duplicates).`,
+        `100, with a result per item (the first ${BATCH_DUPLICATE_LOOKUPS} get duplicates). ` +
+        "May be held for an admin's approval: `proposed: true` and a `url` mean it waits, " +
+        "unsearchable; tell the person, and don't write it again.",
       inputSchema: conceptWrite.extend({
         type: z
           .string()
@@ -453,7 +455,7 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       ...TOOLS.update,
       description:
         "Change some of a concept's fields; the rest stay. `new_id` moves it and rewrites " +
-        "every link to it.",
+        "every link to it. May be held for an admin's approval (`proposed: true`).",
       inputSchema: z.object({
         id: z.string(),
         new_id: z.string().optional(),
@@ -481,7 +483,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       ...TOOLS.delete,
       description:
         "Delete a concept (weeding): links to it break until fixed, and its id is never " +
-        "given out again. `source:<id>` deletes a kept source.",
+        "given out again. `source:<id>` deletes a kept source. Deleting a concept may be held " +
+        "for an admin's approval (`proposed: true`).",
       inputSchema: z.object({ id: z.string() }),
     },
     ({ id }, ctx) => run(() => be(ctx).deleteConcept(id)),
@@ -526,7 +529,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       description:
         "Set one preferred tag's thesaurus entry. Writes map `use_for` synonyms onto the " +
         "tag, and a tag filter includes its `narrower` tags. Omitted fields are kept, `[]` " +
-        'or `""` clears one, and `remove: true` drops the entry.',
+        'or `""` clears one, and `remove: true` drops the entry. Refused while the library ' +
+        "approves changes: `propose` a synonym instead.",
       inputSchema: z.object({
         tag: z.string().describe("The preferred tag, lowercase"),
         broader: z.array(z.string()).optional(),
@@ -645,8 +649,11 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "`supersede`: `target` replaces `subject` (if `subject` says more, `propose` a " +
         "merge). `merge`: `draft` is `target` after it; `support`, Libro's confidence it adds " +
         "nothing. `stale`: check it, then `verify` or retire. `date`: `target` is a review " +
-        "date. Also `deprecate`, `synonym` (tags). With no `kind`, `missing`: questions no " +
-        "concept answered this week and files no concept cites yet, for you to fill.",
+        "date. Also `deprecate`, `synonym` (tags), and `add`, `edit`, `delete`: agents' writes " +
+        "waiting for an admin. With no `kind`, `missing`: questions no concept answered this " +
+        "week and files no concept cites yet, for you to fill. `your_requests`: your own " +
+        "writes held for approval, `waiting`, `approved`, `rejected` (with the admin's `note`), " +
+        "or `withdrawn`.",
       inputSchema: z.object({
         kind: z.enum(["supersede", "merge", "deprecate", "synonym", "stale", "date"]).optional(),
         limit: z.number().int().min(1).max(200).default(50),
@@ -691,7 +698,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "Carry out the person's decision on a proposal: `approve` applies it as a revision, " +
         "`dismiss` drops it, `verify` (a `stale` one) records that it holds. Approving a " +
         "`date` proposal sets `target`, or `date` if the person picked another. Only once the " +
-        "person said yes to it; never on your own.",
+        "person said yes to it; never on your own. Refused while the library approves " +
+        "changes: an admin decides on the dashboard.",
       inputSchema: z.object({
         id: z.string(),
         decision: z.enum(["approve", "dismiss", "verify"]),

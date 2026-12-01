@@ -20,9 +20,9 @@ token (OAuth 2.1) and is stateless. Sixteen tools.
 | `status` | Counts, the type/tag vocabulary, links, plan, quota, `library.role` (`admin`, `editor`, or `reader`: a reader's agent only reads), and Libro's credits this month (`index_credits`, librocat.com) or `models` (self-hosted: what runs Libro's model, or why it's off), `review_shelf` (Libro's open proposals), and `sources` (what's kept, and how much of it is text). Broken links are in `review_shelf`'s `weeding`, unread sources in `get_source` | — |
 | `add_source` | Keep a source: a file (two steps: `file` returns an upload URL, then `storage_id` attaches the upload), or the exact text of a document, page, or transcript; the same file or text again returns the kept copy, and new text for a kept URL (or `id`) replaces it and puts the concepts citing it up for review | `title?`, `text?`, `location?`, `kind?`, `id?`, `file?`, `storage_id?`, `filename?` |
 | `get_source` | Read a kept source: the list (unread first), passages for a `query`, or one source's parts; a file comes with a link that lasts an hour or two (`download_url`, or `download_parts` past 16 MB), its parts say what they are, and a picture comes back as an image | `ref?`, `query?`, `part?`, `parts?`, `limit?`, `cursor?` |
-| `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it) | `kind?`, `limit?`, `days?` |
+| `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it). `your_requests`: the caller's newest 20 change requests, each `waiting`, `approved`, `rejected` (with the admin's `note`), or `withdrawn` (see "Approve changes" below) | `kind?`, `limit?`, `days?` |
 | `propose` | File a proposal for the person to decide: a `merge` with the agent's draft of the target (Libro checks it), `supersede`, `deprecate`, or `synonym` | `kind`, `subject`, `target?`, `reason`, `draft?` |
-| `decide` | Carry out the person's decision on a proposal: `approve` (applied as a revision), `dismiss`, or `verify` (a concept past its review date still holds). Approving a `date` proposal may carry the review date the person picked instead | `id`, `decision`, `date?` |
+| `decide` | Carry out the person's decision on a proposal: `approve` (applied as a revision), `dismiss`, or `verify` (a concept past its review date still holds). Approving a `date` proposal may carry the review date the person picked instead. Refused while the library approves changes | `id`, `decision`, `date?` |
 
 The descriptions an agent reads are short on purpose: the tool list is in
 every session's context. The server's instructions add the workflow (search
@@ -104,6 +104,47 @@ The writing is the person's agent's, with the model it already uses:
   dashboard (the Library's Needs you tab).
 
 The `knowledge-review` skill walks an agent through it.
+
+## Approve changes
+
+A library's Admin can turn on **Approve changes** (Settings › General, on
+every plan). While it's on, every agent write that changes a concept waits
+as a change request until an Admin approves it on the dashboard:
+
+- `ingest`, `update` (a rename too), and `delete` of a concept return, in
+  place of the write:
+
+  ```json
+  {
+    "id": "ops/deploy-freeze",
+    "proposed": true,
+    "request": "<request id>",
+    "url": "https://librocat.com/dashboard/libro/<request id>",
+    "note": "Waiting for an admin of this library to approve it. It isn't searchable until then."
+  }
+  ```
+
+  A new concept may still carry `possible_duplicates`. The write is checked
+  when it's proposed (secrets, sizes, status, review date, links, that the
+  concept exists, the concept quota), so a mistake comes back at once.
+  Until it's approved, `search` doesn't find it and `get_concept` reads the
+  concept as it was. One open request per person per concept: writing the
+  same concept again replaces the request (`replaced`).
+- `set_term` is refused: "This library approves changes, so an agent can't
+  change its thesaurus. Propose a synonym instead (`propose` with kind
+  `synonym`), and an admin decides it on the dashboard."
+- `decide` is refused, for every proposal: "This library approves changes
+  on the dashboard: an admin approves or rejects each one there. An agent
+  can't decide them."
+- Not held: `add_source`, deleting a kept source, `files_changed`, and
+  Libro's cataloging.
+- On approval the write is made then, as its agent's revision, with the
+  approving Admin as `approved_by` in the concept's history. If the concept
+  changed after the request (or is gone, or a new concept's id was taken),
+  approval is refused; the Admin rejects it, and the agent proposes again
+  from the current text. A rejection may carry a reason, which the agent
+  reads in `review_shelf`'s `your_requests`.
+- The shelf shows the requests as kinds `add`, `edit`, and `delete`.
 
 ## Sources: attach documents and pictures, then catalog them
 

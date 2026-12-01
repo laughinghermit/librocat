@@ -141,12 +141,17 @@ export function NeedsYou({
   review,
   back,
   readOnly = false,
+  admin = false,
+  approvals = false,
   oldest = false,
 }: {
   review: Review;
   back: string;
   /** A Reader's: the rows without their buttons. */
   readOnly?: boolean;
+  /** Whether the viewer is an Admin, and whether the library approves changes (only Admins decide). */
+  admin?: boolean;
+  approvals?: boolean;
   /** Oldest first; else newest first (`?sort=`). */
   oldest?: boolean;
 }) {
@@ -163,6 +168,7 @@ export function NeedsYou({
     gaps: review.questions.gaps,
     waiting: review.waiting,
     readOnly,
+    decides: admin || !approvals,
     oldest,
   });
   return entries.length === 0 ? (
@@ -186,7 +192,7 @@ export function NeedsYou({
   ) : (
     <ReviewQueue
       entries={entries}
-      actions={readOnly ? [] : approveAllOf(review.shelf)}
+      actions={readOnly || (approvals && !admin) ? [] : approveAllOf(review.shelf, admin)}
       base={back}
     />
   );

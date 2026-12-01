@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { approveAll, decideProposal, dismissGap } from "@/app/dashboard/libro/actions";
+import { ButtonLink } from "@/components/button-link";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
@@ -30,6 +31,9 @@ export const KIND: Record<Proposal["kind"], string> = {
   supersede: "Replaced by a newer concept",
   deprecate: "Ready to retire",
   gap: "Couldn't answer a question",
+  add: "New concept",
+  edit: "Edit",
+  delete: "Deletion",
 };
 
 /**
@@ -45,7 +49,16 @@ export const GROUP: Record<Proposal["kind"], Group> = {
   merge: "Duplicates",
   synonym: "Duplicates",
   gap: "Missing",
+  add: "Changes",
+  edit: "Changes",
+  delete: "Changes",
 };
+
+/** A change request (convex/changes.ts): an agent's write, waiting for an Admin. */
+const isChange = (p: Proposal) => p.kind === "add" || p.kind === "edit" || p.kind === "delete";
+
+/** A change request's page. */
+export const changeHref = (id: string) => `/dashboard/libro/${id}`;
 
 /** A row waiting for the person: its group, what a search matches, and the row. */
 /** A row of Needs you; `at`, when it came up (asked, added, or proposed). */
@@ -68,6 +81,7 @@ export function reviewEntries({
   waiting = [],
   self,
   readOnly = false,
+  decides = true,
   oldest = false,
 }: {
   items: Proposal[];
@@ -82,6 +96,8 @@ export function reviewEntries({
   waiting?: Waiting[];
   /** A Reader's: the same rows, without their buttons (they change nothing). */
   readOnly?: boolean;
+  /** False for an Editor while the library approves changes: only its Admins decide. */
+  decides?: boolean;
   /** Oldest first; else newest first (the list's sort). */
   oldest?: boolean;
 }): Entry[] {
@@ -132,7 +148,7 @@ export function reviewEntries({
       p.target ? (titles[p.target] ?? p.target) : "",
       KIND[p.kind],
     ].join(" "),
-    node: proposalRow(p, titles, back, self, readOnly),
+    node: proposalRow(p, titles, back, self, readOnly, !readOnly && !decides),
   }));
   return [...ask, ...files, ...proposals].sort((a, b) => (oldest ? a.at - b.at : b.at - a.at));
 }
@@ -148,7 +164,11 @@ function proposalRow(
   back: string,
   self: string | undefined,
   readOnly: boolean,
+  /** An Editor while the library approves changes: no buttons, and who decides instead. */
+  waiting = false,
 ) {
+  // A change request opens its page, where its proposer may withdraw it.
+  if (isChange(p)) return changeRow(p);
   const head = (
     <>
       <ItemTitle className="max-w-full">
@@ -169,7 +189,11 @@ function proposalRow(
       </ItemDescription>
     </>
   );
-  const actions = readOnly ? null : <Decide proposal={p} back={back} />;
+  const actions = waiting ? (
+    <span className="text-sm text-muted-foreground">Waiting for an admin.</span>
+  ) : readOnly ? null : (
+    <Decide proposal={p} back={back} />
+  );
   if (self !== undefined || p.kind === "synonym") {
     return (
       <Item variant="outline" size="sm">
@@ -187,10 +211,43 @@ function proposalRow(
   );
 }
 
-/** The kinds approved as a group (neither rewrites a concept's text): a button each, with its count. */
-export function approveAllOf(items: Proposal[]): ReactNode[] {
+/**
+ * A change request's row: what it does and who asked, and a link to its
+ * page, where it's read in full and decided.
+ */
+function changeRow(p: Proposal) {
+  return (
+    <Item variant="outline" size="sm">
+      <ItemContent className="min-w-0">
+        <ItemTitle className="max-w-full">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link href={changeHref(p.id)} className={link} prefetch={false}>
+              {KIND[p.kind]}: {p.subject}
+            </Link>
+            <Badge variant="secondary">{GROUP[p.kind]}</Badge>
+            <RowDate label="Asked" at={p.created_at} />
+          </span>
+        </ItemTitle>
+        <ItemDescription>
+          {p.reason}
+          {p.client ? ` From ${p.client}.` : ""}
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions className="basis-full flex-wrap sm:basis-auto">
+        <ButtonLink href={changeHref(p.id)} size="sm" variant="outline" prefetch={false}>
+          Review
+        </ButtonLink>
+      </ItemActions>
+    </Item>
+  );
+}
+
+/** The kinds approved as a group: a button each, with its count. */
+export function approveAllOf(items: Proposal[], admin = false): ReactNode[] {
   const dates = items.filter((p) => p.kind === "date").map((p) => p.id);
   const synonyms = items.filter((p) => p.kind === "synonym").map((p) => p.id);
+  // New concepts agents asked to add: only an Admin approves them.
+  const adds = admin ? items.filter((p) => p.kind === "add").map((p) => p.id) : [];
   const button = (ids: string[], label: string) => (
     <form key={label} action={approveAll.bind(null, ids)}>
       <Button type="submit" size="sm" variant="outline">
@@ -201,6 +258,7 @@ export function approveAllOf(items: Proposal[]): ReactNode[] {
   return [
     ...(dates.length > 1 ? [button(dates, `Set ${dates.length} suggested dates`)] : []),
     ...(synonyms.length > 1 ? [button(synonyms, `Approve ${synonyms.length} tag pairs`)] : []),
+    ...(adds.length > 1 ? [button(adds, `Approve ${adds.length} new concepts`)] : []),
   ];
 }
 
@@ -211,6 +269,7 @@ export function ReviewShelf(props: {
   back: string;
   self?: string;
   readOnly?: boolean;
+  decides?: boolean;
 }) {
   return (
     <ItemGroup>
