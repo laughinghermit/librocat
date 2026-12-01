@@ -11,7 +11,8 @@ function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
       role="list"
       data-slot="item-group"
       className={cn(
-        "group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2",
+        // Rows (flush, line, row) draw their own hairlines between them; other items get a small gap.
+        "group/item-group flex w-full flex-col gap-2 has-data-[variant=flush]:gap-0 has-data-[variant=line]:gap-0 has-data-[variant=row]:gap-0",
         className
       )}
       {...props}
@@ -39,20 +40,27 @@ const itemVariants = cva(
     variants: {
       variant: {
         default: "border-transparent",
-        outline: "border-border",
-        muted: "border-transparent bg-muted/50",
-        // A row of a page's list: no box, its text on the column's edge, at least 44px tall.
-        flush: "min-h-11 rounded-none border-transparent",
-        // A row of the main screen's lists that opens something: the same, and a quiet hover.
+        // A row of a page's list: no box, its text on the column's edge, at least 44px tall;
+        // the list's first row starts on the section's top line.
+        flush: "min-h-11 rounded-none border-transparent first:pt-0 last:pb-0",
+        // A row of the Library's lists (under hairlines, edge to edge): `line` holds
+        // its own buttons; `row` opens something, with a quiet hover.
+        line: "min-h-11 rounded-none border-transparent",
         row: "min-h-11 cursor-pointer rounded-none border-transparent hover:bg-muted/40",
       },
       size: {
-        default: "gap-2.5 px-3 py-2.5",
-        sm: "gap-2.5 px-3 py-2.5",
+        default: "gap-3 px-3 py-2.5",
+        sm: "gap-3 px-3 py-2.5",
         xs: "gap-2 px-2.5 py-2 in-data-[slot=menu-content]:p-0",
       },
     },
-    compoundVariants: [{ variant: ["flush", "row"], class: "px-0 py-3" }],
+    // A hairline above each row but a list's first.
+    compoundVariants: [
+      {
+        variant: ["flush", "line", "row"],
+        class: "border-x-0 border-t border-b-0 border-t-border px-0 py-3 first:border-t-0",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -151,6 +159,39 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
+/**
+ * A concept's or a file's title in a row, in the book face (type-entry),
+ * with its badges after it, wrapping on a phone. People and agents in rows
+ * use ItemTitle; what's in the library uses this.
+ */
+function ItemEntry({ className, children, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="item-entry"
+      className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1", className)}
+      {...props}
+    >
+      {children}
+    </span>
+  )
+}
+
+/** The words of an ItemEntry: the title itself. */
+function ItemEntryTitle({ className, ...props }: React.ComponentProps<"span">) {
+  return <span data-slot="item-entry-title" className={cn("type-entry", className)} {...props} />
+}
+
+/** A list's label over its rows: a day in the timeline, Needs you. */
+function ItemGroupLabel({ className, ...props }: React.ComponentProps<"h2">) {
+  return (
+    <h2
+      data-slot="item-group-label"
+      className={cn("pb-2 text-sm font-medium text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
 function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -198,4 +239,7 @@ export {
   ItemDescription,
   ItemHeader,
   ItemFooter,
+  ItemEntry,
+  ItemEntryTitle,
+  ItemGroupLabel,
 }

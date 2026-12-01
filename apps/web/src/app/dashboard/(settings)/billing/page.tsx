@@ -9,10 +9,10 @@ import { CountedForm } from "@/components/counted";
 import { DoneToast } from "@/components/done-toast";
 import { ErrorAlert } from "@/components/error-alert";
 import { LocalDate } from "@/components/local-date";
-import { Meter } from "@/components/meter";
+import { Meter, Meters } from "@/components/meter";
 import { PayAsYouGoSwitch } from "@/components/pay-as-you-go-switch";
 import { CheckoutButton, PlanCards, SwitchToTeamButton } from "@/components/plan-cards";
-import { Section, Sections } from "@/components/section";
+import { Notices, Section, SectionNote, Sections } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -112,7 +112,7 @@ export default async function BillingPage({
       <DoneToast
         messages={{ seats: "Seats updated", cap: "Monthly cap set", team: "Switched to Team" }}
       />
-      <div className="flex flex-col gap-6">
+      <Notices>
         {checkout === "success" && (
           <Alert>
             <CheckCircle2 />
@@ -155,254 +155,248 @@ export default async function BillingPage({
               : `The last payment for ${PLAN_NAME[plan]} didn't go through. Your library's admins can update the card.`}
           </ErrorAlert>
         )}
+      </Notices>
 
-        <Sections>
+      <Sections>
+        <Section
+          title="Usage"
+          description={
+            <>
+              {PLAN_NAME[plan]} plan, this month
+              {ws.usage.libraries > 1
+                ? `, shared by your Team's ${ws.usage.libraries} libraries`
+                : ""}
+              .{" "}
+              <a href={LIMITS_URL} className={link}>
+                Every limit
+              </a>
+            </>
+          }
+        >
+          <Meters>
+            <Meter
+              label="Concepts"
+              used={ws.usage.concepts}
+              limit={ws.usage.maxConcepts}
+              format={(n) => n.toLocaleString("en-US")}
+            />
+            {ws.usage.maxSourceBytes !== null && (
+              <Meter
+                label="Documents and pictures"
+                used={ws.usage.sourceBytes}
+                limit={ws.usage.maxSourceBytes}
+                format={formatBytes}
+              />
+            )}
+            {/* Free's too: a file waits when they run out, so the meter says why. */}
+            {credits && (
+              <Meter
+                label={creditsLine}
+                used={credits.used}
+                limit={credits.included}
+                format={(n) => n.toLocaleString("en-US")}
+              />
+            )}
+          </Meters>
+        </Section>
+
+        {/* A library a Team covers is billed with the library that holds the plan (teamCover.ts). */}
+        {ws.billedWith && (
           <Section
-            title="Usage"
-            description={
+            title="Subscription"
+            note={
               <>
-                {PLAN_NAME[plan]} plan, this month
-                {ws.usage.libraries > 1
-                  ? `, shared by your Team's ${ws.usage.libraries} libraries`
-                  : ""}
-                .{" "}
-                <a href={LIMITS_URL} className={link}>
-                  Every limit
-                </a>
+                Team, billed with {ws.billedWith}: one plan covers your libraries.
+                {cancelAt && (
+                  <>
+                    {" "}
+                    It's cancelled, and ends on <LocalDate at={cancelAt} />.
+                  </>
+                )}{" "}
+                To change the plan or its seats, open {ws.billedWith} from the library menu, then
+                its Billing.{endNote}
+              </>
+            }
+          />
+        )}
+
+        {plan !== "free" && !ws.billedWith && (
+          <Section
+            title="Subscription"
+            note={
+              <>
+                {cancelAt ? (
+                  <>
+                    {PLAN_NAME[plan]}, cancelled: it ends on <LocalDate at={cancelAt} />.{" "}
+                    {admin ? "To keep it, renew in Stripe." : "Your library's admins can renew it."}
+                  </>
+                ) : admin ? (
+                  `${PLAN_NAME[plan]}. Get invoices, cancel, or change the card it charges (the pencil next to your plan's card), in Stripe.`
+                ) : (
+                  `${PLAN_NAME[plan]}. Your library's admins manage the subscription.`
+                )}
+                {ws.covers.length ? ` It also covers ${ws.covers.join(", ")}.` : ""}
+                {endNote}
+              </>
+            }
+            action={
+              admin && (
+                <form action={openPortal}>
+                  <SubmitButton variant="outline" size="sm">
+                    Manage subscription
+                  </SubmitButton>
+                </form>
+              )
+            }
+          />
+        )}
+
+        {/* Changing plan is the admin's: Individual switches to Team in one click. */}
+        {plan !== "free" && !ws.billedWith && admin && (
+          <Section
+            title="Change plan"
+            note={
+              plan === "individual" ? (
+                <>
+                  Team covers all your libraries, up to 10, shared with your team, at{" "}
+                  {switchPrice
+                    ? `${usd(switchPrice.cents)} a person a ${switchPrice.interval}`
+                    : `${priceLabel(PRICES.team, "monthly")} a person a month, or ${usd(PRICES.team.annual * 1200)} a year`}
+                  , for at least {MIN_TEAM_SEATS} seats.
+                </>
+              ) : (
+                <>
+                  To move to Individual,{" "}
+                  <a href={enterprise.href} className={link}>
+                    write to us
+                  </a>
+                  : the team's people would lose access.
+                </>
+              )
+            }
+            action={plan === "individual" && <SwitchToTeamButton price={switchPrice} />}
+          />
+        )}
+
+        {plan === "team" && team && !ws.billedWith && (
+          <Section
+            title="Seats"
+            note={
+              <>
+                {team.seatsUsed} of {team.seats} in use
+                {team.libraries > 1 ? `, across ${team.libraries} libraries` : ""}
+                {seatPrice
+                  ? `, at ${usd(seatPrice.cents)} a person a ${seatPrice.interval}. A change is prorated and billed today.`
+                  : "."}
               </>
             }
           >
-            <div className="flex flex-col gap-5">
-              <Meter
-                label="Concepts"
-                used={ws.usage.concepts}
-                limit={ws.usage.maxConcepts}
-                format={(n) => n.toLocaleString("en-US")}
-              />
-              {ws.usage.maxSourceBytes !== null && (
-                <Meter
-                  label="Documents and pictures"
-                  used={ws.usage.sourceBytes}
-                  limit={ws.usage.maxSourceBytes}
-                  format={formatBytes}
-                />
-              )}
-              {/* Free's too: a file waits when they run out, so the meter says why. */}
-              {credits && (
-                <Meter
-                  label={creditsLine}
-                  used={credits.used}
-                  limit={credits.included}
-                  format={(n) => n.toLocaleString("en-US")}
-                />
-              )}
-            </div>
+            {team.admin && (
+              <form action={changeSeats} className="flex items-end gap-2">
+                <Field className="w-28">
+                  <FieldLabel htmlFor="seats">Seats</FieldLabel>
+                  <Input
+                    id="seats"
+                    name="seats"
+                    type="number"
+                    min={Math.max(MIN_TEAM_SEATS, team.seatsUsed)}
+                    max={MAX_TEAM_SEATS}
+                    defaultValue={team.seats}
+                  />
+                </Field>
+                <SubmitButton variant="outline">Update seats</SubmitButton>
+              </form>
+            )}
           </Section>
+        )}
 
-          {/* A library a Team covers is billed with the library that holds the plan (teamCover.ts). */}
-          {ws.billedWith && (
-            <Section
-              title="Subscription"
-              description={
-                <>
-                  Team, billed with {ws.billedWith}: one plan covers your libraries.
-                  {cancelAt && (
-                    <>
-                      {" "}
-                      It's cancelled, and ends on <LocalDate at={cancelAt} />.
-                    </>
-                  )}{" "}
-                  To change the plan or its seats, open {ws.billedWith} from the library menu, then
-                  its Billing.{endNote}
-                </>
-              }
-            />
-          )}
-
-          {plan !== "free" && !ws.billedWith && (
-            <Section
-              title="Subscription"
-              description={
-                <>
-                  {cancelAt ? (
-                    <>
-                      {PLAN_NAME[plan]}, cancelled: it ends on <LocalDate at={cancelAt} />.{" "}
-                      {admin
-                        ? "To keep it, renew in Stripe."
-                        : "Your library's admins can renew it."}
-                    </>
-                  ) : admin ? (
-                    `${PLAN_NAME[plan]}. Get invoices, cancel, or change the card it charges (the pencil next to your plan's card), in Stripe.`
-                  ) : (
-                    `${PLAN_NAME[plan]}. Your library's admins manage the subscription.`
-                  )}
-                  {ws.covers.length ? ` It also covers ${ws.covers.join(", ")}.` : ""}
-                  {endNote}
-                </>
-              }
-              action={
-                admin && (
-                  <form action={openPortal}>
-                    <SubmitButton variant="outline" size="sm">
-                      Manage subscription
-                    </SubmitButton>
-                  </form>
-                )
-              }
-            >
-              {admin && (
-                <div className="flex flex-col items-start gap-3 text-sm">
-                  <p className="font-medium">Change plan</p>
-                  {plan === "individual" ? (
-                    <>
-                      <p className="text-muted-foreground">
-                        Team covers all your libraries, up to 10, shared with your team, at{" "}
-                        {switchPrice
-                          ? `${usd(switchPrice.cents)} a person a ${switchPrice.interval}`
-                          : `${priceLabel(PRICES.team, "monthly")} a person a month, or ${usd(PRICES.team.annual * 1200)} a year`}
-                        , for at least {MIN_TEAM_SEATS} seats.
-                      </p>
-                      <div>
-                        <SwitchToTeamButton price={switchPrice} />
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-muted-foreground">
-                      To move to Individual,{" "}
-                      <a href={enterprise.href} className={link}>
-                        write to us
-                      </a>
-                      : the team's people would lose access.
-                    </p>
-                  )}
-                </div>
-              )}
-            </Section>
-          )}
-
-          {plan === "team" && team && !ws.billedWith && (
-            <Section
-              title="Seats"
-              description={
-                <>
-                  {team.seatsUsed} of {team.seats} in use
-                  {team.libraries > 1 ? `, across ${team.libraries} libraries` : ""}
-                  {seatPrice
-                    ? `, at ${usd(seatPrice.cents)} a person a ${seatPrice.interval}. A change is prorated and billed today.`
-                    : "."}
-                </>
-              }
-            >
-              {team.admin && (
-                <form action={changeSeats} className="flex items-end gap-2">
-                  <Field className="w-28">
-                    <FieldLabel htmlFor="seats">Seats</FieldLabel>
-                    <Input
-                      id="seats"
-                      name="seats"
-                      type="number"
-                      min={Math.max(MIN_TEAM_SEATS, team.seatsUsed)}
-                      max={MAX_TEAM_SEATS}
-                      defaultValue={team.seats}
-                    />
-                  </Field>
-                  <SubmitButton variant="outline">Update seats</SubmitButton>
-                </form>
-              )}
-            </Section>
-          )}
-
-          {/* On or off beside the title, what that does under it; then the month's spend and the cap. */}
-          {credits && plan !== "free" && (
-            <Section
-              title="Pay-as-you-go"
-              description={
-                <>
-                  {credits.pay_as_you_go
-                    ? `On: when the month's ${credits.included.toLocaleString("en-US")} credits run out, Libro keeps going at ${indexOveragePrice}, up to the monthly cap.`
-                    : `Off: when the month's ${credits.included.toLocaleString("en-US")} credits run out, Libro's cataloging and file reading wait until next month. Your agents' writes are never held.`}
-                  {ws.billedWith
-                    ? ` It's your Team's: change it in ${ws.billedWith}'s Billing.`
-                    : admin
-                      ? ""
-                      : " Your library's admins can change it."}
-                </>
-              }
-              action={
-                admin && !ws.billedWith && <PayAsYouGoSwitch enabled={credits.pay_as_you_go} />
-              }
-            >
-              {(credits.pay_as_you_go || credits.overage > 0 || credits.pay_as_you_go_paused) && (
-                <div className="flex flex-col gap-5">
-                  {credits.pay_as_you_go_paused && (
-                    <ErrorAlert>
-                      Paused: the last payment didn't go through. It resumes when Stripe collects
-                      it. Update your card under Manage subscription.
-                    </ErrorAlert>
-                  )}
-                  {(credits.pay_as_you_go || credits.overage > 0) && (
-                    <Meter
-                      label="This month"
-                      used={credits.overage_cents}
-                      limit={credits.cap_cents}
-                      format={usd}
-                    />
-                  )}
-                  {credits.pay_as_you_go_capped && (
-                    <p className="text-sm text-muted-foreground">
-                      Reached: Libro's cataloging and file reading wait until next month, or until
-                      the cap is raised.
-                    </p>
-                  )}
-                  {/* The cap matters once it's on: only then is it asked. */}
-                  {admin && !ws.billedWith && credits.pay_as_you_go && (
-                    <CountedForm
-                      event="cap_set"
-                      action={setPayAsYouGoCap}
-                      className="flex items-end gap-2"
-                    >
-                      <Field className="w-32">
-                        <FieldLabel htmlFor="cap">Monthly cap</FieldLabel>
-                        <InputGroup>
-                          <InputGroupAddon>
-                            <InputGroupText>$</InputGroupText>
-                          </InputGroupAddon>
-                          <InputGroupInput
-                            id="cap"
-                            name="dollars"
-                            type="number"
-                            min={PAYG_CAP_DOLLARS.min}
-                            max={PAYG_CAP_DOLLARS.max}
-                            step={1}
-                            defaultValue={credits.cap_cents / 100}
-                          />
-                        </InputGroup>
-                      </Field>
-                      <SubmitButton variant="outline">Save</SubmitButton>
-                    </CountedForm>
-                  )}
-                </div>
-              )}
-            </Section>
-          )}
-        </Sections>
-
-        {/* The plan grid is for choosing one: a paid plan changes in Subscription, above. */}
-        {plan === "free" && <PlanCards variant="billing" currentPlan={plan} admin={admin} />}
-        {/* What helps someone choose a plan; a paid plan's Subscription card covers cancelling. */}
+        {/* On or off beside the title, what that does under it; then the month's spend and the cap. */}
+        {credits && plan !== "free" && (
+          <Section
+            title="Pay-as-you-go"
+            note={
+              <>
+                {credits.pay_as_you_go
+                  ? `On: when the month's ${credits.included.toLocaleString("en-US")} credits run out, Libro keeps going at ${indexOveragePrice}, up to the monthly cap.`
+                  : `Off: when the month's ${credits.included.toLocaleString("en-US")} credits run out, Libro's cataloging and file reading wait until next month. Your agents' writes are never held.`}
+                {ws.billedWith
+                  ? ` It's your Team's: change it in ${ws.billedWith}'s Billing.`
+                  : admin
+                    ? ""
+                    : " Your library's admins can change it."}
+              </>
+            }
+            action={admin && !ws.billedWith && <PayAsYouGoSwitch enabled={credits.pay_as_you_go} />}
+          >
+            {(credits.pay_as_you_go || credits.overage > 0 || credits.pay_as_you_go_paused) && (
+              <Meters>
+                {credits.pay_as_you_go_paused && (
+                  <ErrorAlert>
+                    Paused: the last payment didn't go through. It resumes when Stripe collects it.
+                    Update your card under Manage subscription.
+                  </ErrorAlert>
+                )}
+                {(credits.pay_as_you_go || credits.overage > 0) && (
+                  <Meter
+                    label="This month"
+                    used={credits.overage_cents}
+                    limit={credits.cap_cents}
+                    format={usd}
+                  />
+                )}
+                {credits.pay_as_you_go_capped && (
+                  <p className="text-sm text-muted-foreground">
+                    Reached: Libro's cataloging and file reading wait until next month, or until the
+                    cap is raised.
+                  </p>
+                )}
+                {/* The cap matters once it's on: only then is it asked. */}
+                {admin && !ws.billedWith && credits.pay_as_you_go && (
+                  <CountedForm
+                    event="cap_set"
+                    action={setPayAsYouGoCap}
+                    className="flex items-end gap-2"
+                  >
+                    <Field className="w-32">
+                      <FieldLabel htmlFor="cap">Monthly cap</FieldLabel>
+                      <InputGroup>
+                        <InputGroupAddon>
+                          <InputGroupText>$</InputGroupText>
+                        </InputGroupAddon>
+                        <InputGroupInput
+                          id="cap"
+                          name="dollars"
+                          type="number"
+                          min={PAYG_CAP_DOLLARS.min}
+                          max={PAYG_CAP_DOLLARS.max}
+                          step={1}
+                          defaultValue={credits.cap_cents / 100}
+                        />
+                      </InputGroup>
+                    </Field>
+                    <SubmitButton variant="outline">Save</SubmitButton>
+                  </CountedForm>
+                )}
+              </Meters>
+            )}
+          </Section>
+        )}
+        {/* The plan grid is for choosing one: a paid plan changes in Change plan, above. */}
         {plan === "free" && (
-          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-            <p>Upgrading keeps this library as it is: its concepts, files, and agents.</p>
+          <Section
+            title="Plan"
+            note="Upgrading keeps this library as it is: its concepts, files, and agents."
+          >
+            <PlanCards variant="billing" currentPlan={plan} admin={admin} />
             {/* Buying is the admin's: a teammate isn't told how. */}
             {admin && (
-              <>
-                <p>{riskReversal}</p>
-                <p>{taxNote}</p>
-              </>
+              <SectionNote>
+                {riskReversal} {taxNote}
+              </SectionNote>
             )}
-          </div>
+          </Section>
         )}
-      </div>
+      </Sections>
     </>
   );
 }

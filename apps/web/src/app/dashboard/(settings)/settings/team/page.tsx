@@ -2,7 +2,7 @@ import { ButtonLink } from "@/components/button-link";
 import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
 import { CheckoutButton } from "@/components/plan-cards";
-import { Section, Sections } from "@/components/section";
+import { Section, SectionNote, Sections } from "@/components/section";
 import { SortOrder } from "@/components/sort-order";
 import { AddSeat, InviteLink, RemoveMember, RoleMenu } from "@/components/team-controls";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -74,7 +74,7 @@ export default async function TeamPage({
           {team.admin && (
             <Section
               title="Invite people"
-              description={
+              note={
                 full
                   ? `All ${team.seats} seats are taken: a new person can't join until you add one.`
                   : shareable
@@ -85,9 +85,9 @@ export default async function TeamPage({
               <div className="flex flex-col gap-4">
                 {full &&
                   (billedWith ? (
-                    <p className="text-sm text-muted-foreground">
+                    <SectionNote>
                       Add one in {billedWith}'s Billing: its plan covers this library.
-                    </p>
+                    </SectionNote>
                   ) : (
                     <div>
                       {seatPrice ? (
@@ -138,11 +138,14 @@ export default async function TeamPage({
           <Section
             title="Members"
             description={
+              !paused && team.seats > 1 && !selfHost
+                ? `${team.seatsUsed} of ${team.seats} seats used${team.libraries > 1 ? `, across ${team.libraries} libraries` : ""}`
+                : undefined
+            }
+            note={
               paused
                 ? `${paused === 1 ? "Your teammate is" : `Your ${paused} teammates are`} paused: only you can use this library until it's on Team again, which brings them back with their roles.`
-                : team.seats > 1 && !selfHost
-                  ? `${team.seatsUsed} of ${team.seats} seats used${team.libraries > 1 ? `, across ${team.libraries} libraries` : ""}`
-                  : undefined
+                : undefined
             }
           >
             <ItemGroup>
@@ -159,7 +162,7 @@ export default async function TeamPage({
                   <ItemContent className="min-w-0">
                     <ItemTitle className="max-w-full">
                       <span className="truncate">{m.name ?? m.email}</span>
-                      {m.you && <Badge variant="secondary">You</Badge>}
+                      {m.you && <Badge variant="outline">You</Badge>}
                       {m.paused && <Badge variant="outline">Paused</Badge>}
                       {/* The owner's word says why their row has no menu and no Remove. */}
                       {!(team.admin && !m.owner && !m.you) && (

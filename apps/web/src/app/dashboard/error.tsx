@@ -4,7 +4,6 @@ import { AlertTriangle } from "lucide-react";
 import { useEffect } from "react";
 import { ButtonLink } from "@/components/button-link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
@@ -29,28 +28,26 @@ export default function DashboardError({
     console.error(error);
   }, [error]);
   return (
-    <Card className="mt-6">
-      <CardContent>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <AlertTriangle />
-            </EmptyMedia>
-            <EmptyTitle>This page didn't load</EmptyTitle>
-            <EmptyDescription>
-              Something went wrong on our side. Try again, or go back to the Library.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <div className="flex gap-2">
-              <Button onClick={() => retry()}>Try again</Button>
-              <ButtonLink href="/dashboard" variant="outline" prefetch={false}>
-                Back to the Library
-              </ButtonLink>
-            </div>
-          </EmptyContent>
-        </Empty>
-      </CardContent>
-    </Card>
+    <div className="pt-section">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <AlertTriangle />
+          </EmptyMedia>
+          <EmptyTitle>This page didn't load</EmptyTitle>
+          <EmptyDescription>
+            Something went wrong on our side. Try again, or go back to the Library.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <div className="flex gap-2">
+            <Button onClick={() => retry()}>Try again</Button>
+            <ButtonLink href="/dashboard" variant="outline" prefetch={false}>
+              Back to the Library
+            </ButtonLink>
+          </div>
+        </EmptyContent>
+      </Empty>
+    </div>
   );
 }

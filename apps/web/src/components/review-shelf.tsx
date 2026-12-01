@@ -174,7 +174,7 @@ function proposalRow(
       <ItemTitle className="max-w-full">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Subjects proposal={p} titles={titles} self={self} />
-          <Badge variant="secondary">{GROUP[p.kind]}</Badge>
+          <Badge variant="outline">{GROUP[p.kind]}</Badge>
           <RowDate label="Proposed" at={p.created_at} />
         </span>
       </ItemTitle>
@@ -196,7 +196,7 @@ function proposalRow(
   );
   if (self !== undefined || p.kind === "synonym") {
     return (
-      <Item variant="outline" size="sm">
+      <Item variant="flush" size="sm">
         <ItemContent className="min-w-0">{head}</ItemContent>
         {actions && (
           <ItemActions className="basis-full flex-wrap sm:basis-auto">{actions}</ItemActions>
@@ -217,14 +217,14 @@ function proposalRow(
  */
 function changeRow(p: Proposal) {
   return (
-    <Item variant="outline" size="sm">
+    <Item variant="flush" size="sm">
       <ItemContent className="min-w-0">
         <ItemTitle className="max-w-full">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={changeHref(p.id)} className={link} prefetch={false}>
               {KIND[p.kind]}: {p.subject}
             </Link>
-            <Badge variant="secondary">{GROUP[p.kind]}</Badge>
+            <Badge variant="outline">{GROUP[p.kind]}</Badge>
             <RowDate label="Asked" at={p.created_at} />
           </span>
         </ItemTitle>
@@ -280,6 +280,9 @@ export function ReviewShelf(props: {
   );
 }
 
+// A row's decisions: the one it suggests outlined, the way out (Dismiss)
+// quiet. A list of them has many rows, and a screen only one filled button.
+
 /** A row for the person's agent, not for a decision: copy what to tell it, or Dismiss. */
 function ForAgent({
   title,
@@ -300,12 +303,12 @@ function ForAgent({
   readOnly?: boolean;
 }) {
   return (
-    <Item variant="outline" size="sm">
+    <Item variant="flush" size="sm">
       <ItemContent className="min-w-0">
         <ItemTitle className="max-w-full">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {title}
-            <Badge variant="secondary">{kind}</Badge>
+            <Badge variant="outline">{kind}</Badge>
             {when}
           </span>
         </ItemTitle>
@@ -370,12 +373,12 @@ function Decide({ proposal: p, back }: { proposal: Proposal; back: string }) {
     return (
       <>
         <form action={decideProposal.bind(null, p.id, "verify", back)}>
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" variant="outline">
             Still true
           </Button>
         </form>
         <form action={decideProposal.bind(null, p.id, "approve", back)}>
-          <Button type="submit" size="sm" variant="outline">
+          <Button type="submit" size="sm" variant="ghost">
             Retire
           </Button>
         </form>
@@ -400,19 +403,19 @@ function Decide({ proposal: p, back }: { proposal: Proposal; back: string }) {
             defaultValue={p.target}
             className="w-36"
           />
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" variant="outline">
             Set
           </Button>
         </form>
       ) : (
         <form action={decideProposal.bind(null, p.id, "approve", back)}>
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" variant="outline">
             {APPROVE[p.kind] ?? "Approve"}
           </Button>
         </form>
       )}
       <form action={decideProposal.bind(null, p.id, "dismiss", back)}>
-        <Button type="submit" size="sm" variant="outline">
+        <Button type="submit" size="sm" variant="ghost">
           Dismiss
         </Button>
       </form>

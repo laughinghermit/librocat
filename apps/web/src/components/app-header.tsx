@@ -2,9 +2,8 @@
 
 import { LogOut, Settings } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { ButtonLink } from "@/components/button-link";
 import { type LibraryItem, LibrarySwitcher } from "@/components/library-switcher";
-import { LinkPending } from "@/components/link-pending";
+import { TabLink } from "@/components/tab-link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,7 +68,7 @@ export function AppHeader({
   const pathname = usePathname();
   return (
     <header className="sticky top-0 z-10 border-b bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
+      <div className="frame flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
         {/* Its icon on the page's left edge: the ghost button's padding and border, taken back. */}
         <div className="-ml-2.75">
           <LibrarySwitcher libraries={libraries} selfHost={selfHost} />
@@ -79,17 +78,9 @@ export function AppHeader({
           className="order-last flex w-full flex-wrap gap-1 md:order-none md:w-auto"
         >
           {items.map((item) => (
-            <ButtonLink
-              key={item.href}
-              href={item.href}
-              prefetch={false}
-              className="relative shrink-0"
-              variant={isActive(item.href, pathname) ? "secondary" : "ghost"}
-              aria-current={isActive(item.href, pathname) ? "page" : undefined}
-            >
+            <TabLink key={item.href} href={item.href} current={isActive(item.href, pathname)}>
               <span data-slot="nav-label">{item.label}</span>
-              <LinkPending />
-            </ButtonLink>
+            </TabLink>
           ))}
         </nav>
         <NavUser email={email} />

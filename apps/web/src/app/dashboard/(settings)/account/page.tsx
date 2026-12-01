@@ -2,7 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { DeleteAccountControl } from "@/components/delete-account-control";
 import { NameForm } from "@/components/name-form";
 import { ReportEmailSwitch } from "@/components/report-email-switch";
-import { Section, Sections } from "@/components/section";
+import { Notices, Section, Sections } from "@/components/section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Item,
@@ -39,23 +39,25 @@ export default async function AccountPage({
     !selfHost && me?.workspace?.plan === "free" ? "Once a month, on Free" : "Every Monday";
 
   return (
-    <div className="flex flex-col gap-6">
-      {error === "delete" && (
-        <Alert variant="destructive">
-          <AlertTriangle />
-          <AlertDescription>
-            Your account could not be deleted. Try again, or write to {site.contact}.
-          </AlertDescription>
-        </Alert>
-      )}
-      {error === "email" && (
-        <Alert variant="destructive">
-          <AlertTriangle />
-          <AlertDescription>
-            The email setting couldn't be saved. Please try again.
-          </AlertDescription>
-        </Alert>
-      )}
+    <>
+      <Notices>
+        {error === "delete" && (
+          <Alert variant="destructive">
+            <AlertTriangle />
+            <AlertDescription>
+              Your account could not be deleted. Try again, or write to {site.contact}.
+            </AlertDescription>
+          </Alert>
+        )}
+        {error === "email" && (
+          <Alert variant="destructive">
+            <AlertTriangle />
+            <AlertDescription>
+              The email setting couldn't be saved. Please try again.
+            </AlertDescription>
+          </Alert>
+        )}
+      </Notices>
       <Sections>
         {me && (
           <Section title="Name" description={`You sign in with ${me.email}.`}>
@@ -95,6 +97,6 @@ export default async function AccountPage({
           </ItemGroup>
         </Section>
       </Sections>
-    </div>
+    </>
   );
 }

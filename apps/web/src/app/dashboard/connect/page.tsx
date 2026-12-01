@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { ConnectTabs } from "@/components/connect-panel";
 import { DoneToast } from "@/components/done-toast";
 import { PageHeader } from "@/components/page-header";
-import { Screen } from "@/components/screen";
 import { mcpUrl } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { connectPage } from "@/lib/site";
@@ -24,10 +23,10 @@ export default async function ConnectPage({
   if (tab === "agents") redirect("/dashboard/settings/team");
 
   return (
-    <Screen>
+    <>
       <PageHeader title="Connect an agent" description={connectPage.panel} />
       <DoneToast messages={{ created: "Library created. Connect an agent to it here." }} />
       <ConnectTabs remote={remote} />
-    </Screen>
+    </>
   );
 }

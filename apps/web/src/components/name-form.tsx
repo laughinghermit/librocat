@@ -14,7 +14,7 @@ export function NameForm({ name: initial }: { name: string }) {
   const [name, setName] = useState(initial);
   return (
     <form
-      className="flex max-w-md gap-2"
+      className="flex max-w-form gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {

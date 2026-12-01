@@ -40,9 +40,9 @@ export function ReviewRow({
   }
 
   return (
-    <div className="rounded-lg border" onPointerEnter={onPointerEnter}>
+    <div className="border-t first:border-t-0" onPointerEnter={onPointerEnter}>
       <Collapsible open={open} onOpenChange={toggle}>
-        <Item size="sm">
+        <Item variant="line" size="sm">
           <CollapsibleTrigger render={<ItemContent />}>{head}</CollapsibleTrigger>
           <ItemActions className="basis-full flex-wrap sm:basis-auto">
             {actions}
@@ -56,7 +56,7 @@ export function ReviewRow({
           </ItemActions>
         </Item>
         <CollapsibleContent>
-          <div className="px-3 pb-3">{view ?? <ViewSkeleton />}</div>
+          <div className="pb-4">{view ?? <ViewSkeleton />}</div>
         </CollapsibleContent>
       </Collapsible>
     </div>

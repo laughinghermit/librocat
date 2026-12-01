@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { ButtonLink } from "@/components/button-link";
 import { ConceptRow, type Row } from "@/components/concept-row";
 import { useLibraryView } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
 import { Button } from "@/components/ui/button";
+import { ItemGroupLabel } from "@/components/ui/item";
 import { byDay } from "@/lib/timeline";
 
 /** Rows the timeline shows at first, and how many more each Load earlier adds. */
@@ -51,7 +52,7 @@ export function ConceptList({
 
   if (matching.length === 0) {
     return (
-      <p className="py-6 text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Nothing here matches. Press Enter to search the whole library.
       </p>
     );
@@ -60,7 +61,7 @@ export function ConceptList({
     <div className="flex flex-col gap-8">
       {groups.map((g) => (
         <section key={`${g.day}:${g.rows[0]?.row.id}`} className="flex flex-col">
-          {g.day && <h2 className="pb-1 text-sm font-medium text-muted-foreground">{g.day}</h2>}
+          {g.day && <ItemGroupLabel>{g.day}</ItemGroupLabel>}
           <div className="border-t">
             {g.rows.map((c) => (
               <ConceptRow
@@ -76,20 +77,21 @@ export function ConceptList({
         </section>
       ))}
       {matching.length > count ? (
-        <Button variant="ghost" className="self-start" onClick={() => setCount((n) => n + STEP)}>
+        <Button variant="quiet" className="self-start" onClick={() => setCount((n) => n + STEP)}>
           Load earlier
         </Button>
       ) : (
         more &&
         !narrowing && (
-          <Link
+          <ButtonLink
             href={more}
             prefetch={false}
             scroll={false}
-            className="self-start text-sm text-muted-foreground hover:text-foreground"
+            variant="quiet"
+            className="self-start"
           >
             Load earlier
-          </Link>
+          </ButtonLink>
         )
       )}
     </div>

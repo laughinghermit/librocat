@@ -12,10 +12,20 @@ import { FirstConcept, Models } from "@/components/library-status";
 import { LibraryView } from "@/components/library-tabs";
 import { LIBRARY, LibraryToolbar } from "@/components/library-toolbar";
 import { LinkPending } from "@/components/link-pending";
-import { PageHeader } from "@/components/page-header";
+import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
 import { KIND } from "@/components/review-shelf";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemEntry,
+  ItemEntryTitle,
+  ItemGroup,
+  ItemGroupLabel,
+} from "@/components/ui/item";
 import { needsHref, planLine } from "@/lib/home";
 import { REVIEW } from "@/lib/hrefs";
 import {
@@ -29,7 +39,7 @@ import {
   sourceHref,
 } from "@/lib/librocat";
 import { selfHost } from "@/lib/self-host";
-import { cn, formatBytes, formatDate, stillReading } from "@/lib/utils";
+import { cn, formatBytes, formatDate, quiet, stillReading } from "@/lib/utils";
 
 type Source = Library["sources"][number];
 
@@ -48,8 +58,6 @@ const DONE: Record<string, string> = {
   removed: "The library is deleted",
   left: "You left the library",
 };
-
-const quiet = "text-sm text-muted-foreground hover:text-foreground";
 
 /**
  * The dashboard's main screen, the Library, top to bottom: its title with
@@ -115,42 +123,46 @@ export async function ConceptLibrary({
 
   const needsGroup = needs && (
     <section aria-labelledby="needs-you" className="flex flex-col">
-      <h2 id="needs-you" className="pb-1 text-sm font-medium">
-        Needs you
-      </h2>
-      <ul className="divide-y border-y">
-        {needs.items.map((item) => (
-          <li key={item.id} className="flex min-h-14 items-center gap-4 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-serif text-base font-medium">{item.title}</p>
-              <p className="text-sm text-muted-foreground">{KIND[item.kind]}</p>
-            </div>
-            <ButtonLink
-              href={needsHref(item)}
-              size="sm"
-              variant="outline"
-              className="relative"
-              prefetch={false}
-            >
-              Review
-              <LinkPending />
-            </ButtonLink>
-          </li>
-        ))}
-        {needs.count > needs.items.length && (
-          <li className="py-3">
-            <Link href={REVIEW} prefetch={false} className={quiet}>
-              {(needs.count - needs.items.length).toLocaleString("en-US")}
-              {needs.capped ? "+" : ""} more need you
-            </Link>
-          </li>
-        )}
-      </ul>
+      <ItemGroupLabel id="needs-you">Needs you</ItemGroupLabel>
+      <div className="border-y">
+        <ItemGroup>
+          {needs.items.map((item) => (
+            <Item key={item.id} variant="line" size="sm">
+              <ItemContent className="min-w-0">
+                <ItemEntry>
+                  <ItemEntryTitle>{item.title}</ItemEntryTitle>
+                </ItemEntry>
+                <ItemDescription>{KIND[item.kind]}</ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <ButtonLink
+                  href={needsHref(item)}
+                  size="sm"
+                  variant="outline"
+                  className="relative"
+                  prefetch={false}
+                >
+                  Review
+                  <LinkPending />
+                </ButtonLink>
+              </ItemActions>
+            </Item>
+          ))}
+          {needs.count > needs.items.length && (
+            <Item variant="line" size="sm">
+              <Link href={REVIEW} prefetch={false} className={quiet}>
+                {(needs.count - needs.items.length).toLocaleString("en-US")}
+                {needs.capped ? "+" : ""} more need you
+              </Link>
+            </Item>
+          )}
+        </ItemGroup>
+      </div>
     </section>
   );
 
   const timeline = (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-section">
       {needsGroup}
       {data?.capped && (
         <p className="text-sm text-muted-foreground">
@@ -164,7 +176,7 @@ export async function ConceptLibrary({
         {noConcepts ? (
           <FirstConcept reader={reader} />
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 py-6">
+          <div className="flex flex-col items-start gap-block">
             <p className="text-sm text-muted-foreground">
               {next
                 ? "None here yet: more concepts are further back."
@@ -221,7 +233,7 @@ export async function ConceptLibrary({
       </PageHeader>
       <DoneToast messages={DONE} />
       <RefreshWhile active={(data?.sources ?? []).some(stillReading)} />
-      <div className="flex flex-col gap-6">
+      <PageBody>
         {/* One alert slot: what went wrong, else a Reader's word (said here only). */}
         {saveError || error ? (
           <Alert variant="destructive">
@@ -250,12 +262,12 @@ export async function ConceptLibrary({
             }
             concepts={
               empty ? (
-                <div className="flex flex-col gap-10">
+                <div className="flex flex-col gap-section">
                   {needsGroup}
                   <DropZone disabled={reader}>
                     {noAgent ? (
-                      <div className="flex max-w-reading flex-col items-start gap-5 py-6">
-                        <p className="text-base">
+                      <div className="flex max-w-reading flex-col items-start gap-block">
+                        <p className="type-lede">
                           Connect your first agent. What it saves here, every agent you connect can
                           search.
                         </p>
@@ -276,7 +288,7 @@ export async function ConceptLibrary({
         {status?.models && <Models models={status.models} />}
         {/* The foot: the plan in one line, and the whole review queue (what agents couldn't
             find and files waiting too, which the pinned rows leave out). */}
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 pt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           {plan ? (
             <Link
               href="/dashboard/billing"
@@ -294,7 +306,7 @@ export async function ConceptLibrary({
             </Link>
           )}
         </div>
-      </div>
+      </PageBody>
     </AttachProvider>
   );
 }
@@ -314,7 +326,7 @@ function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
   return (
     <DropZone disabled={reader}>
       {sources.length === 0 ? (
-        <p className="py-6 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           No files yet. Attach documents and pictures from Add, or drop them here.
         </p>
       ) : (

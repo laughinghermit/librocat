@@ -218,7 +218,6 @@ export function FilterChips({
   if (shown.length === 0) return null;
   return (
     <ToggleGroup
-      variant="outline"
       aria-label={label}
       value={value ? [value] : []}
       onValueChange={(v: string[]) => onPick(v[0])}
@@ -256,7 +255,7 @@ export function SearchBox({
   size?: "lg";
 }) {
   return (
-    <InputGroup className={size === "lg" ? "h-10 min-w-0 flex-1" : "min-w-48 flex-1"}>
+    <InputGroup className={size === "lg" ? "h-9 min-w-0 flex-1" : "min-w-48 flex-1"}>
       <InputGroupAddon>
         <Search />
       </InputGroupAddon>

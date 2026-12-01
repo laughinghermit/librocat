@@ -4,14 +4,7 @@ import { Fragment, useTransition } from "react";
 import { revokeAgent } from "@/app/dashboard/connect/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Paged } from "@/components/paged";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemSeparator,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { agentLine } from "@/lib/home";
 import { toast } from "@/lib/toast";
 
@@ -44,10 +37,8 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
       base="/dashboard/settings/team"
       start={page}
       perPage={PER_PAGE}
-      items={agents.map((a, i) => (
+      items={agents.map((a) => (
         <Fragment key={a.key}>
-          {/* A line between rows, and none above a page's first. */}
-          {i % PER_PAGE > 0 && <ItemSeparator />}
           <Item variant="flush" size="sm">
             {/* min-w-0 and max-w-full let a long name truncate on a phone. */}
             <ItemContent className="min-w-0">
