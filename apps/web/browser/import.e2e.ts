@@ -19,7 +19,7 @@ test("a library imports an export's zip: its concepts, tags, source text, and fi
   });
   await app.open("/dashboard/concepts?tab=concepts");
   await expect(screen.getByRole("button", /^Imported note/)).toBeVisible();
-  await expect(screen.getByText("Restore a library")).toBeVisible();
+  await expect(screen.getByRole("button", /^Restore a library/)).toBeVisible();
   // The attached file came back as a file, under its old id.
   await app.open("/dashboard/sources/src-checklist");
   await expect(screen.getByText("Restore checklist").first()).toBeVisible();
