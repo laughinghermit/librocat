@@ -50,6 +50,9 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   }
   await screen.getByRole("link", "Pricing", { visible: true }).first().tap();
   await expect(screen.getByRole("heading", "Pricing")).toBeVisible();
+  // Under the plans: or run it yourself, free.
+  await expect(screen.getByText(/Or run it on your own computer: free/)).toBeVisible();
+  await expect(screen.getByRole("link", "Self-host it")).toBeVisible();
   await expect(screen.getByText(/Sales tax or VAT is added at checkout/)).toBeVisible();
 });
 
