@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { approveChange, rejectChange, withdrawChange } from "@/app/dashboard/libro/actions";
+import type { Back } from "@/components/back-link";
 import { ConceptLink } from "@/components/concept-link";
 import { DiffLines } from "@/components/diff-lines";
 import { ErrorAlert } from "@/components/error-alert";
@@ -24,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { REVIEW } from "@/lib/hrefs";
 import { type ChangeView, getChange, whoWrote } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 
@@ -39,6 +41,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { data } = await viewOnce(decodeURIComponent((await params).id));
   return { title: `${data ? `${KIND[data.kind]}: ${data.title}` : "Change"} | librocat` };
 }
+
+/** Where a change request goes back to: Needs you, where it waited. */
+const BACK: Back = { tab: "needs", label: "Needs you", href: REVIEW };
 
 /** How a request stands, in a word. */
 const STANDING: Record<ChangeView["status"], string> = {
@@ -62,7 +67,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
   if (error) {
     return (
       <>
-        <PageHeader title="Change" />
+        <PageHeader back={BACK} title="Change" />
         <ErrorAlert>{error}</ErrorAlert>
       </>
     );
@@ -74,7 +79,9 @@ export default async function ChangePage({ params, searchParams }: Props) {
   return (
     <>
       <PageHeader
+        back={BACK}
         title={`${KIND[c.kind]}: ${c.title}`}
+        badges={<Badge variant="outline">{STANDING[c.status]}</Badge>}
         description={
           <>
             {whoWrote(c.person, c.agent)} asked <LocalDate at={c.at} />.
@@ -102,14 +109,11 @@ export default async function ChangePage({ params, searchParams }: Props) {
         <Sections>
           <Section
             title={
-              <>
-                {c.kind !== "add" && c.exists ? (
-                  <ConceptLink id={c.subject}>{c.subject}</ConceptLink>
-                ) : (
-                  <span className="font-mono">{c.subject}</span>
-                )}{" "}
-                <Badge variant="outline">{STANDING[c.status]}</Badge>
-              </>
+              c.kind !== "add" && c.exists ? (
+                <ConceptLink id={c.subject}>{c.subject}</ConceptLink>
+              ) : (
+                <span className="font-mono">{c.subject}</span>
+              )
             }
             note={
               <>

@@ -11,8 +11,9 @@ import {
   useState,
 } from "react";
 import { TabLink } from "@/components/tab-link";
-import { LIBRARY } from "@/lib/hrefs";
+import { CONCEPTS, LIBRARY } from "@/lib/hrefs";
 import { type LibraryTab, tabOf } from "@/lib/library-tabs";
+import { saveReturn, takeRestore } from "@/lib/return-to";
 import { cn } from "@/lib/utils";
 
 export type { LibraryTab };
@@ -88,6 +89,9 @@ export function LibraryTabs({
     // `/dashboard` itself names no tab: the tab's own address stands for it.
     if (pathname === LIBRARY && !params.get("tab")) return;
     last.current[current] = `${pathname}${search ? `?${search}` : ""}`;
+    // And for a detail page's way back (back-link.tsx): this tab, as it is now.
+    // A concept open in the list (its address in the bar) keeps the list as it was.
+    if (!pathname.startsWith(`${CONCEPTS}/`)) saveReturn(current, { href: last.current[current] });
   }, [current, pathname, search, params]);
 
   const open = (tab: LibraryTab) => (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -129,13 +133,7 @@ export function LibraryNav({
 }) {
   const { current, open, pending } = useContext(TabsContext);
   const tab = (t: LibraryTab, label: string) => (
-    <TabLink
-      href={hrefs[t]}
-      current={current === t}
-      onClick={open(t)}
-      pending={pending === t}
-      className="max-sm:px-1.5"
-    >
+    <TabLink href={hrefs[t]} current={current === t} onClick={open(t)} pending={pending === t}>
       {label}
       {t !== "history" && (
         <span
@@ -152,10 +150,7 @@ export function LibraryNav({
   return (
     // One row on a phone too: tighter tabs there, and, should the counts grow past
     // the screen, the row scrolls on its own (the page never does).
-    <nav
-      aria-label="Library"
-      className="-mx-1 flex gap-0.5 overflow-x-auto px-1 no-scrollbar sm:gap-1"
-    >
+    <nav aria-label="Library" className="-mx-2 -my-1 flex overflow-x-auto py-1 no-scrollbar">
       {tab("needs", "Needs you")}
       {tab("concepts", "Concepts")}
       {tab("files", "Files")}
@@ -184,9 +179,18 @@ type Typed = { typed: string; setTyped: (typed: string) => void };
 
 const TypedContext = createContext<Typed>({ typed: "", setTyped: () => {} });
 
-/** A tab's search box and its list share what's typed: it narrows the rows already here. */
-export function ListSearch({ children }: { children: ReactNode }) {
+/**
+ * A tab's search box and its list share what's typed: it narrows the rows
+ * already here. It's remembered for the tab's way back (lib/return-to.ts):
+ * back from a detail page, the search is as it was left.
+ */
+export function ListSearch({ tab, children }: { tab: LibraryTab; children: ReactNode }) {
   const [typed, setTyped] = useState("");
+  useEffect(() => {
+    const again = takeRestore(tab);
+    if (again) setTyped(again);
+  }, [tab]);
+  useEffect(() => saveReturn(tab, { typed }), [tab, typed]);
   return <TypedContext.Provider value={{ typed, setTyped }}>{children}</TypedContext.Provider>;
 }
 

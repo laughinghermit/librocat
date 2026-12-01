@@ -1,11 +1,15 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { DayGroups } from "@/components/library-list";
+import { useTyped } from "@/components/library-tabs";
 import { ChoiceGroup, matchesWords, OrderToolbar } from "@/components/library-toolbar";
 import { Paged } from "@/components/paged";
 import type { Entry } from "@/components/review-shelf";
+import { EmptyLine } from "@/components/ui/empty";
 import { GROUPS, type Group, kindOf } from "@/lib/review-groups";
+import { TIMELINE_PAGE } from "@/lib/timeline";
 
 /**
  * Needs you's list, with the toolbar every Library tab has: a search over
@@ -30,7 +34,7 @@ export function ReviewQueue({
   /** Buttons for a whole group, such as setting every suggested date. */
   actions: ReactNode[];
 }) {
-  const [query, setQuery] = useState("");
+  const { typed: query, setTyped: setQuery } = useTyped();
   const asked = kindOf(useSearchParams().get("kind"));
   const count = (g: Group) => entries.filter((e) => e.group === g).length;
   // A kind left empty (its last row decided) falls back to all.
@@ -68,7 +72,7 @@ export function ReviewQueue({
           <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
         )}
         {shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing matches.</p>
+          <EmptyLine>Nothing matches.</EmptyLine>
         ) : (
           <Paged
             key={`${group ?? "all"}:${query}`}
@@ -76,12 +80,16 @@ export function ReviewQueue({
               group ? `${base}${base.includes("?") ? "&" : "?"}kind=${group.toLowerCase()}` : base
             }
             param="rpage"
-            gap="none"
-            items={shown.map((e) => (
-              <li key={e.key} className="border-b">
-                {e.node}
-              </li>
-            ))}
+            perPage={TIMELINE_PAGE}
+            total={shown.length}
+            render={(from, to) => (
+              <DayGroups
+                rows={shown.slice(from, to)}
+                at={(e) => e.at}
+                rowKey={(e) => e.key}
+                row={(e) => e.node}
+              />
+            )}
           />
         )}
       </div>

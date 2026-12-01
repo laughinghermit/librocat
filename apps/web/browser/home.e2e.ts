@@ -183,8 +183,9 @@ test("/dashboard opens on Needs you while something waits; Dismiss takes the row
   await app.open("/dashboard/review?kind=missing");
   await expect(screen.getByRole("button", "Clear Missing")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByText("zebra crossing rules")).toBeVisible();
-  // Its date, the list's order: when it was last asked.
-  await expect(screen.getByText(/^Last asked \w{3} \d+/)).toBeVisible();
+  // Under Today, its time on the right, as every tab's rows: when it was last asked.
+  await expect(screen.getByRole("heading", "Today")).toBeVisible();
+  await expect(screen.getByText(/^\d{1,2}:\d{2} [ap]m$/).first()).toBeVisible();
   await screen.getByRole("button", "Dismiss").tap();
   // The tab stays, clear, its count down without a reload.
   await expect(screen.getByText("Nothing needs you.")).toBeVisible({ timeout: 20_000 });

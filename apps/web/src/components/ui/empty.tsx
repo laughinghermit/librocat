@@ -99,8 +99,24 @@ function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+/**
+ * A list with nothing to show, in one muted line where its rows would be:
+ * every Library tab and Settings list says it this way ("No files yet.",
+ * "Nothing matches."), with at most its one next step after it.
+ */
+function EmptyLine({ className, ...props }: React.ComponentProps<"p">) {
+  return (
+    <p
+      data-slot="empty-line"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
 export {
   Empty,
+  EmptyLine,
   EmptyHeader,
   EmptyTitle,
   EmptyDescription,

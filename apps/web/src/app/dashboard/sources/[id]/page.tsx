@@ -3,6 +3,7 @@ import { Download, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import type { Back } from "@/components/back-link";
 import { ButtonLink } from "@/components/button-link";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
@@ -25,13 +26,14 @@ import {
   ItemGroup,
 } from "@/components/ui/item";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CONCEPTS, FILES, REVIEW } from "@/lib/hrefs";
 import { getMe, type IndexCredits, originOf, readSource, sourceHref } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { formatBytes, formatDate, stillReading } from "@/lib/utils";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ part?: string; done?: string }>;
+  searchParams: Promise<{ part?: string; done?: string; back?: string }>;
 };
 
 // The page and its tab title share one counted call per request: cache()
@@ -51,6 +53,13 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 const size = formatBytes;
 
+/** The tab a file's page goes back to: Files, or where its link was (Needs you, a concept). */
+const BACK: Record<string, Back> = {
+  needs: { tab: "needs", label: "Needs you", href: REVIEW },
+  concepts: { tab: "concepts", label: "Concepts", href: CONCEPTS },
+};
+const FILES_BACK: Back = { tab: "files", label: "Files", href: FILES };
+
 /**
  * Why Libro stopped reading a file (convex/model.ts spendFileCredit): with
  * pay-as-you-go on, only its cap or a missed payment stops it; otherwise the
@@ -69,7 +78,7 @@ function waitingWhy(credits: IndexCredits | null | undefined): string {
 export default async function SourcePage(props: Props) {
   await requireSession();
   // The library's pay-as-you-go, for why a file waits (read once a request, with the session's).
-  const [{ data, error }, { done }, { data: me }] = await Promise.all([
+  const [{ data, error }, { done, back }, { data: me }] = await Promise.all([
     sourcePage(props),
     props.searchParams,
     getMe(),
@@ -196,6 +205,7 @@ export default async function SourcePage(props: Props) {
       {/* A file just attached is still being read: the page fills in when it's done. */}
       <RefreshWhile active={stillReading(src)} />
       <PageHeader
+        back={BACK[back ?? ""] ?? FILES_BACK}
         title={src.title}
         description={`${[...originOf(src).split(" · "), fileSize].join(", ")}. Added ${dateOf(src.updated_at)}.`}
       >
@@ -221,9 +231,13 @@ export default async function SourcePage(props: Props) {
         {view === "tabs" ? (
           // After Previous or Next, the part's text is what was asked for.
           <Tabs defaultValue={current > 1 ? "text" : "preview"} className="min-w-0">
-            <TabsList>
-              <TabsTrigger value="preview">Preview</TabsTrigger>
-              <TabsTrigger value="text">Text</TabsTrigger>
+            <TabsList variant="line">
+              <TabsTrigger value="preview" variant="line">
+                Preview
+              </TabsTrigger>
+              <TabsTrigger value="text" variant="line">
+                Text
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="preview">{preview}</TabsContent>
             <TabsContent value="text">{text}</TabsContent>

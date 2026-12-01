@@ -91,19 +91,27 @@ test("the Library's History tab: every change, newest first, a row's diff in pla
   await expect(browser).toHaveURL(/\/dashboard\?tab=history/, { timeout: 20_000 });
   await expect(screen.getByLabel("Search history")).toBeVisible();
   await expect(screen.getByRole("heading", "Today")).toBeVisible();
-  // Newest first: the last note written heads the list.
-  await expect(screen.getByText(/, with librocat, created Note 22\./)).toBeVisible();
-  await expect(screen.getByText(/created Note 2\./)).toBeHidden();
+  // Newest first, as every tab's rows: the concept, the kind of change, who and when.
+  const newest = screen.getByRole("button", /^Note 22\s*Created/);
+  await expect(newest).toBeVisible();
+  await expect(newest).toContainText("librocat");
+  await expect(screen.getByRole("button", /^Note 2\s*Created/)).toBeHidden();
   // A row opens in place to what it changed.
-  await screen.getByRole("button", /created Note 22\./).tap();
+  await newest.tap();
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,
   });
   // Twenty a page: the earliest are on page 2.
   await screen.getByRole("link", "2").tap();
-  await expect(screen.getByText(/created Note 2\./)).toBeVisible();
-  await expect(screen.getByText(/created Note 22\./)).toBeHidden();
+  await expect(screen.getByRole("button", /^Note 2\s*Created/)).toBeVisible();
+  await expect(screen.getByRole("button", /^Note 22\s*Created/)).toBeHidden();
   // Typing narrows the changes on the page.
   await screen.getByLabel("Search history").fill("Note 1");
-  await expect(screen.getByText(/created Note 1\./)).toBeVisible();
+  await expect(screen.getByRole("button", /^Note 1\s*Created/)).toBeVisible();
+  // A version read in full from History has its way back to History.
+  await screen.getByRole("button", /^Note 1\s*Created/).tap();
+  await screen.getByRole("link", "Read this version in full").tap();
+  await expect(browser).toHaveURL(/back=history/, { timeout: 20_000 });
+  await screen.getByRole("link", "History").tap();
+  await expect(screen.getByLabel("Search history")).toHaveValue("Note 1", { timeout: 20_000 });
 });

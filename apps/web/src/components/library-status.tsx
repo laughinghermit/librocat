@@ -1,6 +1,7 @@
 import { CopyButton } from "@/components/copy-button";
 import { ReviewQueue } from "@/components/review-queue";
 import { approveAllOf, reviewEntries } from "@/components/review-shelf";
+import { EmptyLine } from "@/components/ui/empty";
 import type { Library, Status } from "@/lib/librocat";
 
 /** What needs the person, as the Library reads it. */
@@ -68,7 +69,7 @@ export function NeedsYou({
     rows: "line",
   });
   return entries.length === 0 ? (
-    <p className="text-sm text-muted-foreground">Nothing needs you.</p>
+    <EmptyLine>Nothing needs you.</EmptyLine>
   ) : (
     <ReviewQueue
       entries={entries}

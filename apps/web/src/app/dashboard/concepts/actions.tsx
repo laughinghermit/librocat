@@ -17,16 +17,22 @@ export async function openConcept(id: string, brief = false) {
 /**
  * One History entry opened in place, in one counted call reading two
  * revisions: what that version changed from the one before, and the link
- * to read it in full.
+ * to read it in full (from the History tab, `from` brings its back control
+ * there).
  */
-export async function openRevision(id: string, revision: string) {
+export async function openRevision(id: string, revision: string, from?: "history") {
   await requireSession();
   const { data, error } = await getRevision(id, revision);
   if (error) throw new Error(error);
   if (!data) {
     return <p className="text-sm text-muted-foreground">This version is no longer kept.</p>;
   }
-  return <RevisionChanges changes={data.changes} href={`${conceptHref(id)}?rev=${revision}`} />;
+  return (
+    <RevisionChanges
+      changes={data.changes}
+      href={`${conceptHref(id)}?rev=${revision}${from === "history" ? "&back=history" : ""}`}
+    />
+  );
 }
 
 /** The Library's History tab, a page of it: one counted call, when the tab is first opened. */

@@ -12,7 +12,6 @@ import { LocalMoment } from "@/components/local-date";
 import { ReviewShelf } from "@/components/review-shelf";
 import { RevisionChanges } from "@/components/revision-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import {
   Item,
   ItemActions,
@@ -36,27 +35,23 @@ import { formatDate, link } from "@/lib/utils";
 export const conceptPage = cache((id: string, rev?: string) => getConceptPage(id, rev));
 
 /**
- * A concept, opened in the Library's list, in one view: its text, one line
- * of what it is (its versions open under it), its links, and its kept
- * files. With `close` when it
- * opens above the list, because its row isn't on this page of it.
+ * A concept in one view: its text, what it is as named facts (its versions
+ * open under them), its links, and its kept files. Opened in the Library's
+ * list under its row, and on its own page (concepts/[...id]) under the
+ * page's header.
  */
 export async function ConceptView({
   id,
   rev,
   libro,
-  close,
   brief = false,
 }: {
   id: string;
   rev?: string;
   libro?: string;
-  /** Where Close goes, when it opens above the list: then it shows its title too. */
-  close?: string;
   /** Opened inside a Needs you row: its text, its line, and its links; the decision is the row's. */
   brief?: boolean;
 }) {
-  const titled = close !== undefined;
   const { data: page, error } = await conceptPage(id, rev);
   // While the library approves changes, only its Admins decide (as in Needs you).
   const decides = page?.decides ?? true;
@@ -189,7 +184,11 @@ export async function ConceptView({
               </ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle className="max-w-full">
-                  <Link href={sourceHref(s.id)} className={`truncate ${link}`} prefetch={false}>
+                  <Link
+                    href={`${sourceHref(s.id)}?back=concepts`}
+                    className={`truncate ${link}`}
+                    prefetch={false}
+                  >
                     {s.title}
                   </Link>
                 </ItemTitle>
@@ -208,29 +207,7 @@ export async function ConceptView({
     </div>
   );
 
-  if (!titled) return content;
-  // Opened above the list (its row is on another page of it): its title, and Close.
-  return (
-    <section className="flex flex-col gap-inner border-y py-inner">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="type-subtitle">
-            {concept.title || concept.id}{" "}
-            {STATUS_LABEL[concept.status] && (
-              <Badge variant="outline">{STATUS_LABEL[concept.status]}</Badge>
-            )}
-          </h2>
-          {concept.description && (
-            <p className="text-sm text-muted-foreground">{concept.description}</p>
-          )}
-        </div>
-        <ButtonLink href={close} variant="ghost" size="sm" scroll={false} prefetch={false}>
-          Close
-        </ButtonLink>
-      </div>
-      {content}
-    </section>
-  );
+  return content;
 }
 
 type Revision = HistoryOf["revisions"][number];
@@ -249,7 +226,7 @@ function entryOf(id: string, r: Revision): Entry {
 }
 
 /** Only a status worth a glance gets a badge: a stable concept needs none. */
-const STATUS_LABEL: Record<string, string> = { draft: "Draft", deprecated: "Retired" };
+export const STATUS_LABEL: Record<string, string> = { draft: "Draft", deprecated: "Retired" };
 
 const dateOf = (ms?: number | null) => (ms ? formatDate(ms) : "—");
 

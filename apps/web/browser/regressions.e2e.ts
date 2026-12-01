@@ -141,14 +141,14 @@ test("on a phone, the Library and its connect panel fit the screen", {
   expect(wide).toBe(false);
 });
 
-test("a concept opens in the list, and a link to another concept opens that one", {
+test("a concept's page, and a link to another concept opens that one", {
   session: "library",
 }, async ({ app, screen, browser }) => {
   await app.open("/dashboard/concepts/auth/token-refresh");
   const link = screen.getByRole("link", "sessions");
   await expect(link).toHaveAttribute("href", "/dashboard/concepts/auth/sessions?tab=concepts");
   await link.tap();
-  // It opens in the list, as its row does.
+  // It opens that concept's page.
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/auth\/sessions/);
   await expect(screen.getByText(/Signing out ends every session/)).toBeVisible();
 });

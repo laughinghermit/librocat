@@ -1,12 +1,13 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { openConcept } from "@/app/dashboard/concepts/actions";
 import { useLazyView } from "@/components/lazy-view";
+import { RowText } from "@/components/library-list";
 import { PendingBar } from "@/components/link-pending";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Item, ItemEntry, ItemEntryTitle } from "@/components/ui/item";
+import { Item } from "@/components/ui/item";
 
 export type Row = {
   id: string;
@@ -25,7 +26,7 @@ export type Row = {
 };
 
 /** Only a status worth a glance gets a badge: a stable concept needs none. */
-const STATUS: Record<string, string> = { draft: "Draft", deprecated: "Retired" };
+export const STATUS: Record<string, string> = { draft: "Draft", deprecated: "Retired" };
 
 /** A search snippet with its matched words in bold, not in brackets. */
 function Snippet({ text }: { text: string }) {
@@ -46,50 +47,29 @@ function Snippet({ text }: { text: string }) {
 }
 
 /**
- * One concept on the timeline, under a hairline: its title, one line of
- * what it says, and who wrote it and when, quiet on the right. The whole
- * row opens it right under itself, fetched once (one counted call) and
- * kept; the address follows, so a refresh or a shared link opens it again.
- * `view` is the concept already rendered, when the page opened on it.
+ * One concept on the timeline, the Library's row (RowText): its title, who
+ * wrote it and when, and one line of what it says. The whole row opens it
+ * right under itself, fetched once (one counted call) and kept; the
+ * address follows, so a refresh or a shared link opens the concept's page.
  */
 export function ConceptRow({
   row,
   href,
   listHref,
-  view: initial,
-  stamp,
+  when,
 }: {
   row: Row;
   /** The concept's own address. */
   href: string;
   /** The list's address, for when it closes. */
   listHref: string;
-  view?: ReactNode;
-  /** When it changed, in words, in the timeline's zone: its time today and yesterday, else its date. */
-  stamp?: string;
+  /** When it last changed (ms), for its stamp. */
+  when?: number;
 }) {
-  const [open, setOpen] = useState(initial !== undefined);
-  const { view, setView, ask, arrived, settle, cancel, pending, onPointerEnter } = useLazyView(
-    () => openConcept(row.id),
-    initial,
+  const [open, setOpen] = useState(false);
+  const { view, ask, arrived, settle, cancel, pending, onPointerEnter } = useLazyView(() =>
+    openConcept(row.id),
   );
-  const self = useRef<HTMLDivElement>(null);
-
-  // The address names this concept (a link to it, or its own page): it
-  // opens, with the view the page brought, at the top of the screen. When
-  // the address moves on to another concept, it closes.
-  const named = initial !== undefined;
-  const wasNamed = useRef(named);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on a change of address only, not of the view's object
-  useEffect(() => {
-    if (named) {
-      setOpen(true);
-      setView(initial);
-      const top = self.current?.getBoundingClientRect().top ?? 0;
-      if (top < 0 || top > window.innerHeight / 2) self.current?.scrollIntoView({ block: "start" });
-    } else if (wasNamed.current) setOpen(false);
-    wasNamed.current = named;
-  }, [named]);
 
   // The row stays as it is until its concept is here (a thin line under it
   // meanwhile), then opens: no grey placeholders, nothing jumps.
@@ -113,37 +93,21 @@ export function ConceptRow({
     }
   }
 
-  const when =
-    row.updatedAt && stamp ? (
-      <time dateTime={new Date(row.updatedAt).toISOString()} className="tabular-nums">
-        {stamp}
-      </time>
-    ) : null;
   return (
-    <div ref={self} className="relative scroll-mt-20 border-b" onPointerEnter={onPointerEnter}>
+    <div className="scroll-mt-20" onPointerEnter={onPointerEnter}>
       <PendingBar pending={pending} />
       <Collapsible open={open} onOpenChange={toggle}>
         <CollapsibleTrigger render={<Item variant="row" size="sm" />}>
-          <div data-slot="concept-row" className="flex w-full min-w-0 flex-col gap-1">
-            <div className="flex items-baseline gap-4">
-              <ItemEntry className="flex-1">
-                <ItemEntryTitle>{row.title}</ItemEntryTitle>
-                {STATUS[row.status] && <Badge variant="outline">{STATUS[row.status]}</Badge>}
-              </ItemEntry>
-              {(row.by || when) && (
-                <span className="flex shrink-0 gap-3 text-sm text-muted-foreground">
-                  {row.by && <span className="hidden sm:inline">{row.by}</span>}
-                  {when}
-                </span>
-              )}
-            </div>
-            {row.description && (
-              <p className="line-clamp-1 text-sm text-muted-foreground">
-                {row.snippet ? <Snippet text={row.description} /> : row.description}
-              </p>
-            )}
-            {row.by && <p className="text-sm text-muted-foreground sm:hidden">{row.by}</p>}
-          </div>
+          <RowText
+            title={row.title}
+            badges={STATUS[row.status] && <Badge variant="outline">{STATUS[row.status]}</Badge>}
+            who={row.by}
+            when={when}
+            line={
+              row.description &&
+              (row.snippet ? <Snippet text={row.description} /> : row.description)
+            }
+          />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="pb-4">{view}</div>

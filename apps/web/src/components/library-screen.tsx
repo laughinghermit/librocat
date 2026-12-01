@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { AttachProvider, DropZone } from "@/components/attach-files";
 import { ButtonLink } from "@/components/button-link";
 import { ConceptList } from "@/components/concept-list";
-import { ConceptView } from "@/components/concept-view";
 import { ConnectButton } from "@/components/connect-panel";
 import { DoneToast } from "@/components/done-toast";
 import { ErrorAlert } from "@/components/error-alert";
@@ -23,6 +22,7 @@ import { ConceptsToolbar } from "@/components/library-toolbar";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmptyLine } from "@/components/ui/empty";
 import { planLine } from "@/lib/home";
 import { CONCEPTS, FILES, HISTORY, REVIEW } from "@/lib/hrefs";
 import {
@@ -39,7 +39,7 @@ import {
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 import { nextFrom } from "@/lib/timeline";
-import { cn, formatBytes, formatDate, quiet, stillReading } from "@/lib/utils";
+import { cn, formatBytes, quiet, stillReading } from "@/lib/utils";
 
 type Source = Library["sources"][number];
 
@@ -105,7 +105,7 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
       filters={{ q, type, tag, shelf, after, from, sort }}
       error={error}
       tab={named}
-      libro={libro}
+      decision={libro}
       history={{ after: hafter, from: hfrom }}
     />
   );
@@ -129,9 +129,6 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
 export async function LibraryScreen({
   filters,
   tab,
-  open,
-  rev,
-  libro,
   decision,
   error: saveError,
   history,
@@ -139,11 +136,6 @@ export async function LibraryScreen({
   filters: LibraryFilters;
   /** The tab the address names; none: `/dashboard`, which picks one. */
   tab?: LibraryTab;
-  /** The concept the address names, already open in the timeline. */
-  open?: string;
-  rev?: string;
-  /** What went wrong on an open concept (concept-view.tsx). */
-  libro?: string;
   /** What went wrong deciding in Needs you. */
   decision?: string;
   /** What went wrong saving a link or deleting a file. */
@@ -177,8 +169,6 @@ export async function LibraryScreen({
   );
   const kept = keep.size > 0 ? `?${keep}` : "";
   const listHref = `${CONCEPTS}${kept}`;
-  const openAt = open === undefined ? -1 : items.findIndex((c) => c.id === open);
-  const listed = openAt >= 0;
   const status = data?.status ?? null;
   // The concepts the list shows: not the thesaurus, librocat's own (Libro
   // keeps it), which the list and the type filters leave out too.
@@ -222,19 +212,14 @@ export async function LibraryScreen({
           The {data.concepts.length} best matches. Add a word or a filter to narrow it.
         </p>
       )}
-      {open !== undefined && !listed && (
-        <ConceptView id={open} rev={rev} libro={libro} close={listHref} />
-      )}
       <DropZone disabled={reader}>
         {noConcepts ? (
           <FirstConcept reader={reader} />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-start gap-inner">
-            <p className="text-sm text-muted-foreground">
-              {next
-                ? "None here yet: more concepts are further back."
-                : "Nothing matches. Try another word or filter."}
-            </p>
+            <EmptyLine>
+              {next ? "None here yet: more concepts are further back." : "Nothing matches."}
+            </EmptyLine>
             <div className="flex gap-2">
               {moreHref && (
                 <ButtonLink href={moreHref} variant="outline" size="sm" prefetch={false}>
@@ -248,7 +233,7 @@ export async function LibraryScreen({
           </div>
         ) : (
           <ConceptList
-            key={`${listHref}:${rev ?? ""}`}
+            key={listHref}
             items={items.map((c) => ({
               row: {
                 id: c.id,
@@ -262,10 +247,8 @@ export async function LibraryScreen({
                 by: c.by,
               },
               href: `${conceptHref(c.id)}${kept}`,
-              view: c.id === open ? <ConceptView id={c.id} rev={rev} libro={libro} /> : undefined,
             }))}
             listHref={listHref}
-            openAt={openAt}
             more={moreHref}
             offset={from - 1}
             first={from > 1 ? pageHref({}) : undefined}
@@ -327,39 +310,41 @@ export async function LibraryScreen({
             ) : (
               <>
                 <LibraryPanel tab="needs">
-                  {decision && (
-                    <Alert variant="destructive">
-                      <AlertTriangle />
-                      <AlertDescription>
-                        {DECISION_ERRORS[decision] ?? "Something went wrong. Please try again."}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                  {review && (
-                    <NeedsYou
-                      review={review}
-                      back={REVIEW}
-                      readOnly={reader}
-                      admin={ws?.admin ?? false}
-                      approvals={ws?.approvals ?? false}
-                      oldest={rest.sort === "oldest"}
-                    />
-                  )}
+                  <ListSearch tab="needs">
+                    {decision && (
+                      <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertDescription>
+                          {DECISION_ERRORS[decision] ?? "Something went wrong. Please try again."}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {review && (
+                      <NeedsYou
+                        review={review}
+                        back={REVIEW}
+                        readOnly={reader}
+                        admin={ws?.admin ?? false}
+                        approvals={ws?.approvals ?? false}
+                        oldest={rest.sort === "oldest"}
+                      />
+                    )}
+                  </ListSearch>
                 </LibraryPanel>
                 <LibraryPanel tab="concepts">
-                  <ListSearch>
+                  <ListSearch tab="concepts">
                     <ConceptsToolbar types={data.types} />
                     {concepts}
                   </ListSearch>
                 </LibraryPanel>
                 <LibraryPanel tab="files">
-                  <ListSearch>
+                  <ListSearch tab="files">
                     <FilesToolbar />
                     <Files sources={data.sources} reader={reader} />
                   </ListSearch>
                 </LibraryPanel>
                 <LibraryPanel tab="history">
-                  <ListSearch>
+                  <ListSearch tab="history">
                     {changes?.error ? (
                       <Alert variant="destructive">
                         <AlertTriangle />
@@ -401,9 +386,9 @@ function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
   return (
     <DropZone disabled={reader}>
       {sources.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <EmptyLine>
           No files yet. Attach documents and pictures from Add, or drop them here.
-        </p>
+        </EmptyLine>
       ) : (
         <FileList
           files={sources.map((s) => {
@@ -411,9 +396,9 @@ function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
             return {
               id: s.id,
               title: s.title,
-              kind,
               ...(s.description ? { description: s.description } : {}),
-              line: `${[kind, ...rest, formatBytes(s.file ? s.file.bytes : s.bytes)].join(", ")}. Added ${formatDate(s.updated_at)}.`,
+              line: [kind, ...rest, formatBytes(s.file ? s.file.bytes : s.bytes)].join(", "),
+              at: s.updated_at,
               ...(s.status === "processing" || s.status === "failed"
                 ? { status: { label: statusOf(s), failed: s.status === "failed" } }
                 : {}),
