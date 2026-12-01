@@ -224,8 +224,8 @@ someone else's laptop.
 - **What librocat fetches.** Only those two, and only public http(s) pages
   (`convex/fetchGuard.ts`): never a private or link-local address, checked
   again at connect time and on every redirect, at most 10 s and 5 MB a page,
-  HTML or text. A self-hosted librocat can allow private addresses with
-  `LIBROCAT_FETCH_PRIVATE=1`.
+  HTML or text. A Convex deployment with `LIBROCAT_FETCH_PRIVATE=1` allows
+  private addresses (the e2e suite sets it).
 
 ## Notes
 

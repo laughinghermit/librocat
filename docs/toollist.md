@@ -96,7 +96,7 @@ these changes, the code follows it, not the other way around.
 | MCP Skills extension (SEP-2640) | How `/mcp` serves the skills: `skills/list`, `skills/get`, and each `skill://<name>/SKILL.md` as a resource (`packages/mcp/src/skills.ts`, `SkillsExtension` from the SDK) |
 | [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) | The server and client SDK (v2) behind every MCP surface: the `/mcp` endpoint and the e2e clients |
 | [mcp-handler](https://github.com/vercel-labs/mcp-handler) | The remote MCP route on Vercel: stateless Streamable HTTP, `withMcpAuth` (401 + RFC 9728 challenge), the protected-resource metadata |
-| [Supabase self-hosting](https://supabase.com/docs/guides/self-hosting) | The model for self-hosting librocat (`self-host/`, SELF_HOSTING.md): Docker Compose, settings in environment variables, community support, and a managed service beside it with a free tier |
+| [Supabase self-hosting](https://supabase.com/docs/guides/self-hosting) | The model for librocat beside its managed service: the same code to run yourself (`./librocat`, SELF_HOSTING.md), settings in environment variables, community support, and a managed service with a free tier |
 | [add-mcp](https://github.com/neon-solutions/add-mcp) (Neon) | `npx add-mcp https://librocat.com/mcp --name librocat -g`: writes the MCP entry into 22 agents' config files, for librocat.com or a self-hosted URL |
 | [skills](https://github.com/vercel-labs/skills) (Vercel Labs) | `npx skills add laughinghermit/librocat -g`: copies the Agent Skills from this repository into 79 agents' skill folders |
 | [mcp-remote](https://www.npmjs.com/package/mcp-remote) | How an agent that only runs stdio servers reaches librocat's remote MCP, OAuth included |

@@ -4,12 +4,8 @@
  * library's: a few hundred tokens.
  *
  *   npx convex run probe:models                   # librocat.com, or a dev deployment
- *   ./models.sh                                   # self-hosted (self-host/)
  *   npx convex run probe:models '{"calls": false}'   # what it runs on, no call
  *   npx convex run probe:judge                    # how well the System One does librocat's jobs
- *   ./models.sh judge                             # the same, self-hosted
- *
- * self-host/deploy.sh prints the last after every deploy.
  */
 
 import { v } from "convex/values";
@@ -73,7 +69,7 @@ const HINTS: [RegExp, string][] = [
   [/^HTTP 404/, "check the model's name, and that the URL ends in /v1"],
   [
     /fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN/,
-    "Convex can't reach the URL; in Docker, the systemone profile's is http://systemone:8000/v1",
+    "Convex can't reach the URL: check it, and that the model's server is running",
   ],
   [/TimeoutError/, "no answer in time: a local model may still be loading, so run it again"],
 ];

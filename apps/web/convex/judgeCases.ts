@@ -2,7 +2,7 @@
  * librocat's own questions, with their right answers: how well a System One
  * model (Jev, or an open-source server that speaks TypeSafe's API, ai.ts)
  * does librocat's jobs, scored at the thresholds the product uses. `probe:judge`
- * runs them (`./models.sh judge` on a self-hosted librocat).
+ * runs them.
  *
  * The cases are small, fixed, and made up (no library's data): cataloging
  * (which sentence describes a concept, which tags fit), duplicates, which

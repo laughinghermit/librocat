@@ -7,7 +7,6 @@
  * (officeText.ts). Fixed inputs made here, never a library's.
  *
  *   npx convex run fileProbe:run          # librocat.com, or a dev deployment
- *   ./models.sh files                     # self-hosted (self-host/)
  */
 
 import { v } from "convex/values";

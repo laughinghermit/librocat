@@ -2,7 +2,7 @@ export const site = {
   name: "librocat",
   tagline: "The Open-Source Shared Knowledge Base for AI Agents",
   description:
-    "One knowledge base every AI agent shares over MCP, managed by Libro, an AI librarian (and a cat): an LLM wiki in Google's Open Knowledge Format, cataloged, cross-referenced, and kept current with library and information science. librocat is free to start at librocat.com/mcp. Open source (Apache-2.0): self-host it with Docker, like Supabase.",
+    "One knowledge base every AI agent shares over MCP, managed by Libro, an AI librarian (and a cat): an LLM wiki in Google's Open Knowledge Format, cataloged, cross-referenced, and kept current with library and information science. librocat is free to start at librocat.com/mcp. Open source (Apache-2.0): self-host it with one command, no Docker.",
   // The landing page's meta description: what a search result shows, in
   // the 160 characters it shows. `description` stays the long one.
   summary:
@@ -147,12 +147,8 @@ export const desktopAgents = [
   },
 ] as const;
 
-// Self-hosting, the way Supabase self-hosts: Docker Compose in self-host/.
+// Self-hosting: one command, ./librocat, from a clone of the repository.
 export const SELF_HOSTING_URL = `${site.repo}/blob/main/SELF_HOSTING.md`;
-export const selfHostCommands = [
-  `git clone ${site.repo}.git`,
-  "cd librocat/self-host && ./setup.sh",
-] as const;
 
 export type Interval = "monthly" | "annual";
 

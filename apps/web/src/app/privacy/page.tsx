@@ -60,7 +60,7 @@ const sections = [
   },
   {
     title: "Self-hosted librocat",
-    body: "librocat you self-host with Docker runs on your own server and sends us nothing. Your knowledge, and the models you choose for it, stay under your control. We never see it.",
+    body: "A librocat you self-host runs on your own machine or server and sends us nothing. Your knowledge, and the models you choose for it, stay under your control. We never see it.",
   },
   {
     title: "Changes",

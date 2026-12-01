@@ -22,9 +22,8 @@ const sections: { title: string; body: React.ReactNode }[] = [
         <a href={site.repo} className={link}>
           Apache-2.0 source
         </a>
-        . A self-hosted librocat runs the whole service on your own server with Docker, calls only
-        the model you choose (TypeSafe's through a provider, an open System One server, or none),
-        and reports nothing to us.
+        . A self-hosted librocat runs the whole service on your own machine with one command, calls
+        a model only if you give it a key, and reports nothing to us.
       </>
     ),
   },

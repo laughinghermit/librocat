@@ -9,7 +9,7 @@
  *   pnpm exec convex run migrations:dropSearchText       (and --prod)
  *   pnpm exec convex run migrations:indexSourceTitles    (and --prod)
  *
- * self-host/deploy.sh runs them after every deploy.
+ * ./librocat runs them after every deploy (packages/cli/src/start.ts).
  */
 
 import { normalType } from "@librocat/core/library";

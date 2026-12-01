@@ -9,6 +9,10 @@ pnpm run build && pnpm test          # everything that needs no running service
 pnpm run e2e                         # the end-to-end suites, on a throwaway local stack
 ```
 
+`./librocat` (`packages/cli`) runs a production build the way a self-hoster
+does (SELF_HOSTING.md); it rebuilds `apps/web/.next` for each commit, with
+`LIBROCAT_SELF_HOST=1`.
+
 ## The service (apps/web)
 
 ```bash

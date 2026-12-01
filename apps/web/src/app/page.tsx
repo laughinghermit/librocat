@@ -132,7 +132,7 @@ const FAQ: { q: string; a: string; table?: boolean }[] = [
   },
   {
     q: "Is it open source? Can I host it myself?",
-    a: "Yes, all of it, under Apache-2.0, including the code that runs librocat.com. Run it with Docker on your own server, free and with no limits, and move a library between the two with Export and Import.",
+    a: "Yes, all of it, under Apache-2.0, including the code that runs librocat.com. Run it on your own machine or server with one command, free and with no limits, and move a library between the two with Export and Import.",
   },
 ];
 
