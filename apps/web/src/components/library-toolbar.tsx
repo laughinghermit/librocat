@@ -118,10 +118,10 @@ export function LibraryToolbar({
                 value={show}
                 onValueChange={(v: unknown) => setShow(v as LibraryShow)}
               >
-                <DropdownMenuRadioItem value="concepts">
+                <DropdownMenuRadioItem closeOnSelect value="concepts">
                   Concepts <Count n={counts.concepts} />
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="files">
+                <DropdownMenuRadioItem closeOnSelect value="files">
                   Files <Count n={counts.files} />
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
@@ -133,11 +133,13 @@ export function LibraryToolbar({
                 value={type ?? "all"}
                 onValueChange={(v: unknown) => go({ type: v === "all" ? undefined : String(v) })}
               >
-                <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="Note">
+                <DropdownMenuRadioItem closeOnSelect value="all">
+                  All
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem closeOnSelect value="Note">
                   Notes <Count n={notes} />
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="Decision">
+                <DropdownMenuRadioItem closeOnSelect value="Decision">
                   Decisions <Count n={decisions} />
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
@@ -154,8 +156,12 @@ export function LibraryToolbar({
                       go({ sort: v === "oldest" ? "oldest" : undefined })
                     }
                   >
-                    <DropdownMenuRadioItem value="newest">Newest first</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="oldest">Oldest first</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem closeOnSelect value="newest">
+                      Newest first
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem closeOnSelect value="oldest">
+                      Oldest first
+                    </DropdownMenuRadioItem>
                   </DropdownMenuRadioGroup>
                 </DropdownMenuGroup>
               </>

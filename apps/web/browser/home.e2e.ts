@@ -66,7 +66,7 @@ test("moving around is one page: no grey placeholders, and the bar is never redr
   await expect(screen.getByRole("heading", "Members")).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("link", "Billing").tap();
   await expect(screen.getByRole("heading", "Usage")).toBeVisible({ timeout: 20_000 });
-  await screen.getByRole("link", "Library").tap();
+  await screen.getByRole("link", "Library").first().tap();
   await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
     timeout: 20_000,
   });
@@ -86,8 +86,11 @@ test("Needs you filters by kind, and Dismiss takes the row away", async ({
   const who = await signIn(browser, "home-queue", "individual");
   await seedConcepts(who, [{ type: "Note", id: "notes/hello", title: "Hello" }]);
   await askUnanswered(who, "zebra crossing rules");
-  // Needs you is a page of its own, out of the bar: the Library's pinned rows open it.
-  await app.open("/dashboard/review");
+  // Needs you is a page of its own, out of the bar: the Library's foot opens it
+  // (a question with no answer isn't one of the pinned rows).
+  await app.open("/dashboard");
+  await screen.getByRole("link", "Everything that needs you").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "Needs you")).toBeVisible();
   await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
   // Three groups, one click: what the library is missing.
