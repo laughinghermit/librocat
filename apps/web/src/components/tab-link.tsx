@@ -6,10 +6,11 @@ import { tabVariants } from "@/components/ui/tabs";
 import { cn, quietFocus } from "@/lib/utils";
 
 /**
- * A place in a nav of links (the top bar's, Settings' and the Library's
- * tabs), with the look of every tab (ui/tabs.tsx): the current one on a
- * pale pill. It shows a thin bar while its page comes; a mouse click
- * leaves no focus ring, the keyboard's does. Never prefetched: a request
+ * A place in a nav of links, with a tab's look (ui/tabs.tsx): `line` for a
+ * page's tabs (the Library's, Settings'), the current one ruled under;
+ * `pill` for the top bar's places, the current one on a pale pill. It
+ * shows a thin bar while its page comes; a mouse click leaves no focus
+ * ring, the keyboard's does. Never prefetched: a request
  * each costs. `onClick` may switch in place instead (preventDefault).
  */
 export function TabLink({
@@ -18,6 +19,7 @@ export function TabLink({
   className,
   onClick,
   pending,
+  variant = "line",
   children,
 }: {
   href: string;
@@ -26,6 +28,7 @@ export function TabLink({
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   /** What it opens in place is on its way (a tab whose rows are read when first opened). */
   pending?: boolean;
+  variant?: "line" | "pill";
   children: React.ReactNode;
 }) {
   return (
@@ -35,7 +38,7 @@ export function TabLink({
       aria-current={current ? "page" : undefined}
       onPointerDown={quietFocus()}
       onClick={onClick}
-      className={cn(tabVariants(), className)}
+      className={cn(tabVariants({ variant }), className)}
     >
       {children}
       {pending ? <PendingBar pending /> : <LinkPending />}

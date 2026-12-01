@@ -211,40 +211,42 @@
  * White paper, neutral grey ink and rules, and library green (#1F744F, the
  * logo's badge) as the one accent: the filled button, links, focus, and
  * progress. Greys are true neutrals: one ink, one muted grey for secondary
- * text, one hairline for rules, one pale grey for hover and selection.
+ * text, one hairline for rules, one pale grey for hover and selection:
+ * shadcn/ui's neutral theme, with the logo's green as its primary.
  */
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.21 0 0);
+  --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0 0);
+  --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0 0);
+  --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.5 0.1 160);
   /* The wordmark's "cat": the logo's green (--primary, #1F744F) a step
      darker, because thin type reads lighter than the logo's solid shape. */
   --brand: oklch(0.42 0.1 160);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.965 0 0);
-  --secondary-foreground: oklch(0.21 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.96 0 0);
-  --accent-foreground: oklch(0.21 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --warning: oklch(0.769 0.188 70.08);
-  --border: oklch(0.915 0 0);
-  --input: oklch(0.89 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
   --ring: oklch(0.5 0.1 160);
-  /* One small radius: 6px controls, 8px panels. */
-  --radius: 0.5rem;
+  /* shadcn/ui's radius: 10px controls and boxes (rounded-lg), 8px small
+     controls (sm), 14px cards and dialogs (rounded-xl). */
+  --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.21 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.5 0.1 160);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.96 0 0);
-  --sidebar-accent-foreground: oklch(0.21 0 0);
-  --sidebar-border: oklch(0.915 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.5 0.1 160);
 }
 

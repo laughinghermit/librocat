@@ -9,7 +9,7 @@ export function SettingsNav({ selfHost = false }: { selfHost?: boolean }) {
   const pathname = usePathname();
   const links = selfHost ? settingsNav.filter((t) => t.href !== "/dashboard/billing") : settingsNav;
   return (
-    <nav aria-label="Settings" className="flex flex-wrap gap-1">
+    <nav aria-label="Settings" className="-mx-2 flex flex-wrap">
       {links.map((t) => (
         <TabLink key={t.href} href={t.href} current={pathname === t.href}>
           {t.label}
