@@ -188,6 +188,7 @@ export async function ConceptLibrary({
           </div>
         ) : (
           <ConceptList
+            key={listHref}
             items={items.map((c) => ({
               row: {
                 id: c.id,
@@ -273,15 +274,26 @@ export async function ConceptLibrary({
           />
         )}
         {status?.models && <Models models={status.models} />}
-        {plan && (
-          <Link
-            href="/dashboard/billing"
-            prefetch={false}
-            className={cn(quiet, "self-start pt-10 tabular-nums", plan.near && "text-destructive")}
-          >
-            {plan.text}
-          </Link>
-        )}
+        {/* The foot: the plan in one line, and the whole review queue (what agents couldn't
+            find and files waiting too, which the pinned rows leave out). */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 pt-10">
+          {plan ? (
+            <Link
+              href="/dashboard/billing"
+              prefetch={false}
+              className={cn(quiet, "tabular-nums", plan.near && "text-destructive")}
+            >
+              {plan.text}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {!reader && (
+            <Link href={REVIEW} prefetch={false} className={quiet}>
+              Everything that needs you
+            </Link>
+          )}
+        </div>
       </div>
     </AttachProvider>
   );

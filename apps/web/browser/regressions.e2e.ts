@@ -167,7 +167,7 @@ test("the dashboard's address opens the Library, with the two places in the bar"
   const concept = await browser.evaluate(() =>
     fetch("/dashboard/concepts/ops/deploy").then((r) => r.text()),
   );
-  expect(concept).toContain("Needs you");
+  expect(concept).toContain("Deploying the site");
   // Settings has four tabs, Team among them.
   await app.open("/dashboard/settings");
   const tabs = await browser.evaluate(() =>
