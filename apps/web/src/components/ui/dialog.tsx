@@ -56,7 +56,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogContentPrimitive
         className={cn(
-          "fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col gap-5 overflow-y-auto rounded-xl bg-popover p-6 text-popover-foreground shadow-[0_24px_64px_-16px_rgb(0_0_0/0.18)] ring-1 ring-foreground/10 outline-none sm:p-8 backdrop:bg-transparent transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none",
+          "fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col gap-5 overflow-y-auto rounded-lg bg-popover p-6 text-popover-foreground shadow-[0_24px_64px_-16px_rgb(0_0_0/0.18)] ring-1 ring-foreground/10 outline-none sm:p-8 backdrop:bg-transparent transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none",
           className
         )}
         {...props}

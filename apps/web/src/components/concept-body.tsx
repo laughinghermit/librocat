@@ -33,8 +33,8 @@ export function ConceptBody({ id, body }: { id: string; body: string }) {
 function components(id: string): Components {
   return {
     // The page title is the h1, so the body's headings start one level down.
-    h1: ({ children }) => <h2 className="text-lg font-semibold tracking-tight">{children}</h2>,
-    h2: ({ children }) => <h3 className="text-base font-semibold tracking-tight">{children}</h3>,
+    h1: ({ children }) => <h2 className="type-heading">{children}</h2>,
+    h2: ({ children }) => <h3 className="font-semibold">{children}</h3>,
     h3: ({ children }) => <h4 className="font-semibold">{children}</h4>,
     h4: ({ children }) => <h5 className="font-semibold">{children}</h5>,
     h5: ({ children }) => <h6 className="font-semibold">{children}</h6>,
