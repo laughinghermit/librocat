@@ -66,7 +66,7 @@ test("an unknown page says so, with a way home", async ({ app, screen }) => {
   await expect(screen.getByRole("link", "Go to the home page")).toBeVisible();
 });
 
-test("on a phone, the Library and its three tabs fit the screen, the tabs in one row", {
+test("on a phone, the Library and its four tabs fit the screen, the tabs in one row", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   for (const width of [360, 390, 430]) {
@@ -83,7 +83,14 @@ test("on a phone, the Library and its three tabs fit the screen, the tabs in one
         ).size,
     );
     expect(rows).toBe(1);
-    for (const tab of [/^Files \d/, /^Needs you \d/, /^Concepts \d/]) {
+    // All four on the screen, History's right edge inside it.
+    const right = await browser.evaluate(
+      () =>
+        document.querySelector('nav[aria-label="Library"] a:last-child')?.getBoundingClientRect()
+          .right ?? 0,
+    );
+    expect(right).toBeLessThanOrEqual(width);
+    for (const tab of [/^Files \d/, /^Needs you \d/, /^History$/, /^Concepts \d/]) {
       await screen.getByRole("link", tab).tap();
       expect(await browser.evaluate(noSideScroll)).toBe(true);
     }

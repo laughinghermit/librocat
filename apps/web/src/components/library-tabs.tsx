@@ -134,7 +134,7 @@ export function LibraryNav({
       current={current === t}
       onClick={open(t)}
       pending={pending === t}
-      className="max-sm:px-2"
+      className="max-sm:px-1.5"
     >
       {label}
       {t !== "history" && (
@@ -150,7 +150,12 @@ export function LibraryNav({
     </TabLink>
   );
   return (
-    <nav aria-label="Library" className="flex flex-wrap gap-1">
+    // One row on a phone too: tighter tabs there, and, should the counts grow past
+    // the screen, the row scrolls on its own (the page never does).
+    <nav
+      aria-label="Library"
+      className="-mx-1 flex gap-0.5 overflow-x-auto px-1 no-scrollbar sm:gap-1"
+    >
       {tab("needs", "Needs you")}
       {tab("concepts", "Concepts")}
       {tab("files", "Files")}
