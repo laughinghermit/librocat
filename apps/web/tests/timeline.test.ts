@@ -5,26 +5,46 @@
 
 import { describe, expect, test } from "vitest";
 import { whoLine } from "../convex/dashboard";
-import { byDay, dayLabel } from "../src/lib/timeline";
+import { byDay, groupOf, stampOf } from "../src/lib/timeline";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1, 15);
 
 describe("the timeline", () => {
-  test("a day is Today, Yesterday, or its date", () => {
-    expect(dayLabel(NOW - 60_000, NOW)).toBe("Today");
-    expect(dayLabel(NOW - DAY, NOW)).toBe("Yesterday");
-    expect(dayLabel(NOW - 3 * DAY, NOW)).toBe("Nov 28");
+  test("Today, Yesterday, Earlier this week, then a month (its year only outside this one)", () => {
+    expect(groupOf(NOW - 60_000, NOW).label).toBe("Today");
+    expect(groupOf(NOW - DAY, NOW).label).toBe("Yesterday");
+    expect(groupOf(NOW - 3 * DAY, NOW).label).toBe("Earlier this week");
+    expect(groupOf(NOW - 6 * DAY, NOW).label).toBe("Earlier this week");
+    expect(groupOf(NOW - 8 * DAY, NOW).label).toBe("November");
+    expect(groupOf(Date.UTC(2025, 9, 22), NOW).label).toBe("October 2025");
   });
 
-  test("rows in their order, one run a day; a search's rows have no day", () => {
-    const rows = [NOW, NOW - 1000, NOW - DAY, NOW - 3 * DAY, NOW - 3 * DAY - 5];
-    expect(byDay(rows, (r) => r, NOW).map((g) => [g.day, g.rows.length])).toEqual([
-      ["Today", 2],
-      ["Yesterday", 1],
-      ["Nov 28", 2],
+  test("days are counted in the viewer's zone, as the times under them are", () => {
+    // 01:30 UTC on Dec 1 is still Nov 30 in New York: Yesterday there, Today in UTC.
+    const late = Date.UTC(2026, 11, 1, 1, 30);
+    expect(groupOf(late, NOW, "UTC").label).toBe("Today");
+    expect(groupOf(late, NOW, "America/New_York").label).toBe("Yesterday");
+    expect(stampOf(late, true, NOW, "America/New_York")).toBe("8:30 pm");
+  });
+
+  test("a row's stamp: its time today and yesterday, its date before", () => {
+    expect(stampOf(NOW - DAY, true, NOW)).toBe("3:00 pm");
+    expect(stampOf(NOW - 8 * DAY, false, NOW)).toBe("Nov 23");
+    expect(stampOf(Date.UTC(2025, 9, 22), false, NOW)).toBe("Oct 22, 2025");
+  });
+
+  test("rows in their order, one run a heading; a search's rows have none", () => {
+    const rows = [NOW, NOW - 1000, NOW - DAY, NOW - 3 * DAY, NOW - 4 * DAY, NOW - 9 * DAY];
+    expect(byDay(rows, (r) => r, NOW).map((g) => [g.day, g.rows.length, g.recent])).toEqual([
+      ["Today", 2, true],
+      ["Yesterday", 1, true],
+      ["Earlier this week", 2, false],
+      ["November", 1, false],
     ]);
-    expect(byDay([1, 2], () => undefined, NOW)).toEqual([{ day: null, rows: [1, 2] }]);
+    expect(byDay([1, 2], () => undefined, NOW)).toEqual([
+      { day: null, recent: false, rows: [1, 2] },
+    ]);
   });
 
   test("who wrote a concept: the person and the agent, either alone, or Libro", () => {
