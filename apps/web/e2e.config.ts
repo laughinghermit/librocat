@@ -19,13 +19,13 @@ try {
 
 // One identity whatever port the site got, so saved sessions match.
 const app = {
-  url: process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3000",
+  url: process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3100",
   identity: "librocat",
 };
 
 const context =
   "librocat is a knowledge base for AI agents. A library holds concepts (Markdown notes with a title, a one-line description, and tags) and kept sources (files and links agents keep). " +
-  "The dashboard's sidebar has Overview, Concepts, Sources, Connect, Team, and Billing, and the library switcher at its top. " +
+  "The dashboard's top bar has the library switcher and Home, Needs you, Library, Connect, Team, and Settings; Billing and Account open from Settings. " +
   "This is a local test stack: it sends no email (codes go to a log), and Checkout answers that payments are not enabled. " +
   "Never delete an account, a library, or an index unless the goal says to.";
 

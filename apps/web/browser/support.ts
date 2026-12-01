@@ -12,7 +12,7 @@ import type { Browser } from "@e2e-dev/web";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 
-export const site = process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3000";
+export const site = process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3100";
 const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD ?? new URL("..", import.meta.url).pathname;
 
 export type Plan = "free" | "individual" | "team";
