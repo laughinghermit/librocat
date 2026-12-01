@@ -32,7 +32,11 @@ export function PageHeader({
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="type-title break-words">
             {title}
-            {badges && <span className="ml-3 inline-flex gap-2 align-middle">{badges}</span>}
+            {badges && (
+              <span className="ml-3 inline-flex gap-2 align-middle font-sans tracking-normal">
+                {badges}
+              </span>
+            )}
           </h1>
           {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
