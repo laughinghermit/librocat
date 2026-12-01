@@ -17,8 +17,9 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
+  await expect(screen.getByRole("link", "Install in VS Code")).toBeVisible();
   await expect(
-    screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g -a vscode$/),
+    screen.getByText(/^\{"mcpServers":\{"librocat":\{"type":"http","url":"\S+\/mcp"\}\}\}$/),
   ).toBeVisible();
   // The desktop agents, each its own app: the address as a connector.
   await expect(screen.getByText("Desktop agents")).toBeVisible();
@@ -30,7 +31,7 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
   await expect(screen.getByText(/Settings › MCP servers › Add server/)).toBeVisible();
   await screen.getByRole("tab", "Grok Bot").tap();
   await expect(screen.getByText(/Ask Grok Bot to add this address/)).toBeVisible();
-  // Every agent at once, by package manager: MCP + Skills.
+  // Any other agent, every one at once, by package manager: MCP + Skills.
   await expect(screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible();
   await screen.getByRole("tab", "pnpm").tap();
   await expect(screen.getByText("pnpm dlx skills add laughinghermit/librocat -g")).toBeVisible();

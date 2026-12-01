@@ -1,20 +1,11 @@
 # Install librocat
 
-Installing librocat is one MCP line, the same as on
+Installing librocat is one MCP server, `https://librocat.com/mcp`, added the
+way your agent adds any MCP server, the same as on
 [librocat.com/connect](https://librocat.com/connect) and in the dashboard. The
 first time an agent uses librocat, your browser opens to sign in or make a free
-account. No API keys.
-
-```bash
-npx add-mcp https://librocat.com/mcp --name librocat -g
-```
-
-[add-mcp](https://github.com/neon-solutions/add-mcp) writes the server into
-every agent it finds on your computer. Without `-g`, it writes the project's
-config instead, to commit for your team; `-a <agent>` picks the agents, and
-`-y` skips the questions. `pnpm dlx`, `yarn dlx`, and `bunx` work as well as
-`npx`. With several libraries, you pick one in your browser when the agent
-signs in. For a self-hosted librocat, use its address instead of
+account. No API keys. With several libraries, you pick one in your browser when
+the agent signs in. For a self-hosted librocat, use its address instead of
 `https://librocat.com/mcp`.
 
 ## The skills come with the server
@@ -35,7 +26,7 @@ repository into each agent's skill folder.
 
 ## Coding agents
 
-**Claude Code**, in a terminal:
+**Claude Code**, in a terminal. The skills come with the server:
 
 ```bash
 claude mcp add --transport http --scope user librocat https://librocat.com/mcp
@@ -49,30 +40,50 @@ codex mcp add librocat --url https://librocat.com/mcp
 npx skills add laughinghermit/librocat -g
 ```
 
-**Cursor**, in a terminal, then the skills, which Cursor doesn't load from
-MCP yet:
+**Cursor**: the **Add to Cursor** button on
+[librocat.com/connect](https://librocat.com/connect) (Cursor's
+[install link](https://cursor.com/docs/mcp/install-links)), or this in
+`~/.cursor/mcp.json`:
+
+```json
+{ "mcpServers": { "librocat": { "url": "https://librocat.com/mcp" } } }
+```
+
+Then the skills, which Cursor doesn't load from MCP yet:
 
 ```bash
-npx add-mcp https://librocat.com/mcp --name librocat -g -a cursor
 npx skills add laughinghermit/librocat -g
 ```
 
-**GitHub Copilot**, in VS Code, from a terminal:
-
-```bash
-npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode
-```
-
-Or by hand, in VS Code's `.vscode/mcp.json`:
+**GitHub Copilot** in VS Code:
+[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522librocat%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Flibrocat.com%252Fmcp%2522%257D)
+(VS Code's install link), or this in Copilot's `~/.copilot/mcp-config.json`
+([the reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)).
+The skills come with the server:
 
 ```json
-{ "servers": { "librocat": { "type": "http", "url": "https://librocat.com/mcp" } } }
+{ "mcpServers": { "librocat": { "type": "http", "url": "https://librocat.com/mcp" } } }
 ```
 
 ## Other agents
 
 Each adds the server its own way; add the skills with
 `npx skills add laughinghermit/librocat` where it doesn't load them from MCP.
+
+<details>
+<summary><strong>Every agent at once</strong></summary>
+
+```bash
+npx add-mcp https://librocat.com/mcp --name librocat -g
+```
+
+[add-mcp](https://github.com/neon-solutions/add-mcp), a third-party helper,
+writes the server into every agent it finds on your computer. Without `-g`,
+it writes the project's config instead, to commit for your team; `-a <agent>`
+picks the agents, and `-y` skips the questions. `pnpm dlx`, `yarn dlx`, and
+`bunx` work as well as `npx`.
+
+</details>
 
 <details>
 <summary><strong>OpenCode</strong></summary>

@@ -37,10 +37,12 @@ needed. Everything listens on this machine only (ports 3737, 3738, and
 npx add-mcp http://librocat.localhost:3737/mcp --name librocat -g
 ```
 
-Use the address `./librocat` printed, and the same one in your browser: the
+That line adds it to every agent on this computer at once. The dashboard's
+Connect page shows each agent's own way instead (Claude Code's and Codex's
+command, Cursor's and VS Code's one-click install), with this address. Use
+the address `./librocat` printed, and the same one in your browser: the
 address is part of every sign-in token. On its first call, the agent opens
-your browser for you to approve it, as on librocat.com. The dashboard's
-Connect page shows the line for every agent.
+your browser for you to approve it, as on librocat.com.
 
 ## Your data
 

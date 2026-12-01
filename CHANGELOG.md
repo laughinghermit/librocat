@@ -17,6 +17,11 @@ change a tool argument. A patch version never does.
   (`self-host/`) and its bundled local model are gone: copy a Docker
   install's libraries over with Export and Import, and give Libro a model
   with `AI_GATEWAY_API_KEY`.
+- Each coding agent installs librocat its own native way: Claude Code and
+  Codex with their `mcp add` command, Cursor with its "Add to Cursor"
+  install link or `~/.cursor/mcp.json`, and Copilot in VS Code with its
+  "Install in VS Code" link or `~/.copilot/mcp-config.json`. `npx add-mcp`
+  stays for any other agent, every one at once.
 - `./librocat pull` signs in to librocat.com in the browser and downloads
   your library for Import on your own librocat. The dashboard's Export also
   accepts an agent's access token.

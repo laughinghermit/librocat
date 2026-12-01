@@ -27,7 +27,8 @@ no security fixes.
 
 ## Installing
 
-- An agent's own `mcp add` command writes only the MCP entry. The Agent
+- An agent's own `mcp add` command, or its install link (Cursor's, VS
+  Code's, which ask before they add anything), writes only the MCP entry. The Agent
   Skills are text the MCP server serves (`skill://…`) from the `skills/`
   folder of this repository: no code to run.
 - `npx add-mcp` (Neon) and `npx skills` (Vercel Labs) are third-party

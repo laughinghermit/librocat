@@ -25,8 +25,11 @@ import {
 import { codeIdentifiers, removeIdentity } from "./account";
 import { pickOf } from "./agents";
 import { createAuth, mcpResource } from "./auth";
+import { requestChange } from "./changes";
 import {
   DEMO_AGENTS,
+  DEMO_APPS,
+  DEMO_CHANGE,
   DEMO_CONCEPTS,
   DEMO_LIBRARY,
   DEMO_PEOPLE,
@@ -679,12 +682,16 @@ export const seedDemoData = internalMutation({
       subscriptionStatus: "active",
     });
 
-    // Each teammate's agents, connected, and working in this library: some
-    // used today, some days ago, some not yet (Connect's list). Gabriella
-    // also has ChatGPT.
-    const everyone = [...people.values(), ...(you ? [you] : [])];
-    const grants = DEMO_AGENTS.flatMap((agent) => everyone.map((userId) => [userId, agent]));
-    grants.push([people.get("dev@acme.test") as string, "ChatGPT"]);
+    // Each teammate's agents, in their own mix of apps (DEMO_APPS), connected
+    // and working in this library: some used today, some days ago, some not
+    // yet (Connect's list). You, when you're not one of them, have Claude
+    // Code and Codex.
+    const grants: [string, string][] = DEMO_PEOPLE.flatMap((p) =>
+      DEMO_APPS[p.email].map((agent): [string, string] => [people.get(p.email) as string, agent]),
+    );
+    if (you && ![...people.values()].includes(you)) {
+      grants.unshift([you, "Claude Code"], [you, "Codex"]);
+    }
     for (const [i, [userId, agent]] of grants.entries()) {
       const clientId = `demo-${agent.toLowerCase().replace(/\s+/g, "-")}`;
       await grantClient(ctx, userId, clientId, agent);
@@ -772,6 +779,13 @@ export const seedDemoData = internalMutation({
         status: "open",
       });
     }
+    // Approve changes on, and one teammate's agent's edit waiting for an Admin.
+    await ctx.db.patch(wsId, { approvals: true, approvalNoticeAt: now });
+    await requestChange(ctx, await fresh(), writer(DEMO_CHANGE.by, DEMO_CHANGE.agent), {
+      kind: "edit",
+      id: DEMO_CHANGE.id,
+      change: { body: DEMO_CHANGE.body },
+    });
     // The week's searches, as the MCP's `search` files them, by the team's agents in turn.
     for (const [i, q] of DEMO_QUESTIONS.entries()) {
       const person = DEMO_PEOPLE[i % DEMO_PEOPLE.length].email;

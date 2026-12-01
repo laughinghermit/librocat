@@ -23,13 +23,18 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   await expect(
     screen.getByText("codex mcp add librocat --url https://librocat.com/mcp"),
   ).toBeVisible();
+  // Cursor and VS Code: their own one-click install, or the config entry.
   await screen.getByRole("tab", "Cursor").tap();
+  await expect(screen.getByRole("link", "Add to Cursor")).toBeVisible();
   await expect(
-    screen.getByText("npx add-mcp https://librocat.com/mcp --name librocat -g -a cursor"),
+    screen.getByText('{"mcpServers":{"librocat":{"url":"https://librocat.com/mcp"}}}'),
   ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
+  await expect(screen.getByRole("link", "Install in VS Code")).toBeVisible();
   await expect(
-    screen.getByText("npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode"),
+    screen.getByText(
+      '{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}',
+    ),
   ).toBeVisible();
   // Another agent finds every way to connect; or self-host it.
   await expect(screen.getByRole("link", "See every way to connect")).toBeVisible();
@@ -69,7 +74,7 @@ test("every way to connect, in public: coding agents, every agent at once, deskt
       "claude mcp add --transport http --scope user librocat https://librocat.com/mcp",
     ),
   ).toBeVisible();
-  // Every agent at once, by package manager: MCP + Skills.
+  // Any other agent, every one at once, by package manager: MCP + Skills.
   await screen.getByRole("tab", "bun").tap();
   await expect(
     screen.getByText("bunx add-mcp https://librocat.com/mcp --name librocat -g"),
