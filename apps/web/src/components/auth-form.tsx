@@ -83,14 +83,18 @@ function BetterAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     const password = String(form.get("password"));
     try {
       if (isSignUp) {
-        const { error } = await authClient.signUp.email({
+        const { data, error } = await authClient.signUp.email({
           email,
           password,
           // What teammates see next to their agents (Connect, Team).
           name: String(form.get("name") ?? "").trim() || (email.split("@")[0] ?? email),
         });
         if (error) toast.error(error.message ?? "Could not create the account");
-        else setPendingEmail(email);
+        else if (data?.token) {
+          // Signed in already: ./librocat with no email service sends no code.
+          count("signed_up");
+          finish(data);
+        } else setPendingEmail(email);
         return;
       }
       const { data, error } = await authClient.signIn.email({ email, password });

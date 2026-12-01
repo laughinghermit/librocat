@@ -9,6 +9,7 @@ import { cache } from "react";
 import { api } from "../../convex/_generated/api";
 import { getToken } from "./auth-server";
 import { errorMessage } from "./convex-error";
+import { configuredOrigin } from "./oauth";
 
 export { conceptHref, sourceHref } from "./hrefs";
 
@@ -210,7 +211,8 @@ export function originOf(s: {
  * Derived from the request, so it is right in dev, preview, and production.
  */
 export const mcpUrl = async (): Promise<string> => {
-  if (process.env.NEXT_PUBLIC_LIBROCAT_MCP_URL) return process.env.NEXT_PUBLIC_LIBROCAT_MCP_URL;
+  const configured = configuredOrigin();
+  if (configured) return `${configured}/mcp`;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");

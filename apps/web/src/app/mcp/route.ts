@@ -21,16 +21,13 @@ import { librocatSkills, WRITE_SKILL_URI } from "@librocat/server/skills";
 import { registerTools } from "@librocat/server/tools";
 import { PACKAGE_VERSION } from "@librocat/server/version";
 import type { AuthInfo, Implementation } from "@modelcontextprotocol/server";
-import { verifyAccessToken } from "better-auth/oauth2";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { convexBackend } from "@/lib/mcp-backend";
-import { issuerOf, jwksUrl, resourceOf } from "@/lib/oauth";
+import { configuredOrigin, verifyMcpToken } from "@/lib/oauth";
 import { selfHost } from "@/lib/self-host";
 
 // This deployment's address when it names one, else librocat.com's.
-const SITE = process.env.NEXT_PUBLIC_LIBROCAT_MCP_URL
-  ? new URL(process.env.NEXT_PUBLIC_LIBROCAT_MCP_URL).origin
-  : "https://librocat.com";
+const SITE = configuredOrigin() ?? "https://librocat.com";
 
 // What only the person does, on the dashboard: an agent gives the link (#154).
 const PERSONS_OWN = [
@@ -90,24 +87,16 @@ const handler = createMcpHandler(
 );
 
 const verifyToken = async (req: Request, token?: string): Promise<AuthInfo | undefined> => {
-  const jwks = jwksUrl();
-  if (!token || !jwks) return undefined;
-  try {
-    const payload = await verifyAccessToken(token, {
-      verifyOptions: { issuer: issuerOf(req), audience: resourceOf(req) },
-      jwksUrl: jwks,
-    });
-    const library = new URL(req.url).searchParams.get("library")?.trim();
-    return {
-      token,
-      clientId: typeof payload.azp === "string" ? payload.azp : "unknown",
-      scopes: typeof payload.scope === "string" ? payload.scope.split(" ") : [],
-      expiresAt: payload.exp,
-      extra: { userId: payload.sub, ...(library ? { library } : {}) },
-    };
-  } catch {
-    return undefined;
-  }
+  const payload = token ? await verifyMcpToken(req, token) : null;
+  if (!token || !payload) return undefined;
+  const library = new URL(req.url).searchParams.get("library")?.trim();
+  return {
+    token,
+    clientId: typeof payload.azp === "string" ? payload.azp : "unknown",
+    scopes: typeof payload.scope === "string" ? payload.scope.split(" ") : [],
+    expiresAt: payload.exp,
+    extra: { userId: payload.sub, ...(library ? { library } : {}) },
+  };
 };
 
 const authed = withMcpAuth(handler, verifyToken, {

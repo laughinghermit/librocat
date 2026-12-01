@@ -10,14 +10,24 @@
  * access tokens Better Auth mints.
  */
 
+import { verifyAccessToken } from "better-auth/oauth2";
 import { convexSiteUrl } from "./convex-urls";
 
 export const MCP_SCOPES = ["openid", "profile", "email", "offline_access"];
 
+/**
+ * The address this librocat names itself by, when it's set: LIBROCAT_SITE_URL,
+ * read when the server starts (./librocat sets it), so one build serves
+ * whichever address was chosen. NEXT_PUBLIC_LIBROCAT_MCP_URL, set at build,
+ * still works.
+ */
+export function configuredOrigin(): string | undefined {
+  const url = process.env.LIBROCAT_SITE_URL || process.env.NEXT_PUBLIC_LIBROCAT_MCP_URL;
+  return url ? new URL(url).origin : undefined;
+}
+
 export function originOf(req: Request): string {
-  const configured = process.env.NEXT_PUBLIC_LIBROCAT_MCP_URL;
-  if (configured) return new URL(configured).origin;
-  return new URL(req.url).origin;
+  return configuredOrigin() ?? new URL(req.url).origin;
 }
 
 export const resourceOf = (req: Request) => `${originOf(req)}/mcp`;
@@ -25,6 +35,20 @@ export const issuerOf = (req: Request) => `${originOf(req)}/api/auth`;
 
 /** Better Auth's signing keys, read straight from the Convex deployment. */
 export const jwksUrl = () => (convexSiteUrl ? `${convexSiteUrl}/api/auth/jwks` : undefined);
+
+/** An MCP access token's claims, once it's checked as this site's; null when it isn't one. */
+export async function verifyMcpToken(req: Request, token: string) {
+  const jwks = jwksUrl();
+  if (!jwks) return null;
+  try {
+    return await verifyAccessToken(token, {
+      verifyOptions: { issuer: issuerOf(req), audience: resourceOf(req) },
+      jwksUrl: jwks,
+    });
+  } catch {
+    return null;
+  }
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
