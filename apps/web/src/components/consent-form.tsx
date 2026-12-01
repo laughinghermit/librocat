@@ -69,10 +69,10 @@ export function ConsentForm({
 
   const name = client?.client_name ?? "An MCP client";
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="font-medium">{name}</p>
-        {client?.client_uri && <p className="text-xs text-muted-foreground">{client.client_uri}</p>}
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <p className="type-heading">{name}</p>
+        {client?.client_uri && <p className="text-sm text-muted-foreground">{client.client_uri}</p>}
       </div>
       {several && (
         <FieldSet>
@@ -87,7 +87,7 @@ export function ConsentForm({
           </RadioGroup>
         </FieldSet>
       )}
-      <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
         <li>
           Search, read, and write the concepts and files in{" "}
           {several ? "the library you pick" : "your library"}
@@ -98,7 +98,7 @@ export function ConsentForm({
             <li key={s}>{SCOPE_LABELS[s]}</li>
           ))}
       </ul>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         You can disconnect it anytime on the dashboard&apos;s Connect page.
       </p>
       <div className="flex gap-2">

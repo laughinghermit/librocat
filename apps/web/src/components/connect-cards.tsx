@@ -181,7 +181,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-block">
+    <div className="flex flex-col gap-inner">
       <div className="flex flex-col gap-1">
         <h3 className="type-heading">{title}</h3>
         <Note>{description}</Note>
@@ -193,7 +193,7 @@ function Section({
 
 /** The ways to connect, as steps: each a line saying where, then what to copy. */
 export function Steps({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-block">{children}</div>;
+  return <div className="flex flex-col gap-inner">{children}</div>;
 }
 
 export function Step({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {

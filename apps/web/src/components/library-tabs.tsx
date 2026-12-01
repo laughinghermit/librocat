@@ -60,7 +60,7 @@ export function LibraryView({
   };
   return (
     <ViewContext.Provider value={{ show, setShow, typed, setTyped }}>
-      <div className="flex flex-col gap-block">
+      <div className="flex flex-col gap-inner">
         {toolbar}
         <div hidden={show !== "concepts"}>{concepts}</div>
         <div hidden={show !== "files"}>{files}</div>

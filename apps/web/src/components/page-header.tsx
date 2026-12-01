@@ -16,7 +16,7 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-block pt-section pb-section">
+    <div className="flex flex-col gap-inner pt-section pb-section">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="type-title">{title}</h1>

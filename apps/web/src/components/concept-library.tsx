@@ -176,7 +176,7 @@ export async function ConceptLibrary({
         {noConcepts ? (
           <FirstConcept reader={reader} />
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-start gap-block">
+          <div className="flex flex-col items-start gap-inner">
             <p className="text-sm text-muted-foreground">
               {next
                 ? "None here yet: more concepts are further back."
@@ -266,7 +266,7 @@ export async function ConceptLibrary({
                   {needsGroup}
                   <DropZone disabled={reader}>
                     {noAgent ? (
-                      <div className="flex max-w-reading flex-col items-start gap-block">
+                      <div className="flex max-w-reading flex-col items-start gap-inner">
                         <p className="type-lede">
                           Connect your first agent. What it saves here, every agent you connect can
                           search.

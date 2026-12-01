@@ -183,10 +183,10 @@
   --container-form: 22rem;
   /*
    * Spacing: `section` between a page's sections (and under its title),
-   * `block` between the things inside one.
+   * `inner` between the things inside one.
    */
   --spacing-section: 2rem;
-  --spacing-block: 1rem;
+  --spacing-inner: 1rem;
   /* Settings' left column: a section's name and its one line. */
   --spacing-aside: 15rem;
   --radius-sm: calc(var(--radius) * 0.6);

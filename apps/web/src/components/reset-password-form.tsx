@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AuthLinks } from "@/components/auth-panel";
 import { CodeInput } from "@/components/code-input";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -10,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
+import { link } from "@/lib/utils";
 
 /**
  * Two-step password reset (Better Auth's emailOTP plugin, convex/auth.ts):
@@ -96,9 +98,11 @@ function BetterAuthResetPasswordForm() {
               {loading && <Spinner />}
               Set new password
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setEmail(null)}>
-              Use a different email
-            </Button>
+            <AuthLinks center>
+              <Button type="button" variant="link" onClick={() => setEmail(null)}>
+                Use a different email
+              </Button>
+            </AuthLinks>
           </Field>
         </FieldGroup>
       </form>
@@ -124,9 +128,11 @@ function BetterAuthResetPasswordForm() {
             {loading && <Spinner />}
             Send reset code
           </Button>
-          <FieldDescription className="text-center">
-            <Link href="/sign-in">Back to sign in</Link>
-          </FieldDescription>
+          <AuthLinks center>
+            <Link href="/sign-in" className={link}>
+              Back to sign in
+            </Link>
+          </AuthLinks>
         </Field>
       </FieldGroup>
     </form>

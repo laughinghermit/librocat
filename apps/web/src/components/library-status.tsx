@@ -30,7 +30,7 @@ const READER_PROMPT = "Search librocat for how we deploy.";
 export function FirstConcept({ reader = false }: { reader?: boolean }) {
   const prompt = reader ? READER_PROMPT : FIRST_PROMPT;
   return (
-    <div className="flex flex-col items-start gap-block">
+    <div className="flex flex-col items-start gap-inner">
       <p className="text-sm text-muted-foreground">
         {reader
           ? "Nothing here yet. Ask your agent something:"

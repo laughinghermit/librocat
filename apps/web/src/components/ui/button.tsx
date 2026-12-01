@@ -19,7 +19,8 @@ const buttonVariants = cva(
         // Solid red, white letters: only the step that can't be undone (ConfirmButton's Confirm).
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:hover:bg-destructive/50 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+        // A button that reads as a link (src/lib/utils.ts `link`): green, underlined, no box.
+        link: "text-primary underline underline-offset-4 hover:text-primary/80",
         // Muted words that darken on hover, at the text's edge: a list's "Load earlier".
         quiet: "font-normal text-muted-foreground hover:text-foreground",
       },
@@ -39,7 +40,7 @@ const buttonVariants = cva(
         "icon-lg": "size-9",
       },
     },
-    compoundVariants: [{ variant: "quiet", class: "h-auto px-0" }],
+    compoundVariants: [{ variant: ["quiet", "link"], class: "h-auto px-0" }],
     defaultVariants: {
       variant: "default",
       size: "default",

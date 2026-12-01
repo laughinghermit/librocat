@@ -29,7 +29,7 @@ function Tabs({
         })
       }
       className={cn(
-        "group/tabs flex gap-block data-horizontal:flex-col",
+        "group/tabs flex gap-inner data-horizontal:flex-col",
         className
       )}
       {...props}

@@ -31,7 +31,7 @@ export function CodeInput({ id = "code", name = "code" }: { id?: string; name?: 
           {g > 0 && <InputOTPSeparator />}
           <InputOTPGroup className="flex-1">
             {group.map((i) => (
-              <InputOTPSlot key={i} index={i} className="h-10 flex-1" />
+              <InputOTPSlot key={i} index={i} className="flex-1" />
             ))}
           </InputOTPGroup>
         </Fragment>
