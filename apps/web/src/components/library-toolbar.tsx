@@ -2,8 +2,8 @@
 
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useTransition } from "react";
-import { type LibraryShow, useLibraryView } from "@/components/library-tabs";
+import { type ReactNode, useEffect, useTransition } from "react";
+import { useTyped } from "@/components/library-tabs";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,33 +23,48 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CONCEPTS } from "@/lib/hrefs";
 
 /** The Library's filters, as its URL carries them. */
 const KEYS = ["q", "type", "tag", "shelf", "sort"] as const;
 type Key = (typeof KEYS)[number];
 
-/** The main screen's list: one address for it, however the screen was reached. */
-export const LIBRARY = "/dashboard";
+/** The pages a list keeps in the address; a new order starts each on its first. */
+const PAGES = ["page", "fpage", "rpage", "after", "from"];
 
 /**
- * The main screen's search, and one Filter for the rest. Typing narrows the
- * rows already on the screen at once, asking nothing; Enter searches the
- * whole library (one request and one counted call), the list staying on
- * screen until the results arrive. The Filter holds what the list shows
- * (concepts or files), the type, and the order; a filter in use shows
- * under the search as a chip, one click from gone.
+ * The order, newest or oldest first, for every list on the screen (one
+ * read sorts them all): the address keeps it (`?sort=oldest`), and a new
+ * order starts each list on its first page, one request.
  */
-export function LibraryToolbar({
-  types,
-  counts,
-}: {
-  types: Record<string, number>;
-  counts: { concepts: number; files: number };
-}) {
+function useOrder() {
+  const router = useRouter();
+  const oldest = useSearchParams().get("sort") === "oldest";
+  const [pending, start] = useTransition();
+  const setOldest = (next: boolean) => {
+    if (next === oldest) return;
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("sort", "oldest");
+    else url.searchParams.delete("sort");
+    for (const p of PAGES) url.searchParams.delete(p);
+    start(() => router.push(`${url.pathname}${url.search}`, { scroll: false }));
+  };
+  return { oldest, setOldest, pending };
+}
+
+/**
+ * Concepts' search, and one Filter for the rest. Typing narrows the rows
+ * already on the screen at once, asking nothing; Enter searches the whole
+ * library (one request and one counted call), the list staying on screen
+ * until the results arrive. The Filter holds the type and the order; a
+ * filter in use shows under the search as a chip, one click from gone.
+ */
+export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { show, setShow, typed, setTyped } = useLibraryView();
+  const { typed, setTyped } = useTyped();
   const [pending, start] = useTransition();
+  const order = useOrder();
   const current = (key: Key) => params.get(key) ?? undefined;
   const q = current("q") ?? "";
   // A search set elsewhere (Clear all, a link) is what the box shows.
@@ -63,22 +78,18 @@ export function LibraryToolbar({
       const value = key in changes ? changes[key] : current(key);
       if (value) next.set(key, value);
     }
-    // A search is of concepts; any other filter keeps the view on screen.
-    next.set("tab", "q" in changes ? "concepts" : show);
-    start(() => router.push(`${LIBRARY}?${next}`, { scroll: false }));
+    start(() => router.push(`${CONCEPTS}${next.size ? `?${next}` : ""}`, { scroll: false }));
   };
 
   const type = current("type");
   const tag = current("tag");
   const shelf = current("shelf");
-  const oldest = current("sort") === "oldest";
   // Two types; a concept filed before there were two counts as a Note.
   const decisions = types.Decision ?? 0;
   const notes = Object.entries(types)
     .filter(([t]) => t !== "Decision" && t !== "Thesaurus")
     .reduce((n, [, c]) => n + c, 0);
-  const chips: { label: string; clear: () => void }[] = [
-    ...(show === "files" ? [{ label: "Files", clear: () => setShow("concepts") }] : []),
+  const chips: InUse[] = [
     ...(type
       ? [
           {
@@ -89,87 +100,99 @@ export function LibraryToolbar({
       : []),
     ...(tag ? [{ label: `Tag ${tag}`, clear: () => go({ tag: undefined }) }] : []),
     ...(shelf ? [{ label: `Shelf ${shelf}`, clear: () => go({ shelf: undefined }) }] : []),
-    ...(oldest ? [{ label: "Oldest first", clear: () => go({ sort: undefined }) }] : []),
+    ...(order.oldest ? [{ label: "Oldest first", clear: () => order.setOldest(false) }] : []),
   ];
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <SearchBox
-          value={typed}
-          onChange={setTyped}
-          onEnter={() => {
-            setShow("concepts");
-            if (typed.trim() !== q) go({ q: typed.trim() || undefined });
-          }}
-          onClear={() => q && go({ q: undefined })}
-          placeholder="Search your library"
-          size="lg"
-        />
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="lg" aria-label="Filter" />}>
-            {pending ? <Spinner /> : <SlidersHorizontal />}
-            <span className="hidden sm:inline">Filter</span>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-52">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Show</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={show}
-                onValueChange={(v: unknown) => setShow(v as LibraryShow)}
-              >
-                <DropdownMenuRadioItem closeOnSelect value="concepts">
-                  Concepts <Count n={counts.concepts} />
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem closeOnSelect value="files">
-                  Files <Count n={counts.files} />
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
+    <Toolbar chips={chips}>
+      <SearchBox
+        value={typed}
+        onChange={setTyped}
+        onEnter={() => {
+          if (typed.trim() !== q) go({ q: typed.trim() || undefined });
+        }}
+        onClear={() => q && go({ q: undefined })}
+        placeholder="Search concepts"
+        size="lg"
+      />
+      <FilterMenu pending={pending || order.pending}>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Type</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={type ?? "all"}
+            onValueChange={(v: unknown) => go({ type: v === "all" ? undefined : String(v) })}
+          >
+            <DropdownMenuRadioItem closeOnSelect value="all">
+              All
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem closeOnSelect value="Note">
+              Notes <Count n={notes} />
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem closeOnSelect value="Decision">
+              Decisions <Count n={decisions} />
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        {/* A search's results are by best match. */}
+        {!q && (
+          <>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Type</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={type ?? "all"}
-                onValueChange={(v: unknown) => go({ type: v === "all" ? undefined : String(v) })}
-              >
-                <DropdownMenuRadioItem closeOnSelect value="all">
-                  All
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem closeOnSelect value="Note">
-                  Notes <Count n={notes} />
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem closeOnSelect value="Decision">
-                  Decisions <Count n={decisions} />
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            {/* A search's results are by best match. */}
-            {!q && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Order</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={oldest ? "oldest" : "newest"}
-                    onValueChange={(v: unknown) =>
-                      go({ sort: v === "oldest" ? "oldest" : undefined })
-                    }
-                  >
-                    <DropdownMenuRadioItem closeOnSelect value="newest">
-                      Newest first
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem closeOnSelect value="oldest">
-                      Oldest first
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {chips.length > 0 && (
+            <OrderGroup {...order} />
+          </>
+        )}
+      </FilterMenu>
+    </Toolbar>
+  );
+}
+
+/**
+ * A tab's toolbar with only an order to pick (Files, Needs you): its
+ * search narrows the rows on the page as you type, asking nothing, and
+ * the Filter holds the order, in the same place as on Concepts.
+ */
+export function OrderToolbar({
+  placeholder,
+  value,
+  onChange,
+  children,
+}: {
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** Under the search: the list's own choices (Needs you's kinds, its group buttons). */
+  children?: ReactNode;
+}) {
+  const order = useOrder();
+  return (
+    <Toolbar
+      chips={order.oldest ? [{ label: "Oldest first", clear: () => order.setOldest(false) }] : []}
+      more={children}
+    >
+      <SearchBox value={value} onChange={onChange} placeholder={placeholder} size="lg" />
+      <FilterMenu pending={order.pending}>
+        <OrderGroup {...order} />
+      </FilterMenu>
+    </Toolbar>
+  );
+}
+
+/** A filter in use, as a chip that clears it. */
+type InUse = { label: string; clear: () => void };
+
+/** The search and its Filter in one row; under it, the filters in use as chips, and `more`. */
+function Toolbar({
+  chips,
+  more,
+  children,
+}: {
+  chips: InUse[];
+  more?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">{children}</div>
+      {(chips.length > 0 || more) && (
         <div className="flex flex-wrap items-center gap-2">
           {chips.map((c) => (
             <Button
@@ -183,9 +206,49 @@ export function LibraryToolbar({
               <X aria-hidden />
             </Button>
           ))}
+          {more}
         </div>
       )}
     </div>
+  );
+}
+
+function FilterMenu({ pending, children }: { pending: boolean; children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" size="lg" aria-label="Filter" />}>
+        {pending ? <Spinner /> : <SlidersHorizontal />}
+        <span className="hidden sm:inline">Filter</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function OrderGroup({
+  oldest,
+  setOldest,
+}: {
+  oldest: boolean;
+  setOldest: (oldest: boolean) => void;
+}) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Order</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={oldest ? "oldest" : "newest"}
+        onValueChange={(v: unknown) => setOldest(v === "oldest")}
+      >
+        <DropdownMenuRadioItem closeOnSelect value="newest">
+          Newest first
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem closeOnSelect value="oldest">
+          Oldest first
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
   );
 }
 
@@ -196,7 +259,7 @@ function Count({ n }: { n: number }) {
 }
 
 /** A filter's choice: its value, its word, and how many it would show. */
-export type Chip = { value: string; label: string; count: number };
+export type Choice = { value: string; label: string; count: number };
 
 /**
  * A list's filter (Needs you's groups): a few chips with counts. None
@@ -210,7 +273,7 @@ export function FilterChips({
   onPick,
 }: {
   label: string;
-  options: Chip[];
+  options: Choice[];
   value?: string;
   onPick: (value: string | undefined) => void;
 }) {
@@ -251,7 +314,7 @@ export function SearchBox({
   /** The X: after the box is emptied, for a search that has run. */
   onClear?: () => void;
   placeholder: string;
-  /** `lg`: the main screen's, the first thing on it. */
+  /** `lg`: a Library tab's, the first thing under the tabs. */
   size?: "lg";
 }) {
   return (

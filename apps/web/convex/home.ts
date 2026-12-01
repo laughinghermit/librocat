@@ -1,23 +1,19 @@
 /**
- * The people on a library and what waits for them: what the MCP `status`
+ * The people on a library: what the MCP `status`
  * tool says of the team (each person's connected agents and when each last
- * reached it), and the few rows of Needs you the Library pins over its
- * timeline (dashboard.ts library). Every read is by an index and bounded by
- * what it returns (members, agents, the open shelf).
+ * reached it). Every read is by an index and bounded by what it returns
+ * (members, agents).
  */
 
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
 import { pausedIn, type Role } from "./membership";
-import { isChangeKind, OPEN_COUNTED, openChanges, openProposals, titlesOf } from "./model";
 import { peopleOf } from "./people";
 
 /** The most members, and agents, a library's team is read for. */
 const MEMBERS_MAX = 500;
 const AGENTS_MAX = 200;
-/** The most of what needs a person the Library pins over its timeline: the rest are one click away, in Needs you. */
-export const NEEDS_LISTED = 3;
 
 /** A connected agent: its app (Claude Code, Grok Build, ...) and when it last reached the library. */
 export type TeamAgent = { app: string; usedAt: number | null; connectedAt: number };
@@ -94,56 +90,6 @@ export async function teamOf(
         Number(b.owner) - Number(a.owner) ||
         (a.name ?? a.email ?? "").localeCompare(b.name ?? b.email ?? ""),
     );
-}
-
-/** A row of Home's Needs you: what it's about, its kind, and whether it's a change request. */
-export type NeedsItem = {
-  id: string;
-  kind: Doc<"proposals">["kind"];
-  title: string;
-  change: boolean;
-};
-
-/**
- * What Home calls a row: a tag pair as itself ("k8s → kubernetes"), a new
- * concept by the title its agent gave it, any other by its concept's title,
- * else its id. Pure.
- */
-export function needsTitle(
-  p: Pick<Doc<"proposals">, "kind" | "subject" | "target" | "change">,
-  titles: Record<string, string>,
-): string {
-  if (p.kind === "synonym") return `${p.subject} → ${p.target ?? ""}`;
-  if (p.kind === "add") return p.change?.title || p.subject;
-  return titles[p.subject] ?? p.subject;
-}
-
-/**
- * What waits for a person: change requests and Libro's shelf (its other
- * proposals), counted up to OPEN_COUNTED each, and the first NEEDS_LISTED,
- * change requests first, each with its title.
- */
-export async function needsOf(ctx: QueryCtx, ws: Doc<"workspaces">) {
-  const changes = await openChanges(ctx, ws._id);
-  const shelf = await openProposals(ctx, ws._id);
-  const first = [...changes, ...shelf].slice(0, NEEDS_LISTED);
-  const titles = await titlesOf(
-    ctx,
-    ws._id,
-    first.filter((p) => p.kind !== "synonym" && p.kind !== "add").map((p) => p.subject),
-  );
-  return {
-    count: changes.length + shelf.length,
-    capped: changes.length >= OPEN_COUNTED || shelf.length >= OPEN_COUNTED,
-    items: first.map(
-      (p): NeedsItem => ({
-        id: p._id,
-        kind: p.kind,
-        title: needsTitle(p, titles),
-        change: isChangeKind(p.kind),
-      }),
-    ),
-  };
 }
 
 /** "2026-11-30": a day, for an agent to read; null for an agent not used yet. */

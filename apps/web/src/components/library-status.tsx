@@ -1,14 +1,6 @@
-import { CheckCircle2 } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { ReviewQueue } from "@/components/review-queue";
 import { approveAllOf, reviewEntries } from "@/components/review-shelf";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import type { Library, Status } from "@/lib/librocat";
 
 /** What needs the person, as the Library reads it. */
@@ -42,7 +34,10 @@ export function FirstConcept({ reader = false }: { reader?: boolean }) {
   );
 }
 
-/** The review queue, or All clear: questions for an agent, files waiting, and Libro's proposals. */
+/**
+ * Needs you's rows: questions for an agent, files waiting, and Libro's
+ * proposals and agents' change requests; with none, one line says so.
+ */
 export function NeedsYou({
   review,
   back,
@@ -70,17 +65,10 @@ export function NeedsYou({
     readOnly,
     decides: admin || !approvals,
     oldest,
+    rows: "line",
   });
   return entries.length === 0 ? (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <CheckCircle2 />
-        </EmptyMedia>
-        <EmptyTitle>All clear</EmptyTitle>
-        <EmptyDescription>Nothing needs you right now.</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <p className="text-sm text-muted-foreground">Nothing needs you.</p>
   ) : (
     <ReviewQueue
       entries={entries}

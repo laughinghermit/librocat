@@ -1,4 +1,4 @@
-/** Home's pure parts: each person's agents in a line, what a row of Needs you opens, and the plan's line. */
+/** Home's pure parts: each person's agents in a line, and the plan's line. */
 
 import { shortDate } from "./utils";
 
@@ -50,11 +50,6 @@ export function agentLine(
   const use = a.usedAt ? `Used ${lastConnected(a.usedAt, now)}` : "Not used yet";
   const since = a.connectedAt ? `, connected ${shortDate(a.connectedAt)}` : "";
   return `${whose} ${use}${since}.`;
-}
-
-/** Where a row of Home's Needs you opens: a change request its own page, the rest Needs you. Pure. */
-export function needsHref(item: { id: string; change: boolean }): string {
-  return item.change ? `/dashboard/libro/${item.id}` : "/dashboard/review";
 }
 
 const n = (x: number) => x.toLocaleString("en-US");

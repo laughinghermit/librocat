@@ -127,21 +127,26 @@ export type LibraryFilters = {
   tag?: string;
   shelf?: string;
   after?: string;
+  /** The page number `after`'s rows start at (the Library numbers its pages across reads). */
+  from?: string;
   /** `oldest`: the list oldest first; none, newest first. */
   sort?: string;
 };
 
-/** The Library in one counted call: a page of concepts through its filters, and what each filter offers. */
+/**
+ * The Library in one counted call: a page of concepts through its filters,
+ * what each filter offers, the files, and (`review`) what needs the person.
+ */
 export const getLibrary = (
-  { q, after, sort, ...filters }: LibraryFilters,
-  { review = false, needs = false }: { review?: boolean; needs?: boolean } = {},
+  // `from` only numbers the pages: not the call's.
+  { q, after, sort, from: _from, ...filters }: LibraryFilters,
+  { review = false }: { review?: boolean } = {},
 ) =>
   mutate(api.dashboard.library, {
     query: q?.trim() || undefined,
     ...filters,
     cursor: after ?? null,
     review,
-    needs,
     order: sort === "oldest" ? "oldest" : "newest",
   });
 

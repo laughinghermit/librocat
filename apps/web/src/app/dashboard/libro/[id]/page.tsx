@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { approveChange, rejectChange, withdrawChange } from "@/app/dashboard/libro/actions";
-import { ButtonLink } from "@/components/button-link";
 import { ConceptLink } from "@/components/concept-link";
 import { ErrorAlert } from "@/components/error-alert";
 import { LocalDate } from "@/components/local-date";
@@ -23,7 +22,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { REVIEW } from "@/lib/hrefs";
 import { type ChangeView, getChange, whoWrote } from "@/lib/librocat";
 import { lineDiff } from "@/lib/line-diff";
 import { requireSession } from "@/lib/require-session";
@@ -81,11 +79,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
             {whoWrote(c.person, c.agent)} asked <LocalDate at={c.at} />.
           </>
         }
-      >
-        <ButtonLink href={REVIEW} variant="outline" prefetch={false}>
-          Needs you
-        </ButtonLink>
-      </PageHeader>
+      />
       <PageBody>
         <Notices>
           {libro === "decision" && (

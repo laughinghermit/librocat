@@ -1,13 +1,12 @@
 /**
  * Home's words and the MCP `status` tool's team (convex/home.ts,
- * src/lib/home.ts): what a row of Needs you is called and where it opens,
- * each person's agents, the plan's one line, and what an agent reads of its
+ * src/lib/home.ts): each person's agents, the plan's one line, and what an agent reads of its
  * team by its person's role.
  */
 
 import { describe, expect, test } from "vitest";
-import { creditsForAgent, needsTitle, type TeamMember, teamForAgent } from "../convex/home";
-import { agentLine, agentsOf, lastConnected, needsHref, planLine } from "../src/lib/home";
+import { creditsForAgent, type TeamMember, teamForAgent } from "../convex/home";
+import { agentLine, agentsOf, lastConnected, planLine } from "../src/lib/home";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1, 12);
@@ -44,29 +43,6 @@ const team: TeamMember[] = [
     ],
   }),
 ];
-
-describe("Home's Needs you", () => {
-  const titles = { "ops/deploy": "Deploying the site" };
-  test("a row is called by its concept's title, a new concept by its own, a tag pair as itself", () => {
-    expect(needsTitle({ kind: "edit", subject: "ops/deploy" }, titles)).toBe("Deploying the site");
-    expect(needsTitle({ kind: "stale", subject: "ops/gone" }, titles)).toBe("ops/gone");
-    expect(
-      needsTitle(
-        { kind: "add", subject: "ops/freeze", change: { title: "Deploy freeze" } },
-        titles,
-      ),
-    ).toBe("Deploy freeze");
-    expect(needsTitle({ kind: "add", subject: "ops/freeze" }, titles)).toBe("ops/freeze");
-    expect(needsTitle({ kind: "synonym", subject: "k8s", target: "kubernetes" }, titles)).toBe(
-      "k8s → kubernetes",
-    );
-  });
-
-  test("a change request opens its own page; the rest open Needs you", () => {
-    expect(needsHref({ id: "p1", change: true })).toBe("/dashboard/libro/p1");
-    expect(needsHref({ id: "p2", change: false })).toBe("/dashboard/review");
-  });
-});
 
 describe("status's team, by role", () => {
   test("an Admin's agent reads everyone's email and agents", () => {

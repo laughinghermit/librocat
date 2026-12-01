@@ -12,16 +12,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-
-/** The pages to number: the first, the last, and the ones around `page`; null is a gap. */
-function pagesAround(page: number, count: number): (number | null)[] {
-  const out: (number | null)[] = [];
-  for (let p = 1; p <= count; p++) {
-    if (p === 1 || p === count || Math.abs(p - page) <= 1) out.push(p);
-    else if (out.at(-1) !== null) out.push(null);
-  }
-  return out;
-}
+import { pagesAround } from "@/lib/library-tabs";
 
 /** The address with `param` set to page `p` (the first page has none). */
 function withPage(href: string, param: string, p: number): string {
@@ -37,57 +28,100 @@ function withPage(href: string, param: string, p: number): string {
  * the page shows in the address (`param`) so a refresh keeps it. When the
  * list shrinks (a decision took an item), the page stays in range. `more`
  * is the address of what comes after the last page, when there is more.
+ *
+ * A list read in parts (the Library's timeline, 100 rows a read) numbers
+ * its pages across them: `offset` pages came before these rows, and
+ * `first` is the address of page 1. `render` draws a page's rows itself
+ * (the timeline groups them under day headings), from `total` rows.
  */
 export function Paged({
   items,
-  start = 1,
+  total,
+  render,
+  start,
   perPage = 10,
   param = "page",
   base,
   more = null,
-  moreLabel = "More",
+  moreLabel = "Next",
+  offset = 0,
+  first,
   gap,
 }: {
-  items: ReactNode[];
+  /** The rows; or `total` and `render`. */
+  items?: ReactNode[];
+  total?: number;
+  /** A page's rows, from `from` up to `to` (not included). */
+  render?: (from: number, to: number) => ReactNode;
   /** The list's own address, for each page's link. */
   base: string;
-  /** The page to show first (1-based). */
+  /** The page to show first (1-based, of these rows); else the address's. */
   start?: number;
   perPage?: number;
   param?: string;
   more?: string | null;
   moreLabel?: string;
-  /** `none`: rows under hairlines, touching (the main screen's lists). */
+  /** Pages before these rows, read before (the timeline's earlier reads). */
+  offset?: number;
+  /** Page 1's address, when `offset` pages came before. */
+  first?: string;
+  /** `none`: rows under hairlines, touching (the Library's lists). */
   gap?: "none";
 }) {
-  const count = Math.max(1, Math.ceil(items.length / perPage));
-  const [asked, setAsked] = useState(start);
+  const params = useSearchParams();
+  const length = items?.length ?? total ?? 0;
+  const count = Math.max(1, Math.ceil(length / perPage));
+  // The page it opens on: `start`, else the address's (of the whole list:
+  // these rows start at page `offset` + 1), read once.
+  const [asked, setAsked] = useState(() => {
+    const named = Number(params.get(param)) - offset;
+    return start ?? (Number.isInteger(named) && named > 0 ? named : 1);
+  });
   // A new address (a link to a concept on another page) picks the page.
-  useEffect(() => setAsked(start), [start]);
-  // A new order (SortOrder's `?sort=`) starts the list over, from `start`.
-  const order = useSearchParams().get("sort");
+  useEffect(() => {
+    if (start !== undefined) setAsked(start);
+  }, [start]);
+  // A new order (`?sort=`) starts the list over, from `start`.
+  const order = params.get("sort");
   const [ordered, setOrdered] = useState(order);
   if (ordered !== order) {
     setOrdered(order);
-    setAsked(start);
+    setAsked(start ?? 1);
   }
   const page = Math.min(Math.max(1, asked), count);
-  const shown = items.slice((page - 1) * perPage, page * perPage);
+  const from = (page - 1) * perPage;
+  const to = Math.min(from + perPage, length);
   const top = useRef<HTMLDivElement>(null);
 
   const go = (p: number) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     setAsked(p);
-    window.history.replaceState(null, "", withPage(window.location.href, param, p));
+    window.history.replaceState(null, "", withPage(window.location.href, param, p + offset));
     // The new page starts where the list does, when that's above the screen.
     if ((top.current?.getBoundingClientRect().top ?? 0) < 0) top.current?.scrollIntoView();
   };
-  const href = (p: number) => withPage(base, param, p);
+  const href = (p: number) => withPage(base, param, p + offset);
+
+  const rows = render ? render(from, to) : (items ?? []).slice(from, to);
+  // Numbered across reads: pages of an earlier read, but the first, aren't linked.
+  const numbers = pagesAround(page + offset, count + offset).reduce<(number | null)[]>((out, p) => {
+    const linked = p !== null && (p > offset || (p === 1 && first !== undefined));
+    if (linked) out.push(p);
+    else if (out.at(-1) !== null) out.push(null);
+    return out;
+  }, []);
 
   return (
     <div ref={top} className="flex scroll-mt-20 flex-col gap-4">
-      {gap === "none" ? <ul className="flex flex-col">{shown}</ul> : <ItemGroup>{shown}</ItemGroup>}
-      {(count > 1 || more) && (
+      {render ? (
+        rows
+      ) : gap === "none" ? (
+        <ul className="flex flex-col border-t">{rows}</ul>
+      ) : (
+        <ItemGroup>{rows}</ItemGroup>
+      )}
+      {(count > 1 || more || offset > 0) && (
         <Pagination>
           <PaginationContent>
             {page > 1 && (
@@ -95,15 +129,25 @@ export function Paged({
                 <PaginationPrevious href={href(page - 1)} onClick={go(page - 1)} />
               </PaginationItem>
             )}
-            {pagesAround(page, count).map((p, i) =>
+            {numbers.map((p, i) =>
               p === null ? (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a gap has no other identity
                 <PaginationItem key={`gap-${i}`}>
                   <PaginationEllipsis />
                 </PaginationItem>
+              ) : p <= offset ? (
+                <PaginationItem key={p}>
+                  <PaginationLink href={first} navigate>
+                    {p}
+                  </PaginationLink>
+                </PaginationItem>
               ) : (
                 <PaginationItem key={p}>
-                  <PaginationLink href={href(p)} isActive={p === page} onClick={go(p)}>
+                  <PaginationLink
+                    href={href(p - offset)}
+                    isActive={p - offset === page}
+                    onClick={go(p - offset)}
+                  >
                     {p}
                   </PaginationLink>
                 </PaginationItem>
@@ -116,7 +160,7 @@ export function Paged({
             ) : (
               more && (
                 <PaginationItem>
-                  <PaginationNext href={more} text={moreLabel} />
+                  <PaginationNext href={more} text={moreLabel} navigate />
                 </PaginationItem>
               )
             )}

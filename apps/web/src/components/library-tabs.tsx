@@ -1,70 +1,130 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { TabLink } from "@/components/tab-link";
+import { LIBRARY } from "@/lib/hrefs";
+import { type LibraryTab, tabOf } from "@/lib/library-tabs";
+import { cn } from "@/lib/utils";
 
-export type LibraryShow = "concepts" | "files";
+export type { LibraryTab };
 
-type View = {
-  /** What the list shows: the concepts' timeline, or the files. */
-  show: LibraryShow;
-  setShow: (show: LibraryShow) => void;
-  /** What's typed in the search box: it narrows the rows already here, as you type. */
-  typed: string;
-  setTyped: (typed: string) => void;
+type Tabs = {
+  current: LibraryTab;
+  /** Switch to a tab in place: its rows are on the page already. */
+  open: (tab: LibraryTab) => (e: React.MouseEvent<HTMLAnchorElement>) => void;
 };
 
-const ViewContext = createContext<View>({
-  show: "concepts",
-  setShow: () => {},
-  typed: "",
-  setTyped: () => {},
-});
-
-/** The main screen's view: what it shows and what's typed, for the toolbar and the list. */
-export const useLibraryView = () => useContext(ViewContext);
+const TabsContext = createContext<Tabs>({ current: "concepts", open: () => () => {} });
 
 /**
- * The main screen's one list, concepts or files, with no tabs: the toolbar's
- * Filter picks which (`?tab=` in the address, so a link opens on it and a
- * refresh keeps it), and switching asks the server nothing. Both views stay
- * mounted, so an open concept or a typed search survives the switch.
+ * The Library's tabs, over its title row and its list alike. One call
+ * (dashboard.ts library) brings all three tabs' rows, so a tab switches in
+ * place, asking nothing: the address follows (pushState, so Back returns),
+ * the title, buttons and tab row stay where they are, and each tab comes
+ * back as it was left (its page, its search, a concept open). Each tab is
+ * still a link, to open in a new tab or after a refresh.
  */
-export function LibraryView({
-  initial,
-  toolbar,
-  concepts,
-  files,
+export function LibraryTabs({
+  landing,
+  hrefs,
+  children,
 }: {
-  initial: LibraryShow;
-  toolbar: ReactNode;
-  concepts: ReactNode;
-  files: ReactNode;
+  landing: LibraryTab;
+  /** Each tab's address, as this screen was read (its order kept). */
+  hrefs: Record<LibraryTab, string>;
+  children: ReactNode;
 }) {
-  const [show, setShowState] = useState<LibraryShow>(initial);
-  const [typed, setTyped] = useState("");
-  // A new address (a filter, a link) may name the other view. The view
-  // opened on goes in the address, so a decision's re-render stays on it.
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const search = params.toString();
+  const current = tabOf(pathname, params.get("tab"), landing);
+  // Where each tab was last: a switch comes back to it.
+  const last = useRef<Partial<Record<LibraryTab, string>>>({});
+
+  // `/dashboard` names no tab: the one it opened on goes in the address, so
+  // a decision's re-render (or a refresh) stays on it, even once nothing
+  // waits any more.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on arrival only
   useEffect(() => {
-    setShowState(initial);
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("tab")) {
-      url.searchParams.set("tab", initial);
-      window.history.replaceState(null, "", url);
-    }
-  }, [initial]);
-  const setShow = (next: LibraryShow) => {
-    setShowState(next);
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", next);
-    window.history.replaceState(null, "", url);
+    if (window.location.pathname !== LIBRARY || params.get("tab")) return;
+    const url = new URL(hrefs[landing], window.location.href);
+    for (const [k, v] of new URLSearchParams(window.location.search)) url.searchParams.set(k, v);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  }, []);
+
+  useEffect(() => {
+    // `/dashboard` itself names no tab: the tab's own address stands for it.
+    if (pathname === LIBRARY && !params.get("tab")) return;
+    last.current[current] = `${pathname}${search ? `?${search}` : ""}`;
+  }, [current, pathname, search, params]);
+
+  const open = (tab: LibraryTab) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    if (tab === current) return;
+    window.history.pushState(null, "", last.current[tab] ?? hrefs[tab]);
   };
+
+  return <TabsContext.Provider value={{ current, open }}>{children}</TabsContext.Provider>;
+}
+
+/** The tab row: each tab's name and how many it holds; Needs you's count green while it waits. */
+export function LibraryNav({
+  hrefs,
+  counts,
+  waiting,
+}: {
+  hrefs: Record<LibraryTab, string>;
+  counts: Record<LibraryTab, string>;
+  /** Whether something waits for this person (not a Reader's to decide): its count in green. */
+  waiting: boolean;
+}) {
+  const { current, open } = useContext(TabsContext);
+  const tab = (t: LibraryTab, label: string) => (
+    <TabLink href={hrefs[t]} current={current === t} onClick={open(t)}>
+      {label}
+      <span
+        className={cn(
+          "font-normal tabular-nums",
+          t === "needs" && waiting ? "text-primary" : "text-muted-foreground",
+        )}
+      >
+        {counts[t]}
+      </span>
+    </TabLink>
+  );
   return (
-    <ViewContext.Provider value={{ show, setShow, typed, setTyped }}>
-      <div className="flex flex-col gap-section">
-        {toolbar}
-        <div hidden={show !== "concepts"}>{concepts}</div>
-        <div hidden={show !== "files"}>{files}</div>
-      </div>
-    </ViewContext.Provider>
+    <nav aria-label="Library" className="flex flex-wrap gap-1">
+      {tab("needs", "Needs you")}
+      {tab("concepts", "Concepts")}
+      {tab("files", "Files")}
+    </nav>
   );
 }
+
+/** A tab's rows: on the page whichever tab shows, hidden unless it's this one. */
+export function LibraryPanel({ tab, children }: { tab: LibraryTab; children: ReactNode }) {
+  const { current } = useContext(TabsContext);
+  return (
+    <div hidden={current !== tab} className="flex flex-col gap-section">
+      {children}
+    </div>
+  );
+}
+
+/** Whether the screen shows this tab now (a toolbar's own search follows it). */
+export const useLibraryTab = () => useContext(TabsContext).current;
+
+type Typed = { typed: string; setTyped: (typed: string) => void };
+
+const TypedContext = createContext<Typed>({ typed: "", setTyped: () => {} });
+
+/** A tab's search box and its list share what's typed: it narrows the rows already here. */
+export function ListSearch({ children }: { children: ReactNode }) {
+  const [typed, setTyped] = useState("");
+  return <TypedContext.Provider value={{ typed, setTyped }}>{children}</TypedContext.Provider>;
+}
+
+/** What's typed in this tab's search box. */
+export const useTyped = () => useContext(TypedContext);
