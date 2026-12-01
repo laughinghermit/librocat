@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
-import { PLUGINS_COMMAND, site } from "@/lib/site";
+import { site } from "@/lib/site";
 
 /**
  * The link-preview card (1200 × 630), and GitHub's social preview padded to
  * 1280 × 640: the landing page's hero as a card. The header's lockup, what
- * librocat is, the hero's line, and every agent's install command on the left; Libro's
+ * librocat is, the hero's line, and the install command on the left; Libro's
  * tile on the right. In the site's own
  * colors (globals.css, as hex). Rendered once at build.
  */
@@ -19,10 +19,13 @@ const INK = "#131915";
 const MUTED = "#54615A";
 const BORDER = "#DEE7E2";
 
-const HEADLINE = ["The Open-Source", "Knowledge Base", "for AI Agents"] as const;
+const HEADLINE = ["The Open-Source", "Shared Knowledge Base", "for AI Agents"] as const;
 // The hero's headline, in two lines that fit beside the tile.
-const LINE = ["Tell one agent once.", "Every agent remembers."];
-const COMMAND = PLUGINS_COMMAND;
+const LINE = [
+  "Your whole team's agents share one memory.",
+  "Switch agents without losing context.",
+];
+const COMMAND = site.install;
 
 // Satori needs the font bytes. Google Fonts serves TTF (which Satori reads)
 // to a non-browser fetch, subset to the glyphs the card uses.
@@ -88,7 +91,7 @@ export default async function Image() {
             marginTop: 40,
             fontFamily: "Literata",
             fontWeight: 600,
-            fontSize: 68,
+            fontSize: 54,
             lineHeight: 1.04,
             letterSpacing: -1.5,
           }}
@@ -118,9 +121,9 @@ export default async function Image() {
             display: "flex",
             alignSelf: "flex-start",
             marginTop: 32,
-            padding: "14px 22px",
+            padding: "12px 18px",
             fontFamily: "IBM Plex Mono",
-            fontSize: 26,
+            fontSize: 18,
             border: `2px solid ${BORDER}`,
             borderRadius: 12,
           }}

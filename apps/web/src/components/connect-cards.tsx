@@ -20,26 +20,26 @@ const TRIGGER = "h-auto after:hidden";
 
 /**
  * Connect's ways in (site.ts): the four coding agents and the desktop
- * agents, each installing librocat's plugin its own way, then every agent
- * at once with a package manager. `cloud`: librocat.com, which the
- * plugins reach, every library of it (the agent's person picks one when it
- * signs in). A self-hosted librocat connects at its own address instead,
- * with MCP + Skills.
+ * agents, each adding librocat's MCP server its own way, then every agent
+ * at once with a package manager. `remote`: the MCP address, librocat.com's
+ * (every library of it: the agent's person picks one when it signs in) or a
+ * self-hosted librocat's own.
  */
-type Props = { remote: string; cloud: boolean; where?: Where };
+type Props = { remote: string; where?: Where };
 
 /** The hero's install: the four coding agents, one or two short commands each. */
 export function CodingTabs({ className }: { className?: string }) {
+  const agents = codingAgents();
   return (
-    <Tabs defaultValue={codingAgents[0].agent} className={className}>
+    <Tabs defaultValue={agents[0].agent} className={className}>
       <TabsList className={LIST}>
-        {codingAgents.map((c) => (
+        {agents.map((c) => (
           <TabsTrigger key={c.agent} value={c.agent} className={TRIGGER}>
             {c.agent}
           </TabsTrigger>
         ))}
       </TabsList>
-      {codingAgents.map((c) => (
+      {agents.map((c) => (
         <TabsContent key={c.agent} value={c.agent}>
           <div className="flex flex-col gap-2 text-left">
             <p className="text-sm text-muted-foreground">{c.where}</p>
@@ -58,19 +58,20 @@ export function CodingTabs({ className }: { className?: string }) {
   );
 }
 
-/** The four coding agents, each installing the plugin its own way (librocat.com). */
-export function CodingAgentsCard({ where = "connect" }: { where?: Where }) {
+/** The four coding agents, each adding the MCP server at `remote` its own way. */
+export function CodingAgentsCard({ remote, where = "connect" }: Props) {
+  const agents = codingAgents(remote);
   return (
     <Section title={connectPage.coding.title} description={connectPage.coding.description}>
-      <Tabs defaultValue={codingAgents[0].agent}>
+      <Tabs defaultValue={agents[0].agent}>
         <TabsList className={LIST}>
-          {codingAgents.map((c) => (
+          {agents.map((c) => (
             <TabsTrigger key={c.agent} value={c.agent} className={TRIGGER}>
               {c.agent}
             </TabsTrigger>
           ))}
         </TabsList>
-        {codingAgents.map((c) => (
+        {agents.map((c) => (
           <TabsContent key={c.agent} value={c.agent} className="mt-3">
             <Step label={c.where}>
               {c.steps.map((step) => (
@@ -91,11 +92,10 @@ export function CodingAgentsCard({ where = "connect" }: { where?: Where }) {
 
 /**
  * Every agent on this computer at once, one tab per package manager: the
- * plugin into every agent that takes Agent Plugins, and MCP + Skills for
- * the rest. A self-hosted librocat, which the plugin can't reach, takes
- * MCP + Skills alone.
+ * MCP server into every agent add-mcp finds, then the skills as files for
+ * the agents that don't load them from the server.
  */
-export function EveryAgentCard({ remote, cloud, where = "connect" }: Props) {
+export function EveryAgentCard({ remote, where = "connect" }: Props) {
   const tabs = everyAgentCommands(remote);
   const text = connectPage.everyAgent;
   return (
@@ -111,13 +111,10 @@ export function EveryAgentCard({ remote, cloud, where = "connect" }: Props) {
         {tabs.map((t) => (
           <TabsContent key={t.pm} value={t.pm} className="mt-3">
             <div className="flex flex-col gap-4">
-              {cloud && (
-                <Step label={<Linked text={text.plugin} />}>
-                  <CopyField value={t.plugin} command counted={{ method: "plugin", where }} />
-                </Step>
-              )}
-              <Step label={<Linked text={cloud ? text.mcpSkills : text.mcpSkillsSelfHost} />}>
+              <Step label={<Linked text={text.mcp} />}>
                 <CopyField value={t.mcp} command counted={{ method: "mcp", where }} />
+              </Step>
+              <Step label={<Linked text={text.skills} />}>
                 <CopyField value={t.skills} command counted={{ method: "skills", where }} />
               </Step>
             </div>
@@ -130,13 +127,10 @@ export function EveryAgentCard({ remote, cloud, where = "connect" }: Props) {
 
 /**
  * The desktop agents that work on your computer: Claude Desktop, ChatGPT
- * Desktop, Grok Bot, each installing librocat's plugin, which brings the
- * skills and the MCP together; and, where an agent has one, its way without
- * an admin (`personal`): the address, the MCP without the skills. A
- * self-hosted librocat, which the plugin can't reach, takes the address
- * alone.
+ * Desktop, Grok Bot, each taking the MCP address as a connector, with a line
+ * on how it gets the skills.
  */
-export function DesktopAgentsCard({ remote, cloud, where = "connect" }: Props) {
+export function DesktopAgentsCard({ remote, where = "connect" }: Props) {
   return (
     <Section title={connectPage.desktop.title} description={connectPage.desktop.description}>
       <Tabs defaultValue={desktopAgents[0].agent}>
@@ -149,23 +143,10 @@ export function DesktopAgentsCard({ remote, cloud, where = "connect" }: Props) {
         </TabsList>
         {desktopAgents.map((d) => (
           <TabsContent key={d.agent} value={d.agent} className="mt-3">
-            {cloud ? (
-              <div className="flex flex-col gap-4">
-                <Step label={d.plugin}>
-                  <CopyField value={d.value} counted={{ method: d.method, where }} />
-                  <p className="text-sm text-muted-foreground">{d.after}</p>
-                </Step>
-                {"personal" in d && (
-                  <Step label={d.personal}>
-                    <CopyField value={remote} counted={{ method: "mcp", where }} />
-                  </Step>
-                )}
-              </div>
-            ) : (
-              <Step label={d.mcpOnly}>
-                <CopyField value={remote} counted={{ method: d.method, where }} />
-              </Step>
-            )}
+            <Step label={d.where}>
+              <CopyField value={remote} counted={{ method: d.method, where }} />
+              <p className="text-sm text-muted-foreground">{d.skills}</p>
+            </Step>
           </TabsContent>
         ))}
       </Tabs>

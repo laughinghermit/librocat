@@ -7,7 +7,7 @@ import { connectPage, MCP_URL } from "@/lib/site";
 export const metadata = {
   title: "Connect an agent | librocat",
   description:
-    "Add librocat to Claude Code, Codex, Cursor, and GitHub Copilot, to every agent at once with Agent Plugins or MCP + Skills, and to Claude Desktop, the ChatGPT app, and Grok Bot.",
+    "Add librocat's MCP server to Claude Code, Codex, Cursor, and GitHub Copilot, to every agent at once with MCP + Skills, and to Claude Desktop, the ChatGPT app, and Grok Bot.",
   alternates: { canonical: "/connect" },
 };
 
@@ -20,9 +20,9 @@ export default function PublicConnectPage() {
   if (selfHost) redirect("/dashboard/connect");
   return (
     <SitePage title="Connect an agent" lede={connectPage.description}>
-      <CodingAgentsCard where="landing" />
-      <DesktopAgentsCard remote={MCP_URL} cloud where="landing" />
-      <EveryAgentCard remote={MCP_URL} cloud where="landing" />
+      <CodingAgentsCard remote={MCP_URL} where="landing" />
+      <DesktopAgentsCard remote={MCP_URL} where="landing" />
+      <EveryAgentCard remote={MCP_URL} where="landing" />
     </SitePage>
   );
 }

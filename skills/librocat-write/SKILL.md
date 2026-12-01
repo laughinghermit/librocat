@@ -126,8 +126,3 @@ library's cataloger; one you write yourself is better.
   `shelf`, then `update` what the change made wrong, or `verify` what still
   holds.
 - Tell the user what you saved: each id and title.
-
-## For plugin authors
-
-A plugin that saves to librocat saves what this skill says belongs, and
-nothing else, and tells the user what it saved.

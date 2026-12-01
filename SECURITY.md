@@ -11,7 +11,7 @@ Please give us 90 days before public disclosure.
 
 ## Scope
 
-- This repository: the Agent Plugin, the service's code, and the self-host
+- This repository: the Agent Skills, the service's code, and the self-host
   bundle (`self-host/`).
 - The hosted service: https://librocat.com, the dashboard, and the remote
   MCP endpoint https://librocat.com/mcp with its OAuth authorization server
@@ -27,9 +27,9 @@ no security fixes.
 
 ## Installing
 
-- The Agent Plugin and the agents' own plugin installs read the `plugin/`
-  folder of this repository: the MCP entry and the Agent Skills, no code to
-  run.
+- An agent's own `mcp add` command writes only the MCP entry. The Agent
+  Skills are text the MCP server serves (`skill://…`) from the `skills/`
+  folder of this repository: no code to run.
 - `npx add-mcp` (Neon) and `npx skills` (Vercel Labs) are third-party
   installers. They only write your agents' config files and skill folders:
   add-mcp the MCP entry, skills the three skills from this repository. Both

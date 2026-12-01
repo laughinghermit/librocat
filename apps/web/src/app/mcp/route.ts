@@ -4,7 +4,9 @@
  *
  * mcp-handler (Vercel) serves the official MCP SDK v2 over stateless
  * Streamable HTTP; the tools are the shared table in
- * `@librocat/server/tools`, here over Convex.
+ * `@librocat/server/tools`, here over Convex, and the Agent Skills are
+ * `@librocat/server/skills` (the MCP Skills extension: `skills/list`, and
+ * each `skill://<name>/SKILL.md` as a resource).
  *
  * Auth is OAuth 2.1, the way the Stripe, Vercel, and Resend MCP servers work:
  * an agent without a token gets a 401 whose WWW-Authenticate header points at
@@ -15,6 +17,7 @@
  * Convex, which resolves the workspace from the user it names.
  */
 
+import { librocatSkills, WRITE_SKILL_URI } from "@librocat/server/skills";
 import { registerTools } from "@librocat/server/tools";
 import { PACKAGE_VERSION } from "@librocat/server/version";
 import type { AuthInfo, Implementation } from "@modelcontextprotocol/server";
@@ -39,7 +42,8 @@ const PERSONS_OWN = [
 ].join(", ");
 
 // The workflow the tool descriptions can't carry, read once per session.
-// The craft (what to write, and how) is the skills'.
+// The craft (what to write, and how) is the skills'; the last sentence is for
+// hosts that don't load skills from MCP.
 const INSTRUCTIONS =
   "librocat is this library's knowledge base. Search it before you write. If `ingest` " +
   "returns `possible_duplicates` about the same subject, update that concept or propose a " +
@@ -47,7 +51,11 @@ const INSTRUCTIONS =
   "After a commit, call `files_changed` with the changed paths. Work `review_shelf` with " +
   "the person, and `decide` only on their yes. If `status` gives your `library.role` as " +
   "`reader`, only read: tell the person their admins can make them an Editor. These are " +
-  `the person's own, on the dashboard, so give them the link: ${PERSONS_OWN}.`;
+  `the person's own, on the dashboard, so give them the link: ${PERSONS_OWN}. If your host ` +
+  `hasn't loaded librocat's skills, read the resource ${WRITE_SKILL_URI} before your first ` +
+  'write. In short: one concept per idea (a title that needs "and" is two), and a complete ' +
+  "record on each: the claim as its title, a one-sentence description, 2 to 4 tags from " +
+  "`thesaurus`, and its `sources`.";
 
 // The server's name card in hosts that show one (ChatGPT, Claude). mcp-handler
 // types only the name and version, but hands the whole card to the SDK.
@@ -60,7 +68,9 @@ const SERVER_INFO: Implementation = {
 };
 
 const handler = createMcpHandler(
-  (server) => {
+  async (server) => {
+    // Before the server connects: mcp-handler awaits this callback first.
+    (await librocatSkills()).attach(server);
     registerTools(server, (ctx) => {
       const token = ctx.http?.authInfo?.token;
       if (!token) throw new Error("not signed in");

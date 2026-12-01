@@ -1,160 +1,78 @@
 # Install librocat
 
-The same ways as on [librocat.com/connect](https://librocat.com/connect) and in
-the dashboard: your coding agent's own install, or every agent at once with
-your package manager; then the desktop agents that work on your computer. The
+Installing librocat is one MCP line, the same as on
+[librocat.com/connect](https://librocat.com/connect) and in the dashboard. The
 first time an agent uses librocat, your browser opens to sign in or make a free
 account. No API keys.
 
-## Coding agents
-
-**Claude Code**, one after the other:
-
-```text
-/plugin marketplace add laughinghermit/librocat
-/plugin install librocat@librocat
-```
-
-**Codex**, in a terminal:
-
-```bash
-codex plugin marketplace add laughinghermit/librocat
-codex plugin add librocat@librocat
-```
-
-**Cursor**, in its chat:
-
-```text
-/add-plugin https://github.com/laughinghermit/librocat
-```
-
-**GitHub Copilot**, in a terminal, with the Copilot CLI:
-
-```bash
-copilot plugin install laughinghermit/librocat:plugin
-```
-
-## Every agent at once
-
-With your package manager, in every agent on your computer.
-
-### With Agent Plugins
-
-[Agent Plugins](https://agent-plugins.org) installs librocat's plugin, skills
-included, in every agent that takes them: Claude Code, Codex, GitHub Copilot
-CLI, Grok Build, Kimi Code, and Cursor and GitHub Copilot in VS Code when their
-`cursor` and `code` commands are installed.
-
-**npm**
-
-```bash
-npx plugins add laughinghermit/librocat
-```
-
-**pnpm**
-
-```bash
-pnpm dlx plugins add laughinghermit/librocat
-```
-
-**yarn**
-
-```bash
-yarn dlx plugins add laughinghermit/librocat
-```
-
-**bun**
-
-```bash
-bunx plugins add laughinghermit/librocat
-```
-
-### Without Agent Plugins: MCP + Skills
-
-For OpenCode, OpenClaw, Hermes, Windsurf, Gemini CLI, and any agent that speaks
-[MCP](https://modelcontextprotocol.io) without Agent Plugins, or a
-self-hosted librocat at its own address. The first command adds
-the server to every agent it finds, the second the
-[Agent Skills](https://agentskills.io):
-
-**npm**
-
 ```bash
 npx add-mcp https://librocat.com/mcp --name librocat -g
+```
+
+[add-mcp](https://github.com/neon-solutions/add-mcp) writes the server into
+every agent it finds on your computer. Without `-g`, it writes the project's
+config instead, to commit for your team; `-a <agent>` picks the agents, and
+`-y` skips the questions. `pnpm dlx`, `yarn dlx`, and `bunx` work as well as
+`npx`. With several libraries, you pick one in your browser when the agent
+signs in. For a self-hosted librocat, use its address instead of
+`https://librocat.com/mcp`.
+
+## The skills come with the server
+
+The MCP server serves librocat's three
+[Agent Skills](https://agentskills.io) itself (`librocat-write`,
+`ingest-document`, `knowledge-review`; see
+[the MCP tools](./mcp-tools.md#skills)). Claude, Claude Code, and VS Code
+load them automatically today. Other agents get the tools and the server's
+instructions, and can add the skills as files:
+
+```bash
 npx skills add laughinghermit/librocat -g
 ```
 
-**pnpm**
+[skills](https://github.com/vercel-labs/skills) copies `skills/` from this
+repository into each agent's skill folder.
+
+## Coding agents
+
+**Claude Code**, in a terminal:
 
 ```bash
-pnpm dlx add-mcp https://librocat.com/mcp --name librocat -g
-pnpm dlx skills add laughinghermit/librocat -g
+claude mcp add --transport http --scope user librocat https://librocat.com/mcp
 ```
 
-**yarn**
+**Codex**, in a terminal, then the skills, which Codex doesn't load from MCP
+yet:
 
 ```bash
-yarn dlx add-mcp https://librocat.com/mcp --name librocat -g
-yarn dlx skills add laughinghermit/librocat -g
+codex mcp add librocat --url https://librocat.com/mcp
+npx skills add laughinghermit/librocat -g
 ```
 
-**bun**
+**Cursor**, in a terminal, then the skills, which Cursor doesn't load from
+MCP yet:
 
 ```bash
-bunx add-mcp https://librocat.com/mcp --name librocat -g
-bunx skills add laughinghermit/librocat -g
+npx add-mcp https://librocat.com/mcp --name librocat -g -a cursor
+npx skills add laughinghermit/librocat -g
 ```
 
-[add-mcp](https://github.com/neon-solutions/add-mcp) writes each agent's MCP
-config, and [skills](https://github.com/vercel-labs/skills) copies the three
-skills from this repository. Without `-g`, both write the project's config
-instead, to commit for your team. `-a <agent>` picks the agents, and `-y`
-skips the questions. With several libraries, you pick one in your browser
-when the agent signs in. For a self-hosted librocat, use its address instead of
-`https://librocat.com/mcp`.
-
-To add one agent at a time, add the server, then the skills with
-`npx skills add laughinghermit/librocat`:
-
-<details>
-<summary><strong>Claude Code</strong></summary>
+**GitHub Copilot**, in VS Code, from a terminal:
 
 ```bash
-claude mcp add --transport http librocat https://librocat.com/mcp
+npx add-mcp https://librocat.com/mcp --name librocat -g -a vscode
 ```
 
-</details>
-
-<details>
-<summary><strong>GitHub Copilot</strong></summary>
-
-In VS Code's `.vscode/mcp.json`:
+Or by hand, in VS Code's `.vscode/mcp.json`:
 
 ```json
 { "servers": { "librocat": { "type": "http", "url": "https://librocat.com/mcp" } } }
 ```
 
-</details>
+## Other agents
 
-<details>
-<summary><strong>Codex</strong></summary>
-
-```bash
-codex mcp add librocat --url https://librocat.com/mcp
-```
-
-</details>
-
-<details>
-<summary><strong>Cursor</strong></summary>
-
-In `~/.cursor/mcp.json`:
-
-```json
-{ "mcpServers": { "librocat": { "url": "https://librocat.com/mcp" } } }
-```
-
-</details>
+Each adds the server its own way; add the skills with
+`npx skills add laughinghermit/librocat` where it doesn't load them from MCP.
 
 <details>
 <summary><strong>OpenCode</strong></summary>
@@ -164,22 +82,6 @@ In `opencode.json`:
 ```json
 { "mcp": { "librocat": { "type": "remote", "url": "https://librocat.com/mcp" } } }
 ```
-
-</details>
-
-<details>
-<summary><strong>Antigravity</strong></summary>
-
-Antigravity doesn't read the skills from where `npx skills add` puts them, so
-its plugin carries the server and the skills together. This copies the
-repository's `plugin/` folder:
-
-```bash
-npx giget gh:laughinghermit/librocat/plugin ~/.gemini/config/plugins/librocat --force
-```
-
-For a second library alongside the first, or a self-hosted librocat, then
-set `serverUrl` in that folder's `mcp_config.json` to its address.
 
 </details>
 
@@ -220,24 +122,14 @@ An agent that only runs local (stdio) servers reaches it through
 
 ## Desktop agents
 
-The agents that work on your computer. Each installs librocat's plugin from
-this repository, which brings the skills and the MCP together.
+The agents that work on your computer each take librocat's address,
+`https://librocat.com/mcp`, as a connector:
 
-- **Claude Desktop** and Cowork: Customize › Plugins › Add › Add
-  marketplace, with `laughinghermit/librocat`. Then install librocat from
-  it, and connect its librocat connector on the plugin's Connectors tab.
-- **ChatGPT**, in its desktop app: a Business or Enterprise admin opens Admin
-  › Plugins › Add › Import marketplace, with
-  `https://github.com/laughinghermit/librocat`. Then members install librocat
-  from Plugins, or the admin sets it to Installed. Without an admin, add
-  `https://librocat.com/mcp` in the desktop app's Settings › MCP servers ›
-  Add server: the MCP without the skills.
-- **Grok Bot** installs Cursor's plugins: a Cursor Teams admin opens Dashboard
-  › Plugins & MCPs › Team Marketplaces › Add Marketplace › Import from Repo,
-  with `https://github.com/laughinghermit/librocat`. Then each member adds
-  librocat from Connect apps in Grok Bot's sidebar. On your own, Cursor's
-  marketplace will have it once librocat is listed.
+- **Claude Desktop** and Cowork: Customize › Connectors › + Add › Add custom
+  connector. Claude loads librocat's skills with the connector.
+- **ChatGPT**, in its desktop app: Settings › MCP servers › Add server.
+- **Grok Bot**: ask it to add the address as an MCP server.
 
-For a second library alongside the first, or a self-hosted librocat, add its
-address as the agent's custom connector or MCP server instead: the MCP
-without the skills.
+The skills arrive with the connection where the app supports it; otherwise,
+`npx skills add laughinghermit/librocat` adds them. For a second library
+alongside the first, or a self-hosted librocat, add its address the same way.

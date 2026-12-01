@@ -68,15 +68,15 @@ export/delete, and read-only browsing.
 
 ### Connecting agents
 
-The four coding agents (Claude Code, Codex, Cursor, GitHub Copilot) each
-install librocat's plugin their own way;
-`npx plugins add laughinghermit/librocat` installs it in every agent that
-takes Agent Plugins; and the desktop agents install it from this repository
-as a marketplace (README, "Install"). Any MCP client that speaks remote MCP
-connects to `https://librocat.com/mcp` and runs the OAuth sign-in (the
-Agent Plugin's `mcp.json` is exactly that URL). `npx add-mcp https://librocat.com/mcp --name librocat -g` writes that
-entry into the agents on a machine, and `npx skills add laughinghermit/librocat -g`
-installs the Agent Skills; a self-hosted librocat swaps the URL. An agent
+Installing librocat is one MCP line (README, "Install"). Any MCP client
+that speaks remote MCP connects to `https://librocat.com/mcp` and runs the
+OAuth sign-in: the four coding agents (Claude Code, Codex, Cursor, GitHub
+Copilot) each add it their own way, the desktop agents take it as a
+connector, and `npx add-mcp https://librocat.com/mcp --name librocat -g`
+writes that entry into every agent on a machine. The server serves the
+Agent Skills itself (docs/mcp-tools.md, "Skills"); for agents that don't
+load them from MCP, `npx skills add laughinghermit/librocat -g` copies
+them. A self-hosted librocat swaps the URL. An agent
 that can only spawn stdio servers reaches the endpoint through mcp-remote.
 librocat ships no client of its own: agents, the dashboard, and the e2e
 suites are the only callers.
@@ -468,7 +468,7 @@ the way Notion's and Linear's MCPs pick a workspace:
   on the consent page when they approved it (the dashboard's open library
   is picked first; `agentLibraries` in `convex/schema.ts`). An agent
   approved with one library, or before the pick existed, reaches the
-  **default** library, the first you joined. So the plugins, which all use
+  **default** library, the first you joined. So agents, which all use
   this URL, reach any library, and the dashboard's Connect page is the same
   on every library.
 - An agent never changes library by itself. Installing it again keeps the

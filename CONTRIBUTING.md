@@ -1,7 +1,7 @@
 # Contributing to librocat
 
 Thank you for helping. librocat is Apache-2.0: the engine, the
-Agent Plugin, and the hosted service's code all live in this repository.
+Agent Skills, and the hosted service's code all live in this repository.
 
 ## Before you start
 
@@ -16,8 +16,10 @@ Agent Plugin, and the hosted service's code all live in this repository.
 2. Keep a change to one purpose. A new format or library-science rule goes
    in `packages/core` (the OKF format, the library, and sources); a
    new tool goes in `packages/mcp/src/tools.ts`, which the MCP endpoint serves.
+   After editing a skill in `skills/`, run `node scripts/skills.ts` to rebundle
+   it into the server.
 3. Run `pnpm run lint && pnpm run typecheck && pnpm run build && pnpm test`
-   and `pnpm run plugin`. CI runs the same. A change to the hosted service
+   and `pnpm run skills`. CI runs the same. A change to the hosted service
    also runs `pnpm run e2e`, the end-to-end suites on a throwaway local stack,
    browser tests included ([apps/web/browser](./apps/web/browser/README.md)),
    or the same in CI from Actions, e2e, Run workflow.

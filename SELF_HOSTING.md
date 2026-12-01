@@ -79,14 +79,13 @@ Then:
    npx skills add laughinghermit/librocat -g
    ```
 
-   That adds the MCP server to your agents and installs librocat's Agent
-   Skills. For Antigravity, copy the plugin (`npx giget
-   gh:laughinghermit/librocat/plugin ~/.gemini/config/plugins/librocat --force`),
-   then set `serverUrl` in its `mcp_config.json`. By hand instead: `claude mcp add --transport http librocat
+   That adds the MCP server to your agents, which serves librocat's Agent
+   Skills itself (Claude, Claude Code, and VS Code load them with it); the
+   second line copies the skills for the agents that don't. By hand instead:
+   `claude mcp add --transport http --scope user librocat
    http://localhost:3000/mcp`. The dashboard's Connect page shows the same
-   MCP + Skills commands with your server's address, and that address for a
-   desktop agent's custom connector (librocat's plugin reaches librocat.com
-   only). On its first call, the agent opens your browser to sign in and
+   commands with your server's address, and that address for a desktop
+   agent's custom connector. On its first call, the agent opens your browser to sign in and
    approve it. Use `localhost`, not `127.0.0.1`: the address is part of
    every token.
 3. **Add a model (optional).** librocat works best with Jev, which catalogs

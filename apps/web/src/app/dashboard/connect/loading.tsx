@@ -3,7 +3,6 @@ import { FieldSkeleton, Loading, ROWS } from "@/components/page-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { selfHost } from "@/lib/self-host";
 import { connectPage } from "@/lib/site";
 
 // Connect while it loads: its two tabs (none picked: it may open on the
@@ -11,11 +10,10 @@ import { connectPage } from "@/lib/site";
 // real words, a gray bar where each picker will be, and a gray field where
 // each command will be.
 export default function ConnectLoading() {
-  // Self-hosted, no plugin: MCP + Skills alone.
   const cards = [
-    ...(selfHost ? [] : [{ ...connectPage.coding, fields: 2 }]),
+    { ...connectPage.coding, fields: 1 },
     { ...connectPage.desktop, fields: 1 },
-    { ...connectPage.everyAgent, fields: selfHost ? 2 : 3 },
+    { ...connectPage.everyAgent, fields: 2 },
   ];
   return (
     <Loading>

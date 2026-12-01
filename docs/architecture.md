@@ -17,7 +17,7 @@ Service: apps/web/src/app/mcp/route.ts (Vercel or self-host/, mcp-handler, Strea
             ▲
             │
 apps/web (Next.js dashboard: control plane, read-only browsing, Export and Import)
-plugin/ (the Agent Plugin: the MCP entry and the skills)
+skills/ (the Agent Skills, bundled into packages/mcp and served at /mcp)
 ```
 
 ## Principles
@@ -64,9 +64,9 @@ plugin/ (the Agent Plugin: the MCP entry and the skills)
 | Path | What it is |
 |------|------------|
 | `packages/core` | The OKF format (`format.ts`), the library rules (`library.ts`: thesaurus, tag normalization, finding aids), kept sources (`sources.ts`), and word stems (`stem.ts`); `./format`, `./library`, and `./sources` are runtime-neutral and shared with the Convex backend ([its README](../packages/core/README.md)) |
-| `packages/mcp` | `@librocat/server`: only the MCP tool table (`src/tools.ts`, `@librocat/server/tools`) and `version.ts`, which `apps/web` serves at `/mcp` |
+| `packages/mcp` | `@librocat/server`: the MCP tool table (`src/tools.ts`, `@librocat/server/tools`), the Agent Skills extension (`src/skills.ts`, `@librocat/server/skills`, over the bundled `skills.generated.ts`), and `version.ts`, which `apps/web` serves at `/mcp` |
 | `apps/web` | Next.js dashboard + landing (shadcn/ui), the remote MCP route (`src/app/mcp`), Convex backend in `convex/` |
-| `plugin/` | The Agent Plugin ([agent-plugins.org](https://agent-plugins.org)): the remote MCP entry and `skills/`, the Agent Skills ([agentskills.io](https://agentskills.io)); the root `skills` links there |
+| `skills/` | The Agent Skills ([agentskills.io](https://agentskills.io)): the MCP server serves them (`skill://<name>/SKILL.md`), and `npx skills add laughinghermit/librocat` copies them; `node scripts/skills.ts` bundles them into `packages/mcp` |
 
 ## Search
 

@@ -7,7 +7,7 @@ this file keeps what an agent tends to forget.
 ## Before you change anything
 
 - Check a change with `pnpm run lint && pnpm run typecheck && pnpm run build
-  && pnpm test` and `pnpm run plugin`. For the hosted service, also run
+  && pnpm test` and `pnpm run skills`. For the hosted service, also run
   `pnpm run e2e` (CONTRIBUTING.md).
 - Browser tests (`apps/web/browser`, TesterArmy's e2e) run in `pnpm run e2e`.
   Write them with exact steps (locators), not `agent.*`: they call no model

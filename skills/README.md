@@ -1,9 +1,12 @@
 # Agent Skills
 
 The librocat Agent Skills, following the [Agent Skills Standard](https://agentskills.io).
-They live here, inside the Agent Plugin (`plugin/`); the repository's root
-`skills` links to this folder so `npx skills add laughinghermit/librocat` finds
-them too.
+The librocat MCP server serves them itself (`skill://<name>/SKILL.md`, the
+MCP Skills extension), so an agent whose host loads skills from MCP gets them
+with the connection. For any other agent, `npx skills add
+laughinghermit/librocat` copies this folder. `pnpm run skills` checks that the
+copy bundled into the server (`packages/mcp/src/skills.generated.ts`) matches
+these files; `node scripts/skills.ts` rewrites it after an edit.
 
 - **`librocat-write`**: what belongs in the library and how to write it:
   one concept per idea, the two concept types (Note and Decision), and a complete catalog
