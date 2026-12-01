@@ -113,7 +113,7 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   needs no sign-in and is never limited, so nobody connecting an agent is
   turned away; past 5,000 registrations in a day, the owner gets a note
   (`LIBROCAT_FUNNEL_EMAIL`).
-- Connected agents: the Connect page lists every agent in the user's
+- Connected agents: Settings › Team lists every agent in the user's
   libraries, theirs and their teammates' (`convex/agents.ts`): its app, its
   person, its library, and when it was last used. An `agents` row is made
   when an agent is approved (the `oauthConsent` trigger in
@@ -127,11 +127,11 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   **Reader** and their agents only read it: search, read, export. Every
   change checks the role in Convex, the agent's (`mcp.ts` writerOf, the URL
   fetch before it fetches) and the dashboard's (`requireWritableWorkspace`),
-  since an agent's token reaches every public function. Admins set roles on
-  the Team page, and an invite link says who joins as what (Editors by
+  since an agent's token reaches every public function. Admins set roles in
+  Settings › Team, and an invite link says who joins as what (Editors by
   default). Readers take a seat like everyone.
 - **Approve changes** (`workspaces.approvals`, `convex/changes.ts`; Settings ›
-  General, Admins only, on every plan, off by default): while it's on, every
+  Library, Admins only, on every plan, off by default): while it's on, every
   agent write that changes a concept (`ingest`, `update`, `delete` through
   the MCP) waits as a change request on Libro's shelf (kinds `add`, `edit`,
   `delete`), unsearchable, until an Admin approves it on the dashboard
@@ -158,6 +158,33 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
 - Not built yet: client ID metadata documents (the MCP 2026-07-28
   preference over dynamic registration) wait for `@convex-dev/better-auth`
   to support Better Auth 1.7 (`@better-auth/cimd`).
+
+## The dashboard
+
+Two places in the top bar, Library and Settings; agents do the knowledge
+work, and the dashboard is where a person reads it and makes the calls
+only a person makes (access, billing, approvals).
+
+- **Library** (`/dashboard`; `/dashboard/concepts` is the same screen):
+  the title with **Connect an agent** (a panel over the page: the four
+  coding agents, desktop agents, and any agent, in one row of tabs) and a
+  quiet **Add** (Attach files, Save a link); the search (typing narrows
+  the rows on screen, Enter searches the whole library) with one
+  **Filter** (concepts or files, type, order); **Needs you**, pinned over
+  the list while a change request or a flag from Libro waits (three rows,
+  then a link to `/dashboard/review`); the timeline, newest first under
+  day headings, each row who wrote it and when, opening in place; and one
+  line on the plan. A new library shows one sentence and its first step
+  instead. One counted call (`convex/dashboard.ts` library).
+- **Settings**: Library (name, Approve changes, export and import, the
+  way out), Team (invites, members with their roles and agents, every
+  agent with Disconnect for yours), Billing, Account. `/dashboard/team`
+  redirects to Settings › Team; `/dashboard/connect` is the connect panel
+  as a page, where a new library lands.
+- No dashboard page has a `loading.tsx`: a click keeps the screen until
+  the next is ready, the clicked link showing a thin bar, so nothing
+  flashes grey. Coming back to the tab re-reads the screen in place, at
+  most once a minute; nothing polls.
 
 ## Automatic cataloging and the monthly allowance
 
