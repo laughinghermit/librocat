@@ -102,7 +102,6 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
     <Field>
       <FieldLabel>New people join as</FieldLabel>
       <ToggleGroup
-        variant="outline"
         aria-label="New people join as"
         value={[joinAs]}
         disabled={pending}

@@ -51,11 +51,13 @@ export function PlanCards({
 }) {
   const [interval, setInterval] = useState<Interval>("annual");
   return (
+    // Three across wherever there's room for them (its own width, not the
+    // screen's: Billing's right column is narrower than the landing page).
     <div
       className={
         variant === "landing"
-          ? "flex flex-col items-center gap-8"
-          : "flex flex-col items-start gap-8"
+          ? "@container flex flex-col items-center gap-section"
+          : "@container flex flex-col items-start gap-section"
       }
     >
       <Tabs value={interval} onValueChange={(v) => setInterval(v as Interval)}>
@@ -64,7 +66,7 @@ export function PlanCards({
           <TabsTrigger value="monthly">Monthly</TabsTrigger>
         </TabsList>
       </Tabs>
-      <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="grid w-full grid-cols-1 gap-block @2xl:grid-cols-3">
         {plans.map((p) => (
           <Card key={p.id}>
             <CardHeader>
@@ -73,7 +75,7 @@ export function PlanCards({
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-6">
               <Price plan={p} interval={interval} />
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-2">
                 {p.features.map((f) => (
                   <li key={f} className="flex gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -102,7 +104,7 @@ export function PlanCards({
           </Card>
         ))}
       </div>
-      <p className="text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {enterprise.line}{" "}
         <a href={enterprise.href} className={link}>
           {enterprise.cta}
@@ -124,16 +126,16 @@ function Price({ plan: p, interval }: { plan: Plan; interval: Interval }) {
   if (typeof p.price === "string") {
     return (
       <div>
-        <div className="text-4xl font-semibold tracking-tight">{p.price}</div>
+        <div className="type-title">{p.price}</div>
         <div className="text-sm text-muted-foreground">{p.cadence}</div>
       </div>
     );
   }
   return (
     <div>
-      <div className="text-4xl font-semibold tracking-tight tabular-nums">
+      <div className="type-title tabular-nums">
         {priceLabel(p.price, interval)}
-        <span className="text-base font-normal text-muted-foreground"> / month</span>
+        <span className="text-sm font-normal text-muted-foreground"> / month</span>
       </div>
       <div className="text-sm text-muted-foreground">
         {interval === "monthly" ? p.cadence : annualNote(p.price)}

@@ -10,19 +10,20 @@ import { CountOnce } from "@/components/counted";
 import { DeleteSource } from "@/components/delete-source";
 import { DoneToast } from "@/components/done-toast";
 import { DownloadParts } from "@/components/download-parts";
-import { PageHeader } from "@/components/page-header";
+import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
+import { Section, Sections } from "@/components/section";
 import { SourcePreview } from "@/components/source-preview";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Item, ItemActions, ItemContent, ItemDescription } from "@/components/ui/item";
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemEntry,
+  ItemGroup,
+} from "@/components/ui/item";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getMe, type IndexCredits, originOf, readSource, sourceHref } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
@@ -201,11 +202,11 @@ export default async function SourcePage(props: Props) {
       <RefreshWhile active={stillReading(src)} />
       <PageHeader
         title={src.title}
-        description={`${originOf(src)} · ${fileSize} · Added ${dateOf(src.updated_at)}`}
+        description={`${[...originOf(src).split(" · "), fileSize].join(", ")}. Added ${dateOf(src.updated_at)}.`}
       >
         {actions}
       </PageHeader>
-      <div className="flex flex-col gap-6">
+      <PageBody>
         {(src.note || "file_transfer" in src) && (
           <p className="text-sm text-muted-foreground">
             {src.note}
@@ -244,43 +245,46 @@ export default async function SourcePage(props: Props) {
         )}
 
         {src.cited_by && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Concepts from this source</CardTitle>
-              <CardDescription>
-                {cited.length === 0
+          <Sections>
+            <Section
+              title="Concepts from this source"
+              description={
+                cited.length === 0
                   ? "None yet. Ask your agent:"
                   : src.cited_by.length === 1
                     ? "1 concept cites it."
-                    : `${src.cited_by.length.toLocaleString("en-US")} concepts cite it.`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+                    : `${src.cited_by.length.toLocaleString("en-US")} concepts cite it.`
+              }
+            >
               {cited.length === 0 ? (
-                <Item variant="outline" size="sm">
-                  <ItemContent>
-                    <ItemDescription>“{prompt}”</ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
-                    <CopyButton value={prompt} text="Copy prompt" />
-                  </ItemActions>
-                </Item>
+                <ItemGroup>
+                  <Item variant="flush" size="sm">
+                    <ItemContent>
+                      <ItemDescription>“{prompt}”</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <CopyButton value={prompt} text="Copy prompt" />
+                    </ItemActions>
+                  </Item>
+                </ItemGroup>
               ) : (
-                <ul className="flex flex-col gap-2 text-sm">
+                <ItemGroup>
                   {cited.map((c) => (
-                    <li key={c.id}>
-                      <ConceptLink id={c.id}>{c.title}</ConceptLink>
-                      {c.description && (
-                        <span className="text-muted-foreground"> · {c.description}</span>
-                      )}
-                    </li>
+                    <Item key={c.id} variant="flush" size="sm">
+                      <ItemContent className="min-w-0">
+                        <ItemEntry>
+                          <ConceptLink id={c.id}>{c.title}</ConceptLink>
+                        </ItemEntry>
+                        {c.description && <ItemDescription>{c.description}</ItemDescription>}
+                      </ItemContent>
+                    </Item>
                   ))}
-                </ul>
+                </ItemGroup>
               )}
-            </CardContent>
-          </Card>
+            </Section>
+          </Sections>
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

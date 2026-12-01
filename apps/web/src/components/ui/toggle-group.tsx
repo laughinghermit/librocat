@@ -1,60 +1,36 @@
 "use client"
 
-import * as React from "react"
+import type * as React from "react"
 import {
   Toggle as TogglePrimitive,
   ToggleGroup as ToggleGroupPrimitive,
 } from "@ui-sdk/react/toggle"
-import { type VariantProps } from "class-variance-authority"
+import type { VariantProps } from "class-variance-authority"
 import { cn, quietFocus } from "@/lib/utils"
 
-import { toggleVariants } from "@/components/ui/toggle"
+import { tabVariants, tabsListClass } from "@/components/ui/tabs"
 
-const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }
->({
-  size: "default",
-  variant: "default",
-  spacing: 2,
-  orientation: "horizontal",
-})
-
+/**
+ * A few choices, one or none pressed (Newest/Oldest, a filter, who new
+ * people join as): the same look as Tabs (ui/tabs.tsx), so every
+ * tab-like control reads as one.
+ */
 function ToggleGroup({
   className,
-  variant,
-  size,
-  spacing = 2,
   orientation = "horizontal",
   children,
   ...props
 }: Omit<React.ComponentProps<typeof ToggleGroupPrimitive>, "children"> & {
-    children?: React.ReactNode
-  } &
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }) {
+  children?: React.ReactNode
+  orientation?: "horizontal" | "vertical"
+}) {
   return (
     <ToggleGroupPrimitive
-      data-variant={variant}
-      data-size={size}
-      data-spacing={spacing}
       orientation={orientation}
-      style={{ "--gap": spacing } as React.CSSProperties}
-      className={cn(
-        "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-vertical:flex-col data-vertical:items-stretch",
-        className
-      )}
+      className={cn(tabsListClass, "w-fit data-vertical:flex-col data-vertical:items-stretch", className)}
       {...props}
     >
-      <ToggleGroupContext.Provider
-        value={{ variant, size, spacing, orientation }}
-      >
-        {children}
-      </ToggleGroupContext.Provider>
+      {children}
     </ToggleGroupPrimitive>
   )
 }
@@ -62,28 +38,14 @@ function ToggleGroup({
 function ToggleGroupItem({
   className,
   children,
-  variant = "default",
-  size = "default",
+  size,
   onPointerDown,
   ...props
-}: React.ComponentProps<typeof TogglePrimitive> &
-  VariantProps<typeof toggleVariants>) {
-  const context = React.useContext(ToggleGroupContext)
-
+}: React.ComponentProps<typeof TogglePrimitive> & VariantProps<typeof tabVariants>) {
   return (
     <TogglePrimitive
       onPointerDown={quietFocus(onPointerDown)}
-      data-variant={context.variant || variant}
-      data-size={context.size || size}
-      data-spacing={context.spacing}
-      className={cn(
-        "shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-lg group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-lg group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-lg group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-lg group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t",
-        toggleVariants({
-          variant: context.variant || variant,
-          size: context.size || size,
-        }),
-        className
-      )}
+      className={cn(tabVariants({ size }), "focus-visible:z-10", className)}
       {...props}
     >
       {children}

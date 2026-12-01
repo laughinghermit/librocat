@@ -2,7 +2,6 @@ import { CheckCircle2 } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { ReviewQueue } from "@/components/review-queue";
 import { approveAllOf, reviewEntries } from "@/components/review-shelf";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -10,7 +9,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import type { Library, Status } from "@/lib/librocat";
 
 /** What needs the person, as the Library reads it. */
@@ -32,7 +30,7 @@ const READER_PROMPT = "Search librocat for how we deploy.";
 export function FirstConcept({ reader = false }: { reader?: boolean }) {
   const prompt = reader ? READER_PROMPT : FIRST_PROMPT;
   return (
-    <div className="flex flex-col items-start gap-3 py-10">
+    <div className="flex flex-col items-start gap-block">
       <p className="text-sm text-muted-foreground">
         {reader
           ? "Nothing here yet. Ask your agent something:"
@@ -98,23 +96,17 @@ export type ModelStatus = NonNullable<Status["models"]>;
 export function Models({ models }: { models: ModelStatus }) {
   const m = models.jev;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Model</CardTitle>
-        <CardDescription>Set with AI_GATEWAY_API_KEY (SELF_HOSTING.md).</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ItemGroup>
-          <Item size="sm">
-            <ItemContent>
-              <ItemTitle>Descriptions, tags, and duplicate checks</ItemTitle>
-              <ItemDescription>
-                {"off" in m ? `Off: ${m.off}` : <span className="font-mono">{m.model}</span>}
-              </ItemDescription>
-            </ItemContent>
-          </Item>
-        </ItemGroup>
-      </CardContent>
-    </Card>
+    <section className="flex flex-col gap-1 border-t pt-section">
+      <h2 className="type-heading">Model</h2>
+      <p className="text-sm text-muted-foreground">
+        Descriptions, tags, and duplicate checks:{" "}
+        {"off" in m ? (
+          `off: ${m.off}`
+        ) : (
+          <span className="font-mono text-foreground">{m.model}</span>
+        )}
+        . Set with AI_GATEWAY_API_KEY (SELF_HOSTING.md).
+      </p>
+    </section>
   );
 }

@@ -5,7 +5,7 @@ import { openConcept } from "@/app/dashboard/concepts/actions";
 import { useLazyView, ViewSkeleton } from "@/components/lazy-view";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Item } from "@/components/ui/item";
+import { Item, ItemEntry, ItemEntryTitle } from "@/components/ui/item";
 
 export type Row = {
   id: string;
@@ -123,10 +123,10 @@ export function ConceptRow({
         <CollapsibleTrigger render={<Item variant="row" size="sm" />}>
           <div data-slot="concept-row" className="flex w-full min-w-0 flex-col gap-1">
             <div className="flex items-baseline gap-4">
-              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="font-serif text-base font-medium">{row.title}</span>
+              <ItemEntry className="flex-1">
+                <ItemEntryTitle>{row.title}</ItemEntryTitle>
                 {STATUS[row.status] && <Badge variant="outline">{STATUS[row.status]}</Badge>}
-              </span>
+              </ItemEntry>
               {(row.by || when) && (
                 <span className="flex shrink-0 gap-3 text-sm text-muted-foreground">
                   {row.by && <span className="hidden sm:inline">{row.by}</span>}

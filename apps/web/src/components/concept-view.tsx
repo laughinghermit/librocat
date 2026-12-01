@@ -9,18 +9,11 @@ import { ReviewShelf } from "@/components/review-shelf";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Item,
   ItemActions,
   ItemContent,
   ItemGroup,
+  ItemGroupLabel,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
@@ -87,14 +80,53 @@ export async function ConceptView({
   const revisions = history?.revisions ?? [];
   const downloads = page?.downloads ?? {};
 
-  const meta = [
-    shelfOf(concept.id),
-    concept.tags.join(", "),
-    writtenBy(concept.authors),
-    `Updated ${dateOf(concept.updated_at ?? concept.created_at)}`,
-    concept.stale_after &&
-      `Review by ${formatDate(concept.stale_after.slice(0, 10))}${concept.stale ? " (passed)" : ""}`,
-  ].filter(Boolean);
+  // What it is, as named facts, not a run of dots: each only when it has one.
+  const facts: [string, React.ReactNode][] = [
+    ["Written by", writtenBy(concept.authors)],
+    ["Updated", dateOf(concept.updated_at ?? concept.created_at)],
+    ...(shelfOf(concept.id) ? [["Shelf", shelfOf(concept.id)] as [string, string]] : []),
+    ...(concept.tags.length ? [["Tags", concept.tags.join(", ")] as [string, string]] : []),
+    ...(concept.stale_after
+      ? [
+          [
+            "Review by",
+            `${formatDate(concept.stale_after.slice(0, 10))}${concept.stale ? " (passed)" : ""}`,
+          ] as [string, string],
+        ]
+      : []),
+    ...(!brief && revisions.length >= 2
+      ? [
+          [
+            "History",
+            <HistoryToggle key="history" count={revisions.length}>
+              <Versions id={id} revisions={revisions} />
+            </HistoryToggle>,
+          ] as [string, React.ReactNode],
+        ]
+      : []),
+    ...(outbound.length > 0
+      ? [
+          [
+            "Links to",
+            <Joined
+              key="out"
+              items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
+            />,
+          ] as [string, React.ReactNode],
+        ]
+      : []),
+    ...(inbound.length > 0
+      ? [
+          [
+            "Linked from",
+            <Joined
+              key="in"
+              items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))}
+            />,
+          ] as [string, React.ReactNode],
+        ]
+      : []),
+  ];
   const content = (
     <div className="flex flex-col gap-4">
       {libro && (
@@ -109,7 +141,7 @@ export async function ConceptView({
       )}
       {!brief && proposals.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">Needs you</p>
+          <ItemGroupLabel>Needs you</ItemGroupLabel>
           <ReviewShelf
             items={proposals}
             titles={page?.titles ?? {}}
@@ -135,33 +167,18 @@ export async function ConceptView({
       ) : (
         <p className="text-sm text-muted-foreground">This concept is empty.</p>
       )}
-      <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-        {brief || revisions.length < 2 ? (
-          <p>{meta.join(" · ")}</p>
-        ) : (
-          <HistoryToggle line={meta.join(" · ")} count={revisions.length}>
-            <Versions id={id} revisions={revisions} />
-          </HistoryToggle>
-        )}
-        {outbound.length > 0 && (
-          <p>
-            Links to:{" "}
-            <Joined
-              items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
-            />
-          </p>
-        )}
-        {inbound.length > 0 && (
-          <p>
-            Linked from:{" "}
-            <Joined items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
-          </p>
-        )}
-      </div>
+      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+        {facts.map(([name, value]) => (
+          <Fragment key={name}>
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd className="min-w-0">{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
       {!brief && concept.stored_sources.length > 0 && (
         <ItemGroup>
           {concept.stored_sources.map((s) => (
-            <Item key={s.id} variant="outline" size="sm">
+            <Item key={s.id} variant="flush" size="sm">
               <ItemMedia variant="icon">
                 <Paperclip />
               </ItemMedia>
@@ -187,24 +204,27 @@ export async function ConceptView({
   );
 
   if (!titled) return content;
+  // Opened above the list (its row is on another page of it): its title, and Close.
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          {concept.title || concept.id}{" "}
-          {STATUS_LABEL[concept.status] && (
-            <Badge variant="outline">{STATUS_LABEL[concept.status]}</Badge>
+    <section className="flex flex-col gap-block border-y py-block">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="type-subtitle">
+            {concept.title || concept.id}{" "}
+            {STATUS_LABEL[concept.status] && (
+              <Badge variant="outline">{STATUS_LABEL[concept.status]}</Badge>
+            )}
+          </h2>
+          {concept.description && (
+            <p className="text-sm text-muted-foreground">{concept.description}</p>
           )}
-        </CardTitle>
-        {concept.description && <CardDescription>{concept.description}</CardDescription>}
-        <CardAction>
-          <ButtonLink href={close} variant="ghost" size="sm" scroll={false} prefetch={false}>
-            Close
-          </ButtonLink>
-        </CardAction>
-      </CardHeader>
-      <CardContent>{content}</CardContent>
-    </Card>
+        </div>
+        <ButtonLink href={close} variant="ghost" size="sm" scroll={false} prefetch={false}>
+          Close
+        </ButtonLink>
+      </div>
+      {content}
+    </section>
   );
 }
 

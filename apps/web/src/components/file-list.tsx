@@ -5,7 +5,14 @@ import { useLibraryView } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
 import { Paged } from "@/components/paged";
 import { Badge } from "@/components/ui/badge";
-import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemEntry,
+  ItemEntryTitle,
+  ItemTitle,
+} from "@/components/ui/item";
 
 export type FileRow = {
   id: string;
@@ -43,14 +50,14 @@ export function FileList({ files }: { files: FileRow[] }) {
           <Item variant="row" size="sm" render={<Link href={f.href} prefetch={false} />}>
             <ItemContent className="min-w-0">
               <ItemTitle className="max-w-full">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-serif text-base">{f.title}</span>
+                <ItemEntry>
+                  <ItemEntryTitle>{f.title}</ItemEntryTitle>
                   {f.status && (
-                    <Badge variant={f.status.failed ? "destructive" : "secondary"}>
+                    <Badge variant={f.status.failed ? "destructive" : "outline"}>
                       {f.status.label}
                     </Badge>
                   )}
-                </span>
+                </ItemEntry>
               </ItemTitle>
               {f.description && <ItemDescription>{f.description}</ItemDescription>}
               <ItemDescription>{f.line}</ItemDescription>

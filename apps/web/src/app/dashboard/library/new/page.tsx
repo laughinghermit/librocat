@@ -1,6 +1,6 @@
 import { NewLibraryForm, NewPaidLibraryForm } from "@/components/library-controls";
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section, Sections } from "@/components/section";
 import { getLibraries } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
@@ -30,36 +30,27 @@ export default async function NewLibraryPage() {
             : "A separate library, with its own concepts, people, address, and plan."
         }
       />
-      <Card>
+      <Sections>
         {full ? (
-          <>
-            <CardHeader>
-              <CardTitle>This one comes with a plan</CardTitle>
-              <CardDescription>
-                Free covers one library per person, and you have it. Name the new one, pick its
-                plan, and pay in Stripe's Checkout.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <NewPaidLibraryForm />
-            </CardContent>
-          </>
+          <Section
+            title="This one comes with a plan"
+            note="Free covers one library per person, and you have it. Name the new one, pick its plan, and pay in Stripe's Checkout."
+          >
+            <NewPaidLibraryForm />
+          </Section>
         ) : (
-          <>
-            {covered && (
-              <CardHeader>
-                <CardTitle>On your Team plan</CardTitle>
-                <CardDescription>
-                  It comes under your Team, on its bill, and shares its seats and limits.
-                </CardDescription>
-              </CardHeader>
-            )}
-            <CardContent>
-              <NewLibraryForm />
-            </CardContent>
-          </>
+          <Section
+            title={covered ? "On your Team plan" : "Name"}
+            note={
+              covered
+                ? "It comes under your Team, on its bill, and shares its seats and limits."
+                : undefined
+            }
+          >
+            <NewLibraryForm />
+          </Section>
         )}
-      </Card>
+      </Sections>
     </>
   );
 }

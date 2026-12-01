@@ -30,8 +30,6 @@ export function SortOrder() {
     <div className="flex items-center gap-1.5">
       <ArrowDownUp aria-hidden className="size-4 text-muted-foreground" />
       <ToggleGroup
-        variant="outline"
-        spacing={0}
         aria-label="Sort"
         value={[order]}
         disabled={pending}

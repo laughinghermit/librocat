@@ -14,11 +14,6 @@ import { link } from "@/lib/utils";
 
 type Where = "landing" | "connect";
 
-// A picker: a segmented control that wraps onto a second row on a phone,
-// each tab taking its own height there.
-const LIST = "flex-wrap group-data-horizontal/tabs:h-auto";
-const TRIGGER = "h-auto after:hidden";
-
 /**
  * Connect's ways in (site.ts): the four coding agents and the desktop
  * agents, each adding librocat's MCP server its own way, then any other
@@ -33,9 +28,9 @@ export function CodingTabs({ className }: { className?: string }) {
   const agents = codingAgents();
   return (
     <Tabs defaultValue={agents[0]?.agent} className={className}>
-      <TabsList className={LIST}>
+      <TabsList>
         {agents.map((c) => (
-          <TabsTrigger key={c.agent} value={c.agent} className={TRIGGER}>
+          <TabsTrigger key={c.agent} value={c.agent}>
             {c.agent}
           </TabsTrigger>
         ))}
@@ -43,7 +38,7 @@ export function CodingTabs({ className }: { className?: string }) {
       {agents.map((c) => (
         // Every tab as tall as the tallest (a line and a field, twice; Grok
         // Build's skills line takes two), so the hero doesn't jump when you switch.
-        <TabsContent key={c.agent} value={c.agent} className="mt-2 min-h-39 text-left">
+        <TabsContent key={c.agent} value={c.agent} className="min-h-40 text-left">
           <AgentSteps agent={c} where="landing" />
         </TabsContent>
       ))}
@@ -57,15 +52,15 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
   return (
     <Section title={connectPage.coding.title} description={connectPage.coding.description}>
       <Tabs defaultValue={agents[0]?.agent}>
-        <TabsList className={LIST}>
+        <TabsList>
           {agents.map((c) => (
-            <TabsTrigger key={c.agent} value={c.agent} className={TRIGGER}>
+            <TabsTrigger key={c.agent} value={c.agent}>
               {c.agent}
             </TabsTrigger>
           ))}
         </TabsList>
         {agents.map((c) => (
-          <TabsContent key={c.agent} value={c.agent} className="mt-3">
+          <TabsContent key={c.agent} value={c.agent}>
             <AgentSteps agent={c} where={where} alt />
           </TabsContent>
         ))}
@@ -91,7 +86,7 @@ function AgentSteps({
 }) {
   const counted = { method: c.method, where };
   return (
-    <div className="flex flex-col gap-4">
+    <Steps>
       <Step label={c.where}>
         {c.command && <CopyField value={c.command} command counted={counted} />}
         {c.config && <CopyField value={c.config.json} counted={counted} />}
@@ -106,9 +101,9 @@ function AgentSteps({
           <CopyField value={c.skills} command counted={{ method: "skills", where }} />
         </Step>
       ) : (
-        <p className="text-sm text-muted-foreground">{skillsLines.bundled}</p>
+        <Note>{skillsLines.bundled}</Note>
       )}
-    </div>
+    </Steps>
   );
 }
 
@@ -123,23 +118,23 @@ export function EveryAgentCard({ remote, where = "connect" }: Props) {
   return (
     <Section title={text.title} description={text.description}>
       <Tabs defaultValue={tabs[0]?.pm}>
-        <TabsList className={LIST}>
+        <TabsList>
           {tabs.map((t) => (
-            <TabsTrigger key={t.pm} value={t.pm} className={TRIGGER}>
+            <TabsTrigger key={t.pm} value={t.pm}>
               {t.pm}
             </TabsTrigger>
           ))}
         </TabsList>
         {tabs.map((t) => (
-          <TabsContent key={t.pm} value={t.pm} className="mt-3">
-            <div className="flex flex-col gap-4">
+          <TabsContent key={t.pm} value={t.pm}>
+            <Steps>
               <Step label={<Linked text={text.mcp} />}>
                 <CopyField value={t.mcp} command counted={{ method: "mcp", where }} />
               </Step>
               <Step label={<Linked text={text.skills} />}>
                 <CopyField value={t.skills} command counted={{ method: "skills", where }} />
               </Step>
-            </div>
+            </Steps>
           </TabsContent>
         ))}
       </Tabs>
@@ -156,18 +151,18 @@ export function DesktopAgentsCard({ remote, where = "connect" }: Props) {
   return (
     <Section title={connectPage.desktop.title} description={connectPage.desktop.description}>
       <Tabs defaultValue={desktopAgents[0].agent}>
-        <TabsList className={LIST}>
+        <TabsList>
           {desktopAgents.map((d) => (
-            <TabsTrigger key={d.agent} value={d.agent} className={TRIGGER}>
+            <TabsTrigger key={d.agent} value={d.agent}>
               {d.agent}
             </TabsTrigger>
           ))}
         </TabsList>
         {desktopAgents.map((d) => (
-          <TabsContent key={d.agent} value={d.agent} className="mt-3">
+          <TabsContent key={d.agent} value={d.agent}>
             <Step label={d.where}>
               <CopyField value={remote} counted={{ method: d.method, where }} />
-              <p className="text-sm text-muted-foreground">{d.skills}</p>
+              <Note>{d.skills}</Note>
             </Step>
           </TabsContent>
         ))}
@@ -186,23 +181,32 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="space-y-1">
-        <h3 className="font-medium">{title}</h3>
-        <p className="text-sm text-muted-foreground">{description}</p>
+    <div className="flex flex-col gap-block">
+      <div className="flex flex-col gap-1">
+        <h3 className="type-heading">{title}</h3>
+        <Note>{description}</Note>
       </div>
       {children}
     </div>
   );
 }
 
-function Step({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+/** The ways to connect, as steps: each a line saying where, then what to copy. */
+export function Steps({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-col gap-block">{children}</div>;
+}
+
+export function Step({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">{label}</p>
+      <Note>{label}</Note>
       {children}
     </div>
   );
+}
+
+export function Note({ children }: { children: React.ReactNode }) {
+  return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
 const STANDARD_NAMES = new RegExp(`(${Object.keys(STANDARDS).join("|")})`);

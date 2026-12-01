@@ -30,6 +30,107 @@
 }
 
 /*
+ * The frame every screen shares: centered, the page's width, one gutter.
+ * The dashboard's top bar and pages, the public header, footer and
+ * sections all sit in it, so their edges line up at every width.
+ */
+@utility frame {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--container-page);
+  padding-inline: 1rem;
+
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+}
+
+/*
+ * The type scale, once (docs/design.md). Literata for titles, Plex Sans
+ * for everything else. A page never sets a heading's size by hand.
+ *   display  the landing page's headline, nothing else
+ *   title    a page's name: the dashboard's pages, the sign-in screens,
+ *            the public pages and the landing page's sections
+ *   subtitle a titled thing inside a page: a dialog, an open concept,
+ *            a landing promise
+ *   heading  a section's name, in Plex Sans
+ *   entry    a concept's or a file's title in a list (the book face, small)
+ *   lede     the line under a public page's title
+ */
+@utility type-display {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  font-size: 2.5rem;
+  text-wrap: balance;
+
+  @media (width >= 40rem) {
+    font-size: 3.75rem;
+  }
+
+  @media (width >= 80rem) {
+    font-size: 4.5rem;
+  }
+}
+
+@utility type-title {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  font-size: 1.875rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+@utility type-subtitle {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+@utility type-heading {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@utility type-entry {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@utility type-lede {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+/*
+ * At least 44px to touch on a phone, whatever a control's size on screen:
+ * an invisible area around it, only where the pointer is a finger.
+ */
+@utility hit-area {
+  @media (pointer: coarse) {
+    &::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/*
  * Type: IBM Plex Sans for everything a person operates (nav, rows,
  * buttons, forms; `font-heading` is the sans). Literata, the book face, is
  * `font-serif`: the public pages' headlines, and in the dashboard each
@@ -71,9 +172,23 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* The dashboard's reading columns (screen.tsx): Home's, and Settings'. */
+  /*
+   * Widths (docs/design.md): `page` is every screen's frame, the dashboard's
+   * top bar and pages, the public site's sections, the same left and right
+   * edge everywhere; `reading` only for long prose (a concept's body, the
+   * legal pages); `form` for the sign-in screens' one column.
+   */
+  --container-page: 75rem;
   --container-reading: 40rem;
-  --container-settings: 45rem;
+  --container-form: 22rem;
+  /*
+   * Spacing: `section` between a page's sections (and under its title),
+   * `block` between the things inside one.
+   */
+  --spacing-section: 2rem;
+  --spacing-block: 1rem;
+  /* Settings' left column: a section's name and its one line. */
+  --spacing-aside: 15rem;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

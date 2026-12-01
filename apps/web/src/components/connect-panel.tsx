@@ -1,5 +1,6 @@
 "use client";
 
+import { Note, Step, Steps } from "@/components/connect-cards";
 import { CopyField } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,10 +20,6 @@ import {
   SKILLS_COMMAND,
   skillsLines,
 } from "@/lib/site";
-
-// One row of tabs that wraps onto a second on a phone, each tab its own height there.
-const LIST = "flex-wrap group-data-horizontal/tabs:h-auto";
-const TRIGGER = "h-auto after:hidden";
 
 /** The desktop apps' own words for where the address goes (site.ts desktopAgents), shortened. */
 const DESKTOP_WHERE: Record<(typeof desktopAgents)[number]["agent"], string> = {
@@ -44,21 +41,17 @@ export function ConnectTabs({ remote }: { remote: string }) {
   const every = everyAgentCommands(remote)[0];
   return (
     <Tabs defaultValue={coding[0]?.agent}>
-      <TabsList className={LIST}>
+      <TabsList>
         {coding.map((c) => (
-          <TabsTrigger key={c.agent} value={c.agent} className={TRIGGER}>
+          <TabsTrigger key={c.agent} value={c.agent}>
             {c.agent}
           </TabsTrigger>
         ))}
-        <TabsTrigger value="desktop" className={TRIGGER}>
-          Desktop
-        </TabsTrigger>
-        <TabsTrigger value="other" className={TRIGGER}>
-          Any agent
-        </TabsTrigger>
+        <TabsTrigger value="desktop">Desktop</TabsTrigger>
+        <TabsTrigger value="other">Any agent</TabsTrigger>
       </TabsList>
       {coding.map((c) => (
-        <TabsContent key={c.agent} value={c.agent} className="mt-4">
+        <TabsContent key={c.agent} value={c.agent}>
           <Steps>
             <Step label={c.where}>
               {c.command && (
@@ -94,7 +87,7 @@ export function ConnectTabs({ remote }: { remote: string }) {
           </Steps>
         </TabsContent>
       ))}
-      <TabsContent value="desktop" className="mt-4">
+      <TabsContent value="desktop">
         <Steps>
           <Step label="Add this address as a connector:">
             <CopyField value={remote} counted={{ method: "mcp", where: "connect" }} />
@@ -109,7 +102,7 @@ export function ConnectTabs({ remote }: { remote: string }) {
           </Note>
         </Steps>
       </TabsContent>
-      <TabsContent value="other" className="mt-4">
+      <TabsContent value="other">
         <Steps>
           <Step label="Add this address as an MCP server:">
             <CopyField value={remote} counted={{ method: "mcp", where: "connect" }} />
@@ -147,21 +140,4 @@ export function ConnectButton({ remote }: { remote: string }) {
       </DialogContent>
     </Dialog>
   );
-}
-
-function Steps({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-4">{children}</div>;
-}
-
-function Step({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      {children}
-    </div>
-  );
-}
-
-function Note({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>;
 }

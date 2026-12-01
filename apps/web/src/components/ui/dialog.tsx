@@ -89,7 +89,7 @@ function DialogTitle({
 }: React.ComponentProps<typeof DialogTitlePrimitive>) {
   return (
     <DialogTitlePrimitive
-      className={cn("font-serif text-2xl font-medium tracking-tight", className)}
+      className={cn("type-subtitle", className)}
       {...props}
     />
   )

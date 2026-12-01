@@ -25,7 +25,11 @@ function Progress({
     <ProgressPrimitive
       value={value}
       data-tone={tone}
-      className={cn("group/progress flex flex-wrap gap-3", className)}
+      // One compact row from md up: the label, the bar, then the value (given last via order).
+      className={cn(
+        "group/progress flex flex-wrap gap-3 md:grid md:grid-cols-[12rem_minmax(0,1fr)_10rem] md:items-center md:gap-6",
+        className,
+      )}
       {...props}
     >
       {children}

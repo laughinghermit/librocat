@@ -7,7 +7,7 @@ import {
   LeaveLibraryControl,
   RenameLibraryForm,
 } from "@/components/library-controls";
-import { Section, Sections } from "@/components/section";
+import { Notices, Section, Sections } from "@/components/section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Item,
@@ -60,23 +60,25 @@ export default async function LibrarySettingsPage({
       {!current ? (
         <ErrorAlert>{error ?? "No library yet."}</ErrorAlert>
       ) : (
-        <div className="flex flex-col gap-6">
-          {failed === "approvals" && (
-            <Alert variant="destructive">
-              <AlertTriangle />
-              <AlertDescription>
-                Approve changes couldn't be switched. Please try again.
-              </AlertDescription>
-            </Alert>
-          )}
-          {failed === "empty" && (
-            <Alert variant="destructive">
-              <AlertTriangle />
-              <AlertDescription>
-                The library couldn't be emptied. Please try again.
-              </AlertDescription>
-            </Alert>
-          )}
+        <>
+          <Notices>
+            {failed === "approvals" && (
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertDescription>
+                  Approve changes couldn't be switched. Please try again.
+                </AlertDescription>
+              </Alert>
+            )}
+            {failed === "empty" && (
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertDescription>
+                  The library couldn't be emptied. Please try again.
+                </AlertDescription>
+              </Alert>
+            )}
+          </Notices>
           <Sections>
             {admin && (
               <Section title="Name">
@@ -87,7 +89,7 @@ export default async function LibrarySettingsPage({
             {admin && ws && (
               <Section
                 title="Approve changes"
-                description="When on, agents' new concepts, edits, and deletions wait for an Admin to approve them before anyone can search them."
+                note="When on, agents' new concepts, edits, and deletions wait for an Admin to approve them before anyone can search them."
                 action={<ApprovalsSwitch enabled={approvals} />}
               />
             )}
@@ -166,7 +168,7 @@ export default async function LibrarySettingsPage({
               </ItemGroup>
             </Section>
           </Sections>
-        </div>
+        </>
       )}
     </>
   );

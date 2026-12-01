@@ -7,9 +7,9 @@ import { ButtonLink } from "@/components/button-link";
 import { ConceptLink } from "@/components/concept-link";
 import { ErrorAlert } from "@/components/error-alert";
 import { LocalDate } from "@/components/local-date";
-import { PageHeader } from "@/components/page-header";
+import { PageBody, PageHeader } from "@/components/page-header";
 import { KIND } from "@/components/review-shelf";
-import { Section, Sections } from "@/components/section";
+import { Notices, Section, Sections } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -86,21 +86,23 @@ export default async function ChangePage({ params, searchParams }: Props) {
           Needs you
         </ButtonLink>
       </PageHeader>
-      <div className="flex flex-col gap-6">
-        {libro === "decision" && (
-          <Alert variant="destructive">
-            <AlertTriangle />
-            <AlertDescription>
-              That didn't go through. {c.conflict ?? "Please try again."}
-            </AlertDescription>
-          </Alert>
-        )}
-        {c.conflict && libro !== "decision" && (
-          <Alert variant="destructive">
-            <AlertTriangle />
-            <AlertDescription>{c.conflict}</AlertDescription>
-          </Alert>
-        )}
+      <PageBody>
+        <Notices>
+          {libro === "decision" && (
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>
+                That didn't go through. {c.conflict ?? "Please try again."}
+              </AlertDescription>
+            </Alert>
+          )}
+          {c.conflict && libro !== "decision" && (
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertDescription>{c.conflict}</AlertDescription>
+            </Alert>
+          )}
+        </Notices>
 
         <Sections>
           <Section
@@ -111,10 +113,10 @@ export default async function ChangePage({ params, searchParams }: Props) {
                 ) : (
                   <span className="font-mono">{c.subject}</span>
                 )}{" "}
-                <Badge variant={decided ? "outline" : "secondary"}>{STANDING[c.status]}</Badge>
+                <Badge variant="outline">{STANDING[c.status]}</Badge>
               </>
             }
-            description={
+            note={
               <>
                 {c.reason}
                 {decided && c.decidedAt && (
@@ -130,7 +132,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
             }
           >
             {!decided && (
-              <div className="flex flex-col gap-4">
+              <div className="flex max-w-reading flex-col gap-block">
                 {c.canDecide ? (
                   <>
                     {!c.conflict && (
@@ -207,7 +209,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
               {diff.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No body.</p>
               ) : (
-                <pre className="overflow-x-auto font-mono text-sm whitespace-pre-wrap">
+                <pre className="overflow-x-auto rounded-lg border p-4 font-mono text-sm whitespace-pre-wrap">
                   {diff.map((l, i) => (
                     <div
                       // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines have no ids
@@ -229,7 +231,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
             </Section>
           )}
         </Sections>
-      </div>
+      </PageBody>
     </>
   );
 }

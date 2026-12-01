@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { ErrorAlert } from "@/components/error-alert";
 import { NeedsYou } from "@/components/library-status";
-import { PageHeader } from "@/components/page-header";
+import { PageBody, PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { REVIEW } from "@/lib/hrefs";
 import { getMe, getOverview } from "@/lib/librocat";
@@ -41,7 +41,7 @@ export default async function NeedsYouPage({
   return (
     <>
       <PageHeader title="Needs you" />
-      <div className="flex flex-col gap-4">
+      <PageBody>
         {/* A Reader's word on what they can do is the Library's, said once there. */}
         {libro && (
           <Alert variant="destructive">
@@ -65,7 +65,7 @@ export default async function NeedsYouPage({
             />
           )
         )}
-      </div>
+      </PageBody>
     </>
   );
 }

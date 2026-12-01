@@ -42,7 +42,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         }))}
         selfHost={selfHost}
       />
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16">
+      <main className="frame flex flex-1 flex-col pb-16">
         {me?.paused.map((l) => (
           <PausedBanner key={l.id} library={l} />
         ))}
@@ -69,7 +69,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
  */
 function PausedBanner({ library }: { library: Me["paused"][number] }) {
   return (
-    <div className="pb-6">
+    <div className="pt-section">
       <Alert>
         <Info />
         <AlertTitle>{library.name} is paused for you</AlertTitle>
@@ -110,7 +110,7 @@ function GraceBanner({ workspace: ws }: { workspace: NonNullable<Me["workspace"]
   if (!g) return null;
   const other = g.kept ?? "your other library";
   return (
-    <div className="pb-6">
+    <div className="pt-section">
       <Alert variant="destructive">
         <AlertTriangle />
         <AlertTitle>
@@ -172,7 +172,7 @@ function LimitBanner({ workspace: ws }: { workspace: NonNullable<Me["workspace"]
       ? `${use.concepts.toLocaleString("en-US")} of ${use.maxConcepts.toLocaleString("en-US")} concepts used${across}. At the limit, agents can't save new ones.`
       : `${formatBytes(use.sourceBytes)} of ${formatBytes(use.maxSourceBytes ?? 0)} of documents and pictures used${across}. At the limit, new ones aren't kept.`;
   return (
-    <div className="pb-6">
+    <div className="pt-section">
       <Alert variant="destructive">
         <AlertTriangle />
         <AlertTitle>{ws.writesBlocked ? "Writes are paused" : "Almost full"}</AlertTitle>
@@ -224,7 +224,7 @@ function CreditsBanner({ workspace: ws }: { workspace: NonNullable<Me["workspace
               "Turn on pay-as-you-go",
             ];
   return (
-    <div className="pb-6">
+    <div className="pt-section">
       <Alert>
         <Info />
         <AlertTitle>Libro's credits are used for the month</AlertTitle>
