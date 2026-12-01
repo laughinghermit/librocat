@@ -15,7 +15,7 @@ export function lastConnected(at: number | null, now = Date.now()): string {
 
 /**
  * A person's agents on Home: their apps, each once, last used first
- * ("Claude Code, Cursor"), and when the latest last connected ("today"),
+ * ("Claude Code, Grok Build"), and when the latest last connected ("today"),
  * null when none has yet. No agent: "No agent yet". Pure.
  */
 export function agentsOf(

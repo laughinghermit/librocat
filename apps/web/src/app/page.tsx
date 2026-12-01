@@ -43,7 +43,7 @@ type Shot = { src: string; width: number; height: number; alt: string };
 const STEPS = [
   {
     title: "1. Connect an agent",
-    body: "Paste one line into Claude Code, Codex, Cursor, or Copilot.",
+    body: "Paste one line into Claude Code, Codex, Grok Build, or Copilot.",
   },
   {
     title: "2. Sign in once",
@@ -101,7 +101,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
 const FAQ: { q: string; a: string; table?: boolean; link?: { href: string; label: string } }[] = [
   {
     q: "Which agents does it work with?",
-    a: "Any agent that supports remote MCP servers. That includes Claude Code, Codex, Cursor, and GitHub Copilot, and desktop agents like Claude Desktop, the ChatGPT app, and Grok Bot.",
+    a: "Any agent that supports remote MCP servers. That includes Claude Code, Codex, Grok Build, and GitHub Copilot, and desktop agents like Claude Desktop, the ChatGPT app, and Grok Bot.",
     link: { href: "/connect", label: "See every way to connect" },
   },
   {
@@ -245,7 +245,7 @@ export default function Home() {
               <span className="font-medium text-foreground">
                 Memory that lives outside your agents.
               </span>{" "}
-              Switch between Claude Code, Codex, Cursor, and Copilot and keep your context. Your
+              Switch between Claude Code, Codex, Grok Build, and Copilot and keep your context. Your
               whole team shares it, and Libro keeps it current.
             </p>
             {/* The four coding agents, the way in (site.ts codingAgents). */}
