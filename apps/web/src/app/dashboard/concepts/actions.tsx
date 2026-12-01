@@ -30,9 +30,9 @@ export async function openRevision(id: string, revision: string) {
 }
 
 /** The Library's History tab, a page of it: one counted call, when the tab is first opened. */
-export async function loadHistory(cursor: string | null) {
+export async function loadHistory(cursor: string | null, order: "newest" | "oldest" = "newest") {
   await requireSession();
-  const { data, error } = await getLibraryHistory(cursor);
+  const { data, error } = await getLibraryHistory(cursor, order);
   if (error || !data) throw new Error(error ?? "The history couldn't be read.");
   return data;
 }
