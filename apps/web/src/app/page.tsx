@@ -68,8 +68,8 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/library.webp",
       width: 480,
-      height: 765,
-      alt: "librocat's Library: a timeline of concepts, newest first, each saying who wrote it with which agent, such as Gabriella with Claude Code, Omar with Claude Code, and Gabriella with Codex.",
+      height: 949,
+      alt: "librocat's Library, on its Concepts tab beside Needs you and Files: a timeline of concepts, newest first, each saying who wrote it with which agent, such as Gabriella with Claude Code, Omar with Claude Code, and Gabriella with Codex.",
     },
     body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved.",
   },
@@ -88,7 +88,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/changes.webp",
       width: 480,
-      height: 778,
+      height: 714,
       alt: "A change request in librocat: Gabriella's Codex agent asks to edit the concept on rolling back a bad release, the lines it removes and adds shown one by one, for an Admin to approve or reject.",
     },
     body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one.",
