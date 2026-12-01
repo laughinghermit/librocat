@@ -6,5 +6,6 @@
 - [okf.md](./okf.md) — the Open Knowledge Format as librocat uses it
 - [mcp-tools.md](./mcp-tools.md) — the agent-facing tool surface
 - [cloud.md](./cloud.md) — the hosted library (Convex, OAuth, Stripe, dashboard, Libro)
+- [design.md](./design.md) — the dashboard's and site's design system: frame, type scale, spacing, components, rules
 - [../SELF_HOSTING.md](../SELF_HOSTING.md) — self-host librocat with one command, `./librocat`, and no Docker
 - [library-science.md](./library-science.md) — librocat checked against Dana's _A Library Primer_ and Cutter's _Rules for a Dictionary Catalogue_: what they validated, what changed, what's next, and why search goes by words
