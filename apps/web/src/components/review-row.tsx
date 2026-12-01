@@ -1,9 +1,10 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { openConcept } from "@/app/dashboard/concepts/actions";
-import { useLazyView, ViewSkeleton } from "@/components/lazy-view";
+import { useLazyView } from "@/components/lazy-view";
+import { PendingBar } from "@/components/link-pending";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Item, ItemActions, ItemContent } from "@/components/ui/item";
@@ -29,18 +30,30 @@ export function ReviewRow({
   concept?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { view, warm, onPointerEnter } = useLazyView(
+  const { view, ask, arrived, settle, cancel, pending, onPointerEnter } = useLazyView(
     concept ? () => openConcept(concept, true) : null,
     shown,
   );
+  // As a concept's row: it opens once what it shows is here, a thin line meanwhile.
+  useEffect(() => {
+    if (arrived) {
+      settle();
+      setOpen(true);
+    }
+  }, [arrived, settle]);
 
   function toggle(next: boolean) {
-    setOpen(next);
-    if (next) warm();
+    if (next) {
+      if (ask()) setOpen(true);
+      return;
+    }
+    cancel();
+    setOpen(false);
   }
 
   return (
-    <div className="border-t first:border-t-0" onPointerEnter={onPointerEnter}>
+    <div className="relative border-t first:border-t-0" onPointerEnter={onPointerEnter}>
+      <PendingBar pending={pending} />
       <Collapsible open={open} onOpenChange={toggle}>
         <Item variant="line" size="sm">
           <CollapsibleTrigger render={<ItemContent />}>{head}</CollapsibleTrigger>
@@ -56,7 +69,7 @@ export function ReviewRow({
           </ItemActions>
         </Item>
         <CollapsibleContent>
-          <div className="pb-4">{view ?? <ViewSkeleton />}</div>
+          <div className="pb-4">{view}</div>
         </CollapsibleContent>
       </Collapsible>
     </div>

@@ -2,7 +2,8 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { openConcept } from "@/app/dashboard/concepts/actions";
-import { useLazyView, ViewSkeleton } from "@/components/lazy-view";
+import { useLazyView } from "@/components/lazy-view";
+import { PendingBar } from "@/components/link-pending";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Item, ItemEntry, ItemEntryTitle } from "@/components/ui/item";
@@ -44,26 +45,6 @@ function Snippet({ text }: { text: string }) {
     );
 }
 
-const hhmm = (at: number, timeZone?: string) =>
-  new Date(at)
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone })
-    .toLowerCase();
-
-/**
- * The time of day a row changed, where the viewer is ("2:14 pm"). The
- * server can't know the viewer's time zone, so it renders UTC's until the
- * page loads.
- */
-function TimeOfDay({ at }: { at: number }) {
-  const [text, setText] = useState(() => hhmm(at, "UTC"));
-  useEffect(() => setText(hhmm(at)), [at]);
-  return (
-    <time dateTime={new Date(at).toISOString()} className="tabular-nums">
-      {text}
-    </time>
-  );
-}
-
 /**
  * One concept on the timeline, under a hairline: its title, one line of
  * what it says, and who wrote it and when, quiet on the right. The whole
@@ -76,7 +57,7 @@ export function ConceptRow({
   href,
   listHref,
   view: initial,
-  recent = true,
+  stamp,
 }: {
   row: Row;
   /** The concept's own address. */
@@ -84,11 +65,14 @@ export function ConceptRow({
   /** The list's address, for when it closes. */
   listHref: string;
   view?: ReactNode;
-  /** Changed today or yesterday: its time of day shows; older, its day heading says enough. */
-  recent?: boolean;
+  /** When it changed, in words, in the timeline's zone: its time today and yesterday, else its date. */
+  stamp?: string;
 }) {
   const [open, setOpen] = useState(initial !== undefined);
-  const { view, setView, warm, onPointerEnter } = useLazyView(() => openConcept(row.id), initial);
+  const { view, setView, ask, arrived, settle, cancel, pending, onPointerEnter } = useLazyView(
+    () => openConcept(row.id),
+    initial,
+  );
   const self = useRef<HTMLDivElement>(null);
 
   // The address names this concept (a link to it, or its own page): it
@@ -107,18 +91,37 @@ export function ConceptRow({
     wasNamed.current = named;
   }, [named]);
 
-  async function toggle(next: boolean) {
-    setOpen(next);
-    if (next) window.history.replaceState(null, "", href);
-    else if (window.location.pathname === new URL(href, window.location.href).pathname) {
+  // The row stays as it is until its concept is here (a thin line under it
+  // meanwhile), then opens: no grey placeholders, nothing jumps.
+  useEffect(() => {
+    if (arrived) {
+      settle();
+      setOpen(true);
+    }
+  }, [arrived, settle]);
+
+  function toggle(next: boolean) {
+    if (next) {
+      window.history.replaceState(null, "", href);
+      if (ask()) setOpen(true);
+      return;
+    }
+    cancel();
+    setOpen(false);
+    if (window.location.pathname === new URL(href, window.location.href).pathname) {
       window.history.replaceState(null, "", listHref);
     }
-    if (next) warm();
   }
 
-  const when = row.updatedAt && recent ? <TimeOfDay at={row.updatedAt} /> : null;
+  const when =
+    row.updatedAt && stamp ? (
+      <time dateTime={new Date(row.updatedAt).toISOString()} className="tabular-nums">
+        {stamp}
+      </time>
+    ) : null;
   return (
-    <div ref={self} className="scroll-mt-20 border-b" onPointerEnter={onPointerEnter}>
+    <div ref={self} className="relative scroll-mt-20 border-b" onPointerEnter={onPointerEnter}>
+      <PendingBar pending={pending} />
       <Collapsible open={open} onOpenChange={toggle}>
         <CollapsibleTrigger render={<Item variant="row" size="sm" />}>
           <div data-slot="concept-row" className="flex w-full min-w-0 flex-col gap-1">
@@ -143,7 +146,7 @@ export function ConceptRow({
           </div>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="pb-4">{view ?? <ViewSkeleton />}</div>
+          <div className="pb-4">{view}</div>
         </CollapsibleContent>
       </Collapsible>
     </div>

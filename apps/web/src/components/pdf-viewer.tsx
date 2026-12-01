@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { ButtonLink } from "@/components/button-link";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
 
 // Set beside the components that use it (react-pdf's README): the worker
 // bundled with pdfjs-dist, so no file leaves for a CDN.
@@ -46,7 +45,7 @@ export function PdfViewer({ url }: { url: string }) {
           file={url}
           suspense={false}
           onLoadSuccess={(pdf) => setPages(pdf.numPages)}
-          loading={<Skeleton className="size-full" />}
+          loading={null}
           error={
             <Alert variant="destructive">
               <AlertTriangle />
@@ -70,7 +69,7 @@ export function PdfViewer({ url }: { url: string }) {
                 width={width}
                 renderTextLayer={false}
                 renderAnnotationLayer={false}
-                loading={<Skeleton className="aspect-3/4 w-full" />}
+                loading={<div className="aspect-3/4 w-full" />}
               />
             ))}
         </Document>
