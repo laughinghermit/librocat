@@ -28,8 +28,12 @@ const out = new URL("../public/landing/", import.meta.url).pathname;
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** The window's width for every picture: the landing page shows each at this size. */
-const WIDTH = 640;
+/**
+ * The window's width for every picture: the landing page shows each at this size
+ * beside its words (a 30rem column), and a phone a little smaller, its text still
+ * readable. The dashboard's phone layout, so a row says who wrote it under its title.
+ */
+const WIDTH = 480;
 /** Device pixels per CSS pixel: room for 2x and fractionally scaled screens. */
 const SCALE = 3;
 
@@ -40,12 +44,17 @@ const SCALE = 3;
  * when absent).
  */
 const SHOTS: { name: string; path: string; open?: string; from?: string; until?: string }[] = [
+  // Change agents, keep your memory: the Library's timeline, who wrote what,
+  // with which agent, from today back a few days.
+  {
+    name: "library",
+    path: "/dashboard",
+    from: "Today",
+    until: "100 requests a minute per API key",
+  },
   // Your whole team, in sync: the people, each with their own agents, in Settings › Team.
   { name: "team", path: "/dashboard/settings/team", from: "Members", until: "Members" },
-  // Change agents, keep your memory: every agent in the library, in several
-  // apps, as Settings › Team lists them.
-  { name: "agents", path: "/dashboard/settings/team", from: "Agents", until: "Agents" },
-  // Libro keeps it current: a teammate's agent's change, waiting for an Admin.
+  // Libro keeps it current: a teammate's agent's change, line by line, waiting for an Admin.
   {
     name: "changes",
     path: "/dashboard/review",
@@ -133,17 +142,30 @@ async function part(page: Page, from?: string, until?: string): Promise<Box> {
       const a = around(top);
       const b = around(bottom);
       if (!a || !b) return null;
-      const m = main.getBoundingClientRect();
+      // The main column's content, inside the frame's gutter, and a little air.
+      const r = main.getBoundingClientRect();
+      const style = getComputedStyle(main);
+      const left = Number.parseFloat(style.paddingLeft);
+      const right = Number.parseFloat(style.paddingRight);
+      const m = { x: r.x + left, width: r.width - left - right };
       const pad = 16;
-      // A section starts at its top rule, which stays out of the picture.
+      // A section starts at its top rule, which stays out of the picture; one without
+      // a rule gets a little air above it.
       const top0 = a.getBoundingClientRect().y + window.scrollY;
-      const y = a === main ? top0 : top0 + 2;
+      const ruled = Number.parseFloat(getComputedStyle(a).borderTopWidth) > 0;
+      const y = a === main ? top0 : ruled ? top0 + 2 : Math.max(0, top0 - pad);
       const x = Math.max(0, m.x - pad);
       return {
         x,
         y,
         width: Math.min(document.documentElement.clientWidth - x, m.width + 2 * pad),
-        height: b.getBoundingClientRect().bottom + window.scrollY + pad - y,
+        // To the end of its content: its own bottom padding, and the next rule, left out.
+        height:
+          b.getBoundingClientRect().bottom -
+          Number.parseFloat(getComputedStyle(b).paddingBottom) +
+          window.scrollY +
+          pad -
+          y,
       };
     },
     [from, until] as const,
