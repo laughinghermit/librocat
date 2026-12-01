@@ -1,3 +1,5 @@
+"use client"
+
 import type * as React from "react"
 import {
   Accordion as AccordionPrimitive,
@@ -6,7 +8,7 @@ import {
   AccordionPanel as AccordionPanelPrimitive,
   AccordionTrigger as AccordionTriggerPrimitive,
 } from "@ui-sdk/react/accordion"
-import { cn } from "@/lib/utils"
+import { cn, quietFocus } from "@/lib/utils"
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 
 function Accordion({
@@ -36,6 +38,7 @@ function AccordionItem({
 function AccordionTrigger({
   className,
   children,
+  onPointerDown,
   ...props
 }: Omit<React.ComponentProps<typeof AccordionTriggerPrimitive>, "children"> & {
   children?: React.ReactNode
@@ -43,6 +46,7 @@ function AccordionTrigger({
   return (
     <AccordionHeaderPrimitive className="flex">
       <AccordionTriggerPrimitive
+        onPointerDown={quietFocus(onPointerDown)}
         className={cn(
           "group/accordion-trigger relative flex flex-1 items-start justify-between rounded-lg border border-transparent py-2.5 text-left text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:after:border-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 **:data-[slot=accordion-trigger-icon]:ml-auto **:data-[slot=accordion-trigger-icon]:size-4 **:data-[slot=accordion-trigger-icon]:text-muted-foreground",
           className

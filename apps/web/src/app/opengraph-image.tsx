@@ -21,10 +21,7 @@ const BORDER = "#DEE7E2";
 
 const HEADLINE = ["The Open-Source", "Shared Knowledge Base", "for AI Agents"] as const;
 // The hero's headline, in two lines that fit beside the tile.
-const LINE = [
-  "Your whole team's agents share one memory.",
-  "Switch agents without losing context.",
-];
+const LINE = ["Memory that lives outside your agents.", "Switch agents and keep your context."];
 // The one address every agent takes (each adds it its own way).
 const COMMAND = MCP_URL;
 

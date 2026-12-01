@@ -6,15 +6,17 @@ import {
   CollapsiblePanel as CollapsiblePanelPrimitive,
   CollapsibleTrigger as CollapsibleTriggerPrimitive,
 } from "@ui-sdk/react/collapsible"
+import { quietFocus } from "@/lib/utils"
 
 function Collapsible(props: React.ComponentProps<typeof CollapsiblePrimitive>) {
   return <CollapsiblePrimitive {...props} />
 }
 
-function CollapsibleTrigger(
-  props: React.ComponentProps<typeof CollapsibleTriggerPrimitive>
-) {
-  return <CollapsibleTriggerPrimitive {...props} />
+function CollapsibleTrigger({
+  onPointerDown,
+  ...props
+}: React.ComponentProps<typeof CollapsibleTriggerPrimitive>) {
+  return <CollapsibleTriggerPrimitive onPointerDown={quietFocus(onPointerDown)} {...props} />
 }
 
 function CollapsibleContent(

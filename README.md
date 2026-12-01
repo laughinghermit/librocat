@@ -3,10 +3,10 @@
   <h1>librocat</h1>
   <p><strong>The Open-Source Shared Knowledge Base for AI Agents</strong></p>
   <p>
-    Your whole team's agents share one memory.<br />
-    Switch between Claude Code, Codex, Cursor, and Copilot without losing context,
-    and everyone works from the same, current knowledge. Libro, our AI librarian,
-    keeps it organized and up to date.
+    Memory that lives outside your agents.<br />
+    Switch between Claude Code, Codex, Cursor, and Copilot and keep your context.
+    Your whole team works from the same knowledge base. Libro, our AI librarian,
+    flags what's gone stale, so it stays current.
   </p>
   <p>
     <a href="https://librocat.com"><strong>librocat.com</strong></a>
@@ -32,11 +32,17 @@
 
 ## What you get
 
-- **Every agent, every teammate.** You on Claude Code, a teammate on Cursor,
+- **Change agents, keep your memory.** Your agent's built-in memory stays
+  inside that one app. librocat keeps what your agents learn outside them, at
+  one MCP address, so a new agent finds everything the old one saved.
+- **Your whole team, in sync.** You on Claude Code, a teammate on Cursor,
   another on Codex or Copilot: one library, and each agent sees what the
-  others saved.
-- **Kept current by Libro.** Libro catalogs what your agents save, then flags
-  duplicates and stale answers. You approve or dismiss.
+  others saved. Each person is an Admin, an Editor, or a Reader. Turn on
+  Approve changes, and each agent's edit arrives as a change request, like a
+  pull request for your project's context, for an Admin to approve.
+- **Libro keeps it current.** Libro catalogs what your agents save, then flags
+  duplicates, stale answers, and what a new file changes. You approve or
+  dismiss.
 - **Your documents, searchable.** Attach PDFs, Word files, spreadsheets,
   slides, pictures, and web pages. Agents find them by their words and
   titles, and cite them.

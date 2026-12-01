@@ -39,22 +39,13 @@ import { link } from "@/lib/utils";
 // demo library (scripts/landing-shots.ts, `pnpm run shots`), at its 1x size.
 type Shot = { src: string; width: number; height: number; alt: string };
 
-// The three promises, in the order the hero names them, each with what
-// librocat does to keep it, and the screen that shows it. `mcp`: shows the
+// The three things librocat does for you, in the order a reader feels them:
+// your memory outside any one agent, your team on the same page, and Libro
+// keeping it current. Each with the screen that shows it. `mcp`: shows the
 // one address every agent takes.
 const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
   {
-    title: "Same for everyone",
-    shot: {
-      src: "/landing/team.webp",
-      width: 640,
-      height: 401,
-      alt: "librocat's Home screen: four teammates, each with their own agents, such as Claude Code, Cursor, Codex, and GitHub Copilot, sharing one library.",
-    },
-    body: "On the Team plan, each teammate connects their own agent to the same library, in any mix of apps, and every agent finds what the others saved. Everyone signs in as themselves, as an Admin, an Editor, or a Reader. On every plan, Admins can approve agents' changes before they're shared.",
-  },
-  {
-    title: "Switch freely",
+    title: "Change agents, keep your memory",
     mcp: true,
     shot: {
       src: "/landing/agents.webp",
@@ -62,53 +53,83 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 652,
       alt: "librocat's Connect screen: the agents connected to one library, in different apps, such as Claude Code, Cursor, ChatGPT, and Codex, by different teammates.",
     },
-    body: "librocat is one MCP address, and any agent that speaks MCP takes it: Claude Code, Codex, Cursor, Copilot, and desktop agents like Claude Desktop and the ChatGPT app. Change apps, connect the new one, and it reads the same library. Each agent signs in once in your browser. No API keys.",
+    body: "Your agent's built-in memory lives inside that one app. Switch apps, and it stays behind. librocat keeps what your agents learn in a knowledge base of its own, at one MCP address. Claude Code, Codex, Cursor, Copilot, and desktop agents like Claude Desktop and the ChatGPT app all connect to it. Connect a new agent, and it finds everything the old one saved. Each agent signs in once in your browser. No API keys.",
   },
   {
-    title: "Always current",
+    title: "Your whole team, in sync",
+    shot: {
+      src: "/landing/team.webp",
+      width: 640,
+      height: 401,
+      alt: "librocat's Home screen: four teammates, an Owner, Editors, and a Reader, each with their own agents, such as Claude Code, Cursor, Codex, and GitHub Copilot, sharing one library.",
+    },
+    body: "When each teammate's agent keeps its own notes, everyone works from a different version of the project. On the Team plan, each teammate connects their own agent, in any app, to the same library, and every agent finds what the others saved. Each person is an Admin, an Editor, or a Reader, so you decide who can change it. Want a say before a change is shared? An Admin turns on Approve changes, on any plan, and each agent's edit arrives as a change request, like a pull request for your project's context. An Admin approves it, and every agent has it on its next search.",
+  },
+  {
+    title: "Libro keeps it current",
     shot: {
       src: "/landing/changes.webp",
       width: 640,
       height: 593,
-      alt: "A change request in librocat: a teammate's Codex agent asks to update the concept on rolling back a bad release, and an Admin approves or rejects it.",
+      alt: "Needs you in librocat: a teammate's Codex agent asks to change the concept on rolling back a bad release, line by line, and an Admin approves or rejects it.",
     },
-    body: "Libro, our AI librarian, catalogs what your agents save and reads the files you add. It flags duplicates, answers past their review date, and concepts a new file likely changes, and you approve or dismiss each one. After a commit, your agent calls files_changed, and the concepts that cite those files come up for review. Every agent sees a change on its next search.",
+    body: "Notes go stale. A runbook changes, a decision is reversed, and an agent repeats the old answer. On librocat.com, Libro, our AI librarian, reads what your agents save and the files you add. It flags duplicates, notes past their review date, and notes a new file likely changes. After a commit, your agent calls files_changed, and the notes that cite those files come up for review. You approve or dismiss each flag in Needs you, next to your teammates' change requests.",
   },
 ];
 
-// The questions people ask before they try it. Every answer stays in the
-// page's HTML (closed, not removed), for search engines and AI assistants.
-// `table`: the page shows LIMITS instead of the words (they stay in the
-// structured data below).
-const FAQ: { q: string; a: string; table?: boolean }[] = [
+// The questions people ask before they try it, each answered in a few
+// short sentences, with a link where the detail lives (`link`). Every
+// answer stays in the page's HTML (closed, not removed), for search engines
+// and AI assistants. `table`: the page shows LIMITS beside the words.
+const FAQ: { q: string; a: string; table?: boolean; link?: { href: string; label: string } }[] = [
+  {
+    q: "What is librocat?",
+    a: "A knowledge base your AI agents share, kept outside any one agent. Switch agents and keep your context, and your whole team works from the same notes. Libro, an AI librarian, flags what's gone stale.",
+  },
   {
     q: "Which agents does it work with?",
-    a: `Coding and desktop agents: any agent that speaks MCP (not web chat). Claude Code, Codex, Cursor, and GitHub Copilot each add librocat's MCP server their own way, shown at the top of this page: a command in Claude Code and Codex, a one-click install in Cursor and VS Code. For any other agent, ${site.install} adds it to every agent on your computer at once. The server brings librocat's Agent Skills with it: Claude, Claude Code, and VS Code load them automatically today, and other agents, like Codex and Cursor, can add them with npx skills add laughinghermit/librocat. Desktop agents take the same address as a connector: Claude Desktop and Cowork, the ChatGPT desktop app, and Grok Bot. Each agent signs in once in your browser, where you pick its library. There are no API keys.`,
+    a: "Any agent that supports remote MCP servers. That includes Claude Code, Codex, Cursor, and GitHub Copilot, and desktop agents like Claude Desktop, the ChatGPT app, and Grok Bot.",
+    link: { href: "/connect", label: "See every way to connect" },
+  },
+  {
+    q: "Can my whole team share one library?",
+    a: `Yes, on the Team plan, for ${MIN_TEAM_SEATS} people or more. Each teammate connects their own agent, and every agent finds what the others saved. Each person is an Admin, an Editor, or a Reader, so you decide who can change it.`,
+  },
+  {
+    q: "What is a change request?",
+    a: "An agent's proposed edit, like a pull request for your project's context. When an Admin turns on Approve changes, on any plan, agents' edits wait until an Admin approves them. Then every agent finds the new version.",
   },
   {
     q: "How is this different from agent memory or a vector database?",
-    a: "An agent's memory belongs to that one agent, and a vector database returns text that only looks similar. librocat is shared by all your agents and your whole team, and it's organized like a real library, with a catalog of titles, descriptions, and tags, a thesaurus, links, review dates, and a librarian. Search matches the words you asked for, in any of their forms, so you can see why something came up and whether it's still true.",
+    a: "An agent's built-in memory stays inside that one app, and a vector database returns text that only looks similar. librocat is shared by every agent and teammate, and search matches your words, so you can see why something came up.",
+  },
+  {
+    q: "What does Libro do?",
+    a: "Libro fills in the descriptions and tags your agents leave out, reads the files you add, and flags duplicates, notes past their review date, and notes a new file likely changes. You approve or dismiss each flag. Self-hosted, Libro runs with your own AI Gateway key.",
   },
   {
     q: "Is my data private?",
-    a: "Yes. We don't sell your data, use it for ads, or train AI models on it. Libro's model, from TypeSafe AI, reads your concepts and the files you add in order to catalog them, with zero data retention: nothing it reads is kept after it answers. Search uses no model at all. The privacy page lists exactly what Libro reads. You can export or delete everything anytime, or run librocat on your own server.",
+    a: "Yes. We don't sell your data, use it for ads, or train AI models on it. Libro uses Jev, a model from TypeSafe AI, with zero data retention: nothing it reads is kept after it answers. Search uses no model at all. You can export or delete everything anytime.",
+    link: { href: "/privacy", label: "Read the privacy policy" },
   },
   {
     q: "What can I add to it?",
-    a: "Anything your agents write down, plus documents (PDF, Word, spreadsheets, slides, text, and code) and pictures, up to 50 MB a file on Free and 200 MB on paid plans. On a paid plan you can also save a link: librocat keeps a copy of the page, or of the file it points to, up to 50 MB (a PDF, an Office file, or a picture). Some sites, like LinkedIn, don't let apps read their pages. Agents find everything by its words, and pictures by their titles. For a recording, save its transcript.",
+    a: "Anything your agents write down, plus documents and pictures: up to 50 MB a file on Free and 200 MB on paid plans. On a paid plan, you can also save a link to a web page.",
   },
   {
     q: "What are the limits on each plan?",
     table: true,
-    a: "Free: 1,000 concepts, 100 MB of files (10 MB of it text, 50 MB a file), 200 of Libro's credits, 10,000 calls, 1,500 writes, and 1 GB of file transfer a month. Individual: 5,000 concepts, 5 GB of files (250 MB of text, 200 MB a file), 500 credits, then $0.01 each if you turn on pay-as-you-go, up to a monthly cap you set, 30,000 calls, 5,000 writes, and 10 GB of file transfer a month. Team: 15,000 concepts, 25 GB of files (1 GB of text, 200 MB a file), 2,500 credits, then the same, and 30,000 calls and 5,000 writes a month for each person, with 50 GB of file transfer a month, shared by up to 10 libraries you own, on one bill, where each person is an Admin, an Editor, or a Reader (their agents only read). A credit is a concept Libro catalogs, or about three pages of a file you add; files use at most half. Saving links is on paid plans. Self-hosted librocat has no limits.",
+    a: "Free has 1,000 concepts and 100 MB of files. Individual has 5,000 concepts and 5 GB, and Team has 15,000 concepts and 25 GB, shared by up to 10 libraries. Self-hosted librocat has no limits.",
+    link: { href: LIMITS_URL, label: "See every limit" },
   },
   {
     q: "What happens if I cancel?",
-    a: "You keep your library. It goes back to Free with everything in it, and new concepts and files wait until it's under Free's limits. On a Team, your teammates pause right away. Free has one library, so 30 days later your others pause: agents can't reach them, but you can still open, export, or delete them. Choose a plan again and everything comes back. If something is still over Free's limits after 12 months, it's deleted, and we email you twice before that happens.",
+    a: "Your library goes back to Free with everything in it. Extra libraries pause after 30 days but stay yours to open, export, or delete, and nothing is deleted for 12 months.",
   },
   {
     q: "Is it open source? Can I host it myself?",
-    a: "Yes, all of it, under Apache-2.0, including the code that runs librocat.com. Run it on your own machine or server with one command, free and with no limits, and move a library between the two with Export and Import.",
+    a: "Yes, all of it, under Apache-2.0, including the code that runs librocat.com. Self-host it with one command, free and with no limits.",
+    link: { href: SELF_HOSTING_URL, label: "Self-hosting guide" },
   },
 ];
 
@@ -221,18 +242,18 @@ export default function Home() {
             </h1>
             <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
               <span className="font-medium text-foreground">
-                Your whole team's agents share one memory.
+                Memory that lives outside your agents.
               </span>{" "}
-              Switch between Claude Code, Codex, Cursor, and Copilot without losing context, and
-              everyone works from the same, current knowledge. Libro, our AI librarian, keeps it
-              organized and up to date.
+              Switch between Claude Code, Codex, Cursor, and Copilot and keep your context. Your
+              whole team works from the same knowledge base. Libro, our AI librarian, flags what's
+              gone stale, so it stays current.
             </p>
             {/* The four coding agents, the way in (site.ts codingAgents). */}
             <CodingTabs className="mt-10 w-full max-w-xl" />
             <p className="mt-3 text-sm text-muted-foreground">
               {comingSoon
                 ? "librocat opens soon. Self-hosting works today."
-                : "Installs in a minute. No API keys. Free up to 1,000 concepts."}
+                : "Installs in a minute. No API keys, no card. Free up to 1,000 concepts."}
             </p>
             <div className="mt-6 flex flex-col items-center gap-4 lg:items-start">
               {comingSoon ? (
@@ -300,7 +321,7 @@ export default function Home() {
             Pricing
           </h2>
           <p className="mt-4 text-center text-lg text-muted-foreground">
-            Start free. Upgrade when you need more room, a second library, or your whole team.
+            Start free, no card. Pay when you need more room, another library, or your whole team.
           </p>
           <div className="mt-10">
             <PlanCards variant="landing" comingSoon={comingSoon} />
@@ -329,6 +350,22 @@ export default function Home() {
                 <AccordionTrigger className="text-base">{f.q}</AccordionTrigger>
                 <AccordionContent className="text-base text-muted-foreground">
                   {f.table ? <LimitsTable /> : f.a}
+                  {f.link &&
+                    (f.link.href.startsWith("/") ? (
+                      <>
+                        {" "}
+                        <Link href={f.link.href} className={link}>
+                          {f.link.label}
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        {" "}
+                        <a href={f.link.href} className={link}>
+                          {f.link.label}
+                        </a>
+                      </>
+                    ))}
                 </AccordionContent>
               </AccordionItem>
             ))}

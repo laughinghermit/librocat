@@ -6,7 +6,7 @@ export const site = {
   // The landing page's meta description: what a search result shows, in
   // the 160 characters it shows. `description` stays the long one.
   summary:
-    "Your whole team's agents share one memory. Switch agents without losing context. An open-source knowledge base, kept current by an AI librarian.",
+    "Memory that lives outside your agents. Switch agents and keep your context, keep your team in sync, and let an AI librarian flag what's gone stale.",
   // Any other agent, every one on this computer at once (add-mcp, a
   // third-party helper): the four coding agents each have their own way.
   install: "npx add-mcp https://librocat.com/mcp --name librocat -g",
