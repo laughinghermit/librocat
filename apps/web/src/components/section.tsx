@@ -26,13 +26,13 @@ export function Section({
   return (
     <section
       id={id}
-      className="grid grid-cols-1 gap-block border-t py-section first:border-t-0 first:pt-0 md:grid-cols-[var(--spacing-aside)_minmax(0,1fr)] md:gap-x-12"
+      className="grid grid-cols-1 gap-inner border-t py-section first:border-t-0 first:pt-0 md:grid-cols-[var(--spacing-aside)_minmax(0,1fr)] md:gap-x-12"
     >
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="type-heading">{title}</h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
-      <div className="flex min-w-0 flex-col gap-block">
+      <div className="flex min-w-0 flex-col gap-inner">
         {(note || action) && (
           <div className="flex items-start justify-between gap-6">
             {note ? <SectionNote>{note}</SectionNote> : <span />}
@@ -57,5 +57,5 @@ export function Sections({ children }: { children: React.ReactNode }) {
 
 /** A page's notices (alerts), one under the other, before its sections. */
 export function Notices({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-block empty:hidden">{children}</div>;
+  return <div className="flex flex-col gap-inner empty:hidden">{children}</div>;
 }

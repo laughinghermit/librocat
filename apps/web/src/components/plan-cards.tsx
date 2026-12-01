@@ -66,7 +66,7 @@ export function PlanCards({
           <TabsTrigger value="monthly">Monthly</TabsTrigger>
         </TabsList>
       </Tabs>
-      <div className="grid w-full grid-cols-1 gap-block @2xl:grid-cols-3">
+      <div className="grid w-full grid-cols-1 gap-inner @2xl:grid-cols-3">
         {plans.map((p) => (
           <Card key={p.id}>
             <CardHeader>

@@ -30,5 +30,5 @@ export function Meter({
 
 /** A section's meters, one under the other. */
 export function Meters({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-block">{children}</div>;
+  return <div className="flex flex-col gap-inner">{children}</div>;
 }

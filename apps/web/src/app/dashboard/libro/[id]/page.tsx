@@ -132,7 +132,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
             }
           >
             {!decided && (
-              <div className="flex max-w-reading flex-col gap-block">
+              <div className="flex max-w-reading flex-col gap-inner">
                 {c.canDecide ? (
                   <>
                     {!c.conflict && (

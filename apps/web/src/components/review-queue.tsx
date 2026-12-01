@@ -36,7 +36,7 @@ export function ReviewQueue({
   );
 
   return (
-    <div className="flex flex-col gap-block">
+    <div className="flex flex-col gap-inner">
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={query} onChange={setQuery} placeholder="Search what needs you" />
         <FilterChips

@@ -206,7 +206,7 @@ export async function ConceptView({
   if (!titled) return content;
   // Opened above the list (its row is on another page of it): its title, and Close.
   return (
-    <section className="flex flex-col gap-block border-y py-block">
+    <section className="flex flex-col gap-inner border-y py-inner">
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="type-subtitle">

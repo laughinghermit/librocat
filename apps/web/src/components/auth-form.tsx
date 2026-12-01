@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuthLinks } from "@/components/auth-panel";
 import { CodeInput } from "@/components/code-input";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -156,19 +157,14 @@ function BetterAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               {loading && <Spinner />}
               Verify and continue
             </Button>
-          </Field>
-          <Field orientation="horizontal">
-            <Button type="button" variant="ghost" className="flex-1" onClick={onResend}>
-              Send a new code
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex-1"
-              onClick={() => setPendingEmail(null)}
-            >
-              Use a different email
-            </Button>
+            <AuthLinks>
+              <Button type="button" variant="link" onClick={onResend}>
+                Send a new code
+              </Button>
+              <Button type="button" variant="link" onClick={() => setPendingEmail(null)}>
+                Use a different email
+              </Button>
+            </AuthLinks>
           </Field>
         </FieldGroup>
       </form>
@@ -198,14 +194,7 @@ function BetterAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           />
         </Field>
         <Field>
-          <div className="flex items-center">
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            {!isSignUp && (
-              <Link href="/reset-password" className={`ml-auto text-sm ${link}`}>
-                Forgot password?
-              </Link>
-            )}
-          </div>
+          <FieldLabel htmlFor="password">Password</FieldLabel>
           <Input
             id="password"
             name="password"
@@ -221,12 +210,19 @@ function BetterAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             {loading && <Spinner />}
             {isSignUp ? "Create account" : "Sign in"}
           </Button>
-          <FieldDescription className="text-center">
-            {isSignUp ? "Already have an account? " : "No account yet? "}
-            <Link href={`${isSignUp ? "/sign-in" : "/sign-up"}${search}`}>
-              {isSignUp ? "Sign in" : "Create one"}
-            </Link>
-          </FieldDescription>
+          <AuthLinks center={isSignUp}>
+            <span>
+              {isSignUp ? "Already have an account? " : "No account yet? "}
+              <Link href={`${isSignUp ? "/sign-in" : "/sign-up"}${search}`} className={link}>
+                {isSignUp ? "Sign in" : "Create one"}
+              </Link>
+            </span>
+            {!isSignUp && (
+              <Link href="/reset-password" className={link}>
+                Forgot password?
+              </Link>
+            )}
+          </AuthLinks>
         </Field>
       </FieldGroup>
     </form>
