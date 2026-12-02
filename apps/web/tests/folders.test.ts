@@ -536,6 +536,8 @@ describe("the explorer's pure parts", () => {
       runners_up: [],
       results: [],
       gap: false,
+      kind: "answer",
+      understood: { intent: "content", probability: 0.9, line: "a question for the concepts" },
     });
     expect(r.answer?.dir).toBe("api");
     expect(r.maybe[0]?.dir).toBe("");

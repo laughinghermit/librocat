@@ -88,10 +88,17 @@ test("review_shelf passes the weeding window", async () => {
   await client.close();
 });
 
-test("ask passes the question and the shelf", async () => {
+test("ask passes the question and the shelf; show, the one place", async () => {
   const { client, call } = await connected();
   expect((await call("ask", { question: "How do we rotate the Stripe keys?" })).calls).toEqual([
     ["ask", ["How do we rotate the Stripe keys?", { shelf: undefined }]],
+  ]);
+  // Show: the one place given, nothing else.
+  expect((await call("show", { dir: "platform/runbooks" })).calls).toEqual([
+    ["show", [{ dir: "platform/runbooks" }]],
+  ]);
+  expect((await call("show", { needs: "merges" })).calls).toEqual([
+    ["show", [{ needs: "merges" }]],
   ]);
   await client.close();
 });

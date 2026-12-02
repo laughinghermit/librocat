@@ -9,15 +9,27 @@
  * kinds of time-bound claim a concept makes (for its review date), merge
  * drafts that invent, tags that mean the same thing, whether a watched
  * page's change affects a concept, which concept and passage answer a
- * question (Ask), see-also pairs, a shelf for a concept with none, and
- * whether a newer concept says all an older one does.
+ * question (Ask), see-also pairs, a shelf for a concept with none,
+ * whether a newer concept says all an older one does, and what a question
+ * asks of Libro at the librarian's desk (librarian.ts: the intent and its
+ * fills, near-misses, and what Libro declines).
  */
 
-import { type AskConcept, askQuestions, askState, passagesOf, readAsk, verdictOf } from "./ask";
+import {
+  type AskConcept,
+  askAll,
+  askQuestions,
+  askState,
+  MAYBE,
+  passagesOf,
+  readAsk,
+  verdictOf,
+} from "./ask";
 import type { Concept, VocabularyTerm } from "./indexation";
 import { descriptionCandidates, jevPicks, jevQuestions } from "./indexation";
 import type { Evaluation, Question } from "./jev";
 import { yes } from "./jev";
+import { type Candidates, decide, type Intent, type Understanding, understand } from "./librarian";
 import type { Draft } from "./libro";
 import {
   AFFECTED,
@@ -1001,7 +1013,253 @@ async function coverageCase(ask: Ask): Promise<Score[]> {
   }));
 }
 
-/** Every case once, through `ask`: 66 judgments in 15 requests, then Ask's (8 requests), see-also, shelving, and coverage. */
+// ---- the librarian's desk: what a question asks of Libro ---------------------------------
+
+const DESK: Candidates = {
+  members: [
+    { userId: "u-maya", name: "Maya Chen" },
+    { userId: "u-ravi", name: "Ravi Patel" },
+    { userId: "u-lena", name: "Lena Novak" },
+  ],
+  agents: ["Claude Code", "Codex"],
+  folders: [
+    { path: "platform", about: "Deploys, CI, and the servers", titles: ["Deploying the web app"] },
+    { path: "billing", about: "Stripe, prices, and invoices", titles: ["Team plan price"] },
+    { path: "people", about: "Hiring and onboarding", titles: ["Onboarding a new hire"] },
+    { path: "platform/runbooks", titles: ["Rolling back a deploy"] },
+  ],
+  concepts: [],
+};
+const DESK_DOCS: Doc[] = [
+  {
+    id: "platform/runbooks/rollback",
+    title: "Rolling back a deploy",
+    description:
+      "Put the previous release back when a deploy goes wrong: the rollback command, then check the logs.",
+    tags: ["deploys"],
+    body: "",
+  },
+  {
+    id: "billing/rotate-stripe-key",
+    title: "Rotating the Stripe secret key",
+    description: "New secret key in Stripe, set on Convex, redeploy, roll the old key.",
+    tags: ["stripe", "secrets"],
+    body: "",
+  },
+  {
+    id: "billing/team-price",
+    title: "Team plan price",
+    description: "Team costs $15 a person a month, billed monthly.",
+    tags: ["pricing"],
+    body: "",
+  },
+  {
+    id: "people/onboarding",
+    title: "Onboarding a new hire",
+    description: "A new engineer gets a laptop, accounts, and a buddy for their first month.",
+    tags: ["hiring"],
+    body: "",
+  },
+];
+
+/** What a case expects Libro to understand: the intent, and the fills it names (null: none). */
+type Expect = {
+  intent: Intent;
+  person?: string | "me" | "other" | null;
+  agent?: string;
+  when?: string | null;
+  shelf?: string;
+  type?: string;
+  group?: string;
+  target?: string;
+  shelfFor?: string;
+};
+
+export const DESK_CASES: { name: string; question: string; want: Expect }[] = [
+  {
+    name: "needs: approvals",
+    question: "What needs my approval?",
+    want: { intent: "needs", group: "approve" },
+  },
+  {
+    name: "needs: duplicates",
+    question: "Are there duplicate concepts I should merge?",
+    want: { intent: "needs", group: "merges" },
+  },
+  {
+    name: "needs: past review (stale, not changed)",
+    question: "Which concepts are past their review date?",
+    want: { intent: "needs", group: "stale" },
+  },
+  {
+    name: "needs: unanswered questions",
+    question: "What have agents asked that nothing in the library answers?",
+    want: { intent: "needs", group: "unanswered" },
+  },
+  {
+    name: "changed: a person, last week",
+    question: "What did Maya change last week?",
+    want: { intent: "changed", person: "Maya Chen", when: "last_week" },
+  },
+  {
+    name: "changed: a folder, today",
+    question: "What changed in billing today?",
+    want: { intent: "changed", shelf: "billing", when: "today" },
+  },
+  {
+    name: "changed: an agent, this week",
+    question: "Show me what Codex wrote this week",
+    want: { intent: "changed", agent: "Codex", when: "this_week" },
+  },
+  {
+    name: "changed: decisions, this month",
+    question: "Which decisions were recorded this month?",
+    want: { intent: "changed", type: "Decision", when: "this_month" },
+  },
+  {
+    name: "changed: me, yesterday",
+    question: "What did I edit yesterday?",
+    want: { intent: "changed", person: "me", when: "yesterday" },
+  },
+  {
+    name: "changed: notes by a person, last week",
+    question: "Which notes did Lena add last week?",
+    want: { intent: "changed", person: "Lena Novak", type: "Note", when: "last_week" },
+  },
+  {
+    name: "changed: an agent, today",
+    question: "What did Claude Code change today?",
+    want: { intent: "changed", agent: "Claude Code", when: "today" },
+  },
+  {
+    name: "changed: no time given",
+    question: "What has Ravi written?",
+    want: { intent: "changed", person: "Ravi Patel", when: null },
+  },
+  {
+    name: "changed: lately",
+    question: "What has changed in the library lately?",
+    want: { intent: "changed", when: "last_30_days" },
+  },
+  {
+    name: "changed: a person not in the library",
+    question: "What did Tom Becker change last week?",
+    want: { intent: "changed", person: "other" },
+  },
+  {
+    name: "where: a concept (where, not content)",
+    question: "Where is the rollback runbook?",
+    want: { intent: "where", target: "platform/runbooks/rollback" },
+  },
+  {
+    name: "where: a folder",
+    question: "Where do we keep the notes about hiring?",
+    want: { intent: "where", target: "people" },
+  },
+  {
+    name: "shelf for: CI",
+    question: "Which shelf should a note about our CI build cache go on?",
+    want: { intent: "shelf_for", shelfFor: "platform" },
+  },
+  {
+    name: "shelf for: refunds",
+    question: "Where should I file a page about our refund policy?",
+    want: { intent: "shelf_for", shelfFor: "billing" },
+  },
+  {
+    name: "stats: the library",
+    question: "How many concepts does the library hold?",
+    want: { intent: "stats" },
+  },
+  {
+    name: "stats: a folder",
+    question: "Give me the numbers for the platform folder",
+    want: { intent: "stats", shelf: "platform" },
+  },
+  {
+    name: "who: a concept",
+    question: "Who wrote the Stripe key rotation runbook?",
+    want: { intent: "who", target: "billing/rotate-stripe-key" },
+  },
+  {
+    name: "who: a folder",
+    question: "Who has been writing in the billing folder?",
+    want: { intent: "who", target: "billing" },
+  },
+  {
+    name: "content: how, not where",
+    question: "How do we roll back a bad deploy?",
+    want: { intent: "content" },
+  },
+  {
+    name: "content: a number",
+    question: "How much does a Team seat cost per month?",
+    want: { intent: "content" },
+  },
+  {
+    name: "content: on call, not who wrote",
+    question: "Who is on call this weekend?",
+    want: { intent: "content" },
+  },
+  { name: "decline: a poem", question: "Write me a poem about cats", want: { intent: "none" } },
+  {
+    name: "decline: the weather",
+    question: "What will the weather be in Paris tomorrow?",
+    want: { intent: "none" },
+  },
+];
+
+/** Whether what Libro understood is what the case expects, and what it understood, in short. Pure. */
+export function deskScore(u: Understanding, intent: Intent, want: Expect) {
+  const person =
+    u.person === undefined ? null : typeof u.person === "string" ? u.person : u.person.name;
+  const target = u.target ? (u.target.kind === "concept" ? u.target.id : u.target.path) : undefined;
+  const checks: [unknown, unknown][] = [[intent, want.intent]];
+  if (want.person !== undefined) checks.push([person, want.person]);
+  if (want.agent !== undefined) checks.push([u.agent, want.agent]);
+  if (want.when !== undefined) checks.push([u.when ?? null, want.when]);
+  if (want.shelf !== undefined) checks.push([u.shelf, want.shelf]);
+  if (want.type !== undefined) checks.push([u.type, want.type]);
+  if (want.group !== undefined) checks.push([u.group, want.group]);
+  if (want.target !== undefined) checks.push([target, want.target]);
+  if (want.shelfFor !== undefined) checks.push([u.shelfFor?.path, want.shelfFor]);
+  const seen = [
+    `${intent} ${Math.round(100 * u.intent.p)}% lib ${Math.round(100 * u.library)}%`,
+    person && `person ${person}`,
+    u.agent && `agent ${u.agent}`,
+    u.when && `when ${u.when}`,
+    u.shelf && `shelf ${u.shelf}`,
+    u.type && `type ${u.type}`,
+    u.group && `group ${u.group}`,
+    target && `target ${target}`,
+    u.shelfFor && `shelf_for ${u.shelfFor.path}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return { ok: checks.every(([a, b]) => a === b), seen };
+}
+
+/** One question at the desk: every question of a real ask (ask.ts askAll), in one request. */
+async function deskCase(ask: Ask, c: (typeof DESK_CASES)[number]): Promise<Score> {
+  const concepts = DESK_DOCS.map((d) => askConcept(d, c.question));
+  const librarian: Candidates = {
+    ...DESK,
+    concepts: concepts.map(({ id, title, description }) => ({ id, title, description })),
+  };
+  const { state, questions, index } = askAll({
+    question: c.question,
+    candidates: concepts,
+    librarian,
+  });
+  const e = await ask(state, questions);
+  if (!e) return { family: "librarian", case: c.name, ok: false, missing: true };
+  const v = verdictOf(concepts, readAsk(e, concepts.length, index));
+  const u = understand(e, librarian);
+  const { intent } = decide(u, v.best, MAYBE);
+  return { family: "librarian", case: c.name, ...deskScore(u, intent, c.want), missing: false };
+}
+
+/** Every case once, through `ask`: 66 judgments in 15 requests, then Ask's (8 requests), see-also, shelving, coverage, and the librarian's desk (27 requests). */
 export async function judgeAll(ask: Ask): Promise<Score[]> {
   const scores: Score[] = [];
   for (const c of CATALOG) scores.push(...(await catalogCase(ask, c)));
@@ -1014,6 +1272,7 @@ export async function judgeAll(ask: Ask): Promise<Score[]> {
   scores.push(...(await relatedCase(ask)));
   scores.push(...(await shelveCase(ask)));
   scores.push(...(await coverageCase(ask)));
+  for (const c of DESK_CASES) scores.push(await deskCase(ask, c));
   return scores;
 }
 

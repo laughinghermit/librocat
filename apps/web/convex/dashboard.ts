@@ -470,7 +470,7 @@ export const library = mutation({
  * (`author` is `human:<userId>`, `name` the name they gave) and the agents
  * connected to it (`author` its name, `name` the app's). A few rows each.
  */
-async function authorsHere(ctx: QueryCtx, ws: Doc<"workspaces">) {
+export async function authorsHere(ctx: QueryCtx, ws: Doc<"workspaces">) {
   const members = await ctx.db
     .query("members")
     .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
@@ -651,7 +651,7 @@ async function downloadsOf(
 
 /** Ask's first step for the dashboard: the signed-in person's library, counted as one call. */
 export const askPrepare = internalMutation({
-  args: { question: v.string(), shelf: v.optional(v.string()) },
+  args: { question: v.string(), shelf: v.optional(v.string()), offset: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
     const userId = (await authUserId(ctx)) ?? undefined;
@@ -663,12 +663,14 @@ export const askPrepare = internalMutation({
 
 /**
  * The Library's Ask: a question in plain words, and the concept and passage
- * that answer it, with how sure Libro is (convex/ask.ts). One credit when
- * Libro reads; free when it answered the same question lately, or finds
- * nothing to read.
+ * that answer it, with how sure Libro is (convex/ask.ts); or, asked about
+ * the library itself, Libro's report from its records (convex/librarian.ts:
+ * `kind`, `understood`, and a `list`, `place`, `stats`, or `hint`). One
+ * credit when Libro reads; free when it answered the same question lately.
+ * `offset`: the person's minutes east of UTC, for "today" and "last week".
  */
 export const ask = action({
-  args: { question: v.string(), shelf: v.optional(v.string()) },
+  args: { question: v.string(), shelf: v.optional(v.string()), offset: v.optional(v.number()) },
   handler: async (ctx, args): Promise<WithDirs<AskResult>> =>
     withDirs(await runAsk(ctx, await ctx.runMutation(internal.dashboard.askPrepare, args))),
 });

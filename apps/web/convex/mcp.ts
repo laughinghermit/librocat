@@ -11,6 +11,7 @@
  * library that is not theirs (no IDOR by construction).
  */
 
+import { findSecret } from "@librocat/core/format";
 import { accepted, mimeOf } from "@librocat/core/sources";
 import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
@@ -19,7 +20,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { agentAllowed, noteUse, pickOf } from "./agents";
 import { selfHosted } from "./ai";
-import { type AskResult, prepareAsk, runAsk } from "./ask";
+import { type AskAnswer, type AskResult, prepareAsk, runAsk } from "./ask";
 import {
   BASE_CONFLICT,
   decideChanges,
@@ -35,6 +36,7 @@ import { surfaced } from "./errors";
 import * as files from "./files";
 import { childFolders } from "./folders";
 import { creditsForAgent, teamForAgent, teamOf } from "./home";
+import { absoluteLinks } from "./librarian";
 import { decideProposal, openShelf, proposeOnShelf } from "./libro";
 import { limitCalls, monthlyLeft } from "./limits";
 import { emailedInvites, inviteLive, manageIn, requestOf, seatsFor } from "./manage";
@@ -63,6 +65,7 @@ import {
 } from "./reference";
 import { type Route, takenByOther } from "./routing";
 import { shelvesOf } from "./shelves";
+import { dashboardUrl, leavePointer, locationFor, siteUrl } from "./show";
 import * as sources from "./sources";
 import { ensureWorkspace, workspaceForUserId } from "./workspaces";
 
@@ -336,7 +339,12 @@ export const search = action({
 
 /** Ask's first step for an agent (convex/ask.ts): its library and who asks, counted as one call. */
 export const askPrepare = internalMutation({
-  args: { library, question: v.string(), shelf: v.optional(v.string()) },
+  args: {
+    library,
+    question: v.string(),
+    shelf: v.optional(v.string()),
+    offset: v.optional(v.number()),
+  },
   handler: async (ctx, { library: slug, ...args }) => {
     const { ws, asker } = await askerOf(ctx, slug);
     return await metered(ctx, ws, (c) => surfaced(() => prepareAsk(c, ws, asker, args)), {
@@ -348,12 +356,58 @@ export const askPrepare = internalMutation({
 /**
  * `ask`: a question in plain words; Libro reads what the words find and
  * answers with the concept and passage, how sure it is, and the runners-up
- * (convex/ask.ts). One credit when Libro reads.
+ * (convex/ask.ts); or, asked about the library itself, its report from the
+ * library's records (convex/librarian.ts), each place with its dashboard
+ * `url`/`link`. One credit when Libro reads.
  */
 export const ask = action({
-  args: { library, question: v.string(), shelf: v.optional(v.string()) },
-  handler: async (ctx, args): Promise<AskResult> =>
-    await runAsk(ctx, await ctx.runMutation(internal.mcp.askPrepare, args)),
+  args: {
+    library,
+    question: v.string(),
+    shelf: v.optional(v.string()),
+    offset: v.optional(v.number()),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<AskResult & { answer: (AskAnswer & { url: string }) | null }> => {
+    const r = await runAsk(ctx, await ctx.runMutation(internal.mcp.askPrepare, args));
+    const answer = r.answer
+      ? { ...r.answer, url: dashboardUrl({ root: "concepts", file: r.answer.id }) }
+      : null;
+    return { ...absoluteLinks(r, siteUrl()), answer };
+  },
+});
+
+/**
+ * `show`: make the person's open dashboard go to a place (convex/show.ts):
+ * a concept, a folder, a kept file, a Needs you group, a History day, or a
+ * word search. Returns the place's `url` always, and `shown: true` when a
+ * pointer was left for the dashboard, which only the agent's own person's is.
+ */
+export const show = mutation({
+  args: {
+    library,
+    id: v.optional(v.string()),
+    dir: v.optional(v.string()),
+    source: v.optional(v.string()),
+    needs: v.optional(v.string()),
+    history: v.optional(v.string()),
+    query: v.optional(v.string()),
+  },
+  handler: async (ctx, { library: slug, ...args }) => {
+    const { ws, caller, client } = await reached(ctx, slug);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const to = await locationFor(c, ws, args);
+        // Search words carrying a key or token are never kept, not even for a minute.
+        if (to.root === "search" && findSecret(to.q))
+          return { url: dashboardUrl(to), shown: false };
+        await leavePointer(c, caller.userId, ws._id, to, client);
+        return { url: dashboardUrl(to), shown: true };
+      }),
+    );
+  },
 });
 
 /**
@@ -389,6 +443,8 @@ export const get = mutation({
           : undefined;
         return {
           ...concept,
+          // Its page on the dashboard, for the person (`show` takes them there).
+          url: dashboardUrl({ root: "concepts", file: concept.id }),
           links: { outbound, inbound },
           ...(revisions ? { history: revisions } : {}),
         };

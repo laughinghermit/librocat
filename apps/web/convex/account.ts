@@ -93,9 +93,16 @@ export const teardownLibraries = internalMutation({
   },
 });
 
-/** A library's own rows, once its index is empty: members, invites, dashboard picks, agents' rows, its kept weeding report, the row. */
+/** A library's own rows, once its index is empty: members, invites, dashboard picks, agents' rows, its kept weeding report, agents' pointers (show.ts), the row. */
 async function removeLibraryRows(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
-  for (const table of ["members", "invites", "currentLibrary", "agents", "weedings"] as const) {
+  for (const table of [
+    "members",
+    "invites",
+    "currentLibrary",
+    "agents",
+    "weedings",
+    "shown",
+  ] as const) {
     const rows = await ctx.db
       .query(table)
       .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
@@ -163,6 +170,12 @@ export async function removeIdentity(ctx: MutationCtx, userId: string) {
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .collect();
   for (const a of agents) await ctx.db.delete(a._id);
+  // Where their agents asked their dashboard to go (show.ts).
+  const shown = await ctx.db
+    .query("shown")
+    .withIndex("by_user_workspace", (q) => q.eq("userId", userId))
+    .collect();
+  for (const s of shown) await ctx.db.delete(s._id);
   // A grace their ended plan started (grace.ts): its steps find none and stop.
   const graces = await ctx.db
     .query("graces")

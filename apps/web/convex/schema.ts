@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { locationV } from "./locations";
 
 // librocat's store: one row per OKF concept, per workspace. The workspace
 // is the hosted library's source of truth (docs/architecture.md); export gives
@@ -610,6 +611,22 @@ export default defineSchema({
       v.object({ key: v.string(), text: v.string(), count: v.number(), last_asked: v.number() }),
     ),
   }).index("by_workspace", ["workspaceId"]),
+
+  // Where an agent asked the person's open dashboard to go (MCP `show`,
+  // convex/show.ts): one row per person per library, overwritten by each
+  // call, read with what the dashboard already loads (workspaces.me) for
+  // SHOW_MS, and cleared once the dashboard went there. An agent leaves one
+  // only for its own person. Goes with the library and with the person.
+  shown: defineTable({
+    userId: v.string(),
+    workspaceId: v.id("workspaces"),
+    location: locationV,
+    // The agent that asked, as its OAuth client registered (apps.ts appLabel shows it).
+    by: v.optional(v.string()),
+    at: v.number(),
+  })
+    .index("by_user_workspace", ["userId", "workspaceId"])
+    .index("by_workspace", ["workspaceId"]),
 
   // What Home's "Needs your review" was told to stop showing
   // (convex/dashboard.ts): a question no search answered, by its key, or a

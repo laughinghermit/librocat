@@ -102,3 +102,19 @@ export async function metered<T>(
   await chargeReads(ctx, ws, Math.ceil(meter.bytes / READ_UNIT) - 1);
   return out;
 }
+
+/**
+ * The second step of a call `metered` already counted (Ask Libro's reply,
+ * librarian.ts): what it reads past READ_UNIT counts, as the first step's
+ * would; the call itself isn't counted again.
+ */
+export async function readsCounted<T>(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  run: (ctx: MutationCtx) => Promise<T>,
+): Promise<T> {
+  const meter: Meter = { bytes: 0 };
+  const out = await run({ ...ctx, db: countReads(ctx.db, meter) });
+  await chargeReads(ctx, ws, Math.ceil(meter.bytes / READ_UNIT) - 1);
+  return out;
+}

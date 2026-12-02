@@ -55,7 +55,7 @@ run("an agent signs in with OAuth, calls a tool, and refreshes its token", async
   expect((await refreshed.json()).access_token).toBeTruthy();
 });
 
-run("ChatGPT's connector signs in and lists 18 tools, each with its behavior hints", async () => {
+run("ChatGPT's connector signs in and lists 19 tools, each with its behavior hints", async () => {
   // ChatGPT registers its own redirect, sends `resource` on authorize and
   // token, and checks the `iss` it gets back (RFC 9207).
   const s = await oauthSignIn(mcpUrl as string, "chatgpt", {
@@ -85,7 +85,7 @@ run("ChatGPT's connector signs in and lists 18 tools, each with its behavior hin
     name: string;
     annotations?: Record<string, unknown>;
   }[];
-  expect(tools).toHaveLength(18);
+  expect(tools).toHaveLength(19);
   for (const t of tools) {
     for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"]) {
       expect(typeof t.annotations?.[hint], `${t.name} ${hint}`).toBe("boolean");
