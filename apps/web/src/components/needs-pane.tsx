@@ -135,17 +135,12 @@ function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...
 export async function NeedsPane({
   slug,
   item,
-  change,
-  show,
   focus,
   libro,
   landing = false,
 }: {
   slug?: string;
   item?: string;
-  /** One change of a request of several (`/approve/<request>/<change>`), and how its text shows. */
-  change?: string;
-  show?: string;
   /** A row to bring out (`?item=`): an item decided on its row, named by an address. */
   focus?: string;
   libro?: string;
@@ -159,8 +154,6 @@ export async function NeedsPane({
     return (
       <RequestView
         id={item}
-        change={change}
-        show={show}
         libro={libro}
         crumbs={[top, { label: "Approve changes", href: needsHref("approve") }]}
       />

@@ -32,7 +32,7 @@ export function SaveField({
   const changed = next !== "" && next !== initial;
   return (
     <form
-      className="flex max-w-form gap-2"
+      className="flex w-full max-w-form gap-2 sm:w-80"
       onSubmit={(e) => {
         e.preventDefault();
         if (changed && !pending) onSave(next);

@@ -155,6 +155,7 @@ export function DeleteIndexButton() {
       title="Empty this library?"
       description="Every concept, link, and file in it goes, with no undo. The library and its plan stay. Export first to keep a copy."
       confirm="Empty the library"
+      danger
       action={deleteIndex}
     />
   );

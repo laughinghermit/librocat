@@ -69,4 +69,11 @@ crons.daily(
   {},
 );
 
+crons.daily(
+  "Notes for agents closed 90 days ago are deleted",
+  { hourUTC: 5, minuteUTC: 45 },
+  internal.notes.prune,
+  {},
+);
+
 export default crons;

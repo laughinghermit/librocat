@@ -17,6 +17,7 @@ export function DeleteAccountControl({ paid }: { paid: boolean }) {
       title="Delete your account?"
       description={`Every library you own goes, and you leave the others.${paid ? " Their plans end now, with no refund for the time left, and any pay-as-you-go used this month is billed." : ""} There is no undo: export first to keep a copy.`}
       confirm="Delete the account"
+      danger
       action={deleteAccount}
     />
   );

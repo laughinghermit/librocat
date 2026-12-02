@@ -9,7 +9,16 @@ import { RequestChange } from "@/components/request-change";
 import { ProposedChange } from "@/components/request-view";
 import { TabLink } from "@/components/tab-link";
 import { Badge } from "@/components/ui/badge";
-import { ancestors, CONCEPTS, dirOf, folderHref, legacyHref, nameOf } from "@/lib/explorer";
+import { GridLink } from "@/components/ui/grid";
+import {
+  ancestors,
+  CONCEPTS,
+  dirOf,
+  folderHref,
+  legacyHref,
+  nameOf,
+  partHref,
+} from "@/lib/explorer";
 import { conceptHref, getTree } from "@/lib/librocat";
 import { siteOrigin } from "@/lib/site-origin";
 
@@ -95,7 +104,7 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
           />
           {change && (
             <div className="flex flex-wrap items-center gap-3 pb-4 text-sm">
-              <span>A change is waiting.</span>
+              <GridLink href={partHref(change, waits?.id ?? change)}>A change is waiting.</GridLink>
               <nav aria-label="Version" className="flex gap-1">
                 <TabLink
                   href={conceptHref(id)}
@@ -119,12 +128,7 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
             </div>
           )}
           {change && proposed ? (
-            <ProposedChange
-              id={id}
-              request={change}
-              show={sp.show}
-              back={`${conceptHref(id)}?view=proposed`}
-            />
+            <ProposedChange id={id} request={change} back={`${conceptHref(id)}?view=proposed`} />
           ) : (
             <ConceptView id={id} page={data} />
           )}

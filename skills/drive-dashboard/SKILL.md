@@ -110,10 +110,12 @@ Anything else on the page is refused too. A refused step comes back with
    (`"Approve"`, `"Merge"`, `"Retire"`) and the rest under `"More"`.
    Only a change request, a merge and a replacement open on a page of
    their own. A change request of several is a folder of its changed
-   files, each marked `"edited"`, `"new"` or `"retired"`; its page and
-   each file's page end with the same buttons (`"Approve 3 changes"`,
-   `"Send back"`, `"Reject"`; the note's field appears once Send back or
-   Reject is pressed). A concept with a waiting edit offers `"Current"`
+   files, each marked `"edited"`, `"new"` or `"retired"`; the request is
+   one page with a section per change (a changed file in the tree goes
+   to its section) and one set of buttons at its top (`"Approve 3
+   changes"`, `"Send back"`, `"Reject"`; the note's field appears once
+   Send back or Reject is pressed; `"Proposed"` on an edit shows its
+   text whole). A concept with a waiting edit offers `"Current"`
    and `"Proposed"`. `"Request a change"` on a concept or a folder leaves
    the user's sentence for agents (it asks the user first); as an agent,
    write the change yourself with librocat's tools instead. any other item is its row, at

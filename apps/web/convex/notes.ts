@@ -16,8 +16,9 @@
 
 import { findSecret } from "@librocat/core/format";
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { surfaced } from "./errors";
 import { ancestorsOf, dirOf, folderName, folderOf } from "./folders";
 import { LIBRARY_PAUSED, READ_ONLY, type Role, roleIn } from "./membership";
@@ -73,7 +74,7 @@ export const askRefusal = (role: Role | null): string | null =>
   role === "admin" || role === "editor" ? null : READ_ONLY;
 
 /** Whether this person may dismiss a note: its asker, or an Admin. Pure. */
-export const mayDismiss = (note: { userId: string }, me: string, role: Role | null) =>
+export const mayDismiss = (note: { userId?: string }, me: string, role: Role | null) =>
   role === "admin" || (note.userId === me && role !== null);
 
 /** A library's open notes, oldest first: at most NOTES_OPEN. */
@@ -107,7 +108,7 @@ export function withNoteMarks(
 export async function notesOut(ctx: QueryCtx, ws: Id<"workspaces">, notes: Doc<"changeNotes">[]) {
   const people = await peopleOf(
     ctx,
-    notes.map((n) => n.userId),
+    notes.map((n) => n.userId).filter((u): u is string => !!u),
   );
   const titles = await model.titlesOf(
     ctx,
@@ -117,7 +118,7 @@ export async function notesOut(ctx: QueryCtx, ws: Id<"workspaces">, notes: Doc<"
   return notes.map((n) => ({
     id: n._id as string,
     text: n.text,
-    by: nameOf(people.get(n.userId)),
+    by: nameOf(n.userId ? people.get(n.userId) : undefined),
     at: n._creationTime,
     target: n.cid
       ? { id: n.cid, title: titles[n.cid] ?? n.cid }
@@ -273,4 +274,46 @@ export async function answerNote(
     doneAt: Date.now(),
   });
   return { for_note: note._id, note_closed: true };
+}
+
+/** How long a closed note (answered or dismissed) is kept. */
+export const CLOSED_DAYS = 90;
+
+/** Whether a note closed at `doneAt` is past its keeping. Pure. */
+export const pastKeeping = (doneAt: number | undefined, now = Date.now()) =>
+  doneAt !== undefined && doneAt < now - CLOSED_DAYS * 86_400_000;
+
+/**
+ * Delete the notes closed more than CLOSED_DAYS ago, oldest first, in
+ * batches (crons.ts, daily). An open note has no `doneAt` and stays.
+ */
+export const prune = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const cutoff = Date.now() - CLOSED_DAYS * 86_400_000;
+    const old = await ctx.db
+      .query("changeNotes")
+      .withIndex("by_done", (q) => q.gt("doneAt", 0).lt("doneAt", cutoff))
+      .take(200);
+    for (const n of old) await ctx.db.delete(n._id);
+    if (old.length === 200) await ctx.scheduler.runAfter(0, internal.notes.prune, {});
+    return { notes: old.length };
+  },
+});
+
+/**
+ * A person's account is going (account.ts removeIdentity): the notes they
+ * left in libraries that stay keep their sentence and lose who asked.
+ */
+export async function forgetAsker(ctx: MutationCtx, userId: string) {
+  const theirs = await ctx.db
+    .query("changeNotes")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(1_000);
+  for (const n of theirs) {
+    await ctx.db.patch(n._id, {
+      userId: undefined,
+      ...(n.closedBy === userId ? { closedBy: undefined } : {}),
+    });
+  }
 }

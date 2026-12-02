@@ -45,8 +45,14 @@ vi.mock("@convex-dev/rate-limiter", () => ({
 
 const avatars = await import("../convex/avatars");
 const { removeIdentity } = await import("../convex/account");
-const { PICTURE_CHANGES_PER_MINUTE, PICTURE_MAX_BYTES, pictureProblem, pictureOf, maySee } =
-  avatars;
+const {
+  PICTURE_CHANGES_PER_MINUTE,
+  PICTURE_MAX_BYTES,
+  pictureProblem,
+  pictureSize,
+  pictureOf,
+  maySee,
+} = avatars;
 
 type Handler<A, R> = { _handler: (ctx: unknown, args: A) => Promise<R> };
 const upload = avatars.upload as unknown as Handler<
@@ -135,21 +141,28 @@ function storeBlob(blob: Blob): string {
 }
 
 /** A WebP's first bytes, then `size` in all. */
-function webp(size = 2000): ArrayBuffer {
+/** A WebP's first bytes: a lossy (VP8) frame of `side` by `side`. */
+function webp(size = 2000, side = 256): ArrayBuffer {
   const b = new Uint8Array(size);
-  b.set(
-    [..."RIFF"].map((c) => c.charCodeAt(0)),
-    0,
-  );
-  b.set(
-    [..."WEBP"].map((c) => c.charCodeAt(0)),
-    8,
-  );
+  if (size < 30) return b.buffer;
+  const put = (text: string, at: number) =>
+    b.set(
+      [...text].map((c) => c.charCodeAt(0)),
+      at,
+    );
+  put("RIFF", 0);
+  put("WEBP", 8);
+  put("VP8 ", 12);
+  b.set([0x9d, 0x01, 0x2a, side & 0xff, side >> 8, side & 0xff, side >> 8], 23);
   return b.buffer;
 }
-function jpeg(size = 2000): ArrayBuffer {
+/** A JPEG's first bytes: its start, then a baseline frame of `side` by `side`. */
+function jpeg(size = 2000, side = 256): ArrayBuffer {
   const b = new Uint8Array(size);
-  b.set([0xff, 0xd8, 0xff], 0);
+  b.set(
+    [0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, side >> 8, side & 0xff, side >> 8, side & 0xff],
+    0,
+  );
   return b.buffer;
 }
 
@@ -180,6 +193,23 @@ describe("what's refused", () => {
     const html = new TextEncoder().encode("<html><script>alert(1)</script>").buffer;
     expect(pictureProblem(html as ArrayBuffer, "image/jpeg")).toMatch(/isn't the picture/);
     expect(pictureProblem(jpeg(), "image/webp")).toMatch(/isn't the picture/);
+  });
+
+  test("256 by 256 pixels at most, read from the picture's own header", () => {
+    expect(pictureSize(new Uint8Array(webp(2000, 200)), "image/webp")).toEqual({
+      width: 200,
+      height: 200,
+    });
+    expect(pictureSize(new Uint8Array(jpeg(2000, 64)), "image/jpeg")).toEqual({
+      width: 64,
+      height: 64,
+    });
+    expect(pictureProblem(webp(2000, 257), "image/webp")).toMatch(/256 by 256/);
+    expect(pictureProblem(jpeg(2000, 1024), "image/jpeg")).toMatch(/256 by 256/);
+    // A header with no frame in it.
+    const bare = new Uint8Array(2000);
+    bare.set([0xff, 0xd8, 0xff, 0xd9], 0);
+    expect(pictureProblem(bare.buffer, "image/jpeg")).toMatch(/can't be read/);
   });
 
   test("an upload of another type or over 100 KB is refused before anything is stored", async () => {

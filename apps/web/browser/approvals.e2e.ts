@@ -43,12 +43,12 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
   await expect(
     browser.locator('[data-slot="grid-row"] [role="img"][aria-label="new"]'),
   ).toHaveCount(1);
-  // Its row opens the request alone, under the way back: a new concept opens to its text as proposed.
+  // Its row opens the request's one page, under the way back: a new concept reads as it will, in its own section.
   await row.tap();
   await expect(browser).toHaveURL(/\/dashboard\/needs\/approve\//, { timeout: 20_000 });
   await expect(screen.getByText("No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
-  await screen.getByRole("link", "Changes").tap();
-  await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("region", "Deploy freeze, New concept")).toBeVisible();
+  await expect(screen.getByRole("link", "Changes")).toBeHidden();
   await expect(
     screen.getByRole("navigation", "Breadcrumb").getByRole("link", "Approve changes"),
   ).toHaveAttribute("href", "/dashboard/needs/approve");

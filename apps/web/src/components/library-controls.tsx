@@ -162,6 +162,7 @@ export function DeleteLibraryControl({
       title={title}
       description={description}
       confirm="Delete the library"
+      danger
       pending={pending}
       onConfirm={() => act(() => deleteLibrary(id))}
     />
