@@ -193,6 +193,8 @@ export async function createLibraryFor(ctx: MutationCtx, userId: string, name: s
     ownerId: userId,
     plan: "free",
     conceptCount: 0,
+    // A new library counts its sources by kind as they come (model.ts countSourceKind).
+    sourceKindsCounted: true,
   });
   await ctx.db.insert("members", { workspaceId: wsId, userId, role: "admin" });
   return (await ctx.db.get(wsId)) as Doc<"workspaces">;

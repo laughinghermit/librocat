@@ -909,6 +909,15 @@ async function storedSourcesOf(ctx: QueryCtx, ws: Id<"workspaces">, frontmatter:
 // concepts change (reindexConcept), so a filter, a citation, or a count is a
 // lookup: no call reads the whole library, whatever its size.
 
+/** A concept's "see also" ids (frontmatter `related`, a librocat extension): strings only. Pure. */
+export function relatedOf(fm: Record<string, unknown> | undefined): string[] {
+  const r = fm?.related;
+  return Array.isArray(r) ? r.filter((x): x is string => typeof x === "string" && x !== "") : [];
+}
+
+/** The most "see also" ids one concept keeps. */
+export const MAX_RELATED = 10;
+
 /** One thing a concept is filed under: its type, status, a tag, an author, a cite, a code path, or what supersedes it. */
 export type Facet = { kind: string; value: string };
 
@@ -944,6 +953,8 @@ export function facetsOf(row: {
     }
   }
   add("superseded_by", fm.supersededBy);
+  // "See also" (librocat's `related`, docs/okf.md): who points here is a lookup.
+  for (const r of relatedOf(fm)) add("related", r);
   return [...out.values()];
 }
 
@@ -958,6 +969,21 @@ async function bumpCount(ctx: MutationCtx, ws: Id<"workspaces">, f: Facet, n: nu
   if (row && count > 0) await ctx.db.patch(row._id, { count });
   else if (row) await ctx.db.delete(row._id);
   else if (count > 0) await ctx.db.insert("facetCounts", { workspaceId: ws, ...f, count });
+}
+
+/**
+ * How many kept sources a library has of each kind (`source_kind` in
+ * facetCounts): the Files tab's groups, a lookup. Moved by every source
+ * kept, retyped, or deleted (sources.ts); migrations.ts countSourceKinds
+ * counts a library from before.
+ */
+export async function countSourceKind(
+  ctx: MutationCtx,
+  ws: Id<"workspaces">,
+  kind: string,
+  n: number,
+) {
+  if (kind) await bumpCount(ctx, ws, { kind: "source_kind", value: kind }, n);
 }
 
 /**
@@ -1577,6 +1603,18 @@ async function linksOf(ctx: QueryCtx, ws: Id<"workspaces">, cid: string) {
   return { outRows, inRows };
 }
 
+/**
+ * A concept's "see also" both ways: the ids its frontmatter `related` names,
+ * and the concepts whose `related` names it (the catalog index), at most
+ * NEIGHBORS. Sorted, each once.
+ */
+async function relatedIds(ctx: QueryCtx, ws: Id<"workspaces">, cid: string) {
+  const doc = await getByCid(ctx, ws, cid);
+  const own = relatedOf(doc?.frontmatter as Record<string, unknown> | undefined);
+  const back = (await filedUnder(ctx, ws, "related", cid).take(NEIGHBORS)).map((f) => f.cid);
+  return [...new Set([...own, ...back])].filter((r) => r !== cid).sort();
+}
+
 export async function neighbors(ctx: QueryCtx, ws: Id<"workspaces">, cid: string) {
   const { outRows, inRows } = await linksOf(ctx, ws, cid);
   const resolve = async (id: string) => {
@@ -1584,6 +1622,8 @@ export async function neighbors(ctx: QueryCtx, ws: Id<"workspaces">, cid: string
     return { id, title: doc?.title ?? null, exists: doc !== null };
   };
   return {
+    // "See also", both ways (frontmatter `related`): not links in the body.
+    related: await Promise.all((await relatedIds(ctx, ws, cid)).map(resolve)),
     id: cid,
     outbound: await Promise.all(
       outRows
@@ -1616,6 +1656,7 @@ export async function graphOf(
       return {
         outbound: outRows.map((r) => ({ id: r.dst })),
         inbound: inRows.map((r) => ({ id: r.src })),
+        related: (await relatedIds(ctx, ws, id)).map((r) => ({ id: r })),
       };
     },
     async (id) => {
@@ -2392,6 +2433,8 @@ export type ConceptPatch = {
   verify?: boolean;
   /** What the concept describes (OKF `sources`), replacing the list; [] clears it. */
   sources?: string[];
+  /** Its "see also" concepts (frontmatter `related`), replacing the list; [] clears it. */
+  related?: string[];
 };
 
 /**
@@ -2411,6 +2454,13 @@ export async function updateArgs(
   if (args.superseded_by && !(await getByCid(ctx, ws._id, args.superseded_by))) {
     throw await notFound(ctx, ws._id, args.superseded_by);
   }
+  const related = args.related && [...new Set(args.related)].filter((r) => r !== cid);
+  if (related && related.length > MAX_RELATED) {
+    throw new Error(`a concept keeps at most ${MAX_RELATED} related concepts`);
+  }
+  for (const r of related ?? []) {
+    if (!(await getByCid(ctx, ws._id, r))) throw await notFound(ctx, ws._id, r);
+  }
   const body = args.body ?? (await bodyOf(ctx, ws._id, cid))?.body ?? "";
   return {
     type: args.type ?? existing.type,
@@ -2424,6 +2474,7 @@ export async function updateArgs(
     // "" clears a reference or a review date (writeRow deletes null keys).
     extra: {
       ...(args.superseded_by !== undefined ? { supersededBy: args.superseded_by || null } : {}),
+      ...(related !== undefined ? { related: related.length > 0 ? related : null } : {}),
       ...(args.stale_after !== undefined ? { stale_after: checkStaleAfter(args.stale_after) } : {}),
       ...(args.verify ? verifiedKeys(existing, by, args.stale_after !== undefined) : {}),
       ...(args.sources !== undefined
@@ -2602,6 +2653,8 @@ export async function fileProposal(
     target?: string;
     reason: string;
     draft?: Doc<"proposals">["draft"];
+    /** Libro is sure (schema.ts proposals.sure): one Approve all takes these. */
+    sure?: boolean;
   },
   by: Writer,
 ): Promise<Id<"proposals"> | null> {
@@ -2613,9 +2666,11 @@ export async function fileProposal(
     .first();
   if (existing) return null;
   const { approvedBy: _, ...who } = writerFields(by);
+  const { sure, ...rest } = p;
   return await ctx.db.insert("proposals", {
     workspaceId: ws,
-    ...p,
+    ...rest,
+    ...(sure ? { sure: true } : {}),
     status: "open",
     ...who,
   });
@@ -2716,6 +2771,15 @@ export async function rename(
     if (!d) continue;
     const fm = (d.frontmatter ?? {}) as Record<string, unknown>;
     await ctx.db.patch(d._id, { frontmatter: { ...fm, supersededBy: newId } });
+    await reindexConcept(ctx, ws._id, d, await ctx.db.get(d._id));
+  }
+  // So do "see also" references: the concepts whose `related` names the old id.
+  for (const f of await filedUnder(ctx, ws._id, "related", oldId).take(1_000)) {
+    const d = await getByCid(ctx, ws._id, f.cid === oldId ? newId : f.cid);
+    if (!d) continue;
+    const fm = (d.frontmatter ?? {}) as Record<string, unknown>;
+    const related = relatedOf(fm).map((r) => (r === oldId ? newId : r));
+    await ctx.db.patch(d._id, { frontmatter: { ...fm, related } });
     await reindexConcept(ctx, ws._id, d, await ctx.db.get(d._id));
   }
   await recordRevision(ctx, row._id, "rename", by);

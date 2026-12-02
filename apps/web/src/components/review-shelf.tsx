@@ -34,6 +34,9 @@ export const KIND: Record<Proposal["kind"], string> = {
   add: "New concept",
   edit: "Edit",
   delete: "Deletion",
+  // Read only with `kinds: "all"`, which this page doesn't ask for yet.
+  related: "See also",
+  shelve: "Belongs on a shelf",
 };
 
 /**
@@ -52,6 +55,8 @@ export const GROUP: Record<Proposal["kind"], Group> = {
   add: "Changes",
   edit: "Changes",
   delete: "Changes",
+  related: "Missing",
+  shelve: "Missing",
 };
 
 /** A change request (convex/changes.ts): an agent's write, waiting for an Admin. */

@@ -127,6 +127,7 @@ const FIELD_NAMES: Record<string, string> = {
   superseded_by: "replacement",
   new_id: "id",
   verify: "verification",
+  related: "see also",
 };
 
 /** The line a request shows on the shelf: what it does, in a few words. Pure. */
@@ -352,7 +353,7 @@ export async function applyChange(
     return;
   }
   if (p.kind === "add") {
-    const { new_id: _n, superseded_by: _s, verify: _v, ...fields } = c;
+    const { new_id: _n, superseded_by: _s, verify: _v, related: _r, ...fields } = c;
     await model.ingest(ctx, ws, { ...fields, type: fields.type ?? "Note", id: p.subject }, writer);
     return;
   }
@@ -446,6 +447,7 @@ const LABELS: Record<string, string> = {
   superseded_by: "Replaced by",
   new_id: "Id",
   verify: "Checked it still holds",
+  related: "See also",
 };
 
 /** The open change requests, oldest first, for the dashboard's list of them. */
@@ -490,6 +492,7 @@ export const view = query({
           stale_after: fm.stale_after,
           sources: fm.sources,
           superseded_by: fm.supersededBy,
+          related: fm.related,
           new_id: existing.cid,
           verify: false,
         }
