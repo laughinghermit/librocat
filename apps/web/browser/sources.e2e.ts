@@ -146,9 +146,10 @@ test("Files is a tab: its own search narrows the files, and one opens", {
   await expect(browser).toHaveURL(/\/dashboard\/sources\//, { timeout: 30_000 });
   // A Markdown file has one view: its text, formatted, once it's read.
   await expect(screen.getByRole("heading", "Release checklist")).toBeVisible({ timeout: 30_000 });
-  // No concept cites it yet: the page says what to ask an agent.
-  await expect(screen.getByText("None yet. Ask your agent:")).toBeVisible();
-  await expect(screen.getByRole("button", "Copy prompt")).toBeVisible();
+  // No concept cites it yet, and an agent is connected (it seeded the
+  // library): the page says it waits for the agent, with no prompt to carry.
+  await expect(screen.getByText(/^None yet\. It's waiting for your agent/)).toBeVisible();
+  await expect(screen.getByRole("button", "Copy prompt")).toBeHidden();
   // From Concepts, the Files tab, in place.
   await app.open("/dashboard/concepts");
   await screen.getByRole("link", /^Files \d/).tap();

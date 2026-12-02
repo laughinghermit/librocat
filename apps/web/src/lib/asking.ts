@@ -46,3 +46,32 @@ export function isQuestion(text: string): boolean {
   const first = (words[0] ?? "").toLowerCase().replace(/[^a-z]/g, "");
   return words.length > 1 && QUESTION_WORDS.has(first);
 }
+
+/** A word match, as Libro's call brings it (convex/model.ts search). */
+type Hit = {
+  id: string;
+  title: string | null;
+  description: string | null;
+  snippet?: string;
+  type: string;
+  status: string;
+  cites: number;
+};
+
+/**
+ * Libro's word matches as Concepts' rows, best first, without the concept
+ * that answers (it's in the answer over them). Pure.
+ */
+export function askedRows(results: Hit[], answer?: string) {
+  return results
+    .filter((c) => c.id !== answer)
+    .map((c) => ({
+      id: c.id,
+      title: c.title || c.id,
+      description: c.snippet || c.description || "",
+      snippet: Boolean(c.snippet),
+      type: c.type,
+      status: c.status,
+      cites: c.cites,
+    }));
+}

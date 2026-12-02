@@ -92,6 +92,8 @@ export default async function SourcePage(props: Props) {
   const current = src.part;
   const cited = src.cited_concepts ?? [];
   const prompt = derivePrompt(src.title);
+  // A connected agent draws the concepts unasked; the prompt is for when none is.
+  const waiting = src.agent_connected === true;
   const fileSize = src.file ? size(src.file.bytes) : `${size(src.bytes)} of text`;
 
   const kind = previewKind(src.kind);
@@ -268,13 +270,15 @@ export default async function SourcePage(props: Props) {
               title="Concepts from this source"
               description={
                 cited.length === 0
-                  ? "None yet. Ask your agent:"
+                  ? waiting
+                    ? "None yet. It's waiting for your agent, which saves what matters from it as concepts."
+                    : "None yet. Ask your agent:"
                   : src.cited_by.length === 1
                     ? "1 concept cites it."
                     : `${src.cited_by.length.toLocaleString("en-US")} concepts cite it.`
               }
             >
-              {cited.length === 0 ? (
+              {cited.length === 0 && !waiting && (
                 <ItemGroup>
                   <Item variant="flush" size="sm">
                     <ItemContent>
@@ -285,7 +289,8 @@ export default async function SourcePage(props: Props) {
                     </ItemActions>
                   </Item>
                 </ItemGroup>
-              ) : (
+              )}
+              {cited.length > 0 && (
                 <ItemGroup>
                   {cited.map((c) => (
                     <Item key={c.id} variant="flush" size="sm">

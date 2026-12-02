@@ -164,8 +164,9 @@ Buttons in one row are one size.
   changed on the right. `Crumb`: "Shelves › deploys", the first word the
   way back. Every tab's groups are these two (see "Each tab groups by what
   fits it"); `ShelfList` and `ShelfCrumb` are Concepts'. A shelf's row
-  ends with a small outlined count when some of its concepts wait for the
-  person: a link to Needs you filtered to that shelf; none at zero.
+  ends with quiet words when some of its concepts wait for the person,
+  "2 need you", on the line of its count and date: a link to Needs you
+  filtered to that shelf; nothing at zero.
   `CatalogViews`: Concepts' quiet Shelves · Recent switch (two `pill`
   links, `sm`).
 - `ItemActions wrap`: a row's buttons, under its text on a phone.
@@ -273,14 +274,20 @@ so the way back restores it.
 **Ask Libro** is the search field, not a second one (`ask-libro.tsx`).
 Enter runs the search; when the text reads as a question
 (`src/lib/asking.ts`: it ends with "?", starts with a question word, or
-has four words or more) Libro is asked too, on Enter only. Its answer is
-one calm block over the usual results, at `max-w-reading`, with no box:
-the concept's title (`type-entry`, it opens the concept), the passage
-quoted behind a hairline, at most six lines, then one muted line, "Libro
-is 91% sure", with the next likeliest as quiet links. No answer is one
-sentence: nothing answers this yet, and it's noted for an agent to fill.
-When Libro isn't asked (no credit left, unreachable) the word results
-stand under one quiet line; no credits links to Billing. The wait is the
+has four words or more) Libro is asked instead, on Enter only: its one
+call brings the word matches too, so a question is one request, and the
+address takes it (`?q=`) with none. The answer is the one calm block of
+the screen, set apart on the quiet surface (`bg-muted/40`, `rounded-lg`,
+no border, no new colour) under a small muted "Libro's answer": the
+concept's title (`type-entry`, it opens the concept), the passage quoted
+behind a hairline, at most six lines, then one muted line, "Libro is 91%
+sure", with the next likeliest as quiet links. The other word matches
+list under it as rows; the concept that answers is not a row again. No
+answer is one sentence in the same block: nothing answers this yet, and
+it's noted for an agent to fill. When Libro isn't asked (no credit left,
+unreachable) the word matches stand under one quiet line, with no
+surface; no credits links to Billing. A refresh shows the word search:
+the answer isn't kept in the address. The wait is the
 Filter's spinner, as for any search.
 
 **Needs you: agents and Libro prepare, a person approves.** The tab lists
@@ -301,6 +308,9 @@ to an agent that is connected.
   page, each saying which agent is on it and holding a Dismiss. With no
   agent connected the line says so and holds the one Copy prompt, beside
   the header's Connect an agent.
+- The same rule off the tab: an empty Concepts and a file no concept
+  cites yet say what the connected agent does, in a sentence; the quoted
+  prompt and its Copy prompt show only while no agent is connected.
 
 **Date** is one control everywhere (`date-filter.tsx`): Today, This week,
 This month, This year, Custom, one or none. Custom puts two date fields,

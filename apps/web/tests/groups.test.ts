@@ -191,3 +191,67 @@ describe("History's days", () => {
     expect(dayOf(at, now, "America/New_York").label).toBe("Yesterday");
   });
 });
+
+describe("Files by kind and History by day, over the threshold", () => {
+  const DAY = 86_400_000;
+  const now = Date.UTC(2026, 11, 2, 12);
+
+  test("more files than a page, of several kinds: one group a kind, each with its count", () => {
+    const kinds = [
+      "pdf",
+      "pdf",
+      "md",
+      "image",
+      "pdf",
+      "md",
+      "pdf",
+      "docx",
+      "pdf",
+      "md",
+      "image",
+      "pdf",
+    ];
+    const files = kinds.map((group, i) => ({ id: `f${i}`, group }));
+    const groups = groupRows(files, (f) => f.group);
+    expect(needsGroups(groups.length, files.length)).toBe(true);
+    expect(groups.map((g) => [fileKindWords(g.key), g.rows.length])).toEqual([
+      ["PDFs", 6],
+      ["Markdown", 3],
+      ["Pictures", 2],
+      ["Word documents", 1],
+    ]);
+    // Every file is in exactly one group.
+    expect(groups.flatMap((g) => g.rows)).toHaveLength(files.length);
+  });
+
+  test("a page of files or fewer, or files of one kind, stay a plain list", () => {
+    const few = ["pdf", "md", "image", "docx"].map((group) => ({ group }));
+    expect(needsGroups(groupRows(few, (f) => f.group).length, few.length)).toBe(false);
+    const alike = Array.from({ length: 30 }, () => ({ group: "pdf" }));
+    expect(needsGroups(groupRows(alike, (f) => f.group).length, alike.length)).toBe(false);
+  });
+
+  test("thirty changes over four days group by day, newest first", () => {
+    const changes = Array.from({ length: 30 }, (_, i) => ({ placedAt: now - (i % 4) * DAY - i }));
+    const days = groupRows(
+      changes,
+      (r) => dayOf(r.placedAt, now, "UTC").key,
+      (r) => r.placedAt,
+    );
+    expect(needsGroups(days.length, changes.length)).toBe(true);
+    expect(days.map((d) => dayOf(d.at ?? now, now, "UTC").label)).toEqual([
+      "Today",
+      "Yesterday",
+      "Nov 30",
+      "Nov 29",
+    ]);
+    expect(days.map((d) => d.rows.length)).toEqual([8, 8, 7, 7]);
+  });
+
+  test("thirty changes written on one day are one day: the plain list", () => {
+    const changes = Array.from({ length: 30 }, (_, i) => ({ placedAt: now - i * 60_000 }));
+    const days = groupRows(changes, (r) => dayOf(r.placedAt, now, "UTC").key);
+    expect(days).toHaveLength(1);
+    expect(needsGroups(days.length, changes.length)).toBe(false);
+  });
+});
