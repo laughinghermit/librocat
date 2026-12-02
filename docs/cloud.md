@@ -245,13 +245,15 @@ person makes (access, billing, approvals).
   and **Connect** (a panel over the page: pick Claude Code, Codex, Grok
   Build, GitHub Copilot or any other agent that uses MCP, and copy its
   one command or config; nothing is remembered). The tree has four
-  roots that work alike, folders with files under them: **Needs you**
-  (its count is what waits for the person to decide; its groups, then
-  the items), **Concepts** (its folders to any depth, then the
-  concepts), **Files** (its kinds, then the files) and **History** (its
-  days by date, then each change). A folder opens and closes on a click;
-  what's open is kept in the browser tab (`sessionStorage`), with no
-  call. A green dot marks a file with something in Needs you and every
+  roots: **Needs you** (its count is what waits for the person to
+  decide; opened, its items in one list, a request of several a folder
+  of its changed files), **Concepts** (its folders to any depth, then
+  the concepts), **Files** (its kinds, then the files) and **History**
+  (nothing under it: one timeline in the pane). The tree starts closed,
+  four rows with their counts; a folder opens and closes on a click, one
+  level at a time, and landing on a deep address opens just the folders
+  above it. What's open is kept in the browser tab (`sessionStorage`,
+  by library), with no call. A green dot marks a file with something in Needs you and every
   folder above it (`explorer.tree`'s `needs.marks`). The side bar and
   the pane are resizable panels across the whole window; on a phone the
   pane alone, with the side bar in a drawer. Settings sits in the same
@@ -263,17 +265,17 @@ person makes (access, billing, approvals).
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
   | A concept | `/dashboard/concepts/<id>`: the document alone in the pane, its facts in the right side bar (`/dashboard/folders/<dir>?open=<id>` goes there) | `dashboard.concept` |
   | A folder read as one page | `/dashboard/folders/<path>?view=read` | `explorer.folder` with `bodies` (20 concepts a page) |
-  | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` (an item with a diff or a draft to read), `/needs/<group>?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
+  | Needs you, one kind, an item | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>` (one kind; `/needs/<group>` redirects there), `/needs/approve/<request>` and `/needs/merges/<id>` (an item with a diff or a draft to read), `?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
   | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (the file alone in the pane; `/files/all/<id>` when its kind isn't known, and `/files/<kind>?open=<id>` goes there) | `explorer.files`; a file `sources.read` |
-  | History, a day | `/dashboard/history`, `/history/<YYYY-MM-DD>?tz=` | `explorer.history` |
+  | History, a day | `/dashboard/history`, `?day=<YYYY-MM-DD>&tz=` (the old `/history/<day>` redirects there) | `explorer.history` |
   | A search | `/dashboard/search?q=` (`&ask=1` asks Libro) | `dashboard.library`, or `dashboard.ask` |
 
   The tree's roots (`explorer.tree`) are read once a navigation, by the
   layout, and shared with the page. A folder's children in the tree load
   the first time its branch is opened (`explorer.children`, a server
-  action) and are kept; nothing loads on hover. `/dashboard` opens on
-  Needs you while something waits for the person (never for a Reader),
-  else on Concepts. Addresses from before the explorer (`?tab=`,
+  action) and are kept; nothing loads on hover. `/dashboard` shows
+  Needs you in place while something waits for the person (never for a
+  Reader), else Concepts. Addresses from before the explorer (`?tab=`,
   `?shelf=`, `/dashboard/review`, `/dashboard/libro/<id>`,
   `/dashboard/sources/<id>`) redirect (`src/lib/explorer.ts`
   `legacyHref`); the old filter keys are dropped.
@@ -291,25 +293,29 @@ person makes (access, billing, approvals).
   kept file, a change request, a Needs you item, each under a breadcrumb
   that leads back to the folder on the page the person left, with its
   title and its text in a centred column, and its facts in a side bar at
-  the right (a concept's folder, type, tags, links, files and versions; a
-  kept file's kind, size, origin and what cites it), which the header
-  row's last button hides.
+  the right (a concept's folder, tags, links, versions, review date and
+  files, each list of several values a row each, the first five then
+  "Show all N"; a kept file's kind, size, origin, date and who added it,
+  with what cites it in the page), which the header row's last button
+  hides. A concept's description is the line under its title. Dates are
+  a time for today, otherwise the date, never "Today" or "Yesterday".
 - **Needs you: agents and Libro prepare, a person approves.** Each item
   says who works it (`route`, `convex/routing.ts`). What is ready for the
-  person (`route: "person"`) is grouped by what they are asked to do:
-  **Approve changes**, **Check merges**, **Confirm**, **Retire**, each a
-  folder row over the items, and each item a row with its one decision in
-  the last column and the rest behind `⋯`. An open group whose items
-  Libro is sure of holds one button for two or more of a kind ("Approve 3
+  person (`route: "person"`) is one flat list, ordered by what they are
+  asked to do (change requests, merges, Confirm, Retire), with a Kind
+  column (`?kind=` narrows it to one), each item a row with its one
+  decision in the last column and its other answer beside it (`⋯` only
+  for two or more). The list holds one button for two or more of a kind
+  Libro is sure of ("Approve 3
   sure review dates", `libro.approveAll` with `sure: true`; the rows it
   takes carry a "Libro is sure" badge), and an Admin approves two or more
   new concepts the same way. A row names its concept's folder and, when
   an agent prepared it, which. What an agent does first (`route:
   "agent"`: a question with no answer, a file no concept cites, a concept
-  past its review date, a pair to draft a merge for) is the group
+  past its review date, a pair to draft a merge for) ends the list as
   **Waiting for your agent** ("Claude Code is on it", each with a
   Dismiss); nobody is asked to copy a prompt to an agent that is
-  connected. While none is, the group says so and offers one prompt to
+  connected. While none is, the list says so and offers one prompt to
   copy. **Request a change**: on a concept's or a folder's page an
   Editor or Admin writes one sentence of what should change
   (`notes.ask`, at most 500 characters, no secrets, counted as a write;
@@ -319,7 +325,7 @@ person makes (access, billing, approvals).
   next connected agent gets it, with the person's words, from
   `review_shelf`'s `notes` (and `status`'s `libro.notes`), writes the
   change with the ordinary write tools and `for_note`, and the note
-  closes: a held change shows under Approve changes with the note it
+  closes: a held change shows as a change request with the note it
   answers (`items[].note`). Its asker or an Admin can dismiss it
   (`notes.dismiss`). A library holds at most 50 open notes; notes are
   kept with the library (`changeNotes`) and deleted with it; a closed one (answered or dismissed) is deleted 90
@@ -368,9 +374,10 @@ person makes (access, billing, approvals).
   viewer is); a version opens the concept as it was (`?rev=N`) over what
   that version changed from the one before: each changed field from → to,
   and the body's lines removed and added (the same diff as a change
-  request's page). The explorer's History is a folder of days, the
-  viewer's own (`tz`, their minutes behind UTC, in the address): a day
-  says how many changes and by whom, and lists them newest first. What
+  request's page). The explorer's History is one timeline, newest
+  first, paged, under date headings in the viewer's own days (`tz`,
+  their minutes behind UTC, in the address); `?day=` starts it at that
+  day. What
   changed is computed on read from two adjacent revisions
   (`@librocat/core/history`); when the version before is no longer kept
   (each concept keeps its last 100, the library its plan's share), the
@@ -448,7 +455,7 @@ without the person:
   (`data-agent-confirm`) and our one dialog, "Your agent wants to …",
   Allow or Don't allow; the dialog is kept from the agent
   (`data-agent-hidden`), so it can't answer, and nothing is remembered
-  from one step to the next. Needs you's decisions (one, a group's
+  from one step to the next. Needs you's decisions (one, the list's
   "Approve … sure …", or a change request's Approve and Reject on its row), a change request's
   Approve, Send back, Reject, Withdraw and Revert, Ask Libro (it spends a
   credit), the library's name, Approve changes, Editors can approve too, Add,
@@ -889,7 +896,7 @@ What it gives back:
 - **When it comes:** by email (Resend) at 08:00 UTC, an hour after Libro's
   review: every Monday on paid plans and on a self-hosted librocat, and on
   the month's first Monday on Free; its link opens the dashboard's Needs you,
-  where what needs a decision is live, grouped by what is asked (two or
+  where what needs a decision is live, ordered by what is asked (two or
   more items of a kind that Libro is sure of approve in one click).
 - **In Needs you, from the same questions:** what agents couldn't find (the
   report's "No answer yet") and files waiting (sources added in the last 30
@@ -947,9 +954,9 @@ NDA, personal vs employer), never to get a per-project view.
 ## The explorer: folders and files
 
 The dashboard's Library reads like a file explorer: a search bar, and four
-roots. **Needs you** (what waits for the person, by group, and what waits
-for an agent), **Concepts** (folders and files), **Files** (the kept files,
-by kind), and **History**. A folder is a concept id's part before a `/`, at
+roots. **Needs you** (what waits for the person, in one list by kind, and
+what waits for an agent), **Concepts** (folders and files), **Files** (the kept files,
+by kind), and **History** (one timeline). A folder is a concept id's part before a `/`, at
 any depth; a file is a concept, and opening it shows its content
 (`dashboard.concept`). Concepts at the root are files in no folder.
 

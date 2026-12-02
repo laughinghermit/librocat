@@ -7,10 +7,26 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- The side tree starts closed: four rows with their counts, and folders
+  open only when you press them. Landing on a concept, file or request
+  opens just the folders above it.
+- Needs you is one list, like an editor's Source Control: change
+  requests, merges, Confirm, Retire, then what waits for an agent, with
+  a Kind column. `?kind=` narrows it; the old `/dashboard/needs/<group>`
+  addresses redirect. A row's one other answer is a button beside its
+  decision; "⋯" only holds two or more.
+- History is one timeline, newest first under date headings, with no day
+  folders. `?day=` starts it at a day; the old `/dashboard/history/<day>`
+  redirects.
+- A document's facts are lists, one item a row, the first five then
+  "Show all N". A concept's description is the line under its title, and
+  its versions read "Nov 20 · Priya, Claude Code".
+- Dates read one way everywhere: a time for today, otherwise the date.
+  Never "Today" or "Yesterday".
 - The Library is laid out like an IDE: tree, document, facts. Choosing a
   concept (in the tree, a folder's list, search, or by a link) shows it
   alone in the pane at `/dashboard/concepts/<id>`, its text in a centred
-  column and its facts (folder, type, tags, links, sources, versions) in
+  column and its facts (folder, tags, links, sources, versions) in
   a side bar at the right, which the header row's last button hides
   (remembered; a drawer on a narrow window, a "Details" part on a phone).
   Up, Down and Enter walk the tree; `[` and `]` open the file before and
@@ -49,9 +65,8 @@ change a tool argument. A patch version never does.
   same left and right edges; descriptions and diffs keep a reading
   measure. Team's members, invites and agents and Billing's plan, seats
   and pay-as-you-go are the same rows as everything else.
-- A folder's row has columns: how many it holds, and its date (Needs
-  you: since when its oldest item waits; Concepts: last change; History:
-  changes and people), and ends in a chevron.
+- A folder's row has columns: how many it holds and its last change,
+  and ends in a chevron.
 - Every empty place says so the same way: its icon, one sentence, at
   most one button.
 - Emails and agents' links to a change request open

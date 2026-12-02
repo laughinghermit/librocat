@@ -42,12 +42,12 @@ Every control is in one of two groups. A control's `confirm` in the
 snapshot says which, before you try.
 
 - **Yours to do:** read the page; the Library's tree (Needs you and its
-  groups, Concepts and its folders, Files and its kinds, History and its
-  days, and the files under each), the side bar's button, the account's
+  items, Concepts and its folders, Files and its kinds, History, and the
+  files under each), the side bar's button, the account's
   menu and Settings' tabs
   (Library, Team, Billing, Account, listed in the side bar while in
   Settings, under `"Back to library"`); open a folder, a concept, a file, a
-  change request, a Needs you item or a day of History, and come back by
+  change request, a Needs you item or History, and come back by
   the breadcrumb; a column heading that sorts the list (Name, Changed);
   pages; a row's menu (Open, Copy link, Copy id);
   a file's Details; the search field; switch library; open Connect
@@ -55,7 +55,7 @@ snapshot says which, before you try.
   offers when librocat has a new version.
 - **The user confirms** (`confirm` starts "Asks the person first"):
   everything that changes something. A decision in Needs you (approve,
-  reject, replace, dismiss, a group's "Approve … sure …"), a change
+  reject, replace, dismiss, the list's "Approve … sure …"), a change
   request's Approve, Send back, Reject, Withdraw and Revert, "Ask Libro"
   (it spends one of the library's credits), the library's name, Approve
   changes, Editors can approve too, Add, Import,
@@ -82,14 +82,16 @@ Anything else on the page is refused too. A refused step comes back with
    files"`), or by `ref` when two share words.
 2. The Library is a file explorer, as in a code editor. The side bar on
    the left holds the library's name, a tree and the user's account. The
-   tree has four roots, each a link whose label carries its count
-   (`"Needs you, 3 items"`, `"Concepts, 120 concepts"`); each has
-   folders under it (`"deploys, folder, 21 concepts"`, `"Confirm,
-   folder, 3 items"`, `"PDFs, folder, 4 files"`, `"Dec 2, folder, 22
-   changes"`) and files under those (`"Rolling back a bad release,
-   concept"`, `"… , item"`, `"… , file"`, `"… , change"`). Pressing a
-   closed folder opens it in the tree and the pane; pressing an open one
-   closes it (or `setOpen`). A green dot labelled `"Needs you"` marks a
+   tree starts closed: four roots, each a link whose label carries its
+   count (`"Needs you, 3 items"`, `"Concepts, 120 concepts"`). Open a
+   root with its chevron or its row; under Concepts are folders
+   (`"deploys, folder, 21 concepts"`), under Files kinds (`"PDFs, folder,
+   4 files"`), under Needs you its items directly (`"Edit: Rolling back,
+   edited"`, `"… , item"`, `"… , question"`; a request of several is a
+   folder of its changed files), and History has nothing under it.
+   Pressing a closed folder opens it, one level, in the tree and the
+   pane; pressing an open one closes it (or `setOpen`). Landing on a
+   concept's address opens just the folders above it. A green dot labelled `"Needs you"` marks a
    file with something waiting, and every folder above it. The pane on the right shows one place: a folder's list, or
    one file. In a list a folder's row reads `"deploys, folder, 21
    concepts"` and a concept's row is its title; press a folder's row to
@@ -97,11 +99,14 @@ Anything else on the page is refused too. A refused step comes back with
    go back. Pressing a concept (its row, or its file in the tree) shows
    it alone in the pane: its title and text, `"Request a change"` and
    `"Copy link"` in the top row, and its facts (folder, tags, links,
-   versions) in a side bar at the right, which the top row's last
-   button, `"Details"`, shows and hides. A kept file opens the same way
+   versions, each a list, `"Show all N"` past five) in a side bar at the
+   right, which the top row's last button (`"Show details"` /
+   `"Hide details"`) shows and hides. A kept file opens the same way
    and isn't shown in the dashboard: its page has `"Open in browser"` (a
    new tab) and `"Download"`. A Needs-you item without a page is decided
-   on its row, in its group's list. `"Read deploys as one page"` shows a folder's
+   on its row, in the Needs you list. History is one timeline, newest
+   first under date headings (`/dashboard/history?day=2026-12-01` starts
+   at a day). `"Read deploys as one page"` shows a folder's
    concepts as one document. Every place has an address you can read
    from the page (`/dashboard/folders/deploys/runbooks`; a concept's
    address is `/dashboard/concepts/<id>`).
@@ -113,11 +118,14 @@ Anything else on the page is refused too. A refused step comes back with
    first, so ask Libro with librocat's `ask` tool instead. A
    list is ordered by pressing `"Name"` or `"Changed"` at its head;
    there is no filter.
-4. Needs you lists what the user is asked to decide: its groups first
-   (`"Approve changes, folder, 3 items"`, `"Check merges"`, `"Confirm"`,
-   `"Retire"`, `"Waiting for your agent"`), then, inside a group, the
-   items, each with its one decision as a button on its row
-   (`"Approve"`, `"Merge"`, `"Retire"`) and the rest under `"More"`.
+4. Needs you is one list of what the user is asked to decide: change
+   requests, merges, Confirm, Retire, then what waits for an agent, with
+   a Kind column (`?kind=approve`, `merges`, `confirm`, `retire` or
+   `agent` narrows it). Each row has its one decision as a button
+   (`"Approve"`, `"Merge"`, `"Retire"`), then its other answer as a
+   button beside it, or `"More"` when there are two or more. A row's
+   `"Dismiss"` shares its words with the row's own link, so press a
+   decision by its `ref` from the snapshot, not by the bare label.
    Only a change request, a merge and a replacement open on a page of
    their own. A change request of several is a folder of its changed
    files, each marked `"edited"`, `"new"` or `"retired"`; the request is
@@ -128,8 +136,8 @@ Anything else on the page is refused too. A refused step comes back with
    text whole). A concept with a waiting edit offers `"Current"`
    and `"Proposed"`. `"Request a change"` on a concept or a folder leaves
    the user's sentence for agents (it asks the user first); as an agent,
-   write the change yourself with librocat's tools instead. any other item is its row, at
-   `/dashboard/needs/<group>?item=<id>`.
+   write the change yourself with librocat's tools instead. Any other
+   item is its row, at `/dashboard/needs?item=<id>`.
    Work what waits for an agent with `review_shelf`, not the page.
 5. For a change the user confirms, put it in its own `act`, after the steps
    that get you there, and read the result: `ok: false` with "said no" is

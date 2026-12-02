@@ -64,8 +64,9 @@ it or quieten it.
 4. **Two row heights, everywhere.** A folder's row is two lines (its name,
    then one muted line that says what's in it, cut with an ellipsis; its
    count and date in their columns, a chevron at its end); a file's row is one line (its name, at most one badge, then
-   its columns). Concepts' folders, Files' kinds, Needs you's groups and
-   History's days are all folder rows; the rest lives where the row opens.
+   its columns). Concepts' folders and Files' kinds are folder rows; the
+   rest lives where the row opens. Needs you and History are one list each,
+   with no folders.
 5. **No redundancy.** Nothing is said or offered twice on a screen: no
    label repeating its heading, no badge repeating the line, no meta line
    repeating the row, no two controls going to the same place, no toast for
@@ -183,21 +184,38 @@ Buttons in one row are one size.
   button, the place's name alone, a search button and Add; the place's
   actions go on one line under the row. One rule everywhere: a place's
   actions sit left of the search from `md` up, under the row below it.
-- `ExplorerTree` (`ui/tree.tsx`): an IDE's file tree. The four roots
-  work alike: each has folders (Concepts' folders, Needs you's groups,
-  Files' kinds, History's days, named by date: "Dec 2", never "Today")
-  and files under them (concepts, items, kept files, changes). A click
-  anywhere on a folder's row toggles it: closed, it opens and shows in
-  the pane; open, it closes and the pane stays. A folder's children are
-  read once, the first time it opens, the first 20 files with a "Show
-  all N" row. Going to a place by a link, the breadcrumb, a search or
-  `show` opens only the folders above it; a folder the person closed
-  stays closed (kept in `sessionStorage` by library, no server call).
-  One level opens at a time (`lib/tree-open.ts`): a folder shows what's
+  The pane's content is the page's `<main>` landmark.
+- **Header-row actions**: a page's actions are `outline`, `sm`, an icon
+  and a word, in one order: the page's own (the destructive one last
+  among them), then Copy link, then the fixed trio (search, Add,
+  Connect), then the facts toggle. "Request a change" has its icon too.
+- **The search field** is one UI SDK button (`CommandField` in
+  `ui/command.tsx`) at every width: a field from `md`, the magnifier on a
+  phone, so the agent bridge lists "Search, or ask Libro" once. ⌘K /
+  Ctrl K opens the palette on Settings too, where no field shows.
+- `ExplorerTree` (`ui/tree.tsx`): an IDE's file tree. Concepts has its
+  folders and Files its kinds, with files under them; Needs you opened
+  lists its items directly (one flat list, as an editor's Source
+  Control, read when it opens, one call), a request of several being the
+  one folder there, holding its changed files; History has nothing under
+  it (it is one timeline). A click anywhere on a folder's row toggles it:
+  closed, it opens and shows in the pane; open, it closes and the pane
+  stays. A folder's children are read once, the first time it opens, the
+  first 20 files with a "Show all N" row.
+  **The tree starts closed.** With nothing remembered every folder is
+  closed, the four roots too: four rows, with their counts (the green
+  count on Needs you, a green dot on Concepts when something waits
+  inside). A root's own screen, and `/dashboard`, marks its row without
+  opening it; folders open only when the person clicks. The one
+  exception is an IDE's "reveal": landing on a deep address (a concept,
+  a file, a request, a folder) opens just the folders above it. One
+  level opens at a time (`lib/tree-open.ts`): a folder shows what's
   directly in it with its own folders closed, and closing a folder
-  forgets everything open under it.
-  The first time, the root the screen is in opens. Choosing a root or a
-  file closes a phone's drawer.
+  forgets everything open under it. What the person opened is kept in
+  `sessionStorage` by library (`librocat:tree3:<library>`, no server
+  call); a Needs you kept open shows closed after a reload until pressed,
+  since its items are read when it opens. Choosing a root or a file
+  closes a phone's drawer.
 - **The green dot** is the one mark, with one meaning, as an editor marks
   an uncommitted file: something here waits in Needs you. A file carries
   it, and so does every folder above it, in the tree (at the row's end)
@@ -218,9 +236,7 @@ Buttons in one row are one size.
   decision, and on a phone the row's second line. A folder's row has
   real columns under their headings, the same template as the files
   beside it: **Items** (how many it holds, a `count` cell) and the date
-  that is true of the place (Needs you: **Oldest**, since when its
-  oldest item waits; Concepts: **Changed**; History's days: **Changes**
-  and **People**), and ends in one quiet chevron (`GridOpens`), the
+  that is true of the place (Concepts: **Changed**), and ends in one quiet chevron (`GridOpens`), the
   files' rows keeping its room. A `wide` cell takes the room the name
   leaves and runs to two lines before it is cut: nothing is truncated
   while there is room. A phone keeps the name and one column. Rows,
@@ -353,9 +369,9 @@ any of them:
 | A folder | `/dashboard/folders/<path>` |
 | A concept | `/dashboard/concepts/<id>`: the document (`/dashboard/folders/<dir>?open=<id>`, from the panel's time, goes there) |
 | A folder as one page | `/dashboard/folders/<path>?view=read` |
-| Needs you, a group, an item with a page, an item on its row | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>`, `/needs/<group>?item=<id>` |
+| Needs you, one kind, an item on its row, an item with a page | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>`, `?item=<id>`, `/needs/approve/<request>` and `/needs/merges/<id>` (`/needs/<group>` redirects to `?kind=<group>`) |
 | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (`/files/all/<id>` when the kind isn't known; `?open=<id>` goes there) |
-| History, a day, one change of it | `/dashboard/history`, `/history/<YYYY-MM-DD>`, `/history/<day>/<revision>/<concept id>` |
+| History, a day, one change of it | `/dashboard/history`, `?day=<YYYY-MM-DD>` (the old `/history/<day>` redirects there), `/history/<day>/<revision>/<concept id>` |
 | One change of a request of several | `/dashboard/needs/approve/<request>#<change>` (its section of the request's page) |
 | A search, with Libro's answer | `/dashboard/search?q=`, `&ask=1` |
 
@@ -371,16 +387,16 @@ columns are its root's:
 | --- | --- |
 | Concepts | Name · Changed · By |
 | Files | Name · Size · Added · By |
-| Needs you | Name · Where · Since · Decide |
-| History | Day, or Concept · When · Who |
+| Needs you | Name · Kind · Where · Since · Decide |
+| History | Change · Time · By |
 | Search | Name · Where |
 
 Name and Changed sort (a press on the heading; again to turn it round).
 A Concepts folder's muted line is its scope note, the sentence its agents
 wrote for it, or else the first titles in it; under its list one quiet
 line directly under the rows, "Connected to decisions 12 oncall 8",
-links the folders its concepts point to most. A root lists its folders
-only: Needs you its groups, Files its kinds, History its days.
+links the folders its concepts point to most. Files' root lists its
+kinds only.
 
 **A Needs you item is decided on its row unless there's something to
 read first** (`location-url.ts` `needHasPage`, the one rule, used by the
@@ -389,11 +405,12 @@ diff), a merge (two concepts and the draft) and a replacement open
 alone. Every other kind (a tag pair, a see-also link, a review date, a
 move, retiring) has no page: its row carries its name, its one sentence
 as the second line, the concept to check in Where, Since, and in Decide
-its primary button with Dismiss in the `…` menu. In the tree it is still
-a file under its group; choosing it opens the group with that row
-brought out (`?item=<id>`: its page shows, the row shaded).
-Its old `/needs/<group>/<id>` address redirects there. "Approve N sure …"
-stays in the header row.
+its primary button with its other answer beside it. Its name links to
+the concept it is about. In the tree it is still a file under Needs you;
+choosing it opens the list with that row brought out (`?item=<id>`: its
+page shows, the row shaded). Its old `/needs/<group>/<id>` address
+redirects there. "Approve N sure …" and "Approve N new concepts" stay in
+the header row.
 
 **Tree | document | facts; folders list; only change requests and
 merges are other pages.** The tree is the list: choosing a file in it
@@ -406,33 +423,46 @@ Connected to, List | Read); only a folder's row ends in a chevron.
 right side bar): the header row (breadcrumb up its folders, then its
 actions: Request a change, Copy link; a kept file's Delete), and under
 it a centred reading column (`max-w-2xl`, 72 characters or so): the
-title in the book face, one quiet line (changed, by), "A change is
-waiting" with Current | Proposed and its decision when one does, then
-the text. A body over the soft limit (2,000 characters,
+title in the book face, the description as the gist line under it
+(`FileHead gist`), one quiet line (changed, by), at most one notice,
+then the text.
+
+**One notice pattern on a document** (`FileNotice`): a quiet row under
+the meta line, a green dot when it waits for the person, one sentence,
+and its action or switch at the right. "Needs you: a possible
+duplicate." with Review; "A change is waiting." with Current | Proposed
+(Proposed shows its decision); "Version N, from …" with Current version,
+and no dot. No warning triangle. A body over the soft limit (2,000 characters,
 `CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask your agent
 to split it." and scrolls with the pane. In a tight header row the
 title gives way before the folders above it: the page shows it anyway.
 
 *The facts* (`facts-side.tsx`, `Facts stacked`): the right side bar,
 18rem, the pane's height under the header row, a hairline on its left,
-its own quiet scroll. A concept's: Description, Folder, Type, Tags,
-Review by, Sources, Links to, Linked from, Versions (the latest five,
-then "Show all"). A kept file's: Kind, Size, From, Added, Cited by. The
-header row's last button (the side bar button's mirror) hides and shows
-it, remembered in this browser. Below `xl` it is closed and the button
+its own quiet scroll. A fact with several values is a list
+(`FactList`): one item a row, cut with its whole text as the tooltip,
+the first five then "Show all N". A concept's: Folder, Tags, Links to,
+Linked from, Versions, then Review by and Sources only when it has them.
+A version's row reads "Nov 20 · Priya, Claude Code" (the date first, the
+shown version in medium weight, ", imported" when it was; its whole
+sentence is the tooltip). A kept file's: Kind, Size, From, Added, By.
+The header row's last button, after a divider, mirrors the left side
+bar's (PanelRight, ghost; "Show details" / "Hide details") and hides
+and shows it, remembered in this browser. Below `xl` it is closed and the button
 opens it as a `Drawer` from the right; on a phone it is a "Details" part
 under the text. With both side bars open the reading column sits
 centred between them.
 
 *A kept file* is the same view, and none of its text shows in librocat:
-the reading column holds its name, one line (kind, size, added), how far
-Libro has read it, its ways out as the content (Open in browser, the
-primary: a new tab with a saved page's own address, the stored PDF or
-picture in the browser's viewer, or its text as plain text; Download;
-Copy link), and the concepts that cite it as a short list.
+the reading column holds its title (the browser tab's title too), its
+ways out (Open in browser, the primary: a new tab with a saved page's own
+address, the stored PDF or picture in the browser's viewer, or its text
+as plain text; Download; Copy link), then "Cited by", the concepts that
+cite it as a short list (or "No concept cites this yet. …"). No meta
+line: its kind, size and date are in the facts.
 
 *History*: a change opens the concept's document as that version left
-it (History › day › title), what it changed over the text, and in the
+it (History › title, History marked in the tree), what it changed over the text, and in the
 facts that version (which, when, who), "Current version", and the
 versions to step through.
 
@@ -455,7 +485,7 @@ merge fill the pane under the header row (`Pane file wide`): a diff is
 the one content that needs the room.
 
 ```
-Pane crumbs = the way back ("Needs you › Approve changes › Rolling back")
+Pane crumbs = the way back ("Needs you › Rolling back")
   title, one badge, who asked, its message          Approve · Send back · Reject   (right, from lg; sticky)
   Notices
   per change: M/A/D, the file's name, its folder
@@ -514,23 +544,32 @@ answer is one sentence in the same block. When Libro isn't asked (no
 credit left, unreachable) the word matches stand under one quiet line; no
 credits links to Billing.
 
-**Needs you: agents and Libro prepare, a person approves.** It is a
-folder: its groups are folder rows (Approve changes, Check merges,
-Confirm, Retire, and Waiting for your agent), each with its count and
-what it holds; its items are file rows under them.
+**Needs you: agents and Libro prepare, a person approves.** It is one
+flat list, as an editor's Source Control: change requests, merges,
+Confirm, Retire, then what waits for an agent. Its columns are Name,
+Kind (Change request, Merge, Confirm, Retire, Waiting for your agent),
+Where (the folder), Since and Decide. `?kind=` narrows it to one kind
+(the breadcrumb "Needs you › Approve changes"); there is no Kind filter
+in the column heading.
 
 - An item's row: its name, "Libro is sure" or the agent that prepared it
-  as its one badge, the folder it's about in Where, since when, and its
-  one decision as an outline `sm` button in the last column (Approve,
-  Merge, Replace, Retire, Link, Move, "Set Mar 2, 2027"), with the rest
-  behind `⋯` (its other answers, such as Reject or Dismiss). The row opens
-  the item only when there's something to read before deciding (above);
-  on a phone the decision is the row's second line.
-- **Change requests read like an editor's source control.** Under
-  Approve changes a request of several is a folder named by its title,
-  holding one file per change; a request of one is a single file. Each
-  changed file carries a quiet gray letter at its right: **M** edited,
-  **A** new, **D** retired (`ChangeLetter`, read aloud as the word). The
+  as its one badge, its kind, the folder it's about in Where, since
+  when, and its one decision as an outline `sm` button in the last
+  column (Approve, Merge, Replace, Retire, Link, Move, "Set Mar 2,
+  2027"). **Row decisions:** a single other answer (Reject, Dismiss,
+  Retire…) is a quiet ghost button beside the primary, in a fixed slot so
+  the Decide column lines up down the list; a `⋯` menu only when it would
+  hold two or more. The row opens the item only when there's something
+  to read before deciding (above); on a phone the decision is the row's
+  second line.
+- **Change requests read like an editor's source control.** In the
+  tree a request of several is a folder named by its title, holding one
+  file per change; a request of one is a single file. Each changed file
+  carries a letter in a fixed-width slot at its right: **M** edited
+  (amber, `text-warning`), **A** new (green), **D** retired (red)
+  (`ChangeLetter`, read aloud as the word). In the tree the letter, or
+  else the green dot, sits in one right-aligned slot, as an editor's git
+  decorations. The
   request is **one page**, a work page, like a pull request's "Files
   changed": its title on one line (`type-subtitle`: a work item, not a
   document), how it stands (and "Yours"), who asked and when, its
@@ -549,8 +588,7 @@ what it holds; its items are file rows under them.
   one." A request of one can be approved from its row; Revert once
   approved.
 - **From the concept itself**: a concept with a waiting edit says "A
-  change is waiting" (a link to its section of the request's page) with Current |
-  Proposed; Proposed shows the proposed text (its changes a press away)
+  change is waiting." (the notice above) with Current | Proposed; Proposed shows the proposed text (its changes a press away)
   and the decision bar. A concept that exists only
   as a request lists in its folder in the Concepts tree, marked **A**,
   and opens to what's proposed.
@@ -558,20 +596,26 @@ what it holds; its items are file rows under them.
   header row, Editors and Admins): a small dialog, one field, "What
   should change?", and Send. No editor and nothing to copy: the note
   waits under Waiting for your agent with the dot on its target, the next
-  agent connected writes the change, and it comes back under Approve
-  changes saying who asked and what for.
-- **Approve all** for what Libro is sure of: an open group's breadcrumb
-  line holds one outline `sm` button for each kind with two or more sure
-  items, named for what it takes ("Approve 3 sure review dates").
+  agent connected writes the change, and it comes back as a change
+  request saying who asked and what for.
+- **Approve all** for what Libro is sure of: the list's header row holds
+  one outline `sm` button for each kind with two or more sure items,
+  named for what it takes ("Approve 3 sure review dates"), and "Approve
+  N new concepts" for an Admin.
 - **Waiting for your agent** lists what an agent writes or checks first,
   each row saying which agent is on it and holding a Dismiss. With no
   agent connected one line says so and holds the one Copy prompt.
 - Who may approve is Settings' to say: "Approve changes", and under it
   "Editors can approve too".
 
-**History** is a folder of days (Today, Yesterday, Nov 28, …), each
-saying how many changes and by whom; a day lists its changes, newest
-first, each opening the concept at that version.
+**History** is one timeline, newest first, under date headings, paged;
+its columns are Change (the title and a kind badge), Time and By, and
+each change opens the concept at that version. `?day=` starts it at
+that day ("History › Dec 1").
+
+**Dates, one rule everywhere**: a time for today ("2:14 pm"), otherwise
+the date ("Dec 1", with the year before this year). Never "Today" or
+"Yesterday".
 
 **The list fits the window.** An explorer list shows as many rows as fit
 between its top and the window's foot (`Paged`, `src/lib/fit.ts`: a
@@ -644,11 +688,11 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A table on a phone | `Facts`; a `Grid` keeps its name and one column |
 | A row that is a link plus an "Open" button | One of them |
 | A Filter, chips, or a dropdown to order a list | A column heading that sorts |
-| A decision somewhere new on each row | `GridActions`, the last column, the rest behind `⋯` |
+| A decision somewhere new on each row | `GridActions`, the last column: one other answer a ghost button in its fixed slot, `⋯` only for two or more |
 | A fixed number of rows a page in the explorer | `Paged` |
-| A root with its own way to group, open or go back | Folder rows and the breadcrumb |
+| A root with its own way to group, open or go back | Folder rows, one flat list, and the breadcrumb |
 | "Copy prompt" on a row an agent will pick up, or a second button in an empty state | The one "waiting for your agent" line; an empty state's one action |
 | Asking Libro without showing it will (a hidden guess, a call while typing) | The dialog's highlighted first row: what Enter runs, and its price |
-| Approve buttons for every kind over the list | One "Approve … sure …" on its open group's breadcrumb line |
+| Approve buttons for every kind over the list | One "Approve … sure …" a kind with two or more, in the header row |
 | `rounded-*`, a colour, `text-xl`, a custom gap on a page | The wrapper's variant, a token, a `type-*` class |
 | A new wrapper look from memory | shadcn/ui's recipe, then list any difference above |
