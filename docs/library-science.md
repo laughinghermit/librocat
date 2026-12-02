@@ -231,8 +231,8 @@ A library selects before it accessions: a book is ordered, received, and
 checked before it gets its number and goes on the shelf. A library whose
 team wants that check turns on **Approve changes**: an agent's new concept,
 edit, or deletion waits as a change request, outside the catalog (no
-search finds it), until an Admin approves it. Only then is it accessioned:
-written as a revision by the agent that proposed it, with the Admin who
+search finds it), until someone who approves it does. Only then is it accessioned:
+written as a revision by the agent that proposed it, with whoever
 approved it in its life history (`approvedBy`). A request filed against a
 concept that changed since is not applied over the newer text; it goes back
 to be proposed again. See docs/cloud.md, "Approve changes".

@@ -12,19 +12,19 @@ token (OAuth 2.1) and is stateless. Seventeen tools.
 | `get_concept` | Read one concept in full, with its `links` (outbound and inbound, each `{ id, title, exists }`, and `related`, its see-also both ways); `history: true` adds its revisions, newest first (one per write that changed something; librocat.com keeps each concept's last 100), each with who wrote it and what it changed (`changed`, below); `revision` returns that one revision's snapshot instead, its `changed` in full. With `ids`, up to 20 as they are (for copying a library; not counted as people's reads) | `id`, `history?`, `revision?`, or `ids` |
 | `list` | List concept metadata, 100 a page at most: by `cursor` (null first, then the one each page returns, until null) through a whole library, or by `offset` through the first 500. `format: "shelves"` returns the library's shelves instead (`{ shelves: [{ shelf, count, updated_at }], total }`, most recently changed first, at most 200; `shelf: ""` holds the ids with no `/`), read from a table kept in step, never the concepts. `format: "markdown"` returns the finding aids: one shelf list per directory (the export writes them as `index.md`) | `type?`, `tag?`, `status?`, `limit?`, `cursor?`, `offset?`, `shelf?`, `author?`, `format?`, `dir?` |
 | `graph` | Breadth-first subgraph (nodes + edges; a see-also is an undirected edge with `kind: "related"`) | `id`, `depth?` (1–4) |
-| `ingest` | Create a concept, index it (an existing `id` is overwritten in full). A new concept's result may carry `possible_duplicates`: up to 3 existing concepts that share its words, each `{ id, title, description }`, for the agent to `update` or `propose` a merge with when one is the same subject. Batch form: `concepts: [...]` writes up to 100 in one call and reports, per item, the id or the error (and the first 20 items' `possible_duplicates`) | `type`, `title?`, `description?`, `body?`, `tags?`, `id?`, `status?`, `stale_after?`, `sources?` or `concepts?` |
-| `update` | Change a concept's body/metadata; `verify: true` records that you checked it still holds; `new_id` moves it to a new id and rewrites every inbound link; `related` sets its see-also ids (at most 10) | `id`, and any field to change (incl. `new_id`, `status`, `superseded_by`, `stale_after`, `verify`, `sources`, `related`) |
-| `delete` | Remove one concept (weeding), or a kept source (`source:<id>`) | `id` |
+| `ingest` | Create a concept, index it (an existing `id` is overwritten in full). A new concept's result may carry `possible_duplicates`: up to 3 existing concepts that share its words, each `{ id, title, description }`, for the agent to `update` or `propose` a merge with when one is the same subject. Batch form: `concepts: [...]` writes up to 100 in one call and reports, per item, the id or the error (and the first 20 items' `possible_duplicates`) | `type`, `title?`, `description?`, `body?`, `tags?`, `id?`, `status?`, `stale_after?`, `sources?` or `concepts?`; held: `request?`, `request_id?` |
+| `update` | Change a concept's body/metadata; `verify: true` records that you checked it still holds; `new_id` moves it to a new id and rewrites every inbound link; `related` sets its see-also ids (at most 10) | `id`, and any field to change (incl. `new_id`, `status`, `superseded_by`, `stale_after`, `verify`, `sources`, `related`); `base?` (the `updated_at` read: a conflict instead of a write if it moved on); held: `request?`, `request_id?` |
+| `delete` | Remove one concept (weeding), or a kept source (`source:<id>`) | `id`; held: `request?`, `request_id?` |
 | `files_changed` | Files changed (after a commit or PR): the concepts whose `sources` name one come up for review | `paths`, `commit?`, `shelf?` |
 | `thesaurus` | Read the tag thesaurus | — |
 | `set_term` | Set one preferred tag's `broader`/`narrower`/`related`/`use_for` and `scope_note`, or drop its entry (`remove: true`) | `tag`, `broader?`, `narrower?`, `related?`, `use_for?`, `scope_note?`, `remove?` |
-| `status` | Counts, the type/tag vocabulary, links, plan, quota, `library.role` (`admin`, `editor`, or `reader`: a reader's agent only reads), and Libro's credits this month (`index_credits`, librocat.com) or `models` (self-hosted: what runs Libro's model, or why it's off), `review_shelf` (Libro's open proposals), `libro` (`{ for_agents, for_person, done_this_week }`: the shelf's items waiting for an agent's writing or checking, those ready for the person to decide, and those decided this week), `sources` (what's kept, and how much of it is text), and `team` (the library's people and each one's connected agents, as Settings › Team shows them), `approvals` (whether Approve changes is on), and for an Admin's agent `seats` (`{ total, used, waiting }`, librocat.com) and `invites` (the emailed invites waiting). Broken links are in `review_shelf`'s `weeding`, unread sources in `get_source` | — |
+| `status` | Counts, the type/tag vocabulary, links, plan, quota, `library.role` (`admin`, `editor`, or `reader`: a reader's agent only reads), and Libro's credits this month (`index_credits`, librocat.com) or `models` (self-hosted: what runs Libro's model, or why it's off), `review_shelf` (Libro's open proposals), `libro` (`{ for_agents, for_person, done_this_week }`: the shelf's items waiting for an agent's writing or checking, those ready for the person to decide, and those decided this week), `sources` (what's kept, and how much of it is text), and `team` (the library's people and each one's connected agents, as Settings › Team shows them), `approvals` (whether Approve changes is on; `libro.for_agents` also counts the caller's change requests sent back or out of date), and for an Admin's agent `seats` (`{ total, used, waiting }`, librocat.com) and `invites` (the emailed invites waiting). Broken links are in `review_shelf`'s `weeding`, unread sources in `get_source` | — |
 | `add_source` | Keep a source: a file (two steps: `file` returns an upload URL, then `storage_id` attaches the upload), or the exact text of a document, page, or transcript; the same file or text again returns the kept copy, and new text for a kept URL (or `id`) replaces it and puts the concepts citing it up for review | `title?`, `text?`, `location?`, `kind?`, `id?`, `file?`, `storage_id?`, `filename?` |
 | `get_source` | Read a kept source: the list (unread first), passages for a `query`, or one source's parts; a file comes with a link that lasts an hour or two (`download_url`, or `download_parts` past 16 MB), its parts say what they are, and a picture comes back as an image | `ref?`, `query?`, `part?`, `parts?`, `limit?`, `cursor?` |
-| `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it). `your_requests`: the caller's newest 20 change requests, each `waiting`, `approved`, `rejected` (with the admin's `note`), or `withdrawn` (see "Approve changes" below). Each proposal carries `route` (`agent`: needs writing or checking first; `person`: ready to decide), `group`, `shelf`, `sure`, `done_by`, and `taken`. `route` filters to one; `take: true` with `route: "agent"` claims those items for the caller's agent for an hour | `kind?`, `route?`, `take?`, `limit?`, `days?` |
+| `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it). `your_requests`: the caller's newest 20 change requests, a request of several as one, each with its `state` (`waiting`, `changes_requested`, `out_of_date`, `approved`, `rejected`, `withdrawn`), the reviewer's `note`, and its `changes` (see "Approve changes" below). `kind` may be `add`, `edit`, or `delete` too; a request of several is one item with `changes`, its count. Each proposal carries `route` (`agent`: needs writing or checking first; `person`: ready to decide), `group`, `shelf`, `sure`, `done_by`, and `taken`. `route` filters to one; `take: true` with `route: "agent"` claims those items for the caller's agent for an hour | `kind?`, `route?`, `take?`, `limit?`, `days?` |
 | `propose` | File a proposal for the person to decide: a `merge` with the agent's draft of the target (Libro checks it), `supersede`, `deprecate`, or `synonym` | `kind`, `subject`, `target?`, `reason`, `draft?` |
-| `decide` | Carry out the person's decision on a proposal: `approve` (applied as a revision), `dismiss`, or `verify` (a concept past its review date still holds). Approving a `date` proposal may carry the review date the person picked instead. Refused while the library approves changes | `id`, `decision`, `date?` |
-| `manage_library` | An Admin's changes to the library, as the person: `rename` it, `set_approvals` (Approve changes on; off is the dashboard's), `invite` someone by email as an Editor or a Reader, `revoke_invite` that invite, or `set_role` of a person in it. Without `confirm` it changes nothing and returns a `preview`; `confirm: true` does it ("Managing the library" below) | `action`, `name?`, `on?`, `email?`, `person?`, `role?`, `confirm?` |
+| `decide` | Carry out the person's decision on a proposal: `approve` (applied as a revision), `dismiss`, or `verify` (a concept past its review date still holds). Approving a `date` proposal may carry the review date the person picked instead. Refused while the library approves changes. `withdraw` takes back the caller's own change request (its `request` from `your_requests`) | `id`, `decision`, `date?` |
+| `manage_library` | An Admin's changes to the library, as the person: `rename` it, `set_approvals` (Approve changes on; off is the dashboard's), `set_editor_approvals` (Editors stop approving; letting them is the dashboard's), `invite` someone by email as an Editor or a Reader, `revoke_invite` that invite, or `set_role` of a person in it. Without `confirm` it changes nothing and returns a `preview`; `confirm: true` does it ("Managing the library" below) | `action`, `name?`, `on?`, `email?`, `person?`, `role?`, `confirm?` |
 
 ### Who changed what: `changed`
 
@@ -107,7 +107,8 @@ with no revision to restore it from; every concept write keeps a revision.
 
 | Tools | Read-only | Destructive | Open world | Why |
 |-------|-----------|-------------|------------|-----|
-| `search`, `ask`, `get_concept`, `list`, `graph`, `thesaurus`, `status`, `get_source`, `review_shelf` | yes | no | no | They read the library. `search` and `ask` also file the question for the reference desk, `ask` spends a Libro credit, and `review_shelf`'s `take` marks items as claimed; none changes a concept |
+| `search`, `ask`, `get_concept`, `list`, `graph`, `thesaurus`, `status`, `get_source` | yes | no | no | They read the library. `search` and `ask` also file the question for the reference desk, and `ask` spends a Libro credit; none changes a concept |
+| `review_shelf` | no | no | no | It reads the shelf, but `take: true` claims items for the caller's agent for an hour (idempotent); it changes no concept |
 | `ingest`, `update` | no | no | no | They write concepts, and each write is a revision that `get_concept` with `history: true` reads back |
 | `files_changed` | no | no | no | It moves the review date of the concepts that cite the changed files to now; nothing is deleted |
 | `propose` | no | no | no | It files a proposal on the review shelf; proposing changes no concept |
@@ -165,7 +166,8 @@ The `knowledge-review` skill walks an agent through it.
 
 A library's Admin can turn on **Approve changes** (Settings › Library, on
 every plan). While it's on, every agent write that changes a concept waits
-as a change request until an Admin approves it on the dashboard:
+as a change request until someone who approves approves it on the
+dashboard. Like a pull request, but simpler:
 
 - `ingest`, `update` (a rename too), and `delete` of a concept return, in
   place of the write:
@@ -174,9 +176,11 @@ as a change request until an Admin approves it on the dashboard:
   {
     "id": "ops/deploy-freeze",
     "proposed": true,
-    "request": "<request id>",
+    "request": "<change id>",
+    "request_id": "<request id>",
+    "title": "Document deploys",
     "url": "https://librocat.com/dashboard/libro/<request id>",
-    "note": "Waiting for an admin of this library to approve it. It isn't searchable until then."
+    "note": "Waiting for approval in this library. It isn't searchable until it's approved."
   }
   ```
 
@@ -184,27 +188,65 @@ as a change request until an Admin approves it on the dashboard:
   when it's proposed (secrets, sizes, status, review date, links, that the
   concept exists, the concept quota), so a mistake comes back at once.
   Until it's approved, `search` doesn't find it and `get_concept` reads the
-  concept as it was. One open request per person per concept: writing the
-  same concept again replaces the request (`replaced`).
+  concept as it was.
+- **One request, several changes.** Related writes go in one request:
+  `request: { title, message? }` on the first (the title at most 120
+  characters, the message, in the agent's own words for the reviewer, at
+  most 1,000), then `request_id` on the rest. `ingest`'s batch form with
+  `request` puts every item in it. At most 20 changes a request; past that
+  the write is refused, saying to open a second request. Without either, a
+  write is a request of its own, as before. Both are ignored when the write
+  goes in at once.
+- One open change per person, agent, and concept: the same agent writing
+  the same concept again replaces its change (`replaced`); another agent of
+  the same person files its own.
+- **Who approves.** The library's Admins; its Editors too when "Editors can
+  approve too" is on (Settings › Library). Nobody approves their own
+  request while someone else could: an Editor never, an Admin only as the
+  library's only Admin. Agents never approve: `decide` is refused for
+  every proposal while the library approves changes ("This library
+  approves changes on the dashboard: a person approves or rejects each one
+  there. An agent can't decide them (it may withdraw its own request).").
+- **Decisions.** Approve (the whole request, or one change of it), reject
+  (with an optional reason), or send back with a note: the request stays
+  open as `changes_requested`, and once its agent writes again with
+  `request_id` it waits for review again. The requester is emailed each
+  decision (unless their report email is off), and those who approve get
+  at most one email an hour while requests wait.
+- **Out of date.** If a change's concept changed after the request (or is
+  gone, or a new concept's id was taken), approving marks the request
+  `out_of_date` and applies none of it: its agent writes it again from the
+  current text (with `request_id`), or the reviewer rejects it.
+- **The agent's own.** `review_shelf`'s `your_requests` lists the caller's
+  newest 20 requests, a request of several as one: `request`, `title`,
+  `message`, `state` (`waiting`, `changes_requested`, `out_of_date`,
+  `approved`, `rejected`, `withdrawn`), the reviewer's `note`, and
+  `changes` (each `{ change, kind, id, new_id?, state, conflict? }`). `status`
+  counts the caller's sent-back and out-of-date requests in
+  `libro.for_agents`. `decide` with `withdraw` and a request's id takes it
+  back (its own agent only).
+- On approval each write is made then, as its agent's revision, with the
+  approver as `approved_by` in the concept's history and the request on the
+  revision. An approved change can be reverted on the dashboard: a new
+  revision back to the version before it (a request in turn, when the
+  person reverting can't approve). A deletion can't be reverted.
 - `set_term` is refused: "This library approves changes, so an agent can't
   change its thesaurus. Propose a synonym instead (`propose` with kind
   `synonym`), and an admin decides it on the dashboard."
-- `decide` is refused, for every proposal: "This library approves changes
-  on the dashboard: an admin approves or rejects each one there. An agent
-  can't decide them."
 - Not held: `add_source`, deleting a kept source, `files_changed`, and
   Libro's cataloging.
-- On approval the write is made then, as its agent's revision, with the
-  approving Admin as `approved_by` in the concept's history. If the concept
-  changed after the request (or is gone, or a new concept's id was taken),
-  approval is refused; the Admin rejects it, and the agent proposes again
-  from the current text. A rejection may carry a reason, which the agent
-  reads in `review_shelf`'s `your_requests`.
-- The shelf shows the requests as kinds `add`, `edit`, and `delete`.
+- The shelf shows the requests as kinds `add`, `edit`, and `delete`, a
+  request of several as one item with `changes`, its count.
+
+A direct write can guard against another's in between: `update` with
+`base`, the `updated_at` that `get_concept` returned. If the concept was
+written since, nothing is written and the result is `{ conflict: true, id,
+updated_at, note }`; read it again and write over the current text.
+Without `base`, the last write wins, as before.
 
 ## Managing the library
 
-An Admin's agent can do five of the dashboard's Settings changes with
+An Admin's agent can do six of the dashboard's Settings changes with
 `manage_library`, as its person, in the library it signed in to
 (`convex/manage.ts`, the same rules as the dashboard's buttons):
 
@@ -212,6 +254,7 @@ An Admin's agent can do five of the dashboard's Settings changes with
 |----------|-----------|--------------|
 | `rename` | `name` (at most 60 characters) | Renames the library; its slug, and so every agent's MCP URL, stays |
 | `set_approvals` | `on: true` | Turns Approve changes on. `on: false` is refused: "Turning approvals off is done by an Admin in the dashboard: Settings › Library." Approvals are the check on agents' own writes, so an agent never takes them off |
+| `set_editor_approvals` | `on: false` | Stops Editors approving change requests (only Admins approve). `on: true` is refused: "Letting Editors approve changes is done by an Admin in the dashboard: Settings › Library." More people approving loosens the check, so an agent never turns it on |
 | `invite` | `email`, `role?` (`editor`, the default, or `reader`) | Emails that address a link to join; only that address can use it, for 7 days, and it holds a seat until then |
 | `revoke_invite` | `email` | Revokes the invite waiting for that address: its link stops working, its seat is free, and its row and the address are deleted. The person isn't told |
 | `set_role` | `person` (email, or a name only one member has), `role` (`admin`, `editor`, `reader`) | Changes their role; never the owner's (always an admin), nor your own (another admin changes it) |

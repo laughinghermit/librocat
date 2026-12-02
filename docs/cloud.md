@@ -155,33 +155,74 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   Library, Admins only, on every plan, off by default): while it's on, every
   agent write that changes a concept (`ingest`, `update`, `delete` through
   the MCP) waits as a change request on Libro's shelf (kinds `add`, `edit`,
-  `delete`), unsearchable, until an Admin approves it on the dashboard
-  (`/dashboard/libro/<id>`: who asked through which agent, each changed
-  field, the body's line diff). Approving any proposal then takes an Admin,
-  in person: an Editor can't, an agent's `decide` is refused, and the
-  person who asked may withdraw their own request. The write is made on
-  approval as its agent's revision, the Admin recorded as `approvedBy`; a
-  concept that changed after the request (its newest revision isn't the
-  request's `base`) refuses it, and the agent proposes again. A rejection
-  may carry a reason (`note`) the agent reads in `review_shelf`. `set_term`
-  is refused (propose a synonym), only Admins import, and sources,
-  `files_changed`, and Libro's cataloging are not held. Turning it off
-  leaves open requests on the shelf, to be decided. The Admins get one
-  email when a request arrives and none was waiting, at most once a day
-  per library (`approvalNoticeAt`; off with their report email), and the
-  weekly report counts what's waiting. The switch is an Admin's: on the
-  dashboard in person (`changes.setApprovals` refuses an agent's token).
-  Their agent can turn it on, never off, with `manage_library`, after a
-  preview the person said yes to (`manage.ts` setApprovalsIn, the same
-  check): approvals guard agents' own writes.
+  `delete`), unsearchable, until someone who approves approves it on the
+  dashboard (`/dashboard/libro/<id>`: who asked through which agent, each
+  changed field, the body's line diff). Like a pull request, but simpler:
+  - **One request, several changes.** An agent groups related writes with
+    `request: {title, message}` and then `request_id`; each change is a
+    `proposals` row whose `batch` is a `changeRequests` row (title, the
+    agent's message), at most 20 open changes a request (`BATCH_MAX`).
+    Without it, a write is its own request, its line written for it
+    (`reasonOf`). One open change per person, agent, and concept: the same
+    agent writing again replaces it and sends it back for review.
+  - **Who approves** (`mayApprove`, one pure rule; `approverRefusal` reads
+    the role): Admins; Editors too with "Editors can approve too"
+    (`workspaces.editorApprovals`, Settings › Library, off by default,
+    `changes.setEditorApprovals`). Nobody approves their own request while
+    someone else could: an Editor never, an Admin only as the library's only
+    Admin, so a one-Admin library never deadlocks. The same people decide
+    Libro's proposals while approvals are on. Agents never approve; an
+    Admin's agent may turn Editors' approving off with `manage_library`,
+    never on (more approvers loosen the check).
+  - **Deciding** (`decideChanges`; `changes.decide` on the dashboard, and
+    `libro.decide` for one change as before): approve (each change made then,
+    as its agent's revision, the approver as `approvedBy` and the change and
+    request as `request` and `batch` on the revision), reject (a reason
+    optional), send back (a note required: the request stays open with
+    `state: "changes_requested"`, leaves Needs you, and returns to waiting
+    when its agent writes again with `request_id`), or withdraw (its own
+    agent through `decide`, or its person on the dashboard). Approving a
+    request of several is all or nothing.
+  - **Out of date**: a change whose concept moved on (its newest revision
+    isn't the change's `base`), is gone, or whose new id was taken is marked
+    `state: "out_of_date"` (with `conflict`) when someone approves it, and
+    when its agent lists `your_requests`; nothing is applied, the agent
+    redoes it, and a reviewer may reject it. No three-way merge.
+  - **Revert** (`changes.revert`, `revertIn`): an approved change, or every
+    change of an approved request, back to the version before it as a new
+    revision, through the same rules (applied at once by someone who may
+    approve, else filed as a request). Refused when the concept was written
+    since (Libro's cataloging aside), and for a deletion, whose revisions go
+    with it.
+  - **Telling people**: the requester is emailed each decision (approved,
+    rejected, sent back; `sendDecision`), unless their report email is off.
+    Those who approve get at most one email an hour while requests wait
+    (`noticeAt`: `approvalNoticeAt` the last, `approvalNoticeDue` the one
+    scheduled), listing how many wait and the newest titles, so no request
+    goes unannounced; off with their report email. The weekly report counts
+    what's waiting.
+  - The full view of a request for a page is `changes.request` (the
+    request, what the viewer may do, each change with its fields and its
+    body's line diff with the words changed). `set_term` is refused (propose
+    a synonym), only Admins import, and sources, `files_changed`, and
+    Libro's cataloging are not held. Turning it off leaves open requests on
+    the shelf, to be decided. The switch is an Admin's: on the dashboard in
+    person (`changes.setApprovals` refuses an agent's token). Their agent
+    can turn it on, never off, with `manage_library`, after a preview the
+    person said yes to (`manage.ts` setApprovalsIn, the same check):
+    approvals guard agents' own writes.
+- **A direct write's base**: with approvals off, `update` with `base` (the
+  `updated_at` `get_concept` returned) writes nothing and returns a conflict
+  when the concept was written since (`updatedAt`, which only writers set).
+  Without it, the last write wins.
 - What only a person does: an agent's token acts as its person, but names
   its agent (`azp`), and is refused for their account, their libraries
   (create, switch, delete, leave, empty), removing people and the share
   link, billing and pay-as-you-go, and disconnecting agents
   (`convex/identity.ts` personId). An agent tricked by what it read can't
-  do any of these. Four Admin changes have an agent's door instead, the
-  MCP's `manage_library` (rename, turning Approve changes on, an emailed
-  invite, a role): it checks the Admin role the same way, and changes nothing until
+  do any of these. Five Admin changes have an agent's door instead, the
+  MCP's `manage_library` (rename, turning Approve changes on, turning
+  Editors' approving off, an emailed invite, a role): it checks the Admin role the same way, and changes nothing until
   a second call with `confirm: true`, which its description tells the
   agent to make only after the person said yes to the preview.
 - Not built yet: client ID metadata documents (the MCP 2026-07-28
