@@ -373,8 +373,8 @@ export async function NeedsPane({
             { label: "Name" },
             // The ask stays as long as the name and the decision do, a phone too.
             { label: "What", kind: "what", phone: true },
-            { label: "Where", kind: "where", narrow: "xl" },
-            { label: "Since", kind: "date", narrow: "lg" },
+            { label: "Where", kind: "where" },
+            { label: "Since", kind: "date" },
             { label: "Decide", kind: "decide" },
           ]}
           rows={rows}

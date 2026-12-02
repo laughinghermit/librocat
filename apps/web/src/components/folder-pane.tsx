@@ -244,15 +244,15 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
       <ExplorerList
         head={[
           { label: "Name", sort: { href: withOrder(base, name.next), direction: name.direction } },
-          // Left out when nothing on the page waits; it gives way after By as the pane narrows.
-          { label: "Needs you", kind: "needs", narrow: "lg", keep: anyWaiting },
+          // Left out when nothing on the page waits.
+          { label: "Needs you", kind: "needs", keep: anyWaiting },
           { label: "Items", kind: "count" },
           {
             label: "Changed",
             kind: "date",
             sort: { href: withOrder(base, changed.next), direction: changed.direction },
           },
-          { label: "By", kind: "who", narrow: "xl" },
+          { label: "By", kind: "who" },
         ]}
         rows={rows}
         base={sorted}

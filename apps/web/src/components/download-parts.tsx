@@ -51,7 +51,8 @@ export function DownloadParts({
       onClick={save}
       {...agentMark("file.download")}
     >
-      {busy ? <Spinner /> : <Download />} {busy ?? `Download (${parts.length} parts)`}
+      {busy && <Spinner />}
+      <Download /> {busy ?? `Download (${parts.length} parts)`}
     </Button>
   );
 }

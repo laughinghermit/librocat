@@ -96,7 +96,8 @@ export function LibraryAdd({
             />
           }
         >
-          {busy ? <Spinner /> : <Plus />}
+          {busy && <Spinner />}
+          <Plus />
           {uploading ? `Uploading ${uploading}` : (importing.busy ?? "Add")}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
@@ -135,8 +136,8 @@ function SaveButton() {
       disabled={pending}
       {...agentMark("library.add")}
     >
-      {pending && <Spinner />}
-      {pending ? "Reading…" : "Save link"}
+      {pending && <Spinner aria-label="Reading" />}
+      Save link
     </InputGroupButton>
   );
 }

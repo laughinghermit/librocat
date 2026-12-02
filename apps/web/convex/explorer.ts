@@ -25,6 +25,7 @@ import {
   type Unit,
   unitUnder,
 } from "../src/lib/history-periods";
+import { PAINT_FOLDERS, paintPlan } from "../src/lib/tree-open";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
@@ -186,10 +187,24 @@ async function treeFiles(ctx: QueryCtx, ws: Id<"workspaces">, path: string, need
  * the open shelf, and the top folders.
  */
 export const tree = mutation({
-  args: {},
-  handler: async (ctx) => {
+  // All optional: tabs opened before 2026-12-02 send `{}` and get the roots alone.
+  args: {
+    // What each library's tree has open (its cookie, lib/tree-open.ts), by library id: this
+    // one's is painted open, its folders read here (at most PAINT_FOLDERS).
+    open: v.optional(v.record(v.string(), v.array(v.string()))),
+    // The way down to the address (lib/explorer.ts wayAbove): opened and read first.
+    way: v.optional(v.array(v.string())),
+    // The viewer's minutes behind UTC, where the address says it (History's `?tz=`): History's
+    // branches on the way are read in it. Without it they paint closed and read when opened.
+    tz: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
     const who = await viewer(ctx, ws);
+    const plan = paintPlan(
+      (args.open?.[ws._id] ?? []).slice(0, 2 * PAINT_FOLDERS * 4),
+      (args.way ?? []).slice(0, 24),
+    );
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const { shelf, needs } = await needsHere(c, ws);
@@ -245,6 +260,14 @@ export const tree = mutation({
           },
           files: { total: ws.sourceCount ?? 0, kinds: kindsOf(kinds) },
           history: {},
+          // What the tree paints open (lib/tree-open.ts paintPlan), and those branches' folders
+          // and files (one not read here paints closed, and reads when pressed).
+          open: plan.open,
+          opened: await Promise.all(
+            plan.folders.map((p) => branchOf(c, ws, pathArg(p), true, needs)),
+          ),
+          // History's branches on the way, where the viewer's zone is known.
+          periods: args.tz === undefined ? [] : await periodsOnWay(c, ws, plan.periods, args.tz),
           built: ws.foldersBuilt === true,
           role: who.role,
           decides: who.decides,
@@ -459,33 +482,44 @@ export const children = mutation({
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const { needs } = await needsHere(c, ws);
-        let kids: { folders: Folder[]; capped: boolean };
-        if (ws.foldersBuilt) kids = await childFolders(c, ws._id, path);
-        else if (!path) kids = await topFromShelves(c, ws._id);
-        else {
-          const scan = await c.db
-            .query("concepts")
-            .withIndex("by_workspace_cid", (q) =>
-              q.eq("workspaceId", ws._id).gt("cid", `${path}/`).lt("cid", `${path}/￿`),
-            )
-            .take(UNBUILT_SCAN);
-          kids = {
-            folders: folderFromIds(path, scan).folders,
-            capped: scan.length === UNBUILT_SCAN,
-          };
-        }
-        const own = args.files && ws.foldersBuilt;
-        return {
-          path,
-          folders: kids.folders.map((f) => folderRowOf(f, needs)),
-          capped: kids.capped,
-          files: own ? await treeFiles(c, ws._id, path, needs) : [],
-          count: own && path ? ((await folderOf(c, ws._id, path))?.count ?? 0) : 0,
-        };
+        return await branchOf(c, ws, path, args.files === true, needs);
       }),
     );
   },
 });
+
+/** One folder's branch of the tree: its folders and, with `files`, its first files and count. */
+async function branchOf(
+  c: MutationCtx,
+  ws: Doc<"workspaces">,
+  path: string,
+  files: boolean,
+  needs: Awaited<ReturnType<typeof needsHere>>["needs"],
+) {
+  let kids: { folders: Folder[]; capped: boolean };
+  if (ws.foldersBuilt) kids = await childFolders(c, ws._id, path);
+  else if (!path) kids = await topFromShelves(c, ws._id);
+  else {
+    const scan = await c.db
+      .query("concepts")
+      .withIndex("by_workspace_cid", (q) =>
+        q.eq("workspaceId", ws._id).gt("cid", `${path}/`).lt("cid", `${path}/￿`),
+      )
+      .take(UNBUILT_SCAN);
+    kids = {
+      folders: folderFromIds(path, scan).folders,
+      capped: scan.length === UNBUILT_SCAN,
+    };
+  }
+  const own = files && ws.foldersBuilt;
+  return {
+    path,
+    folders: kids.folders.map((f) => folderRowOf(f, needs)),
+    capped: kids.capped,
+    files: own ? await treeFiles(c, ws._id, path, needs) : [],
+    count: own && path ? ((await folderOf(c, ws._id, path))?.count ?? 0) : 0,
+  };
+}
 
 /**
  * The kept files, newest first, one kind or all (`limit`, at most 100 a
@@ -802,6 +836,43 @@ export const history = mutation({
  * counted call, one index seek a period found (periodsBetween).
  * `offset`: the person's minutes east of UTC.
  */
+/**
+ * History's branches on the way down to a span (`history`, `year:2026`,
+ * `month:2026-12`; a week's come with its month's), in the viewer's zone
+ * (`tz`, minutes behind UTC): at most three reads, as historyPeriods does each.
+ */
+async function periodsOnWay(c: MutationCtx, ws: Doc<"workspaces">, way: string[], tz: number) {
+  const behind = Math.max(-14 * 60, Math.min(14 * 60, Math.round(tz)));
+  const asks = new Map<string, { unit: "year" | "month" | "day"; of?: string }>();
+  for (const v of way) {
+    if (v === "history") asks.set(v, { unit: "year" });
+    else if (/^year:\d{4}$/.test(v)) asks.set(v, { unit: "month", of: v.slice(5) });
+    else if (/^(month|week):\d{4}-\d{2}/.test(v)) {
+      const of = v.slice(v.indexOf(":") + 1, v.indexOf(":") + 8);
+      asks.set(`month:${of}`, { unit: "day", of });
+    }
+  }
+  const out = [];
+  for (const { unit, of } of [...asks.values()].slice(0, 3)) {
+    const span =
+      unit === "year"
+        ? undefined
+        : unit === "month"
+          ? { from: `${of}-01-01`, to: `${of}-12-31` }
+          : spanOf(`${of}-01`, `${of}-01`)
+            ? { from: `${of}-01`, to: lastDay(of as string) }
+            : null;
+    if (span === null) continue;
+    out.push({
+      unit,
+      of: of ?? null,
+      keys: await periodsIn(c, ws._id, unit, behind, span),
+      tz: behind,
+    });
+  }
+  return out;
+}
+
 export const historyPeriods = mutation({
   args: {
     unit: v.union(v.literal("year"), v.literal("month"), v.literal("day")),

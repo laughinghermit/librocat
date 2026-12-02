@@ -24,6 +24,7 @@ import {
   sortOf,
   todayFor,
   tzOf,
+  wayAbove,
   wayTo,
   withOrder,
 } from "../src/lib/explorer";
@@ -109,6 +110,38 @@ describe("where an address is in the tree", () => {
       parent: "week:2026-12-01",
     });
     expect(placeOf("/dashboard/history")?.value).toBe("history");
+  });
+
+  test("the address's query marks what the pathname can't: a kind, a span", () => {
+    const q = (s: string) => new URLSearchParams(s);
+    expect(placeOf("/dashboard/needs", q("kind=merges"))).toEqual({
+      root: "needs",
+      value: "needs/merges",
+      parent: "needs",
+    });
+    expect(placeOf("/dashboard/needs", q("kind=nope"))?.value).toBe("needs");
+    expect(placeOf("/dashboard/history", q("from=2026-11-01&to=2026-11-30&tz=0"))).toEqual({
+      root: "history",
+      value: "month:2026-11",
+    });
+    expect(placeOf("/dashboard/history", q("from=2026-12-02&to=2026-12-02"))).toEqual({
+      root: "history",
+      value: "day:2026-12-02",
+      parent: "week:2026-12-01",
+    });
+    // A run of days that is no period: History itself.
+    expect(placeOf("/dashboard/history", q("from=2026-12-02&to=2026-12-03"))?.value).toBe(
+      "history",
+    );
+    // The way down to each: what the server opens in its first paint.
+    expect(wayAbove(placeOf("/dashboard/history", q("from=2026-12-02&to=2026-12-02")))).toEqual([
+      "history",
+      "year:2026",
+      "month:2026-12",
+      "week:2026-12-01",
+    ]);
+    expect(wayAbove(placeOf("/dashboard/folders/api/auth"))).toEqual(["concepts", "concepts/api"]);
+    expect(wayAbove(placeOf("/dashboard/concepts/api/keys"))).toEqual(["concepts", "concepts/api"]);
   });
 
   test("the way down to a folder opens every folder above it", () => {

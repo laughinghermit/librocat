@@ -17,26 +17,38 @@ import { NavLink } from "@/components/ui/nav-link"
 
 /**
  * The explorer's one list (docs/design.md, "The explorer"): rows under
- * hairlines, each cell a fixed width by what it holds (`CELL`), so a
- * column sits at the same place on every row and in every root, a heading
- * sits over its cells, and a list leaves out a column it has nothing for.
- * A file's row is one line, 40px; a folder's is two, its name and one
- * muted line, 56px (the tree's rows are 32px: one 8px scale). A phone
- * keeps the name and the date. Right-click a row for its menu (Open, Copy
- * link, Copy id, and on a folder Request a change, which opens its dialog):
- * nothing in it changes anything by itself. The green dot is the tree's:
- * a list says what waits in words, in its Needs you column (GridWaits).
+ * hairlines. One rule for every list, here so no list can differ:
+ *
+ * - The name is the one flexible column: it takes all the width the
+ *   others leave (GridName, GridColumn without a `kind`).
+ * - Every other column is as wide as its widest possible content, capped
+ *   (`CELL`): a fixed width per kind, chosen from what it can hold ("Nov
+ *   28, 2026" is a date's widest, "Review by Mar 2, 2027" an ask's), so a
+ *   column lines up down separate rows without measuring, and its own
+ *   text truncates past the cap. A wide pane gives the extra to the name,
+ *   so no column floats away from its neighbour.
+ * - As the pane narrows (a container query on the list, not the window:
+ *   the tree's width steps), columns drop, lowest first (`DROP`): By, then
+ *   Where, then the date; a phone keeps the name and its `phone` columns.
+ *
+ * A file's row is one line, 44px; a folder's is two, its name and one
+ * muted line, 60px. Right-click a row for its menu (Open, Copy link, Copy
+ * id, and on a folder Request a change, which opens its dialog): nothing
+ * in it changes anything by itself. The green dot is the tree's: a list
+ * says what waits in words, in its Needs you column (GridWaits).
  */
 const CELL = {
-  /** A folder's path. */
-  where: "w-48",
-  /** A search's Where, a member's agents: it takes the room the name leaves, and says all it can. */
-  wide: "w-80 lg:w-auto lg:flex-1",
-  size: "w-20",
-  /** How many a folder holds: a number, at its column's right. */
-  count: "w-20 justify-end text-right",
-  date: "w-28",
-  who: "w-56",
+  /** A folder's path (Where): capped, cut short past it. */
+  where: "w-36",
+  /** A search's Where, a member's agents: two lines from `lg`, cut short past them. */
+  wide: "w-60",
+  size: "w-16",
+  /** How many a folder holds: a number, at its column's right ("Items"). */
+  count: "w-14 justify-end text-right",
+  /** "Nov 28, 2026" or "12:59 pm": Since, Changed, Time. */
+  date: "w-24",
+  /** Who (By): a name with its agent, cut short past it. */
+  who: "w-40",
   /** A row's buttons: they end at the row's edge, and so does their heading. */
   actions: "w-56 justify-end text-right max-md:w-auto",
   /**
@@ -45,16 +57,22 @@ const CELL = {
    * where the first slot does.
    */
   decide: "w-46 max-md:w-auto",
-  /** What waits for the person on a row, in words ("3 waiting", "Move"). */
-  needs: "w-36",
+  /** What waits for the person on a row, in words ("3 waiting", "A move"). */
+  needs: "w-24",
   /** What a Needs you item asks, in a few words ("Review by Mar 2, 2027"): a phone keeps it, narrower. */
-  what: "w-48 max-md:w-28",
+  what: "w-40 max-md:w-28",
 } as const
 
-/** Below which width a column gives way, before the phone's own cut. */
-const NARROW = { lg: "max-lg:hidden", xl: "max-xl:hidden" } as const
-
-type GridNarrow = keyof typeof NARROW
+/**
+ * Which columns give way as the list narrows (its own width, `@container/grid`),
+ * lowest first: By below 56rem, Where below 48rem, the date below 42rem.
+ */
+const DROP: Partial<Record<GridCellKind, string>> = {
+  who: "@max-4xl/grid:hidden",
+  where: "@max-3xl/grid:hidden",
+  wide: "@max-3xl/grid:hidden",
+  date: "@max-2xl/grid:hidden",
+}
 
 type GridCellKind = keyof typeof CELL
 
@@ -89,7 +107,8 @@ function Grid({
       <div
         role="table"
         data-slot="grid"
-        className={cn("flex flex-col text-sm", className)}
+        // Its own width decides which columns it keeps (DROP), not the window's.
+        className={cn("@container/grid flex flex-col text-sm", className)}
         {...props}
       >
         {children}
@@ -195,12 +214,9 @@ function GridColumn({
   phone = false,
   sort,
   media = false,
-  narrow,
   ...props
 }: React.ComponentProps<"div"> & {
   kind?: GridCellKind
-  /** Below this width the column gives way. */
-  narrow?: GridNarrow
   /** The rows lead with an avatar, not an icon: the name's heading starts past it. */
   media?: boolean
   /** Whether a phone keeps this column (the name and the date). */
@@ -231,7 +247,7 @@ function GridColumn({
         "flex min-w-0 items-center",
         kind ? ["shrink-0", CELL[kind]] : "flex-1",
         !phone && "max-md:hidden",
-        narrow && NARROW[narrow],
+        kind && DROP[kind],
         className
       )}
       {...props}
@@ -331,6 +347,8 @@ function GridName({
   badge?: React.ReactNode
   children: React.ReactNode
 }) {
+  // A name cut short says all of itself to a pointer.
+  const whole = typeof children === "string" ? children : undefined
   return (
     <div role="cell" className="flex min-w-0 flex-1 items-center gap-2">
       {icon && (
@@ -345,17 +363,24 @@ function GridName({
               href={href}
               prefetch={false}
               aria-label={label}
-              className="truncate font-medium outline-none after:absolute after:inset-0"
+              title={whole}
+              className="min-w-[min(12ch,100%)] truncate font-medium outline-none after:absolute after:inset-0"
             >
               {children}
             </NavLink>
           ) : (
-            <span className="truncate font-medium">{children}</span>
+            <span title={whole} className="min-w-[min(12ch,100%)] truncate font-medium">
+              {children}
+            </span>
           )}
           {count !== undefined && (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{count}</span>
           )}
-          {badge && <span className="flex shrink-0 max-md:hidden">{badge}</span>}
+          {/* A chip costs the name no more than its own width, and gives way before the
+              name's first 12 characters do: it's cut, not the name. */}
+          {badge && (
+            <span className="flex min-w-0 shrink overflow-hidden max-md:hidden">{badge}</span>
+          )}
           {gist && (
             <span
               title={gist}
@@ -396,9 +421,8 @@ function GridCell({
   className,
   kind,
   phone = false,
-  narrow,
   ...props
-}: React.ComponentProps<"div"> & { kind: GridCellKind; phone?: boolean; narrow?: GridNarrow }) {
+}: React.ComponentProps<"div"> & { kind: GridCellKind; phone?: boolean }) {
   return (
     <div
       role="cell"
@@ -408,7 +432,7 @@ function GridCell({
         // With the room, it says all it has: two lines before it's cut.
         kind === "wide" && "lg:line-clamp-2 lg:whitespace-normal",
         !phone && "max-md:hidden",
-        narrow && NARROW[narrow],
+        DROP[kind],
         className
       )}
       {...props}
@@ -497,4 +521,4 @@ function ChangeLetter({ mark, className }: { mark: "M" | "A" | "D"; className?: 
 
 export {
   ChangeLetter, Grid, GridActions, GridGroup, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, GridWaits, NeedsDot }
-export type { GridCellKind, GridNarrow, RowTarget }
+export type { GridCellKind, RowTarget }

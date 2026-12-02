@@ -262,8 +262,13 @@ person makes (access, billing, approvals).
   Monday and are clipped to their month; any level narrows the timeline to it, `?from=&to=`). The tree starts closed, four rows, no counts; a
   folder opens and closes on a click, one level at a time (its chevron
   opens it in the tree alone), and landing on a deep address opens just the folders
-  above it. What's open is kept in the browser tab (`sessionStorage`,
-  by library), with no call. In the tree, a green dot marks a file with something that needs the person and every
+  above it. What's open is kept in one small cookie per library
+  (`librocat-open3.<library>`, path `/dashboard`, tree values only, the
+  newest 40), written in the browser with no call; the layout's one
+  `explorer.tree` call reads it, with the way down to the address
+  (proxy.ts passes it as `x-librocat-path`), and paints those branches
+  open (at most 12 folders; History's only where the address says the
+  zone), so a reload doesn't move. In the tree, a green dot marks a file with something that needs the person and every
   folder above it (`explorer.tree`'s `needs.marks`), and each kind of
   Needs you they decide; a list says it in words in its Needs you column
   ("3 waiting" on a folder, "Move" on a concept, a link to the item:

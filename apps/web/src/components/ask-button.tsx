@@ -31,7 +31,8 @@ export function AskLibro({ q }: { q: string }) {
       }
       {...agentMark("library.ask")}
     >
-      {pending ? <Spinner /> : <Sparkles />}
+      {pending && <Spinner />}
+      <Sparkles />
       Ask Libro this
     </Button>
   );
