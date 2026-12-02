@@ -81,24 +81,54 @@ export function startAgentBridge(): void {
     },
   });
 
+  // What a switch held before the agent changed it, while its toast shows:
+  // a slow save can flip the switch more than once (its optimistic value,
+  // then the page's), and Undo goes back to this, not to the last flip.
+  const before = new Map<string, unknown>();
+
   // A change the person allowed that a switch can take back: say so, with Undo.
   bridge.subscribe((change) => {
     if (change.source !== "agent" || undoing?.ref === change.ref) return;
     if (change.key !== "checked" || !undoable(controlOf(change.ref))) return;
     const ref = change.ref;
-    const previous = change.previous;
+    if (!before.has(ref)) before.set(ref, change.previous);
+    const previous = before.get(ref);
+    // One toast per switch, however many times it flipped.
     toast("Changed by your agent", {
+      id: `agent-undo:${ref}`,
+      onDismiss: () => before.delete(ref),
       action: {
         label: "Undo",
         onAction: async () => {
           undoing = { ref, action: "setChecked" };
           try {
-            await bridge.act({ steps: [{ ref, action: "setChecked", args: [previous] }] });
+            // A switch is disabled while its save runs: put it back once it can be.
+            await settled(ref);
+            const r = await bridge.act({
+              steps: [{ ref, action: "setChecked", args: [previous] }],
+            });
+            if (!r.ok) toast.error("Couldn't undo that. Change it back yourself.");
+            // Its own save's flips are the person's, not the agent's.
+            else await settled(ref);
           } finally {
             undoing = null;
+            before.delete(ref);
           }
         },
       },
     });
   });
+}
+
+/** Waits (up to about 10 s) until a control is enabled: its save has finished. */
+async function settled(ref: string): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const el = elementOf(ref);
+    const off =
+      el?.hasAttribute("disabled") ||
+      el?.hasAttribute("data-disabled") ||
+      el?.getAttribute("aria-disabled") === "true";
+    if (!off) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
 }
