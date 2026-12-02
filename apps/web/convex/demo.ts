@@ -3,7 +3,7 @@
  * a realistic size, so the explorer reads like a real one. Acme's
  * engineering team, four people (fictional, at example.com; one per role:
  * the owner, an Admin, an Editor, a Reader), their agents, about 120
- * concepts in six folders (three of them two or three deep) and a few at
+ * concepts in seven folders (three of them two or three deep), none at
  * the root, linked across folders, two months of changes, twelve kept
  * files, and something in every group of Needs you. Data only, built from
  * the compact tables below; dev.ts writes it through the normal paths.
@@ -509,6 +509,7 @@ const FOLDER_BY: Record<string, DemoPerson> = {
   oncall: OMAR,
   decisions: MAYA,
   product: GABRIELLA,
+  handbook: MAYA,
   "": MAYA,
 };
 
@@ -1886,7 +1887,7 @@ const ROWS: Row[] = [
       '**Context.** In 2025 we shipped imports as "Beam" and saved filters as "Lenses". Support spent months explaining both, and search on the docs site didn\'t find them when people typed what they wanted.',
       "**Decision.** Every feature is named for what it does, in words a customer would type: Audit log, Saved filters, Import.",
       "Brand names for features confuse new customers and our own docs search.",
-      "**Consequences.**\n- The name in the dashboard, the docs and the API are the same words.\n- Beam and Lenses were renamed to Import and Saved filters in early 2026, with redirects from the old docs pages.\n- Plain names follow the same rule as titles in this library ([[writing-style]]).",
+      "**Consequences.**\n- The name in the dashboard, the docs and the API are the same words.\n- Beam and Lenses were renamed to Import and Saved filters in early 2026, with redirects from the old docs pages.\n- Plain names follow the same rule as titles in this library ([[handbook/writing-style]]).",
     ],
     { age: 48 },
   ],
@@ -2152,24 +2153,25 @@ const ROWS: Row[] = [
     ],
     { age: 4 },
   ],
-  // ---- the root, in no folder -------------------------------------------------
+  // ---- handbook: the start page and the pages about the team and this library. Nothing is
+  // left at the root: every concept sits in a folder.
   [
-    "welcome",
+    "handbook/welcome",
     "N",
     "Start here: how this library is organized",
-    "Six folders by area of work; decisions in decisions/, runbooks next to what they run.",
+    "Seven folders by area of work; decisions in decisions/, runbooks next to what they run.",
     [
       "This is what Acme's engineering team knows, written down once so that people and their agents don't have to ask twice.",
-      "Each folder is an area: api, billing, deploys, oncall, decisions, product. Runbooks live beside what they run ([[deploys/runbooks/rollback]], [[oncall/runbooks/api-latency]]).",
-      "| Folder | What's in it |\n| --- | --- |\n| api | How the public API behaves: limits, errors, auth, webhooks, SDKs |\n| billing | Plans, Stripe, invoices and refunds |\n| deploys | Releasing, environments, CI and the cluster |\n| oncall | The rotation, incidents, alerts, runbooks and postmortems |\n| decisions | Choices we made and why |\n| product | What we build, for whom, and what we learned |",
-      "Good places to begin: the incident checklist ([[oncall/incident-checklist]]), how a change reaches production ([[deploys/release-process]]), and the words we use ([[glossary]]). Who owns each area is in [[team-directory]].",
+      "Each folder is an area: api, billing, deploys, oncall, decisions, product, and handbook for how the team and this library work. Every page lives in a folder. Runbooks live beside what they run ([[deploys/runbooks/rollback]], [[oncall/runbooks/api-latency]]).",
+      "| Folder | What's in it |\n| --- | --- |\n| api | How the public API behaves: limits, errors, auth, webhooks, SDKs |\n| billing | Plans, Stripe, invoices and refunds |\n| deploys | Releasing, environments, CI and the cluster |\n| oncall | The rotation, incidents, alerts, runbooks and postmortems |\n| decisions | Choices we made and why |\n| product | What we build, for whom, and what we learned |\n| handbook | Who owns what, the words we use, and how to write here |",
+      "Good places to begin: the incident checklist ([[oncall/incident-checklist]]), how a change reaches production ([[deploys/release-process]]), and the words we use ([[handbook/glossary]]). Who owns each area is in [[handbook/team-directory]].",
       "Ask your agent before you write: it searches here first.",
-      "When you add something, follow [[writing-style]]: the title is the claim, one idea a page, and links instead of repeats.",
+      "When you add something, follow [[handbook/writing-style]]: the title is the claim, one idea a page, and links instead of repeats.",
     ],
     { age: 60 },
   ],
   [
-    "glossary",
+    "handbook/glossary",
     "N",
     "Acme terms in one place",
     "Workspace, seat, key, region: what each word means here.",
@@ -2182,7 +2184,7 @@ const ROWS: Row[] = [
     { age: 46 },
   ],
   [
-    "team-directory",
+    "handbook/team-directory",
     "N",
     "Who owns what on the engineering team",
     "Maya runs the team; Priya owns infrastructure; Gabriella owns the API; Omar owns operations.",
@@ -2195,7 +2197,7 @@ const ROWS: Row[] = [
     { age: 34 },
   ],
   [
-    "writing-style",
+    "handbook/writing-style",
     "N",
     "Write titles as claims and keep one idea a page",
     "'Sessions last 30 days', not 'Sessions'; split a page that says two things.",
@@ -2203,7 +2205,7 @@ const ROWS: Row[] = [
       "A reader should learn the answer from the title alone. Link to the details instead of repeating them.",
       "- **Titles are claims**: 'Dashboard sessions last 30 days and roll on use', not 'Sessions'. A title that could head a whole chapter is too broad.\n- **One idea a page**: if a page needs two titles, it is two pages. Split it and link them.\n- **Say what, why and how**, in that order; a runbook starts with when to use it.\n- **Link, don't repeat**: when a fact lives elsewhere, link to it. Two copies of a fact drift apart.\n- **Plain words**: features are named for what they do ([[product/naming]]).",
       "Decisions follow a short shape: context, the decision, and its consequences, so the next person can tell whether it still applies.",
-      "When a page is wrong, fix it then, or tell its owner ([[team-directory]]). An out-of-date page is worse than none.",
+      "When a page is wrong, fix it then, or tell its owner ([[handbook/team-directory]]). An out-of-date page is worse than none.",
     ],
     { age: 21 },
   ],
@@ -2232,6 +2234,7 @@ export const DEMO_FOLDERS: Record<string, string> = {
     "Each environment: what runs there, who can reach it, and how it differs.",
   "deploys/kubernetes": "The cluster: how services are laid out, scaled, and given their secrets.",
   "deploys/runbooks": "Step-by-step procedures for releasing, rolling back, and migrating.",
+  handbook: "How the team and this library work: who owns what, and the words we use.",
   oncall: "Who answers when something breaks, and what they do first.",
   "oncall/alerts": "What each alert means, how urgent it is, and when it pages someone.",
   "oncall/postmortems": "What went wrong in past incidents, and what changed afterwards.",
@@ -2424,10 +2427,10 @@ export const DEMO_PROPOSALS: DemoProposal[] = [
     sure: true,
   },
   {
-    kind: "shelve",
-    subject: "writing-style",
-    target: "product",
-    reason: "It's about how product docs are written; product/ holds the rest.",
+    kind: "related",
+    subject: "api/webhooks/events",
+    target: "handbook/glossary",
+    reason: "The event's words (workspace, seat, key) are defined once, in the glossary.",
     by: "libro",
   },
   // An agent's first: the pair may say the same thing, and Libro isn't sure the newer says it all.

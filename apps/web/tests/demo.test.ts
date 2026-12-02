@@ -44,13 +44,14 @@ describe("the demo's concepts", () => {
       expect(c.id).not.toBe(THESAURUS_ID);
       expect(c.id, c.id).toMatch(/^[a-z0-9][a-z0-9/-]*[a-z0-9]$/);
     }
-    // Six top folders, three or more of them two or three deep, and a few at the root.
+    // Seven top folders, three or more of them two or three deep; nothing loose at the root.
     const tops = new Set(DEMO_CONCEPTS.map((c) => top(c.id)).filter(Boolean));
     expect([...tops].sort()).toEqual([
       "api",
       "billing",
       "decisions",
       "deploys",
+      "handbook",
       "oncall",
       "product",
     ]);
@@ -60,8 +61,7 @@ describe("the demo's concepts", () => {
     expect(deep.size).toBeGreaterThanOrEqual(3);
     expect(DEMO_CONCEPTS.some((c) => c.id.split("/").length === 4)).toBe(true);
     const unfiled = DEMO_CONCEPTS.filter((c) => !c.id.includes("/"));
-    expect(unfiled.length).toBeGreaterThanOrEqual(3);
-    expect(unfiled.length).toBeLessThanOrEqual(5);
+    expect(unfiled).toEqual([]);
     // Both types; titles and bodies that read as documentation.
     expect(new Set(DEMO_CONCEPTS.map((c) => c.type))).toEqual(new Set(["Decision", "Note"]));
     for (const c of DEMO_CONCEPTS) {
