@@ -43,7 +43,7 @@ const sections = [
   },
   {
     title: "Emails",
-    body: "We send sign-in and verification codes, notices about your account, your plan, and these policies, and, unless you turn it off, Libro's report. Every report has a link that stops it. If a library's Admin invites you, we send you one invite email, naming the Admin and the library. Receipts and invoices come from Link. We do not send marketing email without your consent.",
+    body: "We send sign-in and verification codes, notices about your account, your plan, and these policies, and, unless you turn it off, Libro's report. Every report has a link that stops it. If a library you're in approves changes, we email you when someone approves, rejects, or sends back a change you or your agent asked for, and, if you can approve changes there, at most one email an hour while changes wait, with how many there are and their titles. Each has a link that stops it; the same switch stops Libro's report. If a library's Admin invites you, we send you one invite email, naming the Admin and the library. Receipts and invoices come from Link. We do not send marketing email without your consent.",
   },
   {
     title: "Your rights",
