@@ -47,9 +47,9 @@ it or quieten it.
    10 members then "Show all", 5 agents a page. No list renders an
    unbounded number of rows, and a library that grows gets more folders
    and pages, never a longer screen.
-4. **Two row heights, everywhere.** A folder's row is two lines (its name
-   and count, then one muted line that says what's in it, cut with an
-   ellipsis); a file's row is one line (its name, at most one badge, then
+4. **Two row heights, everywhere.** A folder's row is two lines (its name,
+   then one muted line that says what's in it, cut with an ellipsis; its
+   count and date in their columns, a chevron at its end); a file's row is one line (its name, at most one badge, then
    its columns). Concepts' folders, Files' kinds, Needs you's groups and
    History's days are all folder rows; the rest lives where the row opens.
 5. **No redundancy.** Nothing is said or offered twice on a screen: no
@@ -196,18 +196,33 @@ Buttons in one row are one size.
   it, with one quiet arrow for the order in force; `GridRow` is 40px
   (44px on a phone), or 56px with a second line; `GridName` is the row's
   link (the whole row is its target; a row decided in place has no
-  link), with a folder's count, its muted line, the dot and at most one
-  badge; `GridActions` is the last column, a row's decision, and on a
-  phone the row's second line. Right-click a row: Open, Copy link, Copy
-  id.
+  link), with a folder's muted line (cut to the name column), the dot
+  and at most one badge; `GridActions` is the last column, a row's
+  decision, and on a phone the row's second line. A folder's row has
+  real columns under their headings, the same template as the files
+  beside it: **Items** (how many it holds, a `count` cell) and the date
+  that is true of the place (Needs you: **Oldest**, since when its
+  oldest item waits; Concepts: **Changed**; History's days: **Changes**
+  and **People**), and ends in one quiet chevron (`GridOpens`), the
+  files' rows keeping its room. A `wide` cell takes the room the name
+  leaves and runs to two lines before it is cut: nothing is truncated
+  while there is room. A phone keeps the name and one column. Rows,
+  hairlines and heading cells sit on the pane's content edges (the
+  header row's: its first icon, Connect's right edge); only a row's
+  hover runs 8px into the padding. Right-click a row: Open, Copy link,
+  Copy id.
+- `ShortList`: the same rows in a Settings section (Members with their
+  pictures, Invites waiting, Agents), ten a page.
 - `ExplorerList`: a `Grid` from rows, folders first, in `Paged`.
 - `Paged`: numbered pages under a list, fitted to the window (below).
 - `Details` (`ui/collapsible.tsx`): a file's one quiet disclosure, closed
   until asked for.
 - `Capped`: a short list that isn't paged; "Show all N" brings the rest.
-- `EmptyLine`, `PaneLine`: a place with nothing says so in one muted line
-  ("Nothing needs you."). `Empty size="page"`: the whole library is empty:
-  centred mark, one title, one sentence, the one step.
+- `PaneLine`: **the empty state**, the same in every pane (an empty
+  library, Needs you, a folder, Files, History, a search): `Empty` with
+  the place's icon, one sentence, and at most one action, centred at
+  the same height under the header row. `EmptyLine`: one muted line
+  inside a page that has other things on it.
 
 **Rows in sections** (`ui/item.tsx`)
 
@@ -219,8 +234,8 @@ Buttons in one row are one size.
 
 - `Section`: two columns from `md`: the name and at most one short line
   (or one link) on the left; on the right a one-line `note`, an `action`
-  beside it, then the controls. One column on a phone. Connect and New
-  library use it.
+  beside it, then the controls. One column on a phone. Connect's page
+  and the public pages use it.
 - `SettingsSection`: a part of a Settings page, its heading over what it
   holds (at most one muted line under the heading; the part's own button
   at the heading's right), a hairline above each but the first.
@@ -289,12 +304,16 @@ the section's parts, each a heading over its setting rows
 (`SettingsSection`, `SettingRow`). Connect's page and New library sit in
 the pane under a header row that names them.
 
-**A work page** (a change request, every Settings section) is not prose
-and not a list: it starts on the lists' left edge (the pane's `px-4`,
-under the breadcrumb) and runs to the pane's width up to `max-w-work`
-(64rem, `--container-work`), never a centred island, so nothing jumps
-sideways between the explorer and Settings. Only a document (a concept,
-a kept file) is centred at the reading measure.
+**A work page** (a change request, every Settings section, New
+library) is not prose and not a list, and fills the pane exactly as a
+list does: the same left and right padding (`px-4`), no width of its
+own. Headings, hairlines, setting rows and tables run from one content
+edge to the other, so a control's right edge is a list row's and
+Connect's. Inside it, words keep a measure and stay left: a description
+or a note at `max-w-measure` (72ch), a diff or a proposed text at
+`max-w-diff` (100ch); the control sits at the row's right edge. The one
+deliberate exception is a document (a concept, a kept file), centred at
+the reading measure.
 
 It takes the window's whole width and height; the pane scrolls, the tree
 scrolls, the page doesn't. The dashboard opens on Needs you when
@@ -525,7 +544,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A decision somewhere new on each row | `GridActions`, the last column, the rest behind `⋯` |
 | A fixed number of rows a page in the explorer | `Paged` |
 | A root with its own way to group, open or go back | Folder rows and the breadcrumb |
-| "Copy prompt" on a row an agent will pick up | The one "waiting for your agent" line |
+| "Copy prompt" on a row an agent will pick up, or a second button in an empty state | The one "waiting for your agent" line; an empty state's one action |
 | Asking Libro on Enter, or guessing that a search is a question | The one "Ask Libro" button on the results |
 | Approve buttons for every kind over the list | One "Approve … sure …" on its open group's breadcrumb line |
 | `rounded-*`, a colour, `text-xl`, a custom gap on a page | The wrapper's variant, a token, a `type-*` class |

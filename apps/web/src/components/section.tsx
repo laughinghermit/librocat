@@ -93,7 +93,9 @@ export function SettingsSection({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
           <h2 className="type-heading">{title}</h2>
-          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          {description && (
+            <p className="max-w-measure text-sm text-muted-foreground">{description}</p>
+          )}
           {note && <SectionNote>{note}</SectionNote>}
         </div>
         {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
@@ -126,7 +128,7 @@ export function SettingRow({
     <Item variant="flush" size="sm">
       <ItemContent>
         <ItemTitle>{title}</ItemTitle>
-        {description && <ItemDescription>{description}</ItemDescription>}
+        {description && <ItemDescription full>{description}</ItemDescription>}
       </ItemContent>
       {children && <ItemActions>{children}</ItemActions>}
     </Item>
@@ -135,7 +137,7 @@ export function SettingRow({
 
 /** A section's words: muted, at reading width. */
 export function SectionNote({ children }: { children: React.ReactNode }) {
-  return <p className="max-w-reading text-sm text-pretty text-muted-foreground">{children}</p>;
+  return <p className="max-w-measure text-sm text-pretty text-muted-foreground">{children}</p>;
 }
 
 /**

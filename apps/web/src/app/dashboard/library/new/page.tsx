@@ -1,6 +1,5 @@
 import { NewLibraryForm, NewPaidLibraryForm } from "@/components/library-controls";
-import { PageHeader } from "@/components/page-header";
-import { Section, Sections } from "@/components/section";
+import { Sections, SettingsSection } from "@/components/section";
 import { getLibraries } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
@@ -20,37 +19,37 @@ export default async function NewLibraryPage() {
   const covered = !selfHost && team > 0 && team < TEAM_LIBRARIES;
   const full =
     !selfHost && !covered && owned.filter((l) => l.plan === "free").length >= FREE_LIBRARIES;
+  // What a library is, under the heading (the header row names the page).
+  const what = selfHost
+    ? "A separate library, with its own concepts, people, and address."
+    : "A separate library, with its own concepts, people, address, and plan.";
   return (
-    <>
-      <PageHeader
-        title="New library"
-        description={
-          selfHost
-            ? "A separate library, with its own concepts, people, and address."
-            : "A separate library, with its own concepts, people, address, and plan."
-        }
-      />
-      <Sections>
-        {full ? (
-          <Section
-            title="This one comes with a plan"
-            note="Free covers one library per person, and you have it. Name the new one, pick its plan, and pay in Stripe's Checkout."
-          >
+    <Sections>
+      {full ? (
+        <SettingsSection
+          title="This one comes with a plan"
+          description={what}
+          note="Free covers one library per person, and you have it. Name the new one, pick its plan, and pay in Stripe's Checkout."
+        >
+          <div className="max-w-md">
             <NewPaidLibraryForm />
-          </Section>
-        ) : (
-          <Section
-            title={covered ? "On your Team plan" : "Name"}
-            note={
-              covered
-                ? "It comes under your Team, on its bill, and shares its seats and limits."
-                : undefined
-            }
-          >
+          </div>
+        </SettingsSection>
+      ) : (
+        <SettingsSection
+          title={covered ? "On your Team plan" : "New library"}
+          description={what}
+          note={
+            covered
+              ? "It comes under your Team, on its bill, and shares its seats and limits."
+              : undefined
+          }
+        >
+          <div className="max-w-md">
             <NewLibraryForm />
-          </Section>
-        )}
-      </Sections>
-    </>
+          </div>
+        </SettingsSection>
+      )}
+    </Sections>
   );
 }

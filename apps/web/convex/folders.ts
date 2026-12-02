@@ -398,8 +398,8 @@ export const CONNECTED_MAX = 20;
 /**
  * The folders an open one is connected to, both ways, from the pairs with
  * one end beneath it and the other outside: each other end as it shows from
- * there (shownFrom), counts summed, the most first. The root has none (the
- * map shows it). Pure.
+ * there (shownFrom), counts summed, the most first. The root has none (nothing
+ * is outside it). Pure.
  */
 export function connectedOf(open: string, rows: FolderLink[], max = CONNECTED_MAX) {
   if (open === "") return [];

@@ -1,5 +1,5 @@
 import { displayable, isUrl, previewKind } from "@librocat/core/sources";
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, Paperclip } from "lucide-react";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
 import { CountOnce } from "@/components/counted";
@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Details } from "@/components/ui/collapsible";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { counted, FILES, fileHref, filesHref, folderLabel } from "@/lib/explorer";
+import { FILES, fileHref, filesHref, folderLabel } from "@/lib/explorer";
 import { fileKindWords } from "@/lib/groups";
 import { getFiles, getMe, type IndexCredits, originOf, readSource } from "@/lib/librocat";
 import { fileKids } from "@/lib/tree-nodes";
@@ -85,9 +85,8 @@ export async function FilesPane({
         icon: "folder",
         name: k.label,
         label: folderLabel(k.label, k.count, "file"),
-        count: counted(k.count, "file"),
         line: KIND_LINE[k.kind] ?? "Files kept as they are",
-        cells: ["", "", ""],
+        cells: [String(k.count), "", "", ""],
       }));
   const files: ListRow[] = (root ? [] : data.files).map((f) => ({
     key: f.id,
@@ -100,7 +99,7 @@ export async function FilesPane({
     ) : f.cited === 0 ? (
       <Badge variant="outline">Not cited yet</Badge>
     ) : undefined,
-    cells: [size(f.bytes), <Stamp key="at" at={f.updatedAt} />, byOf(f)],
+    cells: ["", size(f.bytes), <Stamp key="at" at={f.updatedAt} />, byOf(f)],
   }));
   const rows = [...folders, ...files];
   return (
@@ -116,7 +115,7 @@ export async function FilesPane({
         </div>
       )}
       {rows.length === 0 ? (
-        <PaneLine>
+        <PaneLine icon={<Paperclip />}>
           No files yet. Add one with Add, or drop it on your agent: what's kept here, your agents
           can cite.
         </PaneLine>
@@ -124,6 +123,8 @@ export async function FilesPane({
         <ExplorerList
           head={[
             { label: "Name" },
+            // A kind's own columns: how many it holds (the root lists kinds alone).
+            { label: "Items", kind: "count", phone: true },
             { label: "Size", kind: "size" },
             { label: "Added", kind: "date" },
             { label: "By", kind: "who" },

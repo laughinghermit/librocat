@@ -73,7 +73,8 @@ test("Settings › Team lists your agent: its app, yours, its library, and its u
 }, async ({ app, screen }) => {
   await app.open("/dashboard/settings/team");
   await expect(screen.getByRole("heading", "Agents")).toBeVisible();
-  await expect(screen.getByText(/^Yours, in .+\. Used today, connected /)).toBeVisible({
+  // Its row: whose it is under its app, then its library, last use and connection.
+  await expect(screen.getByText("Yours", { exact: true }).first()).toBeVisible({
     timeout: 10_000,
   });
   await expect(screen.getByRole("button", "Disconnect")).toBeVisible();

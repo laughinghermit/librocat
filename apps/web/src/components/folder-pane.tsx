@@ -1,5 +1,5 @@
+import { Folder, Library } from "lucide-react";
 import { ConnectButton } from "@/components/connect-panel";
-import { CopyButton } from "@/components/copy-button";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
@@ -77,10 +77,9 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         icon: "folder",
         name: f.name,
         label: folderLabel(f.name, f.total),
-        count: counted(f.total, "concept"),
         line: f.line,
         mark: needsMark(f.needs, true),
-        cells: [f.updatedAt ? <Stamp key="at" at={f.updatedAt} /> : "", ""],
+        cells: [String(f.total), f.updatedAt ? <Stamp key="at" at={f.updatedAt} /> : "", ""],
       }));
   const files: ListRow[] = data.files.map((c) => ({
     key: c.id,
@@ -92,13 +91,13 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
     badge: STATUS_LABEL[c.status] ? (
       <Badge variant="outline">{STATUS_LABEL[c.status]}</Badge>
     ) : undefined,
-    cells: [<Stamp key="at" at={c.updatedAt} />, byOf(c)],
+    cells: ["", <Stamp key="at" at={c.updatedAt} />, byOf(c)],
   }));
   const rows = [...folders, ...files];
   if (rows.length === 0) {
     return (
       <Pane crumbs={crumbs} here={here}>
-        {path ? <PaneLine>This folder is empty.</PaneLine> : <FirstRun />}
+        {path ? <PaneLine icon={<Folder />}>This folder is empty.</PaneLine> : <FirstRun />}
       </Pane>
     );
   }
@@ -119,6 +118,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
       <ExplorerList
         head={[
           { label: "Name", sort: { href: withOrder(base, name.next), direction: name.direction } },
+          { label: "Items", kind: "count" },
           {
             label: "Changed",
             kind: "date",
@@ -160,8 +160,8 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
 }
 
 /**
- * A library with nothing in it: one calm line and the way to connect an
- * agent; what to tell one, to copy, only while none is connected.
+ * A library with nothing in it: one sentence and the way to connect an
+ * agent; what to tell one, in the sentence, only while none is connected.
  */
 async function FirstRun() {
   const [{ data: tree }, remote] = await Promise.all([getTree(), mcpUrl()]);
@@ -169,7 +169,7 @@ async function FirstRun() {
   const prompt = reader ? READER_PROMPT : FIRST_PROMPT;
   if (tree?.agentConnected) {
     return (
-      <PaneLine>
+      <PaneLine icon={<Library />}>
         {reader
           ? "You can read this library. Its admins can make you an Editor, so your agents can add to it."
           : "Nothing here yet. Your agent saves what's worth keeping as it works; to start now, tell it what to save."}
@@ -177,14 +177,7 @@ async function FirstRun() {
     );
   }
   return (
-    <PaneLine
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          <ConnectButton remote={remote} />
-          <CopyButton value={prompt} text="Copy prompt" size="default" />
-        </div>
-      }
-    >
+    <PaneLine icon={<Library />} action={<ConnectButton remote={remote} />}>
       {reader
         ? "You can read this library. Its admins can make you an Editor, so your agents can add to it. Connect an agent, then tell it: "
         : "Nothing here yet. Connect an agent, then tell it: "}

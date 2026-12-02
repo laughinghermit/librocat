@@ -191,8 +191,9 @@
    */
   --container-page: 75rem;
   --container-reading: 40rem;
-  /* A work page (a change request, Settings): wider than prose, on the lists' left edge. */
-  --container-work: 64rem;
+  /* Inside a work page, which fills the pane: a description's measure, and a diff's. */
+  --container-measure: 72ch;
+  --container-diff: 100ch;
   --container-form: 22rem;
   /*
    * Spacing: `section` between a page's sections (and under its title),

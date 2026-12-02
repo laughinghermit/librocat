@@ -1,5 +1,13 @@
+import { Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { type Crumb, Here, PaneBar } from "@/components/explorer";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@/components/ui/empty";
 import type { TreeChildren } from "@/lib/explorer";
 
 export type { Crumb };
@@ -26,7 +34,7 @@ export function Pane({
   here?: { value?: string; parent?: string; kids?: Record<string, TreeChildren> };
   /** A file is open: its own title is the screen's heading, not the breadcrumb's last word. */
   file?: boolean;
-  /** A file that needs the room (a change request's diffs): the pane's width, on the lists' edge. */
+  /** A work page (a change request): the pane's whole width, as a list has it. */
   wide?: boolean;
   children: ReactNode;
 }) {
@@ -36,7 +44,7 @@ export function Pane({
       <PaneBar crumbs={crumbs} actions={actions} file={file} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto">
         {file && wide ? (
-          <div className="flex w-full max-w-work flex-col">{children}</div>
+          <div className="flex w-full flex-col">{children}</div>
         ) : file ? (
           // A file alone: one column at a reading measure, centred in the pane.
           <div className="mx-auto flex w-full max-w-2xl flex-col">{children}</div>
@@ -77,12 +85,30 @@ export function FileHead({
   );
 }
 
-/** A pane with nothing to list: one calm line, and at most one thing to do. */
-export function PaneLine({ children, action }: { children: ReactNode; action?: ReactNode }) {
+/**
+ * A pane with nothing to list, the same everywhere (ui/empty.tsx, shadcn's
+ * Empty): one icon, one sentence, and at most one thing to do, centred
+ * under the header row at the same height in every place.
+ */
+export function PaneLine({
+  children,
+  action,
+  icon,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  /** What the place holds, as its icon; an inbox when it has none of its own. */
+  icon?: ReactNode;
+}) {
   return (
-    <div className="flex flex-col items-start gap-inner pt-6">
-      <p className="max-w-reading text-sm text-muted-foreground">{children}</p>
-      {action}
+    <div className="pt-12">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">{icon ?? <Inbox />}</EmptyMedia>
+          <EmptyDescription>{children}</EmptyDescription>
+        </EmptyHeader>
+        {action && <EmptyContent>{action}</EmptyContent>}
+      </Empty>
     </div>
   );
 }

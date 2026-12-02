@@ -1,3 +1,4 @@
+import { History } from "lucide-react";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
@@ -78,10 +79,9 @@ export async function HistoryPane({
         icon: "folder",
         name: label,
         label: folderLabel(label, d.count, "change"),
-        count: counted(d.count, "change"),
         cells: [
-          "",
-          people.size <= 2 ? [...people].join(", ") : counted(people.size, "person", "people"),
+          String(d.count),
+          people.size <= 2 ? [...people].join(" · ") : counted(people.size, "person", "people"),
         ],
       };
     });
@@ -89,7 +89,7 @@ export async function HistoryPane({
   return (
     <Pane crumbs={crumbs} here={params.after ? undefined : { kids: historyKids(data, tz, day) }}>
       {rows.length === 0 ? (
-        <PaneLine>
+        <PaneLine icon={<History />}>
           {day
             ? "Nothing changed that day."
             : "No changes yet. Every change to a concept is kept here."}
@@ -98,8 +98,11 @@ export async function HistoryPane({
         <ExplorerList
           head={[
             { label: day ? "Concept" : "Day" },
-            { label: "When", kind: "date" },
-            { label: "Who", kind: "who" },
+            // A day's row: how many changes, and whose. A change's: when, and whose.
+            day
+              ? { label: "When", kind: "date" }
+              : { label: "Changes", kind: "count", phone: true },
+            { label: day ? "Who" : "People", kind: "who" },
           ]}
           rows={rows}
           base={base}

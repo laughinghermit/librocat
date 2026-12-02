@@ -25,7 +25,6 @@ import { agentMark } from "@/lib/agent-policy";
 import {
   AGENT_GROUP,
   changeMark,
-  counted,
   fileHref,
   folderHref,
   folderLabel,
@@ -341,6 +340,10 @@ export async function NeedsPane({
   } else if (group) {
     rows = person.map(itemRow);
   } else {
+    // How long a group's oldest item has waited, as its date; none known: nothing.
+    const oldest = (times: number[]) =>
+      times.length > 0 ? <Stamp key="at" at={Math.min(...times)} /> : "";
+    const inGroup = (g: string) => person.filter((p) => p.group === g);
     const groups: ListRow[] = data.groups
       .filter((g) => g.count > 0)
       .map((g) => {
@@ -352,9 +355,8 @@ export async function NeedsPane({
           icon: "folder",
           name: g.label,
           label: folderLabel(g.label, g.count, "item"),
-          count: counted(g.count, "item"),
           line: words?.line ?? "",
-          cells: ["", "", ""],
+          cells: [String(g.count), oldest(inGroup(g.group).map((p) => p.created_at))],
         };
       });
     if (waiting.count > 0) {
@@ -365,9 +367,15 @@ export async function NeedsPane({
         icon: "folder",
         name: AGENT_GROUP.label,
         label: folderLabel(AGENT_GROUP.label, waiting.count, "item"),
-        count: counted(waiting.count, "item"),
         line: tree?.agentConnected ? AGENT_GROUP.line : "No agent is connected yet",
-        cells: ["", "", ""],
+        cells: [
+          String(waiting.count),
+          oldest([
+            ...waiting.questions.map((g) => g.at),
+            ...waiting.files.map((w) => w.at),
+            ...(waiting.asks ?? []).map((n) => n.at),
+          ]),
+        ],
       });
     }
     // The root is its groups, as folders; an item is listed in its group, once.
@@ -428,12 +436,21 @@ export async function NeedsPane({
         </PaneLine>
       ) : (
         <ExplorerList
-          head={[
-            { label: "Name" },
-            { label: "Where", kind: "where" },
-            { label: "Since", kind: "date" },
-            { label: slug === AGENT_GROUP.slug ? "Dismiss" : "Decide", kind: "actions" },
-          ]}
+          head={
+            slug
+              ? [
+                  { label: "Name" },
+                  { label: "Where", kind: "where" },
+                  { label: "Since", kind: "date" },
+                  { label: slug === AGENT_GROUP.slug ? "Dismiss" : "Decide", kind: "actions" },
+                ]
+              : // The root lists its groups: how many each holds, and since when its oldest waits.
+                [
+                  { label: "Name" },
+                  { label: "Items", kind: "count" },
+                  { label: "Oldest", kind: "date" },
+                ]
+          }
           rows={rows}
           base={here}
           focus={focus}

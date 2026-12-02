@@ -148,12 +148,18 @@ function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
+/** `full`: every line shows, at a reading measure (a setting's description holds facts: a price, a date); else two at most. */
+function ItemDescription({
+  className,
+  full = false,
+  ...props
+}: React.ComponentProps<"p"> & { full?: boolean }) {
   return (
     <p
       data-slot="item-description"
       className={cn(
-        "line-clamp-2 text-left text-sm leading-normal font-normal text-muted-foreground group-data-[size=xs]/item:text-xs [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
+        full ? "max-w-measure" : "line-clamp-2",
+        "text-left text-sm leading-normal font-normal text-muted-foreground group-data-[size=xs]/item:text-xs [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className
       )}
       {...props}

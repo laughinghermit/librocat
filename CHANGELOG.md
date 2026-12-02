@@ -7,6 +7,18 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Settings and a change request fill the pane as the lists do, on the
+  same left and right edges; descriptions and diffs keep a reading
+  measure. Team's members, invites and agents and Billing's plan, seats
+  and pay-as-you-go are the same rows as everything else.
+- A folder's row has columns: how many it holds, and its date (Needs
+  you: since when its oldest item waits; Concepts: last change; History:
+  changes and people), and ends in a chevron.
+- Every empty place says so the same way: its icon, one sentence, at
+  most one button.
+- Emails and agents' links to a change request open
+  `/dashboard/needs/approve/<request>`; the weekly report opens Needs
+  you. The old addresses still redirect.
 - The map of folders is gone from Concepts: each folder's "Connected to"
   line is the graph. `?view=map` opens the list.
 - A change request is one page: every change a section under one

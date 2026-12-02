@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import { AskLibro } from "@/components/ask-button";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow, ListRows } from "@/components/explorer-list";
@@ -54,7 +55,9 @@ export async function SearchPane({
   if (!q) {
     return (
       <Pane crumbs={[{ label: "Search" }]}>
-        <PaneLine>Type what you're looking for in the bar above, and press Enter.</PaneLine>
+        <PaneLine icon={<Search />}>
+          Type what you're looking for in the bar above, and press Enter.
+        </PaneLine>
       </Pane>
     );
   }
@@ -83,7 +86,7 @@ export async function SearchPane({
       {found.length === 0 ? (
         !asked?.answer &&
         (!asked || asked.kind === "answer") && (
-          <PaneLine>
+          <PaneLine icon={<Search />}>
             {ask
               ? "No other concept has these words."
               : "No concept has these words. Ask Libro to read for an answer, or try fewer words."}
