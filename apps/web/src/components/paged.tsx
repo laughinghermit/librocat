@@ -1,7 +1,14 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { ItemGroup } from "@/components/ui/item";
 import {
   Pagination,
@@ -12,41 +19,111 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { DEFAULT_ROWS, pageOfRow, pageStarts, pagesAround, roomFor } from "@/lib/fit";
+import {
+  DEFAULT_ROWS,
+  FOOT_ROOM,
+  type Heights,
+  PAGER_ROOM,
+  PHONE_ROW,
+  pageKeeping,
+  pageKey,
+  pageOfRow,
+  pageStarts,
+  pagesAround,
+  ROW,
+  roomFor,
+  TALL,
+} from "@/lib/fit";
 import { saveReturn } from "@/lib/return-to";
 
-/** The last room each list measured (by its address), so a list drawn again starts at its size. */
-const measured = new Map<string, number>();
+type Fit = { room: number; heights: Heights };
+
+/** The last fit each list measured (by its address), so a list drawn again starts at its size. */
+const measured = new Map<string, Fit>();
 /** Whether the page has loaded: the first render matches the server's, unmeasured. */
 let loaded = false;
 
+/** How long a resize settles before the rows are measured again, in ms. */
+const SETTLE = 100;
+
+/** The tallest drawn row of a kind (`row`: a file's or a heading; `tall`: a folder's), or `or`. */
+function tallest(box: HTMLElement, kind: "row" | "tall", or: number): number {
+  let most = 0;
+  for (const r of box.querySelectorAll<HTMLElement>(`[data-fit-row="${kind}"]`))
+    most = Math.max(most, r.offsetHeight);
+  return most || or;
+}
+
 /**
- * The room the explorer's rows have (lib/fit.ts): from the first row's top
- * to the window's foot, less the page numbers' line. Measured before the
- * list paints, and again when the window's size changes.
+ * The room a list's rows have and their heights (lib/fit.ts). `window`
+ * (the explorer's lists): from the first row's top to the pane's foot,
+ * less the page numbers' row. `screen` (a table in a Settings section):
+ * a screen of the pane, less what's over the rows in their section, so
+ * the table and its heading fit once scrolled to. Measured before the
+ * list paints, and again, settled, when the pane's size changes.
  */
-function useRoom(on: boolean, key: string) {
+function useRoom(mode: "window" | "screen" | null, key: string) {
   const el = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<number | null>(() =>
-    on && loaded ? (measured.get(key) ?? null) : null,
+  const [fit, setFit] = useState<Fit | null>(() =>
+    mode && loaded ? (measured.get(key) ?? null) : null,
   );
   useLayoutEffect(() => {
     loaded = true;
     const box = el.current;
-    if (!on || !box) return;
+    if (!mode || !box) return;
     const measure = () => {
       const first = box.querySelector("[data-fit-row]");
       if (!first || box.offsetParent === null) return;
-      const next = roomFor(window.innerHeight, first.getBoundingClientRect().top);
+      const phone = window.matchMedia("(width < 48rem)").matches;
+      const heights = {
+        row: tallest(box, "row", phone ? PHONE_ROW : ROW),
+        tall: tallest(box, "tall", TALL),
+      };
+      const top = first.getBoundingClientRect().top;
+      let room = roomFor(window.innerHeight, top);
+      if (mode === "screen") {
+        const pane = box.closest("main")?.getBoundingClientRect().top ?? 0;
+        const over = top - (box.closest("section") ?? box).getBoundingClientRect().top;
+        room = Math.max(0, Math.floor(window.innerHeight - pane - over - PAGER_ROOM - FOOT_ROOM));
+      }
+      const next = { room, heights };
       measured.set(key, next);
-      setRoom((was) => (was === next ? was : next));
+      setFit((was) =>
+        was &&
+        was.room === room &&
+        was.heights.row === heights.row &&
+        was.heights.tall === heights.tall
+          ? was
+          : next,
+      );
     };
     measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [on, key]);
-  return { el, room };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(measure, SETTLE);
+    };
+    const watch = new ResizeObserver(settle);
+    watch.observe(document.documentElement);
+    const pane = box.closest("main");
+    if (pane) watch.observe(pane);
+    window.addEventListener("resize", settle);
+    return () => {
+      clearTimeout(timer);
+      watch.disconnect();
+      window.removeEventListener("resize", settle);
+    };
+  }, [mode, key]);
+  return { el, fit };
 }
+
+/** A key pressed where it means something of its own: a field, a menu, a list box, a dialog. */
+const ownKeys = (t: EventTarget) =>
+  t instanceof HTMLElement &&
+  (t.isContentEditable ||
+    t.closest(
+      "input, textarea, select, [role=menu], [role=listbox], [role=dialog], [role=slider]",
+    ) !== null);
 
 /** The address with `param` set to page `p` (the first page has none). */
 function withPage(href: string, param: string, p: number): string {
@@ -64,11 +141,15 @@ function withPage(href: string, param: string, p: number): string {
  * its pages across them (`offset` pages came before these rows, `first` is
  * page 1's address, `moreFrom` the key the next read's first page goes in).
  *
- * `render` (the explorer's lists): a page is as many rows as fit the
- * window (`useRoom`), the first `tall` of them folders, and the page
- * numbers hold the window's last line whichever page shows, `foot` beside
- * them, so nothing moves between pages. `items`: a short list in a
- * section, `perPage` at a time.
+ * `render` (every list): a page is as many rows as fit the pane
+ * (`useRoom`), the first `tall` of them folders, `headings` (History's
+ * dates) rows too but never a page's last; the page numbers sit centred
+ * on their own row at the pane's foot whichever page shows, `foot` at
+ * its start, so nothing moves between pages, and they're gone when there
+ * is one page. `screen` (a table in a Settings section): a screen of
+ * rows. `perPage`: a fixed size of page instead. While focus is in the
+ * list, Left and PageUp turn back a page, Right and PageDown on (the
+ * SDK's Pagination has no keys of its own).
  */
 export function Paged({
   items,
@@ -85,9 +166,15 @@ export function Paged({
   offset = 0,
   first,
   focus,
+  headings,
+  screen = false,
 }: {
   /** A row to bring out (its index): the page that holds it shows. */
   focus?: number;
+  /** Which rows are headings (History's dates): a heading never ends a page. */
+  headings?: ReadonlySet<number>;
+  /** A screen of rows, once scrolled to: a table in a Settings section, among others. */
+  screen?: boolean;
   /** The rows; or `total` and `render`. */
   items?: ReactNode[];
   total?: number;
@@ -109,13 +196,15 @@ export function Paged({
   first?: string;
 }) {
   const params = useSearchParams();
-  // Rows under headings fit the window, unless the list has its own size of page (a section's short list).
+  const router = useRouter();
+  // Rows under headings fit the pane, unless the list has its own size of page.
   const fitting = Boolean(render) && perPage === undefined;
   const size = perPage ?? DEFAULT_ROWS;
-  const { el: top, room } = useRoom(fitting, base);
+  const { el: top, fit } = useRoom(fitting ? (screen ? "screen" : "window") : null, base);
+  const room = fit?.room ?? null;
   const length = items?.length ?? total ?? 0;
   const starts = fitting
-    ? pageStarts(room, length, tall)
+    ? pageStarts(room, length, tall, { headings, heights: fit?.heights })
     : Array.from({ length: Math.max(1, Math.ceil(length / size)) }, (_, i) => i * size);
   const count = starts.length;
   const named = () => {
@@ -138,8 +227,7 @@ export function Paged({
   const [was, setWas] = useState({ starts, measured: room !== null });
   if (was.starts.join() !== starts.join()) {
     setWas({ starts, measured: room !== null });
-    if (was.measured)
-      setAsked(pageOfRow(was.starts[Math.min(asked, was.starts.length) - 1] ?? 0, starts));
+    if (was.measured) setAsked(pageKeeping(asked, was.starts, starts));
   }
   // A row asked for by name: its page, once the window's size is known.
   const startsKey = starts.join();
@@ -172,6 +260,27 @@ export function Paged({
     window.history.replaceState(null, "", withPage(window.location.href, param, p));
   };
   const paging = count > 1 || Boolean(more) || offset > 0;
+  const pageCount = offset + count + (next ? 1 : 0);
+  // A key turned the page: focus stays in the list (its rows were redrawn).
+  const keyed = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page is the reason to run
+  useEffect(() => {
+    if (keyed.current) top.current?.focus({ preventScroll: true });
+    keyed.current = false;
+  }, [page]);
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = pageKey(e.key);
+    if (!paging || step === null || e.defaultPrevented || ownKeys(e.target)) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const p = page + offset + step;
+    if (p < 1 || p > pageCount) return;
+    e.preventDefault();
+    keyed.current = true;
+    if (p > offset && p <= offset + count) {
+      setAsked(p - offset);
+      window.history.replaceState(null, "", withPage(window.location.href, param, p));
+    } else router.push(getHref(p));
+  };
   // Numbered across reads: pages of an earlier read, but the first, aren't linked.
   const numbers = pagesAround(page + offset, count + offset).reduce<(number | null)[]>((out, p) => {
     const linked = p !== null && (p > offset || (p === 1 && first !== undefined));
@@ -181,21 +290,28 @@ export function Paged({
   }, []);
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the keys turn pages while focus is on a row inside
     <div
       ref={top}
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
       data-fit={fitting || undefined}
       data-measured={room !== null || undefined}
     >
       {render ? render(from, to) : <ItemGroup>{(items ?? []).slice(from, to)}</ItemGroup>}
       {(paging || foot) && (
-        <div className="mt-auto flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-4">
-          <div className="min-w-0 flex-1 text-sm text-muted-foreground">{foot}</div>
-          {paging && (
+        // The pager's own row, pinned to the pane's foot: the numbers centred, `foot` at its start.
+        <div
+          data-slot="pager-row"
+          className="mt-auto grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-end gap-x-4 pb-1"
+        >
+          <div className="min-w-0 truncate text-sm text-muted-foreground">{foot}</div>
+          {paging ? (
             <Pagination
               className="mx-0 w-auto"
               page={page + offset}
-              pageCount={offset + count + (next ? 1 : 0)}
+              pageCount={pageCount}
               getHref={getHref}
               onPageChange={turn}
             >
@@ -224,6 +340,8 @@ export function Paged({
                 )}
               </PaginationContent>
             </Pagination>
+          ) : (
+            <div />
           )}
         </div>
       )}

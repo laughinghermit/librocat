@@ -82,6 +82,10 @@ export const CONTROLS = {
   "library.add": { tier: "ask", does: "Add a file or a link to this library" },
   "data.import": { tier: "ask", does: "Import concepts into this library" },
   "data.export": { tier: "ask", does: "Export this library" },
+  // The same two from where people look first: the Add menu's "Import a library…" and the
+  // library's own menu's "Export this library" (data-controls.tsx, one implementation).
+  "library.import": { tier: "ask", does: "Import a library into this one" },
+  "library.export": { tier: "ask", does: "Download an export of this library" },
   "team.invite-role": { tier: "ask", does: "Change who the invite link is for" },
   "team.invite": { tier: "ask", does: "Make a new invite link" },
   "team.role": { tier: "ask", does: "Change a member's role" },

@@ -22,7 +22,7 @@ import { link } from "@/lib/utils";
  */
 export function ConceptBody({ id, body }: { id: string; body: string }) {
   return (
-    <div className="flex max-w-reading flex-col gap-4 text-base leading-relaxed break-words">
+    <div className="flex max-w-reading flex-col gap-4 text-base break-words">
       <Markdown remarkPlugins={[remarkGfm]} components={components(id)}>
         {body}
       </Markdown>

@@ -284,6 +284,35 @@ export const kindsOf = (counts: Record<string, number>) =>
 /** The most concepts a folder read as one page brings at a time, bodies and all. */
 const READ_PAGE = 20;
 
+/** The most waiting concepts a folder's first page brings ahead of the rest. */
+export const WAITING_FIRST = 100;
+
+/** The concepts directly in `path` that something waits on for the person, by id, at most WAITING_FIRST. Pure. */
+export const waitingIn = (path: string, waiting: Iterable<string>) =>
+  [...waiting]
+    .filter((id) => id !== THESAURUS_ID && dirOf(id) === path)
+    .sort()
+    .slice(0, WAITING_FIRST);
+
+/** Concepts in a folder's order: newest or oldest change first, or by id. Pure. */
+export function inOrder<T extends { cid: string; updatedAt?: number; _creationTime: number }>(
+  docs: T[],
+  order: FileOrder,
+): T[] {
+  const at = (d: T) => d.updatedAt ?? d._creationTime;
+  return [...docs].sort((a, b) =>
+    order === "name"
+      ? a.cid < b.cid
+        ? -1
+        : a.cid > b.cid
+          ? 1
+          : 0
+      : order === "oldest"
+        ? at(a) - at(b)
+        : at(b) - at(a),
+  );
+}
+
 export const folder = mutation({
   args: {
     path: v.string(),
@@ -297,6 +326,14 @@ export const folder = mutation({
      * opened before 2026-12-02; remove it in a later release.
      */
     bodies: v.optional(v.boolean()),
+    /**
+     * The concepts something waits on for the person, first (in `order`),
+     * then the rest in `order`: the first page brings them, read by id
+     * from the open shelf already read (at most WAITING_FIRST), and no
+     * page repeats them. Added 2026-12-02 (the dashboard's Needs you
+     * column); without it, as before.
+     */
+    waiting: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
@@ -347,6 +384,20 @@ export const folder = mutation({
           cursor = from + limit < read.files.length ? `o:${from + limit}` : null;
           total = scan.filter((d) => d.cid !== THESAURUS_ID && beneath(path, d.cid)).length;
           count = read.files.length;
+        }
+        if (args.waiting) {
+          const here = new Set(waitingIn(path, needs.concepts));
+          docs = docs.filter((d) => !here.has(d.cid));
+          if (!args.cursor && here.size > 0) {
+            const found = await Promise.all([...here].map((id) => model.getByCid(c, ws._id, id)));
+            docs = [
+              ...inOrder(
+                found.filter((d) => d !== null),
+                order,
+              ),
+              ...docs,
+            ];
+          }
         }
         const rows = docs.filter((d) => d.cid !== THESAURUS_ID);
         const bodies = args.bodies
@@ -611,9 +662,21 @@ export function daysOf(rows: { at: number }[], offset = 0) {
 export const PERIODS_MAX = 60;
 
 /**
+ * The library's revisions by their own time (`recordedAt`: when the change
+ * was made, an import's as it came), between `lo` and `hi` (ms, `hi`
+ * excluded). A revision not yet given its time (before
+ * migrations:backfillRecordedAt) is left out: the index puts it before 0.
+ */
+const byRecorded = (ctx: QueryCtx, ws: Id<"workspaces">, lo?: number, hi?: number) =>
+  ctx.db.query("revisions").withIndex("by_workspace_recorded", (q) => {
+    const from = q.eq("workspaceId", ws).gte("recordedAt", lo ?? 0);
+    return hi === undefined ? from : from.lt("recordedAt", hi);
+  });
+
+/**
  * Which years, months or days hold changes, newest first, between `lo`
- * and `hi` (ms, `hi` excluded): by when each change was written here
- * (`_creationTime`, the index's order), one index seek a period: the
+ * and `hi` (ms, `hi` excluded): by when each change was made
+ * (`recordedAt`, byRecorded), one index seek a period: the
  * newest change before the bound names its period, and the next seek
  * starts where that period begins. O(periods found), never a scan. `tz`:
  * the viewer's minutes behind UTC.
@@ -629,18 +692,9 @@ export async function periodsBetween(
   const out: string[] = [];
   let bound = hi;
   while (out.length < PERIODS_MAX) {
-    const end = bound;
-    const r = await ctx.db
-      .query("revisions")
-      .withIndex("by_workspace", (q) => {
-        const w = q.eq("workspaceId", ws);
-        const from = lo === undefined ? w : w.gte("_creationTime", lo);
-        return end === undefined ? from : from.lt("_creationTime", end);
-      })
-      .order("desc")
-      .first();
+    const r = await byRecorded(ctx, ws, lo, bound).order("desc").first();
     if (!r) break;
-    const key = periodAt(r._creationTime, unit, tz);
+    const key = periodAt(model.revisionAt(r), unit, tz);
     out.push(key);
     bound = periodStartAt(key, tz);
   }
@@ -666,11 +720,11 @@ const periodsIn = (
 
 /**
  * History: the library's changes newest first, a page at a time (as the
- * Library's History tab reads them, model.ts libraryHistory), with the
- * days the page holds and how many changes each (by when each was
- * written, `at`). With `from` and `to` (days, inclusive), the changes
- * written into the library in that span (a year, a month, a week, a day:
- * `_creationTime`, as History's periods are found), paged the same way.
+ * the History tab once read them, model.ts libraryHistory, but by each
+ * change's own time: `recordedAt`, byRecorded), with the days the page
+ * holds and how many changes each. With `from` and `to` (days,
+ * inclusive), the changes made in that span (a year, a month, a week, a
+ * day), on the same clock as History's periods, paged the same way.
  * Its first page also says which periods lie under it, for the tree
  * (`periods`: History's years, a year's months, a month's days; none
  * under a week or a day). `offset`: the person's minutes east of UTC, for
@@ -700,22 +754,20 @@ export const history = mutation({
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         if (!day) {
-          const range = span
-            ? { since: dayStartAt(span.from, -tz), until: dayStartAt(span.to, -tz) + DAY }
-            : {};
-          const page = await model.libraryHistory(
+          const found = await byRecorded(
             c,
             ws._id,
-            cursor ?? null,
-            admin,
-            "newest",
-            range,
-          );
+            span ? dayStartAt(span.from, -tz) : undefined,
+            span ? dayStartAt(span.to, -tz) + DAY : undefined,
+          )
+            .order("desc")
+            .paginate({ cursor: cursor ?? null, numItems: model.LIBRARY_HISTORY_PAGE });
+          const rows = await model.historyRows(c, found.page, admin);
           const unit = cursor ? undefined : unitUnder(span);
           return {
-            days: daysOf(page.rows, tz),
-            rows: page.rows,
-            cursor: page.cursor,
+            days: daysOf(rows, tz),
+            rows,
+            cursor: found.isDone ? null : found.continueCursor,
             ...(unit
               ? { periods: { unit, keys: await periodsIn(c, ws._id, unit, -tz, span) } }
               : {}),

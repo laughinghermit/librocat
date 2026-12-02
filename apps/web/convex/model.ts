@@ -1999,6 +1999,8 @@ export async function recordRevision(
     seq,
     kind,
     ...writerFields(by),
+    // When the change was made: History files and orders by it (schema by_workspace_recorded).
+    recordedAt: Date.now(),
     frontmatter: row.frontmatter,
     body,
   });

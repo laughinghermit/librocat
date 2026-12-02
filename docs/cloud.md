@@ -94,7 +94,8 @@ after it showed the person a preview and they said yes (docs/mcp-tools.md,
 behind their own sign-in: removing people, billing, deleting a library or
 the account, and disconnecting agents. An agent's token is refused there
 (`identity.ts` personId), so a prompt it read can't do them; the MCP's
-instructions give it each page's link to hand the person.
+instructions give it the dashboard's link to hand the person, and the
+knowledge-review skill each page's.
 
 ### Auth: OAuth 2.1, one identity for both doors
 
@@ -243,7 +244,8 @@ person makes (access, billing, approvals).
   header row, the same on every screen and holding only what's global:
   the breadcrumb, the search field with **Ask Libro** beside it, centred
   as one unit, and a quiet **Add** (Attach
-  files, Save a link) last; no page's actions. **Connect** (a panel over
+  files, Save a link, then, apart, Import a library… for who may import)
+  last; no page's actions. **Connect** (a panel over
   the page: pick Claude Code, Codex, Grok Build, GitHub Copilot or any
   other agent that uses MCP, and copy its one command or config;
   nothing is remembered) opens from the library's menu, the account's
@@ -404,8 +406,8 @@ person makes (access, billing, approvals).
   request's page). The explorer's History is one timeline, newest
   first, paged, under date headings in the viewer's own days (`tz`,
   their minutes behind UTC, in the address); `?from=&to=` narrows it to
-  a year, a month, a week or a day, by when each change was written into
-  the library. What
+  a year, a month, a week or a day, by when each change was made
+  (`recordedAt`: an import's as it came). What
   changed is computed on read from two adjacent revisions
   (`@librocat/core/history`); when the version before is no longer kept
   (each concept keeps its last 100, the library its plan's share), the
@@ -804,7 +806,7 @@ how). Libro is the same on every plan, and self-hosted:
   `stale` concept and a supersede Libro isn't sure of to an agent, with
   the shelf's questions and files no concept cites; everything else is
   the person's. `status.libro` counts them (`for_agents`, `for_person`,
-  `done_this_week`), and the MCP instructions tell a connected agent to
+  `done_this_week`), and the knowledge-review skill tells a connected agent to
   work the agent items unasked when its task allows (`review_shelf` with
   `route: "agent"` and `take: true`, a claim that lapses after an hour)
   and leave the results for the person. An item decided through an agent
@@ -1041,7 +1043,10 @@ allowed:
   `unfiled`, the top folders, `files.kinds`), with the person's role and
   `decides`, Approve changes, `agentConnected`, `status`, `room`,
   `maxFileBytes`, `canSaveLinks`.
-- `folder({ path, cursor?, order?, limit? })`: the crumbs, its folders (all,
+- `folder({ path, cursor?, order?, limit?, waiting? })`: with `waiting`
+  (added 2026-12-02), the concepts something waits on for the person
+  come first on the first page (read by id from the open shelf already
+  read, at most 100) and on no page after; the crumbs, its folders (all,
   up to 200, by name), a page of its own concepts (newest, oldest, or by
   id; at most 100), the folders it's `connected` to, and `needs` on each
   folder (the person's items beneath it) and file. `children({ path })`:
@@ -1052,9 +1057,12 @@ allowed:
   the open shelf's items (libro.ts `openShelf`, every kind) with their
   route, group, folder, and a change request's title, changes and state.
 - `history({ from?, to?, cursor?, offset? })`: the History tab's page with
-  the days it holds; `from`/`to` (days, inclusive) narrow it to a span by
-  when each change was written into the library (`_creationTime`, the
-  index). Its first page also says which periods lie under the span
+  the days it holds, newest first by when each change was made
+  (`recordedAt`, index `by_workspace_recorded`: written on every
+  revision, an import's as it came; `migrations:backfillRecordedAt`
+  gives older revisions their `_creationTime`, and History leaves out a
+  revision without one until it has run); `from`/`to` (days, inclusive)
+  narrow it to a span on that clock. Its first page also says which periods lie under the span
   (`periods`: History's years, a year's months, a month's days). `day`:
   kept for tabs opened before 2026-12-02, that day alone (at most 300
   changes placed from it on), by when each was made; removed in a later
@@ -1359,7 +1367,16 @@ come to at most about $0.06 of model time a month.
 
 ## Your data: export, import, and delete
 
-Settings › Library has three controls (the control plane, not the editor):
+Settings › Library has three controls (the control plane, not the editor).
+Import and Export are also where people look when moving a library
+between `npx librocat` and librocat.com: **Import a library…** at the
+foot of the header row's Add menu, and **Export this library** in the
+library's own menu (its name, top left), its parts beside it. Each is
+the Settings control itself (`data-controls.tsx`: `useImport`,
+`useExport`), under the same rules: Export for everyone who can open the
+library, Import hidden from Readers, and from Editors while changes are
+approved. The agent's bridge asks the person first on both
+(`library.import`, `library.export`).
 
 - **Export** downloads the library as plain OKF zips, in parts
   (`src/lib/export-parts.ts`), since one Vercel function streams each and

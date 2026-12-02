@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { switchLibrary } from "@/app/dashboard/library/actions";
 import { LogoMark } from "@/components/brand";
+import { ExportSubmenu } from "@/components/data-controls";
 import { useLibraryDialogs } from "@/components/library-dialogs";
 import {
   DropdownMenu,
@@ -63,7 +64,8 @@ export function SideRow({ className, ...props }: React.ComponentProps<"button">)
  * mark, the library's name and, small and gray under it, its plan and
  * your role there. Open, every library with its plan and your role (full
  * names: the menu is as wide as they need), then Connect an agent (to this
- * library), New library and, on Free, Upgrade. Switching changes the dashboard only; each agent keeps
+ * library), Export this library (its parts beside it, as Settings ›
+ * Library's Export), New library and, on Free, Upgrade. Switching changes the dashboard only; each agent keeps
  * the library its URL names.
  */
 export function LibrarySwitcher({
@@ -140,6 +142,7 @@ export function LibrarySwitcher({
             Connect an agent
           </DropdownMenuItem>
         )}
+        <ExportSubmenu />
         <DropdownMenuItem onClick={() => go("/dashboard/library/new")}>
           <Plus />
           New library

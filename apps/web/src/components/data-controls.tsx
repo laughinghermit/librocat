@@ -2,6 +2,7 @@
 
 import { Download, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { deleteIndex } from "@/app/dashboard/actions";
 import { exportParts } from "@/app/dashboard/library/actions";
@@ -11,6 +12,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FilePicker, useFilePicker } from "@/components/ui/file-input";
@@ -24,52 +28,88 @@ import { formatBytes } from "@/lib/utils";
 
 const size = formatBytes;
 
+/** The two entry points' words, the same wherever they show (the Add menu, the library's menu, Settings). */
+export const IMPORT_LIBRARY = "Import a library…";
+export const EXPORT_LIBRARY = "Export this library";
+
 /**
- * Download the library as plain Markdown files (OKF zips), in parts: the
- * library itself, then its attached files about a gigabyte at a time
- * (lib/export-parts.ts), so each download finishes.
+ * What an export offers, in parts: the library itself, then its attached
+ * files about a gigabyte at a time (lib/export-parts.ts), so each
+ * download finishes. The files' parts are read when the menu opens
+ * (`load`), once.
  */
-export function ExportButton() {
+function useExport() {
   const [parts, setParts] = useState<FilePart[] | null>(null);
+  const load = (open: boolean) => {
+    if (!open || parts) return;
+    void exportParts().then((r) => {
+      if (r.error) toast.error(r.error);
+      setParts(r.parts ?? []);
+    });
+  };
   const download = (href: string) => {
     count("index_exported");
     window.location.assign(href);
   };
+  const items: ReactNode = (
+    <>
+      <DropdownMenuItem onClick={() => download(partHref())}>
+        Library: concepts and text
+      </DropdownMenuItem>
+      {parts === null ? (
+        <DropdownMenuItem disabled>
+          <Spinner /> Finding files
+        </DropdownMenuItem>
+      ) : (
+        parts.map((p, i) => (
+          <DropdownMenuItem
+            key={p.from}
+            onClick={() => download(partHref({ ...p, n: i + 1, of: parts.length }))}
+          >
+            Files {i + 1} of {parts.length} ({plural(p.files, "file")}, {size(p.bytes)})
+          </DropdownMenuItem>
+        ))
+      )}
+    </>
+  );
+  return { load, items };
+}
+
+/**
+ * Download the library as plain Markdown files (OKF zips), in parts
+ * (useExport): Settings › Library › Your data.
+ */
+export function ExportButton() {
+  const { load, items } = useExport();
   return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        if (!open || parts) return;
-        void exportParts().then((r) => {
-          if (r.error) toast.error(r.error);
-          setParts(r.parts ?? []);
-        });
-      }}
-    >
+    <DropdownMenu onOpenChange={load}>
       <DropdownMenuTrigger
         render={<Button variant="outline" size="sm" {...agentMark("data.export")} />}
       >
         <Download /> Export
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuItem onClick={() => download(partHref())}>
-          Library: concepts and text
-        </DropdownMenuItem>
-        {parts === null ? (
-          <DropdownMenuItem disabled>
-            <Spinner /> Finding files
-          </DropdownMenuItem>
-        ) : (
-          parts.map((p, i) => (
-            <DropdownMenuItem
-              key={p.from}
-              onClick={() => download(partHref({ ...p, n: i + 1, of: parts.length }))}
-            >
-              Files {i + 1} of {parts.length} ({plural(p.files, "file")}, {size(p.bytes)})
-            </DropdownMenuItem>
-          ))
-        )}
+        {items}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The same export from the library's own menu (library-switcher.tsx):
+ * "Export this library", its parts beside it. Everyone who can open the
+ * library can export it, as in Settings.
+ */
+export function ExportSubmenu() {
+  const { load, items } = useExport();
+  return (
+    <DropdownMenuSub onOpenChange={load}>
+      <DropdownMenuSubTrigger {...agentMark("library.export")}>
+        <Download />
+        {EXPORT_LIBRARY}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="min-w-56">{items}</DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 
@@ -79,9 +119,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * Bring a library in from the zips Export made, its parts all at once (or
  * any OKF folder zipped): its concepts, tags, kept source text, attached
  * files, and the history of the concepts it adds. The browser reads each zip and sends it up a piece and a file at a
- * time (lib/import-zip.ts), into the library that's open.
+ * time (lib/import-zip.ts), into the library that's open. One
+ * implementation for its two places: Settings › Library's Import
+ * (ImportButton) and the Add menu's "Import a library…" (library-add.tsx).
+ * `input` is the hidden picker to render; `open` opens it; `busy` says how
+ * far the import is.
  */
-export function ImportButton() {
+export function useImport() {
   const router = useRouter();
   const picker = useFilePicker();
   const [busy, setBusy] = useState<string | null>(null);
@@ -120,19 +164,28 @@ export function ImportButton() {
     setBusy(null);
   }
 
+  const input = (
+    <FilePicker
+      controller={picker}
+      accept=".zip,application/zip"
+      multiple
+      onFiles={(files) => void bringIn(files)}
+    />
+  );
+  return { input, open: () => picker.open(), busy };
+}
+
+/** Settings › Library › Your data's Import (useImport). */
+export function ImportButton() {
+  const { input, open, busy } = useImport();
   return (
     <>
-      <FilePicker
-        controller={picker}
-        accept=".zip,application/zip"
-        multiple
-        onFiles={(files) => void bringIn(files)}
-      />
+      {input}
       <Button
         variant="outline"
         size="sm"
         disabled={!!busy}
-        onClick={() => picker.open()}
+        onClick={open}
         {...agentMark("data.import")}
       >
         {busy ? <Spinner /> : <Upload />} {busy ?? "Import"}

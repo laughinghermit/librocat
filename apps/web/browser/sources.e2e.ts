@@ -30,8 +30,10 @@ test("a library attaches a PDF and opens it in the browser; a recording is refus
   await signIn(browser, "sources-pdf", "individual");
   await app.open("/dashboard/concepts");
   // The picker's input is hidden behind Add › Attach files.
-  await expect(browser.locator('input[type="file"]')).toHaveCount(1);
-  await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/one-page.pdf"]);
+  await expect(browser.locator('input[type="file"]:not([accept^=".zip"])')).toHaveCount(1);
+  await browser
+    .locator('input[type="file"]:not([accept^=".zip"])')
+    .setInputFiles(["browser/fixtures/one-page.pdf"]);
   // A file just attached opens at the address that doesn't name its kind yet.
   await expect(browser).toHaveURL(/\/dashboard\/files\/all\/[^/?]+/, { timeout: 30_000 });
   // No preview of it: its page hands it to the browser, by a file link shown inline.
@@ -44,8 +46,10 @@ test("a library attaches a PDF and opens it in the browser; a recording is refus
   await expect(screen.getByRole("tab", "Preview")).toBeHidden();
 
   await app.open("/dashboard/concepts");
-  await expect(browser.locator('input[type="file"]')).toHaveCount(1);
-  await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/memo.mp3"]);
+  await expect(browser.locator('input[type="file"]:not([accept^=".zip"])')).toHaveCount(1);
+  await browser
+    .locator('input[type="file"]:not([accept^=".zip"])')
+    .setInputFiles(["browser/fixtures/memo.mp3"]);
   await expect(screen.getByText(/for a recording, its transcript/)).toBeVisible({
     timeout: 20_000,
   });
@@ -61,8 +65,8 @@ test("Files is a folder of kinds: a kind lists its files, and one opens alone in
   await seedSources(who, ["Seeded by an agent"]);
   for (const file of ["browser/fixtures/notes.md", "browser/fixtures/one-page.pdf"]) {
     await app.open("/dashboard/files");
-    await expect(browser.locator('input[type="file"]')).toHaveCount(1);
-    await browser.locator('input[type="file"]').setInputFiles([file]);
+    await expect(browser.locator('input[type="file"]:not([accept^=".zip"])')).toHaveCount(1);
+    await browser.locator('input[type="file"]:not([accept^=".zip"])').setInputFiles([file]);
     await expect(browser).toHaveURL(/\/dashboard\/files\/[^/?]+\/[^/?]+/, { timeout: 30_000 });
   }
   await app.open("/dashboard/files");

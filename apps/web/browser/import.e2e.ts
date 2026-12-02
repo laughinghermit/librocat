@@ -7,6 +7,26 @@ import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { person, seedConcepts, sessionCookies, signIn, site } from "./support.ts";
 
+test("Import and Export where people look: the Add menu and the library's own menu", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await signIn(browser, "import-entry", "individual");
+  await app.open("/dashboard/concepts");
+  // Add: Attach files, Save a link, then apart "Import a library…" (Settings' Import itself).
+  await screen.getByRole("button", "Add").tap();
+  await expect(screen.getByRole("menuitem", "Import a library…")).toBeVisible();
+  await browser.keyboard.press("Escape");
+  // The library's menu (its name, top left): "Export this library", its parts beside it.
+  await browser.locator('button[aria-label^="Library: "]').tap();
+  await screen.getByRole("menuitem", "Export this library").tap();
+  await expect(screen.getByRole("menuitem", "Library: concepts and text")).toBeVisible({
+    timeout: 10_000,
+  });
+  await browser.keyboard.press("Escape");
+});
+
 test("a library imports an export's zip: its concepts, tags, source text, and files", async ({
   app,
   screen,

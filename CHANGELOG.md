@@ -7,6 +7,33 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- The tree behaves like a file explorer: pressing any row's name shows
+  it in the pane, even a folder that is already open (before, it only
+  folded shut). The chevron, now easier to hit, opens and closes without
+  leaving the page, and pressing the name of the row you're on folds it.
+  Wherever you arrive, the tree marks that row and opens the folders
+  above it, and coming back up a folder brings out the row you came from.
+- The row you're on is unmistakable: a pale green background with a
+  green bar at its edge, in the tree, in Settings and in lists.
+- The green dot now shows on both sides: the same rows carry it in the
+  tree and in the pane's Needs you column, so you can follow it from a
+  root down to the file. What waits comes first in a folder.
+- History files each change under the day it was made, not the day it
+  reached the library: an imported library's changes, and the demo's,
+  sit under their own dates again, and "what changed in November" means
+  November.
+- Lists no longer scroll. Needs you, folders, Files, History, search
+  results and Settings' tables show as many rows as fit your window and
+  page from there, with Previous · 1 2 3 · Next centred at the foot of
+  the pane (Left/Right or PageUp/PageDown turn pages too). The tree and a
+  long document still scroll.
+- Dashboard text is a step bigger: 15px for rows, menus and buttons,
+  13px for the quiet details, 17px for reading a document, with rows a
+  little taller to match. The landing and sign-in pages don't change.
+- Moving between `npx librocat` and librocat.com is easier to find:
+  "Import a library…" is at the foot of the Add menu, and "Export this
+  library" is in the library's menu (its name, top left). Settings ›
+  Library still has both.
 - Your browser agent can now run a search on the dashboard, not only
   type it (asking Libro still asks you first, since it spends a
   credit). When it fills in a field for you, you get one Undo to put

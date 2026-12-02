@@ -89,23 +89,36 @@ export async function openRoot(browser: Browser, root: "needs" | "concepts" | "f
   await browser.locator(`[role="tree"] a[href="/dashboard/${root}"] > :first-child`).tap();
 }
 
-export const fitted = () =>
-  new Promise<{ rows: number; over: number; foot: number }>((done, fail) => {
+export const fitted = (paged = true) =>
+  new Promise<{ rows: number; over: number; foot: number; off: number }>((done, fail) => {
     const seen = <T extends Element>(q: string) =>
       Array.from(document.querySelectorAll<T & HTMLElement>(q)).filter((e) => e.offsetParent);
     const started = Date.now();
     const look = () => {
+      const list = seen("[data-fit][data-measured]")[0];
       const pager = seen('[data-fit][data-measured] [data-slot="pagination"]')[0];
-      if (!pager) {
+      if (!list || (paged && !pager)) {
         if (Date.now() - started > 10_000) fail(new Error("no fitted list with pages"));
         else setTimeout(look, 50);
         return;
       }
-      done({
-        rows: seen("[data-fit-row]").length,
-        over: document.documentElement.scrollHeight - window.innerHeight,
-        foot: Math.round(window.innerHeight - pager.getBoundingClientRect().bottom),
-      });
+      // Wait out the resize's settling (paged.tsx measures again 100ms after).
+      setTimeout(() => {
+        const pane = list.closest("main");
+        const box = list.getBoundingClientRect();
+        const at = pager?.getBoundingClientRect();
+        done({
+          rows: seen("[data-fit-row]").length,
+          // Neither the window nor the pane scrolls.
+          over: Math.max(
+            document.documentElement.scrollHeight - window.innerHeight,
+            pane ? pane.scrollHeight - pane.clientHeight : 0,
+          ),
+          foot: at ? Math.round(window.innerHeight - at.bottom) : 0,
+          // How far the page numbers sit from the list's centre (0: centred).
+          off: at ? Math.round(Math.abs(at.left + at.width / 2 - (box.left + box.width / 2))) : 0,
+        });
+      }, 250);
     };
     look();
   });

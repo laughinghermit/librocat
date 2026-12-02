@@ -2,6 +2,7 @@
 
 import type * as React from "react"
 import Link from "next/link"
+import { LinkReport } from "@/components/ui/nav-progress"
 import {
   Pagination as PaginationPrimitive,
   PaginationEllipsis as PaginationEllipsisPrimitive,
@@ -57,9 +58,17 @@ function PaginationItem(props: React.ComponentProps<typeof PaginationItemPrimiti
   return <PaginationItemPrimitive data-slot="pagination-item" {...props} />
 }
 
-/** A page or a step as a router link, with the `href` the root's `getHref` gave it. */
-const asLink = (props: Record<string, unknown>) => (
-  <Link {...props} href={typeof props.href === "string" ? props.href : ""} prefetch={false} />
+/**
+ * A page or a step as a router link, with the `href` the root's `getHref`
+ * gave it. A page of another read on its way: the pressed number takes the
+ * current page's look at once and the pane's progress line runs
+ * (ui/nav-progress.tsx).
+ */
+const asLink = ({ children, ...props }: Record<string, unknown>) => (
+  <Link {...props} href={typeof props.href === "string" ? props.href : ""} prefetch={false}>
+    {children as React.ReactNode}
+    <LinkReport />
+  </Link>
 )
 
 function PaginationLink({
@@ -73,7 +82,11 @@ function PaginationLink({
       // A page of the list, for the agent bridge too (lib/agent-policy.ts).
       data-control="nav.link"
       className={(state) =>
-        cn(buttonVariants({ variant: state.current ? "outline" : "ghost", size }), className)
+        cn(
+          buttonVariants({ variant: state.current ? "outline" : "ghost", size }),
+          "has-[[data-slot=link-pending]]:border-border has-[[data-slot=link-pending]]:bg-background",
+          className
+        )
       }
       render={asLink}
       {...props}

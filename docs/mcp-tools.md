@@ -64,10 +64,15 @@ the revision before it, computed on read from the two snapshots:
 ```
 
 The descriptions an agent reads are short on purpose: the tool list is in
-every session's context. The server's instructions add the workflow (search
-before you write, act on `possible_duplicates`, cite kept sources, call
-`files_changed` after a commit, and `decide` only on the person's yes), and
-the skills carry the craft.
+every session's context. Each says what the tool does, its arguments, and
+the safety facts a host without skills still needs (`proposed: true` waits
+for a person; `decide` only on the person's yes; `manage_library` previews
+first). The server's instructions are four sentences: what librocat is and
+to `ask` or `search` first, that a write may wait for a person, that the
+person's own actions are on the dashboard (one link), and which skill covers
+what. The workflow (act on `possible_duplicates`, cite kept sources, call
+`files_changed` after a commit, work the review shelf's agent items) and the
+craft are the skills'.
 
 ## Skills
 
@@ -87,9 +92,7 @@ and loads them like local skills: Claude, Claude Code, and VS Code do today.
 Every other client still sees each `SKILL.md` in `resources/list` and can
 read it with `resources/read`. For a host that loads neither, the server's
 instructions end with a fallback: read `skill://librocat-write/SKILL.md`
-before the first write, and two of its rules in short (one concept per idea;
-a complete record: the claim as its title, a one-sentence description, 2 to
-4 tags from `thesaurus`, and its `sources`). `npx skills add
+before the first write. `npx skills add
 laughinghermit/librocat` copies the same files into any agent's skill
 folder.
 
@@ -524,7 +527,9 @@ someone else's laptop.
   one of Libro's credits on librocat.com (see [pricing](https://librocat.com/#pricing))
   when it fills something, and gives it back when it can pick nothing: that
   field stays blank for the agent to write.
-- **Errors** come back as a JSON `{"error": "..."}` tool result, never a crash.
+- **Errors** come back as a JSON `{"error": "..."}` tool result marked
+  `isError: true` (MCP's tool-error result), never a crash. A held write
+  (`proposed: true`), a preview, or an empty search is not an error.
 - **Ids are confined.** An id that escapes the bundle (`../x`) is refused, and
   ids that map to OKF-reserved filenames (`index.md`, `log.md`) are refused or
   bumped.

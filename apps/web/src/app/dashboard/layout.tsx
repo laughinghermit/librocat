@@ -28,8 +28,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 // window's height (the library, the tree, the account) and the pane beside
 // it, with no bar across the window. It stays put as a person moves
 // around: the dashboard has no loading.tsx, so a click keeps the screen
-// they're on until the next one is ready (the clicked link shows a thin
-// bar meanwhile, link-pending.tsx), and never flashes grey placeholders.
+// they're on until the next one is ready (the pressed row is marked at once
+// and the pane's one progress line shows after 150ms, ui/nav-progress.tsx),
+// and never flashes grey placeholders.
 // Coming back to the tab re-reads the screen in place, at most once a
 // minute. It reads the tree's four roots in one counted call (a Library
 // page under it shares the read within a request).
@@ -88,6 +89,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           decides: decidesHere(tree),
           reader: tree.role === "reader",
           canSaveLinks: tree.canSaveLinks,
+          // As Settings › Library's Import: while changes are approved, only Admins (convex/changes.ts).
+          canImport: tree.role !== "reader" && (tree.role === "admin" || !tree.approvals),
           remote,
           agentConnected: tree.agentConnected,
           library: (libraries ?? []).find((l) => l.current)?.id ?? "",

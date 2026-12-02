@@ -26,17 +26,18 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { treeChildren } from "@/app/dashboard/explorer-actions";
 import { AttachProvider } from "@/components/attach-files";
+import { CameFromProvider } from "@/components/came-from";
 import { HeaderSearch } from "@/components/header-search";
 import { LibraryAdd } from "@/components/library-add";
 import { ConnectTrigger, LibraryDialogs } from "@/components/library-dialogs";
 import { LibroToast } from "@/components/libro-toast";
-import { LinkPending } from "@/components/link-pending";
 import {
   Breadcrumb,
   BreadcrumbEllipsis,
@@ -50,6 +51,7 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { ChangeLetter, NeedsDot } from "@/components/ui/grid";
 import { NavLink } from "@/components/ui/nav-link";
+import { NavProgress } from "@/components/ui/nav-progress";
 import { useShortcut } from "@/components/ui/shortcut";
 import {
   Tree,
@@ -76,6 +78,7 @@ import {
   wayTo,
 } from "@/lib/explorer";
 import { LIBRARY } from "@/lib/hrefs";
+import { dotsFrom, waitingAt } from "@/lib/needs-dots";
 import { readReturn } from "@/lib/return-to";
 import { settingsNav } from "@/lib/site";
 import {
@@ -86,6 +89,7 @@ import {
   revealWay,
   settleOpen,
 } from "@/lib/tree-open";
+import { pressOf, type RowKind } from "@/lib/tree-press";
 
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
 export type TreeRoots = {
@@ -107,6 +111,8 @@ export type TreeRoots = {
   /** A Reader adds nothing; links are saved on a paid plan. */
   reader: boolean;
   canSaveLinks: boolean;
+  /** Who may import a library into this one (Settings › Library's rule): not a Reader, and only an Admin while changes are approved. */
+  canImport?: boolean;
   /** This library's MCP address, for Connect. */
   remote: string;
   /** Whether any agent has ever connected to this library: until one has, the header row offers Connect. */
@@ -198,7 +204,9 @@ export function ExplorerShell({
   // Null until read; with nothing remembered every folder is closed, the roots too.
   const [expanded, setOpen] = useState<string[] | null>(null);
   const store = `${OPEN_STORE}:${roots.library}`;
-  useEffect(() => {
+  // Read before the first paint (a layout effect), so a reload paints the tree as it was left,
+  // not closed and then open. The server can't see this tab's storage; it renders closed.
+  useLayoutEffect(() => {
     let kept: unknown = null;
     try {
       kept = JSON.parse(window.sessionStorage.getItem(store) ?? "null");
@@ -243,70 +251,72 @@ export function ExplorerShell({
   const settings = settingsNav.find((t) => t.href === pathname) ?? null;
   return (
     <ExplorerContext value={value}>
-      <LibraryDialogs remote={roots.remote}>
-        <AttachProvider>
-          <LibroToast />
-          {/* Two fixed panes: the tree at its one width, and the place. Nothing here opens,
+      <CameFromProvider>
+        <LibraryDialogs remote={roots.remote}>
+          <AttachProvider>
+            <LibroToast />
+            {/* Two fixed panes: the tree at its one width, and the place. Nothing here opens,
             closes or resizes; below `lg` the tree is the drawer the header row's button opens. */}
-          <div data-explorer className="flex min-h-0 min-w-0 flex-1">
-            <aside className="flex w-64 shrink-0 flex-col border-r max-lg:hidden xl:w-72 2xl:w-84 print:hidden">
-              <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
-              <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
-                {settings ? (
-                  <SettingsSide current={settings} selfHost={selfHost} />
-                ) : (
-                  <ExplorerTree />
-                )}
-              </div>
-              <div className="shrink-0 border-t p-2">{account}</div>
-            </aside>
-            <div className="flex min-w-0 flex-1 flex-col">
-              {banners}
-              {explorer ? (
-                children
-              ) : (
-                <>
+            <div data-explorer className="flex min-h-0 min-w-0 flex-1">
+              <aside className="flex w-64 shrink-0 flex-col border-r max-lg:hidden xl:w-72 2xl:w-84 print:hidden">
+                <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
+                <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
                   {settings ? (
-                    // Settings: where this is, and nothing else. The section's name is the screen's heading.
-                    <PaneBar crumbs={[{ label: "Settings" }, { label: settings.label }]} bare />
+                    <SettingsSide current={settings} selfHost={selfHost} />
                   ) : (
-                    <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
+                    <ExplorerTree />
                   )}
-                  <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
-                    {settings || pathname === "/dashboard/library/new" ? (
-                      // Settings and New library sit in the pane's one container, as lists and
-                      // documents do: the same edges as the header row's content.
-                      <div className="px-4 pb-16 md:pr-2">
-                        <div className="pane-block">{children}</div>
-                      </div>
-                    ) : (
-                      // Connect's page keeps its own frame (left as it is until asked).
-                      <div className="frame pb-16">{children}</div>
-                    )}
-                  </main>
-                </>
-              )}
-            </div>
-          </div>
-          <Drawer open={drawer} onOpenChange={setDrawer}>
-            <DrawerContent>
-              <DrawerTitle>Library</DrawerTitle>
-              <DrawerDescription>
-                Which library this is, its folders and files, and your account.
-              </DrawerDescription>
-              <div className="shrink-0 border-b pb-2">{switcher}</div>
-              <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
-                {settings ? (
-                  <SettingsSide current={settings} selfHost={selfHost} />
+                </div>
+                <div className="shrink-0 border-t p-2">{account}</div>
+              </aside>
+              <div className="flex min-w-0 flex-1 flex-col">
+                {banners}
+                {explorer ? (
+                  children
                 ) : (
-                  <ExplorerTree />
+                  <>
+                    {settings ? (
+                      // Settings: where this is, and nothing else. The section's name is the screen's heading.
+                      <PaneBar crumbs={[{ label: "Settings" }, { label: settings.label }]} bare />
+                    ) : (
+                      <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
+                    )}
+                    <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
+                      {settings || pathname === "/dashboard/library/new" ? (
+                        // Settings and New library sit in the pane's one container, as lists and
+                        // documents do: the same edges as the header row's content.
+                        <div className="px-4 pb-16 md:pr-2">
+                          <div className="pane-block">{children}</div>
+                        </div>
+                      ) : (
+                        // Connect's page keeps its own frame (left as it is until asked).
+                        <div className="frame pb-16">{children}</div>
+                      )}
+                    </main>
+                  </>
                 )}
               </div>
-              <div className="shrink-0 border-t pt-2">{account}</div>
-            </DrawerContent>
-          </Drawer>
-        </AttachProvider>
-      </LibraryDialogs>
+            </div>
+            <Drawer open={drawer} onOpenChange={setDrawer}>
+              <DrawerContent>
+                <DrawerTitle>Library</DrawerTitle>
+                <DrawerDescription>
+                  Which library this is, its folders and files, and your account.
+                </DrawerDescription>
+                <div className="shrink-0 border-b pb-2">{switcher}</div>
+                <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
+                  {settings ? (
+                    <SettingsSide current={settings} selfHost={selfHost} />
+                  ) : (
+                    <ExplorerTree />
+                  )}
+                </div>
+                <div className="shrink-0 border-t pt-2">{account}</div>
+              </DrawerContent>
+            </Drawer>
+          </AttachProvider>
+        </LibraryDialogs>
+      </CameFromProvider>
     </ExplorerContext>
   );
 }
@@ -321,7 +331,7 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
   // The tree's own row (ui/tree.tsx TreeItemLabel, a root): its height, its
   // padding, the chevron's column left empty, then the icon's.
   const row =
-    "relative flex h-8 min-w-0 items-center gap-2 rounded-md pr-2 pl-2 text-sm text-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:h-11";
+    "relative flex h-9 min-w-0 items-center gap-2 rounded-md pr-2 pl-2 text-sm text-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-selected aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:hover:bg-selected aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-1.5 aria-[current=page]:before:left-0 aria-[current=page]:before:w-0.5 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-primary pointer-coarse:h-11";
   const icon = "size-4 shrink-0 text-muted-foreground";
   return (
     <div className="flex flex-col gap-2">
@@ -330,7 +340,6 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
           <span aria-hidden="true" className="size-4 shrink-0" />
           <ArrowLeft aria-hidden="true" className={icon} />
           Back to library
-          <LinkPending />
         </NavLink>
       </div>
       <nav aria-label="Settings" className="flex flex-col gap-1">
@@ -345,7 +354,6 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
             <span aria-hidden="true" className="size-4 shrink-0" />
             <SettingsIcon href={t.href} className={icon} />
             {t.label}
-            <LinkPending />
           </NavLink>
         ))}
       </nav>
@@ -452,12 +460,13 @@ export function PaneBar({
   // (`pane-block`), so the breadcrumb starts where the list and the document start, and Add
   // ends where they end.
   const row =
-    "h-14 min-w-0 shrink-0 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden";
+    "relative h-14 min-w-0 shrink-0 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden";
   if (bare) {
     // Settings: where this is, and nothing else (no search, so no Ctrl or ⌘ K there).
     return (
       <div className={row}>
         <div className="pane-block flex h-full items-center gap-2">{start}</div>
+        <NavProgress />
       </div>
     );
   }
@@ -474,9 +483,12 @@ export function PaneBar({
         </div>
         <div data-slot="pane-bar-end" className="flex shrink-0 items-center justify-end gap-2">
           {!roots.agentConnected && <ConnectTrigger place="header" />}
-          {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
+          {!roots.reader && (
+            <LibraryAdd canSaveLinks={roots.canSaveLinks} canImport={roots.canImport} />
+          )}
         </div>
       </div>
+      <NavProgress />
     </div>
   );
 }
@@ -555,9 +567,6 @@ export function Here({
   return null;
 }
 
-/** A chevron inside a row that is a link: it opens the branch, and doesn't follow the link. */
-const stay = (e: React.MouseEvent) => e.preventDefault();
-
 const FILE_ICONS = {
   concept: <FileText />,
   file: <Paperclip />,
@@ -635,8 +644,9 @@ function ExplorerTree() {
   // marks its row and opens nothing.
   const ready = above.filter((v) => known[v]).join("|");
   const read = open !== null;
+  // Before the paint, as what's remembered: a reload on a deep address paints it revealed.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new place, and as its folders are read
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Not before what's remembered is read.
     if (!read) return;
     for (const v of above) {
@@ -654,55 +664,92 @@ function ExplorerTree() {
     setWanted(null);
   }, [wanted, known, setExpanded]);
 
-  const needing = useMemo(
-    () => ({
-      concepts: new Set(roots.marks.concepts),
-      folders: new Map(roots.marks.folders),
-      // Unfiled's dot: the concepts in no folder that something waits on.
-      unfiled: roots.marks.concepts.filter((id) => !id.includes("/")).length,
-    }),
-    [roots.marks],
-  );
+  // The dots: one source for the tree and the pane (lib/needs-dots.ts).
+  const dots = useMemo(() => dotsFrom(roots.marks), [roots.marks]);
   const needsOf = (n: TreeNode) =>
     // A kind of Needs you carries its own dot: what the person decides in it.
-    n.value.startsWith("needs/")
-      ? (n.needs ?? 0)
-      : n.value === UNFILED
-        ? needing.unfiled
-        : n.value.startsWith("concepts/")
-          ? (needing.folders.get(n.value.slice(9)) ?? 0)
-          : n.value.startsWith("concept:") && needing.concepts.has(n.value.slice(8))
-            ? 1
-            : 0;
+    n.value.startsWith("needs/") ? (n.needs ?? 0) : waitingAt(dots, n.value);
 
-  /**
-   * Pressing a folder's row, anywhere on it, as in an IDE: open, it closes
-   * (the pane keeps what it shows); closed, it opens here and in the pane.
-   */
-  const press = (item: string, branch: boolean) => (e: React.MouseEvent) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !branch) return;
-    if (expanded.includes(item)) {
-      e.preventDefault();
-      // It closes with everything under it: opened again, it shows one level.
-      setExpanded((was) => closeFolder(was, item));
-      return;
-    }
-    if (known[item]) setExpanded((was) => openFolder(was, item));
-    else {
-      setWanted(item);
-      // Its chevron keeps the screen (the link isn't followed), so no page brings what's
-      // inside: the tree reads it, once.
-      if (e.defaultPrevented) void load(item).catch(() => setWanted(null));
-    }
-  };
+  // A folded folder over the marked row shows the mark, so it isn't lost (the first closed
+  // folder on the way down to it).
+  const chain = value ? (value === place?.value ? above : wayTo(value).slice(0, -1)) : [];
+  const folded = chain.find((v) => !expanded.includes(v)) ?? null;
+
   const close = () => setDrawer(false);
-  // The open file, chosen again: it stays as it is, and nothing is read.
-  const again = (item: string) => (e: React.MouseEvent) => {
-    if (item === value && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) {
-      e.preventDefault();
+  /**
+   * Every row's one press (lib/tree-press.ts): the name shows it in the pane
+   * (a closed folder opens too), the chevron opens or closes it in the tree
+   * alone, and the name of the row the pane shows opens or closes it.
+   */
+  const press = (item: string, kind: RowKind, branch: boolean) => (e: React.MouseEvent) => {
+    const onChevron =
+      e.target instanceof Element && e.target.closest('[data-slot="tree-indicator"]') !== null;
+    const open = expanded.includes(item);
+    const did = pressOf({
+      kind,
+      branch,
+      open,
+      selected: item === value,
+      onChevron,
+      modified: e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0,
+    });
+    if (did.native) return;
+    if (!did.go) e.preventDefault();
+    // The chevron's own toggle is the Tree's (onExpandedChange, loadChildren): nothing more here.
+    if (!onChevron) {
+      if (did.open === "close") setExpanded((was) => closeFolder(was, item));
+      if (did.open === "open") {
+        if (known[item]) setExpanded((was) => openFolder(was, item));
+        else {
+          setWanted(item);
+          // The pane goes there and brings what's inside; staying, the tree reads it, once.
+          if (!did.go) void load(item).catch(() => setWanted(null));
+        }
+      }
     }
-    close();
+    // A phone's drawer closes once a row took the pane somewhere.
+    if (did.go) close();
   };
+
+  /** One row of the tree, the four roots and every depth alike: a link, its chevron, its icon, its name, its decoration. */
+  const row = (r: {
+    value: string;
+    href: string;
+    label: string;
+    name: string;
+    icon?: ReactNode;
+    kind: RowKind;
+    branch: boolean;
+    decoration?: ReactNode;
+    quiet?: boolean;
+    inside?: ReactNode;
+  }) => (
+    <TreeItem key={r.value} value={r.value} branch={r.branch} label={r.name}>
+      <TreeItemLabel
+        data-folded={folded === r.value || undefined}
+        render={
+          <NavLink
+            href={r.href}
+            prefetch={false}
+            aria-label={r.label}
+            onClick={press(r.value, r.kind, r.branch)}
+          />
+        }
+      >
+        {r.branch ? <TreeItemIndicator /> : <TreeItemSpacer />}
+        {r.icon}
+        <span className={r.quiet ? "truncate text-muted-foreground" : "truncate"}>{r.name}</span>
+        {/* One slot at the row's right edge, as an editor's decorations: its letter, else its dot. */}
+        {r.decoration && (
+          <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
+            {r.decoration}
+          </span>
+        )}
+      </TreeItemLabel>
+      {r.inside !== undefined && r.inside !== null && <TreeGroup>{r.inside}</TreeGroup>}
+    </TreeItem>
+  );
+
   // The files of a folder as the tree lists them, the open one included.
   const filesOf = (parent: string): TreeNode[] => {
     const nodes = known[parent]?.nodes ?? [];
@@ -726,7 +773,9 @@ function ExplorerTree() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the place changes, and as its folder opens
   useEffect(() => {
     const id = requestAnimationFrame(() =>
-      self.current?.querySelector("[data-current]")?.scrollIntoView({ block: "nearest" }),
+      self.current
+        ?.querySelector("[data-current], [data-folded]")
+        ?.scrollIntoView({ block: "nearest" }),
     );
     return () => cancelAnimationFrame(id);
   }, [value, expanded.join("|")]);
@@ -747,9 +796,7 @@ function ExplorerTree() {
     if (!kids) return null;
     // A concept that exists only as a waiting request shows in its folder, marked new.
     const added = (roots.marks.adds ?? [])
-      .filter((a) => {
-        return folderValueOf(dirOf(a.id)) === parent;
-      })
+      .filter((a) => folderValueOf(dirOf(a.id)) === parent)
       .map(
         (a): TreeNode => ({
           value: `added:${a.change}`,
@@ -765,83 +812,49 @@ function ExplorerTree() {
       <>
         {[...filesOf(parent), ...added].map((n) => {
           const mark = needsMark(needsOf(n), n.kind === "folder");
+          const decoration = n.mark ? (
+            <ChangeLetter mark={n.mark} />
+          ) : mark ? (
+            <NeedsDot label={mark} />
+          ) : undefined;
           if (n.kind === "file") {
-            return (
-              <TreeItem key={n.value} value={n.value} label={n.name}>
-                <TreeItemLabel
-                  render={
-                    <NavLink
-                      href={n.href}
-                      prefetch={false}
-                      aria-label={n.label}
-                      onClick={again(n.value)}
-                    />
-                  }
-                >
-                  <TreeItemSpacer />
-                  {FILE_ICONS[n.icon ?? "concept"]}
-                  <span className="truncate">{n.name}</span>
-                  {/* One slot at the row's right edge, as an editor's decorations: its letter, else its dot. */}
-                  {(n.mark || mark) && (
-                    <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
-                      {n.mark ? <ChangeLetter mark={n.mark} /> : mark && <NeedsDot label={mark} />}
-                    </span>
-                  )}
-                  <LinkPending />
-                </TreeItemLabel>
-              </TreeItem>
-            );
+            return row({
+              value: n.value,
+              href: n.href,
+              label: n.label,
+              name: n.name,
+              icon: FILE_ICONS[n.icon ?? "concept"],
+              kind: "file",
+              branch: false,
+              decoration,
+            });
           }
           const open = expanded.includes(n.value);
-          return (
-            <TreeItem key={n.value} value={n.value} branch={n.branch === true} label={n.name}>
-              <TreeItemLabel
-                render={
-                  <NavLink
-                    href={n.href}
-                    prefetch={false}
-                    aria-label={n.label}
-                    onClick={press(n.value, n.branch === true)}
-                  />
-                }
-              >
-                {n.branch ? <TreeItemIndicator onClick={stay} /> : <TreeItemSpacer />}
-                {open && n.branch ? <FolderOpen /> : <Folder />}
-                <span className="truncate">{n.name}</span>
-                {mark && (
-                  <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
-                    <NeedsDot label={mark} />
-                  </span>
-                )}
-                <LinkPending />
-              </TreeItemLabel>
-              {n.branch && known[n.value] && <TreeGroup>{inside(n.value)}</TreeGroup>}
-            </TreeItem>
-          );
+          const branch = n.branch === true;
+          return row({
+            value: n.value,
+            href: n.href,
+            label: n.label,
+            name: n.name,
+            icon: open && branch ? <FolderOpen /> : <Folder />,
+            kind: "folder",
+            branch,
+            decoration,
+            inside: branch && known[n.value] ? inside(n.value) : undefined,
+          });
         })}
-        {kids.more && (
-          <TreeItem value={`more:${parent}`} label="Show all">
-            <TreeItemLabel
-              render={
-                <NavLink
-                  href={kids.more.href}
-                  prefetch={false}
-                  aria-label={
-                    kids.more.label ??
-                    `Show all ${kids.more.total.toLocaleString("en-US")} in ${parent === UNFILED ? UNFILED_NAME : parent.slice(parent.lastIndexOf("/") + 1)}`
-                  }
-                  onClick={close}
-                />
-              }
-            >
-              <TreeItemSpacer />
-              <span className="truncate text-muted-foreground">
-                {kids.more.label ?? `Show all ${kids.more.total.toLocaleString("en-US")}`}
-              </span>
-              <LinkPending />
-            </TreeItemLabel>
-          </TreeItem>
-        )}
+        {kids.more &&
+          row({
+            value: `more:${parent}`,
+            href: kids.more.href,
+            label:
+              kids.more.label ??
+              `Show all ${kids.more.total.toLocaleString("en-US")} in ${parent === UNFILED ? UNFILED_NAME : parent.slice(parent.lastIndexOf("/") + 1)}`,
+            name: kids.more.label ?? `Show all ${kids.more.total.toLocaleString("en-US")}`,
+            kind: "more",
+            branch: false,
+            quiet: true,
+          })}
       </>
     );
   };
@@ -862,45 +875,26 @@ function ExplorerTree() {
           // are read when it opens.
           const branch = r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
           const n = counts[r.value];
+          // No counts, as an editor's tree: the row's end holds only the dot. Needs you has
+          // it while something waits; closed, Concepts still says something waits inside.
           const waits =
             r.value === "needs"
               ? roots.needs
               : r.value === "concepts"
                 ? roots.marks.concepts.length
                 : 0;
-          return (
-            <TreeItem key={r.value} value={r.value} branch={branch} label={r.name}>
-              <TreeItemLabel
-                render={
-                  <NavLink
-                    href={hrefOf(
-                      r.value === "history" ? { root: "history", tz } : { root: r.value },
-                    )}
-                    prefetch={false}
-                    aria-label={r.noun ? `${r.name}, ${counted(n, r.noun)}` : r.name}
-                    onClick={(e) => {
-                      press(r.value, branch)(e);
-                      // A phone's drawer closes on a root chosen, not on one folded shut.
-                      if (!e.defaultPrevented) close();
-                    }}
-                  />
-                }
-              >
-                {branch ? <TreeItemIndicator onClick={stay} /> : <TreeItemSpacer />}
-                {r.icon}
-                <span className="truncate">{r.name}</span>
-                {/* No counts, as an editor's tree: the row's end holds only the dot. Needs you has
-                    it while something waits; closed, Concepts still says something waits inside. */}
-                {waits > 0 && (
-                  <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
-                    <NeedsDot label={needsMark(waits, true) ?? "Needs you"} />
-                  </span>
-                )}
-                <LinkPending />
-              </TreeItemLabel>
-              {branch && known[r.value] && <TreeGroup>{inside(r.value)}</TreeGroup>}
-            </TreeItem>
-          );
+          return row({
+            value: r.value,
+            href: hrefOf(r.value === "history" ? { root: "history", tz } : { root: r.value }),
+            label: r.noun ? `${r.name}, ${counted(n, r.noun)}` : r.name,
+            name: r.name,
+            icon: r.icon,
+            kind: "root",
+            branch,
+            decoration:
+              waits > 0 ? <NeedsDot label={needsMark(waits, true) ?? "Needs you"} /> : undefined,
+            inside: branch && known[r.value] ? inside(r.value) : undefined,
+          });
         })}
       </Tree>
     </div>

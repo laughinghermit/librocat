@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { useReportPending } from "@/components/ui/nav-progress";
 import { SearchBar, SearchField, SearchModeToggle } from "@/components/ui/search-bar";
 import { Kbd, useShortcut } from "@/components/ui/shortcut";
 import { Spinner } from "@/components/ui/spinner";
@@ -34,6 +35,10 @@ export function HeaderSearch() {
   /** A phone's field, open across the header row. */
   const [wide, setWide] = useState(false);
   const [pending, start] = useTransition();
+  // A word search is a move: the pane's progress line says so. Asking Libro is longer work:
+  // the field itself says Libro is thinking, and the line stays out of it.
+  const [asking, setAsking] = useState(false);
+  useReportPending(pending && !asking);
   const input = useRef<HTMLInputElement>(null);
   const libro = mode === "libro";
 
@@ -61,6 +66,7 @@ export function HeaderSearch() {
     const href = entryHref(mode, value, new Date().getTimezoneOffset());
     if (!href) return;
     setOpen(false);
+    setAsking(libro);
     start(() => router.push(href));
   };
   const choose = (value: string) => {
@@ -123,7 +129,15 @@ export function HeaderSearch() {
               : []
           }
           libro={libro}
-          end={pending ? <Spinner /> : libro ? "1 credit" : <Kbd keys="mod+k" />}
+          end={
+            pending && asking ? (
+              <Spinner aria-label="Libro is thinking" />
+            ) : libro ? (
+              "1 credit"
+            ) : (
+              <Kbd keys="mod+k" />
+            )
+          }
           inputRef={input}
           inputProps={{
             "aria-label": "Search",
