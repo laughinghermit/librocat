@@ -4,6 +4,7 @@ import { ArrowDownUp } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { agentMark } from "@/lib/agent-policy";
 
 /** The pages a list keeps in the address; a new order starts each on its first. */
 const PAGES = ["page", "fpage", "rpage", "after"];
@@ -31,6 +32,7 @@ export function SortOrder() {
       <ArrowDownUp aria-hidden className="size-4 text-muted-foreground" />
       <ToggleGroup
         aria-label="Sort"
+        {...agentMark("library.filter")}
         value={[order]}
         disabled={pending}
         // Pressing the pressed one leaves the order as it is.

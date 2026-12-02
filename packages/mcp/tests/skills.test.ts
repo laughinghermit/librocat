@@ -1,5 +1,5 @@
 /**
- * The server serves the three Agent Skills itself (the MCP Skills extension):
+ * The server serves the four Agent Skills itself (the MCP Skills extension):
  * a client lists them, sees each `SKILL.md` in `resources/list`, and reads
  * back the file in skills/; and the bundle matches skills/ (scripts/skills.ts).
  */
@@ -15,7 +15,7 @@ import { librocatSkills, WRITE_SKILL_URI } from "../src/skills.ts";
 import { type Backend, registerTools } from "../src/tools.ts";
 
 const SKILLS_DIR = path.resolve(import.meta.dirname, "../../../skills");
-const NAMES = ["ingest-document", "knowledge-review", "librocat-write"];
+const NAMES = ["drive-dashboard", "ingest-document", "knowledge-review", "librocat-write"];
 const URIS = NAMES.map((n) => `skill://${n}/SKILL.md`);
 
 async function connected() {
@@ -33,7 +33,7 @@ async function connected() {
   return client;
 }
 
-test("the server lists the three skills through the extension", async () => {
+test("the server lists the four skills through the extension", async () => {
   const client = await connected();
   const skills = new SkillsClient(client);
   expect(skills.supported).toBe(true);

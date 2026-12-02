@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
+import { agentMark } from "@/lib/agent-policy";
 import { count } from "@/lib/analytics";
 import { type FilePart, partHref } from "@/lib/export-parts";
 import { importZip } from "@/lib/import-zip";
@@ -43,7 +44,9 @@ export function ExportButton() {
         });
       }}
     >
-      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+      <DropdownMenuTrigger
+        render={<Button variant="outline" size="sm" {...agentMark("data.export")} />}
+      >
         <Download /> Export
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
@@ -130,7 +133,13 @@ export function ImportButton() {
           if (files.length > 0) void bringIn(files);
         }}
       />
-      <Button variant="outline" size="sm" disabled={!!busy} onClick={() => input.current?.click()}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!!busy}
+        onClick={() => input.current?.click()}
+        {...agentMark("data.import")}
+      >
         {busy ? <Spinner /> : <Upload />} {busy ?? "Import"}
       </Button>
     </>
@@ -141,6 +150,7 @@ export function ImportButton() {
 export function DeleteIndexButton() {
   return (
     <ConfirmButton
+      control="library.empty"
       label="Empty library"
       title="Empty this library?"
       description="Every concept, link, and file in it goes, with no undo. The library and its plan stay. Export first to keep a copy."

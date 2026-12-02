@@ -33,7 +33,7 @@ no security fixes.
   folder of this repository: no code to run.
 - `npx add-mcp` (Neon) and `npx skills` (Vercel Labs) are third-party
   installers. They only write your agents' config files and skill folders:
-  add-mcp the MCP entry, skills the three skills from this repository. Both
+  add-mcp the MCP entry, skills the four skills from this repository. Both
   show what they will change and ask first, unless you pass `-y`.
 
 ## The hosted service

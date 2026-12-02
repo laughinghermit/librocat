@@ -24,6 +24,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
+import { agentMark } from "@/lib/agent-policy";
 import {
   conceptKinds,
   type Facet,
@@ -266,6 +267,7 @@ export function LibraryToolbar({
               variant="outline"
               size="lg"
               aria-label={count > 0 ? `Filter ${count}` : "Filter"}
+              {...agentMark("library.filter")}
             />
           }
         >
@@ -332,11 +334,13 @@ export function SearchBox({
         enterKeyHint={onEnter ? "search" : undefined}
         placeholder={placeholder}
         aria-label={placeholder}
+        {...agentMark("library.search")}
       />
       {value && (
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             aria-label="Clear the search"
+            {...agentMark("library.search")}
             onClick={() => {
               onChange("");
               onClear?.();

@@ -18,6 +18,9 @@ these files; `node scripts/skills.ts` rewrites it after an edit.
   transcript: librocat keeps text and pictures only.
 - **`knowledge-review`**: work Libro's review shelf with the person, weed,
   add the concepts a codebase lacks, and ship the library as a PR.
+- **`drive-dashboard`**: use the dashboard for the person from a browser
+  that has it open, through the page's own tools (WebMCP): what's free,
+  what the person confirms in the page, what only they can do.
 
 Each is a folder with a `SKILL.md` (name + description + instructions). Agents
 load the name/description first and read the full file only when a task matches.

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { LinkPending, PendingBar } from "@/components/link-pending";
+import { NavLink } from "@/components/ui/nav-link";
 import { tabVariants } from "@/components/ui/tabs";
 import { cn, quietFocus } from "@/lib/utils";
 
@@ -32,7 +32,7 @@ export function TabLink({
   children: React.ReactNode;
 }) {
   return (
-    <Link
+    <NavLink
       href={href}
       prefetch={false}
       aria-current={current ? "page" : undefined}
@@ -42,6 +42,6 @@ export function TabLink({
     >
       {children}
       {pending ? <PendingBar pending /> : <LinkPending />}
-    </Link>
+    </NavLink>
   );
 }

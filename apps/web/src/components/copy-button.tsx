@@ -10,6 +10,7 @@ import {
   InputGroupText,
 } from "@/components/ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { agentMark } from "@/lib/agent-policy";
 import { count, type InstallMethod } from "@/lib/analytics";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -82,7 +83,13 @@ export function CopyButton({
   const { copied, copy } = useCopy(value, label, counted);
   if (text) {
     return (
-      <Button type="button" variant="outline" size={size} onClick={copy}>
+      <Button
+        type="button"
+        variant="outline"
+        size={size}
+        onClick={copy}
+        {...agentMark("copy.prompt")}
+      >
         {copied ? <Check /> : <Copy />}
         {copied ? "Copied" : text}
       </Button>
@@ -99,6 +106,7 @@ export function CopyButton({
             className={cn("size-8 shrink-0", className)}
             onClick={copy}
             aria-label={tip}
+            {...agentMark("copy.prompt")}
           />
         }
       >
@@ -145,7 +153,12 @@ export function CopyField({
         {value}
       </code>
       <InputGroupAddon align="inline-end">
-        <InputGroupButton size="icon-xs" onClick={copy} aria-label="Copy">
+        <InputGroupButton
+          size="icon-xs"
+          onClick={copy}
+          aria-label="Copy"
+          {...agentMark("copy.prompt")}
+        >
           {copied ? <Check /> : <Copy />}
         </InputGroupButton>
       </InputGroupAddon>

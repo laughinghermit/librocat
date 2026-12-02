@@ -2,6 +2,7 @@
 
 import { Children, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { agentMark } from "@/lib/agent-policy";
 
 /**
  * A list that isn't paged, read at a glance: its first `limit` rows, then
@@ -26,7 +27,12 @@ export function Capped({
     <>
       {rows.slice(0, limit)}
       <Tail className="pt-3">
-        <Button variant="outline" size="sm" onClick={() => setAll(true)}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setAll(true)}
+          {...agentMark("list.more")}
+        >
           Show all {rows.length}
         </Button>
       </Tail>

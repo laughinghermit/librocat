@@ -2,7 +2,7 @@
 
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ButtonLink } from "@/components/button-link";
+import { ButtonLink } from "@/components/nav-button-link";
 import { ReloadNotice } from "@/components/reload-notice";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { agentMark } from "@/lib/agent-policy";
 import { isSkewError } from "@/lib/convex-error";
 
 /**
@@ -79,7 +80,9 @@ export default function DashboardError({
         </EmptyHeader>
         <EmptyContent>
           <div className="flex gap-2">
-            <Button onClick={() => retry()}>Try again</Button>
+            <Button onClick={() => retry()} {...agentMark("nav.reload")}>
+              Try again
+            </Button>
             <ButtonLink href="/dashboard" variant="outline" prefetch={false}>
               Back to the Library
             </ButtonLink>

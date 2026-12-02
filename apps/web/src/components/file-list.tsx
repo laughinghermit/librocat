@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { DayGroups, RowText } from "@/components/library-list";
 import { useTyped } from "@/components/library-tabs";
 import {
@@ -13,6 +12,7 @@ import { Paged } from "@/components/paged";
 import { Badge } from "@/components/ui/badge";
 import { EmptyLine } from "@/components/ui/empty";
 import { Item } from "@/components/ui/item";
+import { NavLink } from "@/components/ui/nav-link";
 import { applySelection, type Facets, optionsOf, selectionQuery, whoValues } from "@/lib/filters";
 import { FILES } from "@/lib/hrefs";
 import { TIMELINE_PAGE as PER_PAGE } from "@/lib/timeline";
@@ -63,7 +63,7 @@ export function FileList({ files }: { files: FileRow[] }) {
           at={(f) => f.at}
           rowKey={(f) => f.id}
           row={(f) => (
-            <Item variant="row" size="sm" render={<Link href={f.href} prefetch={false} />}>
+            <Item variant="row" size="sm" render={<NavLink href={f.href} prefetch={false} />}>
               <RowText
                 title={f.title}
                 badges={

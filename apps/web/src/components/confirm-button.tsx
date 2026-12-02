@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { agentMark, type ControlId } from "@/lib/agent-policy";
 
 /**
  * An action that asks first, in a dialog over the page: its title asks, its
@@ -26,6 +27,7 @@ import { Spinner } from "@/components/ui/spinner";
  * can't be undone.
  */
 export function ConfirmButton({
+  control,
   label,
   title,
   description,
@@ -39,6 +41,8 @@ export function ConfirmButton({
   primary = false,
   className,
 }: {
+  /** What it is to the agent bridge (lib/agent-policy.ts): its button, the dialog and its buttons. */
+  control: ControlId;
   /** The button that opens the dialog ("Delete library"). */
   label: ReactNode;
   /** The question ("Delete “Acme”?"). */
@@ -78,12 +82,13 @@ export function ConfirmButton({
             size={size}
             disabled={pending}
             className={className}
+            {...agentMark(control)}
           />
         }
       >
         {label}
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent {...agentMark(control)}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

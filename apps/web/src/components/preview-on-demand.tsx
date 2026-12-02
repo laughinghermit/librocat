@@ -3,6 +3,7 @@
 import { Eye } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { agentMark } from "@/lib/agent-policy";
 import { formatBytes } from "@/lib/utils";
 
 /**
@@ -18,7 +19,7 @@ export function PreviewOnDemand({ bytes, children }: { bytes: number; children: 
   if (shown) return children;
   return (
     <div className="flex justify-center py-12">
-      <Button variant="outline" onClick={() => setShown(true)}>
+      <Button variant="outline" onClick={() => setShown(true)} {...agentMark("file.download")}>
         <Eye /> Show preview ({formatBytes(bytes)})
       </Button>
     </div>

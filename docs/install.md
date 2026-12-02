@@ -10,9 +10,9 @@ the agent signs in. For a self-hosted librocat, use its address instead of
 
 ## The skills come with the server
 
-The MCP server serves librocat's three
+The MCP server serves librocat's four
 [Agent Skills](https://agentskills.io) itself (`librocat-write`,
-`ingest-document`, `knowledge-review`; see
+`ingest-document`, `knowledge-review`, `drive-dashboard`; see
 [the MCP tools](./mcp-tools.md#skills)). Claude, Claude Code, and VS Code
 load them automatically today. Other agents get the tools and the server's
 instructions, and can add the skills as files:

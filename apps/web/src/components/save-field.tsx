@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { agentMark, type ControlId } from "@/lib/agent-policy";
 
 /**
  * One value a person edits in place (a library's name, their own): the
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
  */
 export function SaveField({
   label,
+  control,
   initial,
   pending,
   onSave,
@@ -18,6 +20,8 @@ export function SaveField({
 }: {
   /** What the field holds, for a screen reader ("Library name"). */
   label: string;
+  /** Save's agent policy id (`agent-policy.ts`). */
+  control: ControlId;
   initial: string;
   pending: boolean;
   onSave: (value: string) => void;
@@ -36,13 +40,14 @@ export function SaveField({
     >
       <Input
         aria-label={label}
+        {...agentMark("form.field")}
         value={value}
         maxLength={maxLength}
         onChange={(e) => setValue(e.target.value)}
         required
       />
       {changed && (
-        <Button type="submit" variant="outline" disabled={pending}>
+        <Button type="submit" variant="outline" disabled={pending} {...agentMark(control)}>
           Save
         </Button>
       )}

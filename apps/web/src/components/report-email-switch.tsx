@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { setReportEmail } from "@/app/dashboard/libro/actions";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { agentMark } from "@/lib/agent-policy";
 
 /** Libro's review by email, on or off: a shadcn Switch over the server action (Account). */
 export function ReportEmailSwitch({ enabled }: { enabled: boolean }) {
@@ -14,6 +15,7 @@ export function ReportEmailSwitch({ enabled }: { enabled: boolean }) {
       <Switch
         id="report-email"
         aria-label="Email me Libro's review"
+        {...agentMark("account.report-email")}
         checked={enabled}
         disabled={pending}
         onCheckedChange={(next) => start(() => setReportEmail(next))}

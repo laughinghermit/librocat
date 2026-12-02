@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { agentMark } from "@/lib/agent-policy";
 import { toast } from "@/lib/toast";
 
 /**
@@ -42,7 +43,13 @@ export function DownloadParts({
     }
   }
   return (
-    <Button type="button" variant="outline" disabled={busy !== null} onClick={save}>
+    <Button
+      type="button"
+      variant="outline"
+      disabled={busy !== null}
+      onClick={save}
+      {...agentMark("file.download")}
+    >
       {busy ? <Spinner /> : <Download />}{" "}
       {busy ?? `Download the file (${parts.length} parts, joined here)`}
     </Button>

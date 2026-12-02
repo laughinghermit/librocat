@@ -68,7 +68,7 @@ the skills carry the craft.
 
 ## Skills
 
-The endpoint also serves librocat's three Agent Skills, the files in
+The endpoint also serves librocat's four Agent Skills, the files in
 [`skills/`](../skills), through the MCP Skills extension (SEP-2640,
 `io.modelcontextprotocol/skills`; `packages/mcp/src/skills.ts`):
 
@@ -77,6 +77,7 @@ The endpoint also serves librocat's three Agent Skills, the files in
 | `skill://librocat-write/SKILL.md` | What belongs in the library and how to write it: one concept per idea, the two types, a complete catalog record |
 | `skill://ingest-document/SKILL.md` | Attach a document, picture, page, transcript, or repository, then write the concepts that cite it |
 | `skill://knowledge-review/SKILL.md` | Work Libro's review shelf with the person, weed, and ship the library as a PR |
+| `skill://drive-dashboard/SKILL.md` | Use the dashboard from a browser through the page's own tools: what's free, what the person confirms, what only they do ([docs/cloud.md](./cloud.md#the-dashboards-page-tools)) |
 
 A host with the extension finds them with `skills/list` (and `skills/get`)
 and loads them like local skills: Claude, Claude Code, and VS Code do today.

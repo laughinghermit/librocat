@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { agentMark } from "@/lib/agent-policy";
 import {
   codingAgents,
   connectPage,
@@ -156,8 +157,10 @@ export function ConnectTabs({ remote }: { remote: string }) {
 export function ConnectButton({ remote }: { remote: string }) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button />}>Connect an agent</DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogTrigger render={<Button {...agentMark("connect.open")} />}>
+        Connect an agent
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-2xl" {...agentMark("connect.open")}>
         <DialogHeader>
           <DialogTitle>Connect an agent</DialogTitle>
           <DialogDescription>{connectPage.panel}</DialogDescription>

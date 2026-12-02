@@ -1,6 +1,6 @@
 "use client";
 
-import { ToastRegion, Toast, ToastDescription, ToastTitle } from "@ui-sdk/react/toast";
+import { ToastRegion, Toast, ToastAction, ToastDescription, ToastTitle } from "@ui-sdk/react/toast";
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -32,6 +32,9 @@ const Toaster = () => {
             <ToastTitle className="font-medium" />
             <ToastDescription className="text-muted-foreground" />
           </div>
+          {/* A toast's one action, like the agent bridge's Undo: only when it has one. */}
+          {/* Button's outline xs look, written out: importing button.tsx here would put UI SDK's Button on every page. */}
+          <ToastAction className="ml-auto inline-flex h-6 shrink-0 items-center rounded-[min(var(--radius-md),10px)] border border-border bg-background px-2 text-xs font-medium whitespace-nowrap outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50" />
         </Toast>
       )}
     </ToastRegion>

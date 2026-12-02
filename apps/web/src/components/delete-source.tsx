@@ -6,6 +6,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 export function DeleteSource({ id }: { id: string }) {
   return (
     <ConfirmButton
+      control="file.delete"
       label={
         <>
           <Trash2 /> Delete

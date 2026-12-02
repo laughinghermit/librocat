@@ -21,6 +21,8 @@ function Tabs({
 }) {
   return (
     <TabsPrimitive
+      // Choosing a tab only shows another panel: the agent bridge may (lib/agent-policy.ts).
+      data-control="library.view"
       orientation={orientation}
       onValueChange={
         onValueChange &&

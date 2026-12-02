@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { agentMark } from "@/lib/agent-policy";
 import { count } from "@/lib/analytics";
 import { toast } from "@/lib/toast";
 import { sentence } from "@/lib/utils";
@@ -103,6 +104,7 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
       <FieldLabel>New people join as</FieldLabel>
       <ToggleGroup
         aria-label="New people join as"
+        {...agentMark("team.invite-role")}
         value={[joinAs]}
         disabled={pending}
         onValueChange={(v: string[]) => v[0] && choose(v[0] as "editor" | "reader")}
@@ -117,7 +119,7 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
       <div className="flex flex-col gap-4">
         {joinAsField}
         <div>
-          <Button disabled={pending || copying} onClick={copyNew}>
+          <Button disabled={pending || copying} onClick={copyNew} {...agentMark("team.invite")}>
             Copy invite link
           </Button>
         </div>
@@ -127,7 +129,10 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
   return (
     <div className="flex flex-col gap-4">
       {joinAsField}
-      <CopyField value={url} label="Invite link copied" />
+      {/* The link itself is the person's to share: never in what the agent reads. */}
+      <div data-agent-hidden>
+        <CopyField value={url} label="Invite link copied" />
+      </div>
       <div className="flex gap-2">
         <Button
           variant="outline"
@@ -136,6 +141,7 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
           onClick={() =>
             act(() => newInviteLink(joinAs), "New link created; the old one no longer works")
           }
+          {...agentMark("team.invite")}
         >
           New link
         </Button>
@@ -144,6 +150,7 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
           size="sm"
           disabled={pending}
           onClick={() => act(revokeInvite, "Invite link turned off")}
+          {...agentMark("team.revoke")}
         >
           Turn off
         </Button>
@@ -160,7 +167,13 @@ export function RoleMenu({ userId, name, role }: { userId: string; name: string;
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="outline" size="sm" disabled={pending} aria-label={`${name}'s role`} />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pending}
+            aria-label={`${name}'s role`}
+            {...agentMark("team.role")}
+          />
         }
       >
         {label} <ChevronDown />
@@ -192,6 +205,7 @@ export function RemoveMember({ userId, email }: { userId: string; email: string 
   const { pending, act } = useAction();
   return (
     <ConfirmButton
+      control="team.remove"
       label="Remove"
       title={`Remove ${email}?`}
       description="They lose access at once, with their agents. What they wrote stays."
@@ -227,6 +241,7 @@ export function AddSeat({ seats, price }: { seats: number; price: string }) {
   const { pending, act } = useAction();
   return (
     <ConfirmButton
+      control="team.seat"
       label="Add a seat"
       title="Add a seat?"
       description={`One more person can join, at ${price}. Today you pay for it until renewal.`}

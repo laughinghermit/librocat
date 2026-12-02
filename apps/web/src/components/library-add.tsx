@@ -20,6 +20,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
+import { agentMark } from "@/lib/agent-policy";
 
 /**
  * The main screen's quiet Add: attach files (the picker opens at once), or
@@ -46,6 +47,7 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
             autoFocus
             placeholder="https://"
             aria-label="A page's URL"
+            {...agentMark("form.field")}
             onKeyDown={(e) => {
               if (e.key === "Escape") setLinking(false);
             }}
@@ -54,7 +56,12 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
             <SaveButton />
           </InputGroupAddon>
         </InputGroup>
-        <Button type="button" variant="ghost" onClick={() => setLinking(false)}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setLinking(false)}
+          {...agentMark("form.cancel")}
+        >
           Cancel
         </Button>
       </form>
@@ -64,12 +71,16 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
     <>
       <AttachInput ref={input} attach={attach} />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" disabled={busy !== null} />}>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="outline" disabled={busy !== null} {...agentMark("library.add-menu")} />
+          }
+        >
           {busy ? <Spinner /> : <Plus />}
           {busy ? `Uploading ${busy}` : "Add"}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
-          <DropdownMenuItem onClick={() => input.current?.click()}>
+          <DropdownMenuItem {...agentMark("library.add")} onClick={() => input.current?.click()}>
             <Paperclip />
             Attach files
           </DropdownMenuItem>
@@ -89,7 +100,12 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
 function SaveButton() {
   const { pending } = useFormStatus();
   return (
-    <InputGroupButton type="submit" variant="secondary" disabled={pending}>
+    <InputGroupButton
+      type="submit"
+      variant="secondary"
+      disabled={pending}
+      {...agentMark("library.add")}
+    >
       {pending && <Spinner />}
       {pending ? "Reading…" : "Save link"}
     </InputGroupButton>

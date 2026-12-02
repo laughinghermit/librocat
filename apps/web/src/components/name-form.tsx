@@ -13,6 +13,7 @@ export function NameForm({ name }: { name: string }) {
   return (
     <SaveField
       label="Your name"
+      control="account.name"
       initial={name}
       pending={pending}
       onSave={(next) =>

@@ -1,11 +1,9 @@
 // Its rows open concepts and versions in place: their client parts load with the page.
 import "@/components/in-place-views";
 import { AlertTriangle, Info } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AttachProvider, DropZone } from "@/components/attach-files";
 import { LogoMark } from "@/components/brand";
-import { ButtonLink } from "@/components/button-link";
 import { ConceptList } from "@/components/concept-list";
 import { ConnectButton } from "@/components/connect-panel";
 import { DoneToast } from "@/components/done-toast";
@@ -22,6 +20,7 @@ import {
   ListSearch,
 } from "@/components/library-tabs";
 import { ConceptsToolbar } from "@/components/library-toolbar";
+import { ButtonLink } from "@/components/nav-button-link";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -34,6 +33,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { NavLink } from "@/components/ui/nav-link";
 import { conceptKinds } from "@/lib/filters";
 import { planLine } from "@/lib/home";
 import { CONCEPTS, FILES, HISTORY, REVIEW } from "@/lib/hrefs";
@@ -396,13 +396,13 @@ export async function LibraryScreen({
           {status?.models && <Models models={status.models} />}
           {/* The plan's numbers are Billing's: here only the one quiet line when a limit is near. */}
           {plan?.near && (
-            <Link
+            <NavLink
               href="/dashboard/billing"
               prefetch={false}
               className={cn(quiet, "self-start text-destructive tabular-nums")}
             >
               {plan.text}
-            </Link>
+            </NavLink>
           )}
         </PageBody>
       </LibraryTabs>

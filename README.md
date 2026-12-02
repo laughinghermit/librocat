@@ -62,7 +62,7 @@ browser opens to sign in or make a free account. No API keys.
 | Grok Build | `grok mcp add --transport http librocat https://librocat.com/mcp` |
 | GitHub Copilot (VS Code) | `{"mcpServers":{"librocat":{"type":"http","url":"https://librocat.com/mcp"}}}` in `~/.copilot/mcp-config.json` |
 
-The server brings librocat's three Agent Skills with it: Claude, Claude Code,
+The server brings librocat's four Agent Skills with it: Claude, Claude Code,
 and VS Code load them automatically today. Codex and Grok Build don't load skills
 from MCP servers yet; add them as files with
 `npx skills add laughinghermit/librocat`.

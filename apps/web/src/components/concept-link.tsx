@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { NavLink } from "@/components/ui/nav-link";
 import { conceptHref } from "@/lib/hrefs";
 import { link } from "@/lib/utils";
 
@@ -10,8 +10,8 @@ import { link } from "@/lib/utils";
  */
 export function ConceptLink({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <Link href={`${conceptHref(id)}?tab=concepts`} className={link} prefetch={false}>
+    <NavLink href={`${conceptHref(id)}?tab=concepts`} className={link} prefetch={false}>
       {children}
-    </Link>
+    </NavLink>
   );
 }

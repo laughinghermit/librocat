@@ -4,6 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { setPayAsYouGo } from "@/app/dashboard/(settings)/billing/actions";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { agentMark } from "@/lib/agent-policy";
 import { count } from "@/lib/analytics";
 
 /**
@@ -18,6 +19,7 @@ export function PayAsYouGoSwitch({ enabled }: { enabled: boolean }) {
       {pending && <Spinner />}
       <Switch
         aria-label="Pay-as-you-go"
+        {...agentMark("billing.pay-as-you-go")}
         checked={on}
         disabled={pending}
         onCheckedChange={(next) => {
