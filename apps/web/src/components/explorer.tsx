@@ -32,6 +32,7 @@ import {
 import { treeChildren } from "@/app/dashboard/explorer-actions";
 import { AttachProvider } from "@/components/attach-files";
 import { ConnectButton } from "@/components/connect-panel";
+import { FactsToggle } from "@/components/facts-side";
 import { HeaderSearch } from "@/components/header-search";
 import { LibraryAdd } from "@/components/library-add";
 import { LibroToast } from "@/components/libro-toast";
@@ -107,8 +108,8 @@ export type TreeRoots = {
   library: string;
 };
 
-/** Where a screen says it is: the tree's value for it, and for a file the folder it's listed under. */
-type Spot = { value: string; parent?: string };
+/** Where a screen says it is: the tree's value for it, and for a file the folder it's listed under and its name. */
+type Spot = { value: string; parent?: string; name?: string };
 
 type Explorer = {
   roots: TreeRoots;
@@ -408,8 +409,11 @@ export function PaneBar({
   actions,
   file = false,
   bare = false,
+  facts = false,
 }: {
   crumbs: Crumb[];
+  /** A document is open with its facts beside it: the row ends in their button. */
+  facts?: boolean;
   /** Settings: the breadcrumb alone, without the Library's search, Add and Connect. */
   bare?: boolean;
   /** The place's actions: `sm` buttons, `outline` but for one filled. */
@@ -448,7 +452,7 @@ export function PaneBar({
               return (
                 <Fragment key={`${c.label}:${c.href ?? ""}`}>
                   {i > 0 && <BreadcrumbSeparator />}
-                  <BreadcrumbItem parent={i < crumbs.length - 1}>
+                  <BreadcrumbItem parent={i < crumbs.length - 1} titled={file}>
                     {c.href ? (
                       <CrumbLink href={c.href}>{c.label}</CrumbLink>
                     ) : i < crumbs.length - 1 ? (
@@ -477,6 +481,7 @@ export function PaneBar({
             </div>
           </>
         )}
+        {facts && <FactsToggle />}
       </div>
       {actions && (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-b px-4 py-2 empty:hidden md:hidden">
@@ -542,18 +547,21 @@ export function TreeToggle() {
 export function Here({
   value,
   parent,
+  name,
   kids,
 }: {
   value?: string;
   parent?: string;
+  /** A file's name: the tree lists it under its folder even past the folder's first files. */
+  name?: string;
   kids?: Record<string, TreeChildren>;
 }) {
   const { setHere, learn } = useExplorer();
   const pathname = usePathname();
   useEffect(() => {
     if (value === undefined) return;
-    setHere({ pathname, value, parent });
-  }, [value, parent, pathname, setHere]);
+    setHere({ pathname, value, parent, name });
+  }, [value, parent, name, pathname, setHere]);
   const key = kids ? JSON.stringify(kids) : "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the folders
   useEffect(() => {
@@ -589,6 +597,14 @@ const FILE_ICONS = {
   revision: <History />,
 } as const;
 
+/** The open file's icon, by what its tree value says it is. */
+const OPEN_ICON: Record<string, TreeNode["icon"]> = {
+  concept: "concept",
+  file: "file",
+  change: "revision",
+  need: "change",
+};
+
 const ROOTS = [
   { value: "needs", name: "Needs you", icon: <Inbox />, noun: "item" },
   { value: "concepts", name: "Concepts", icon: <Library />, noun: "concept" },
@@ -622,10 +638,14 @@ function ExplorerTree() {
   // remembered from before but not read since shows closed, and reads when pressed.
   const expanded = (open ?? []).filter((v) => known[v]);
   const pathname = usePathname();
-  const place = (here && here.pathname === pathname ? here : null) ?? placeOf(pathname);
-  // A file the tree doesn't list (past its folder's first files, or a folder not read) marks its folder.
+  const place: Spot | null =
+    (here && here.pathname === pathname ? here : null) ?? placeOf(pathname);
+  // The open file is in the tree: listed under its folder, or put there by its name (one past
+  // the folder's first files). Until its folder is read, the folder is marked.
   const listed = (p: Spot) =>
-    !p.parent || known[p.parent]?.nodes.some((n) => n.value === p.value) === true;
+    !p.parent ||
+    known[p.parent]?.nodes.some((n) => n.value === p.value) === true ||
+    (known[p.parent] !== undefined && Boolean(p.name));
   const value = place ? (listed(place) ? place.value : (place.parent ?? null)) : null;
   // The folders above where the screen is: a file's own folder, and every folder over it.
   const above = place ? (place.parent ? wayTo(place.parent) : wayTo(place.value).slice(0, -1)) : [];
@@ -702,6 +722,51 @@ function ExplorerTree() {
     else setWanted(item);
   };
   const close = () => setDrawer(false);
+  // The open file, chosen again: it stays as it is, and nothing is read.
+  const again = (item: string) => (e: React.MouseEvent) => {
+    if (item === value && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) {
+      e.preventDefault();
+    }
+    close();
+  };
+  // The files of a folder as the tree lists them, the open one included.
+  const filesOf = (parent: string): TreeNode[] => {
+    const nodes = known[parent]?.nodes ?? [];
+    const open =
+      place?.parent === parent && place.name && !nodes.some((n) => n.value === place.value)
+        ? [
+            {
+              value: place.value,
+              href: pathname,
+              name: place.name,
+              label: place.name,
+              kind: "file",
+              icon: OPEN_ICON[place.value.split(":")[0] ?? ""] ?? "concept",
+            } satisfies TreeNode,
+          ]
+        : [];
+    return [...nodes, ...open];
+  };
+  // The open file is in view in the tree.
+  const self = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when the place changes, and as its folder opens
+  useEffect(() => {
+    const id = requestAnimationFrame(() =>
+      self.current?.querySelector("[data-current]")?.scrollIntoView({ block: "nearest" }),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [value, expanded.join("|")]);
+  // [ and ]: the file before and after the open one in its folder.
+  const router = useRouter();
+  const step = (by: 1 | -1) => () => {
+    if (!place?.parent) return;
+    const files = filesOf(place.parent).filter((n) => n.kind === "file");
+    const next = files[files.findIndex((n) => n.value === place.value) + by];
+    if (next && files.some((n) => n.value === place.value)) router.push(next.href);
+  };
+  const when = () => Boolean(place?.parent);
+  useShortcut("[", step(-1), { when, description: "Previous file in the folder" });
+  useShortcut("]", step(1), { when, description: "Next file in the folder" });
 
   const inside = (parent: string): ReactNode => {
     const kids = known[parent];
@@ -725,14 +790,19 @@ function ExplorerTree() {
       );
     return (
       <>
-        {[...kids.nodes, ...added].map((n) => {
+        {[...filesOf(parent), ...added].map((n) => {
           const mark = needsMark(needsOf(n), n.kind === "folder");
           if (n.kind === "file") {
             return (
               <TreeItem key={n.value} value={n.value} label={n.name}>
                 <TreeItemLabel
                   render={
-                    <NavLink href={n.href} prefetch={false} aria-label={n.label} onClick={close} />
+                    <NavLink
+                      href={n.href}
+                      prefetch={false}
+                      aria-label={n.label}
+                      onClick={again(n.value)}
+                    />
                   }
                 >
                   <TreeItemSpacer />
@@ -794,44 +864,48 @@ function ExplorerTree() {
 
   const counts = { needs: roots.needs, concepts: roots.concepts, files: roots.files, history: 0 };
   return (
-    <Tree
-      aria-label="Library"
-      current={value}
-      expanded={expanded}
-      onExpandedChange={(next: string[]) => setExpanded((was) => settleOpen(was, next))}
-      expandOnPress={false}
-      loadChildren={(item: string) => load(item)}
-    >
-      {ROOTS.map((r) => {
-        // History's days are read when it opens; the other roots' folders came with the tree.
-        const branch = r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
-        const n = counts[r.value];
-        return (
-          <TreeItem key={r.value} value={r.value} branch={branch} label={r.name}>
-            <TreeItemLabel
-              render={
-                <NavLink
-                  href={hrefOf(r.value === "history" ? { root: "history", tz } : { root: r.value })}
-                  prefetch={false}
-                  aria-label={r.noun ? `${r.name}, ${counted(n, r.noun)}` : r.name}
-                  onClick={(e) => {
-                    press(r.value, branch)(e);
-                    // A phone's drawer closes on a root chosen, not on one folded shut.
-                    if (!e.defaultPrevented) close();
-                  }}
-                />
-              }
-            >
-              {branch ? <TreeItemIndicator onClick={stay} /> : <TreeItemSpacer />}
-              {r.icon}
-              <span className="truncate">{r.name}</span>
-              <Count n={n} waiting={r.value === "needs" && roots.decides} />
-              <LinkPending />
-            </TreeItemLabel>
-            {branch && known[r.value] && <TreeGroup>{inside(r.value)}</TreeGroup>}
-          </TreeItem>
-        );
-      })}
-    </Tree>
+    <div ref={self}>
+      <Tree
+        aria-label="Library"
+        current={value}
+        expanded={expanded}
+        onExpandedChange={(next: string[]) => setExpanded((was) => settleOpen(was, next))}
+        expandOnPress={false}
+        loadChildren={(item: string) => load(item)}
+      >
+        {ROOTS.map((r) => {
+          // History's days are read when it opens; the other roots' folders came with the tree.
+          const branch = r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
+          const n = counts[r.value];
+          return (
+            <TreeItem key={r.value} value={r.value} branch={branch} label={r.name}>
+              <TreeItemLabel
+                render={
+                  <NavLink
+                    href={hrefOf(
+                      r.value === "history" ? { root: "history", tz } : { root: r.value },
+                    )}
+                    prefetch={false}
+                    aria-label={r.noun ? `${r.name}, ${counted(n, r.noun)}` : r.name}
+                    onClick={(e) => {
+                      press(r.value, branch)(e);
+                      // A phone's drawer closes on a root chosen, not on one folded shut.
+                      if (!e.defaultPrevented) close();
+                    }}
+                  />
+                }
+              >
+                {branch ? <TreeItemIndicator onClick={stay} /> : <TreeItemSpacer />}
+                {r.icon}
+                <span className="truncate">{r.name}</span>
+                <Count n={n} waiting={r.value === "needs" && roots.decides} />
+                <LinkPending />
+              </TreeItemLabel>
+              {branch && known[r.value] && <TreeGroup>{inside(r.value)}</TreeGroup>}
+            </TreeItem>
+          );
+        })}
+      </Tree>
+    </div>
   );
 }

@@ -29,18 +29,30 @@ function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
   )
 }
 
-/** A step. `parent`: a step back up, which a phone leaves out (it shows the place alone). */
+/**
+ * A step. `parent`: a step back up, which a phone leaves out (it shows the
+ * place alone). `titled`: the place is a document whose page shows its
+ * title as the heading, so in a tight row the title gives way and the
+ * folders above it stay.
+ */
 function BreadcrumbItem({
   className,
   parent = false,
+  titled = false,
   ...props
-}: React.ComponentProps<"li"> & { parent?: boolean }) {
+}: React.ComponentProps<"li"> & { parent?: boolean; titled?: boolean }) {
   return (
     <li
       className={cn(
         // A step back up gives way first, cut with an ellipsis; the place itself keeps its start.
         "inline-flex min-w-0 items-center gap-1.5",
-        parent ? "shrink-[4] max-md:hidden" : "min-w-24 shrink",
+        titled
+          ? parent
+            ? "shrink-0 max-md:hidden"
+            : "min-w-8 shrink-[1000]"
+          : parent
+            ? "shrink-[4] max-md:hidden"
+            : "min-w-24 shrink",
         className
       )}
       {...props}

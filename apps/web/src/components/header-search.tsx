@@ -142,7 +142,7 @@ export function HeaderSearch({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => show(true)}
-        className="flex h-8 w-48 min-w-0 items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 text-sm text-muted-foreground outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 max-md:hidden lg:w-64 xl:w-80"
+        className="flex h-8 w-48 min-w-0 items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 text-sm text-muted-foreground outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 max-md:hidden lg:w-64 2xl:w-80"
         {...agentMark("library.search")}
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />

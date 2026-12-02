@@ -1,7 +1,7 @@
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import { FileView } from "@/components/file-view";
 import { FilesPane } from "@/components/files-pane";
 import { fileHref } from "@/lib/explorer";
-import { readSource } from "@/lib/librocat";
 
 export const metadata = { title: "Files | librocat" };
 
@@ -17,22 +17,15 @@ type Props = {
 };
 
 /**
- * Files (`/dashboard/files`) or one kind (`/pdf`), a kept file's panel open
- * with `?open=<id>`. A file has no page: its old address (`/pdf/<id>`, or
- * `/all/<id>` when the kind isn't known, which is read first) goes to its
- * kind with its panel open.
+ * Files (`/dashboard/files`), one kind (`/pdf`), or a kept file, the
+ * document alone in the pane (`/pdf/<id>`; `/all/<id>` when the kind isn't
+ * known: the page reads it either way, and tells the tree its kind). A row
+ * once opened beside its list (`?open=<id>`) goes to the file's address.
  */
 export default async function FilesPage({ params, searchParams }: Props) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const [kind, id] = (slug ?? []).map(decodeURIComponent);
-  if (id) {
-    let of = kind;
-    if (!of || of === "all") {
-      const { data } = await readSource(id);
-      if (!data) notFound();
-      of = data.kind;
-    }
-    redirect(`${fileHref(id, of)}${sp.done ? `&done=${encodeURIComponent(sp.done)}` : ""}`);
-  }
+  if (id) return <FileView id={id} done={sp.done} />;
+  if (sp.open) redirect(fileHref(sp.open, kind || "all"));
   return <FilesPane kind={kind === "all" ? undefined : kind} params={sp} />;
 }

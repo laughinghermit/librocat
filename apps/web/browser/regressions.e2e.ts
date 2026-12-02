@@ -129,15 +129,14 @@ test("on a phone, Connect is in the drawer and its panel fits the screen", {
   expect(await browser.evaluate(noSideScroll)).toBe(true);
 });
 
-test("a concept's address opens its row, and a link to another concept opens that one's", {
+test("a concept's address shows it, and a link to another concept shows that one", {
   session: "library",
 }, async ({ app, screen, browser }) => {
   await app.open("/dashboard/concepts/auth/token-refresh");
   const link = screen.getByRole("link", "sessions");
   await expect(link).toHaveAttribute("href", "/dashboard/concepts/auth/sessions");
   await link.tap();
-  // It opens that concept's row, in its folder.
-  await expect(browser).toHaveURL(/\/dashboard\/folders\/auth\?open=auth%2Fsessions/);
+  await expect(browser).toHaveURL(/\/dashboard\/concepts\/auth\/sessions$/);
   await expect(screen.getByText(/Signing out ends every session/)).toBeVisible();
 });
 
@@ -194,7 +193,7 @@ test("the dashboard's address opens the Library, with Settings in the account me
     ["/dashboard?tab=history", /\/dashboard\/history/],
     ["/dashboard/concepts", /\/dashboard\/concepts$/],
     ["/dashboard/concepts?shelf=ops", /\/dashboard\/folders\/ops$/],
-    ["/dashboard/concepts/ops/deploy", /\/dashboard\/folders\/ops\?open=ops%2Fdeploy$/],
+    ["/dashboard/folders/ops?open=ops%2Fdeploy", /\/dashboard\/concepts\/ops\/deploy$/],
     ["/dashboard/sources", /\/dashboard\/files$/],
     ["/dashboard/billing", /\/dashboard\/billing$/],
     ["/dashboard/account", /\/dashboard\/account$/],

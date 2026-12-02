@@ -94,16 +94,17 @@ Anything else on the page is refused too. A refused step comes back with
    one file. In a list a folder's row reads `"deploys, folder, 21
    concepts"` and a concept's row is its title; press a folder's row to
    go there, and a word of the breadcrumb (`"Concepts"`, `"deploys"`) to
-   go back. A concept has no page: pressing its row opens a panel beside
-   the list (a dialog labelled `"Details: <title>"`), whole, with its
-   facts, versions, `"Request a change"` and `"Copy link"`; `"Done"` or
-   Escape closes it, and another row's press swaps what it shows. A kept
-   file has no page and isn't shown in the dashboard: its row opens the
-   same panel with `"Open in browser"` (a new tab) and `"Download"`, and
-   a Needs-you item decided on its row, with its decision. `"Read deploys as one page"` shows a folder's
+   go back. Pressing a concept (its row, or its file in the tree) shows
+   it alone in the pane: its title and text, `"Request a change"` and
+   `"Copy link"` in the top row, and its facts (folder, tags, links,
+   versions) in a side bar at the right, which the top row's last
+   button, `"Details"`, shows and hides. A kept file opens the same way
+   and isn't shown in the dashboard: its page has `"Open in browser"` (a
+   new tab) and `"Download"`. A Needs-you item without a page is decided
+   on its row, in its group's list. `"Read deploys as one page"` shows a folder's
    concepts as one document. Every place has an address you can read
    from the page (`/dashboard/folders/deploys/runbooks`; a concept's
-   `/dashboard/concepts/<id>` lands on its row, open, in its folder).
+   address is `/dashboard/concepts/<id>`).
 3. To find something, press `"Search, or ask Libro"`, fill the dialog's
    field, and press `"Search for <words>"`: the pane lists the concepts
    whose words match, each with its folder. It costs nothing. The

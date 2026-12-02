@@ -221,14 +221,6 @@ export function readOrder<T extends { id: string; title: string }>(files: T[]): 
   return [...files.filter(first), ...files.filter((f) => !first(f))];
 }
 
-/** A list's address with one row open in it (`?open=<id>`), or with none (`id` null). Pure. */
-export function openHref(href: string, id: string | null): string {
-  const url = new URL(href, "https://librocat.invalid");
-  if (id) url.searchParams.set("open", id);
-  else url.searchParams.delete("open");
-  return `${url.pathname}${url.search}${url.hash}`;
-}
-
 /** A row of the tree under a folder: a folder (it may hold more) or a file. */
 export type TreeNode = {
   value: string;

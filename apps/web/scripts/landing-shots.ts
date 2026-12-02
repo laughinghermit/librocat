@@ -53,15 +53,21 @@ const SHOTS: {
   rows?: boolean;
   /** `until` is that text's own element, not its row or section: the picture ends under it. */
   cut?: boolean;
-  /** The window as it is, this tall, instead of a part of the page: a panel over the page is in it. */
+  /** The window as it is, this tall, instead of a part of the page. */
   window?: number;
+  /**
+   * The window this wide too (with `window`, its height): the desktop's layout, the tree and
+   * both side bars in it, saved at four device pixels to each CSS pixel the landing page gives it.
+   */
+  wide?: number;
 }[] = [
-  // Change agents, keep your memory: a folder as an explorer lists it, its folders
-  // then its concepts, one of them open in the panel over the list (a phone's sheet).
+  // Change agents, keep your memory: the Library as an IDE shows a file, the tree at
+  // the left, a concept's document in the middle, its facts at the right.
   {
     name: "library",
-    path: "/dashboard/folders/deploys?sort=name&open=deploys%2Fcanary",
-    window: 880,
+    path: "/dashboard/concepts/deploys/canary",
+    window: 800,
+    wide: 1280,
   },
   // Your whole team, in sync: the people in Settings › Team, the demo's four.
   {
@@ -78,7 +84,8 @@ const SHOTS: {
     open: "A change is waiting.",
     // From its title (the badge beside it): the header row over it isn't the picture.
     from: "Waiting",
-    until: "Proposed",
+    until: "unchanged lines",
+    cut: true,
   },
 ];
 
@@ -243,7 +250,16 @@ try {
   await context.addCookies(cookies);
   const page = await context.newPage();
   for (const shot of SHOTS) {
+    if (shot.wide) await page.setViewportSize({ width: shot.wide, height: shot.window ?? 900 });
     await page.goto(`${site}${shot.path}`, { waitUntil: "networkidle" });
+    if (shot.wide) {
+      // The tree reads the open file's folder after the page: wait until it marks the file.
+      await page.waitForFunction((path) => {
+        const here = document.querySelector('[role="tree"] [aria-current="page"]');
+        const link = here?.matches("a") ? here : here?.querySelector("a");
+        return link?.getAttribute("href") === path;
+      }, shot.path);
+    }
     if (shot.open) {
       // A link the dashboard follows in place: wait for the new page.
       const link = page.getByRole("link", { name: shot.open }).first();
@@ -262,7 +278,9 @@ try {
         fullPage: true,
       });
     }
-    if (shot.window) await page.setViewportSize({ width: WIDTH, height: shot.window });
+    if (shot.window && !shot.wide) {
+      await page.setViewportSize({ width: WIDTH, height: shot.window });
+    }
     const png = shot.window
       ? await page.screenshot({ animations: "disabled", caret: "hide" })
       : await page.screenshot({
@@ -273,7 +291,9 @@ try {
         });
     if (shot.window) await page.setViewportSize({ width: WIDTH, height: 900 });
     const file = `${out}${shot.name}.webp`;
-    const info = await sharp(png).webp({ lossless: true, effort: 6 }).toFile(file);
+    // A wide picture is shown at the landing page's width all the same: four pixels to each of its.
+    const image = shot.wide ? sharp(png).resize({ width: WIDTH * 4 }) : sharp(png);
+    const info = await image.webp({ lossless: true, effort: 6 }).toFile(file);
     console.log(
       `shots: ${shot.name}.webp ${info.width}×${info.height} ${Math.round(info.size / 1024)} KB`,
     );

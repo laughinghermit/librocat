@@ -1,10 +1,10 @@
-/** The Library's files: saving a link, attaching a file and a PDF, each opening in its panel, refusing a recording, and Files in the explorer: its kinds as folders. */
+/** The Library's files: saving a link, attaching a file and a PDF, each opening alone in the pane, refusing a recording, and Files in the explorer: its kinds as folders. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { fitted, seedSources, signIn, site } from "./support.ts";
 
-test("a paid library saves a link, and lands on its panel", async ({ app, screen, browser }) => {
+test("a paid library saves a link, and lands on it", async ({ app, screen, browser }) => {
   await signIn(browser, "sources-link", "individual");
   await app.open("/dashboard");
   await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible();
@@ -14,7 +14,7 @@ test("a paid library saves a link, and lands on its panel", async ({ app, screen
   // local addresses (LIBROCAT_FETCH_PRIVATE), and nothing outside can fail it.
   await screen.getByLabel("A page's URL").fill(`${site}/about`);
   await screen.getByRole("button", "Save link").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/files\/[^/?]+\?open=./, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/files\/[^/?]+\/[^/?]+/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "About | librocat").first()).toBeVisible();
   // A saved page opens at its own address, in a tab of its own.
   const open = screen.getByRole("link", "Open in browser");
@@ -32,8 +32,8 @@ test("a library attaches a PDF and opens it in the browser; a recording is refus
   // The picker's input is hidden behind Add › Attach files.
   await expect(browser.locator('input[type="file"]')).toHaveCount(1);
   await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/one-page.pdf"]);
-  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\?open=./, { timeout: 30_000 });
-  // No page and no preview: its panel hands it to the browser, by a file link shown inline.
+  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/[^/?]+/, { timeout: 30_000 });
+  // No preview of it: its page hands it to the browser, by a file link shown inline.
   await expect(screen.getByRole("link", "Open in browser")).toHaveAttribute(
     "href",
     /\/files\/[^/]+\/one-page\.pdf\?inline=1$/,
@@ -50,7 +50,7 @@ test("a library attaches a PDF and opens it in the browser; a recording is refus
   });
 });
 
-test("Files is a folder of kinds: a kind lists its files, and one opens in its panel", async ({
+test("Files is a folder of kinds: a kind lists its files, and one opens alone in the pane", async ({
   app,
   screen,
   browser,
@@ -62,7 +62,7 @@ test("Files is a folder of kinds: a kind lists its files, and one opens in its p
     await app.open("/dashboard/files");
     await expect(browser.locator('input[type="file"]')).toHaveCount(1);
     await browser.locator('input[type="file"]').setInputFiles([file]);
-    await expect(browser).toHaveURL(/\/dashboard\/files\/[^/?]+\?open=./, { timeout: 30_000 });
+    await expect(browser).toHaveURL(/\/dashboard\/files\/[^/?]+\/[^/?]+/, { timeout: 30_000 });
   }
   await app.open("/dashboard/files");
   await expect(screen.getByRole("link", "Files, 3 files")).toBeVisible({ timeout: 20_000 });
@@ -77,19 +77,22 @@ test("Files is a folder of kinds: a kind lists its files, and one opens in its p
     .getByRole("link", /one-page/)
     .first()
     .tap();
-  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\?open=./, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/[^/?]+/, { timeout: 20_000 });
   // No concept cites it yet, and an agent is connected (it seeded the
-  // library): its panel says it waits for the agent, with no prompt to carry.
+  // library): its page says it waits for the agent, with no prompt to carry.
   await expect(screen.getByText(/^No concept yet\. It's waiting for your agent/)).toBeVisible({
     timeout: 20_000,
   });
   await expect(screen.getByRole("button", "Copy prompt")).toBeHidden();
-  // Done closes the panel; the list is its kind's.
-  await screen.getByRole("button", "Done").tap();
+  // Its facts are beside it, and its kind is the way back.
+  await expect(screen.getByText("Cited by").first()).toBeVisible();
+  await screen.getByRole("link", "PDFs").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/files\/pdf$/, { timeout: 20_000 });
-  // A file's old address goes to its kind with its panel open.
+  // An address that doesn't know its kind shows the file all the same; one from the panel's time goes to it.
   await app.open("/dashboard/files/all/one-page");
-  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\?open=one-page$/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", "Open in browser")).toBeVisible({ timeout: 20_000 });
+  await app.open("/dashboard/files/pdf?open=one-page");
+  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/one-page$/, { timeout: 20_000 });
   // Addresses from before the explorer still land.
   await app.open("/dashboard?tab=files");
   await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });

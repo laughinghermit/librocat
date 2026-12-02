@@ -1,6 +1,7 @@
 import { Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { type Crumb, Here, PaneBar } from "@/components/explorer";
+import { FactsSide } from "@/components/facts-side";
 import {
   Empty,
   EmptyContent,
@@ -17,8 +18,10 @@ export type { Crumb };
  * "The explorer"): one header row that never moves (explorer.tsx PaneBar:
  * the side bar's button, the breadcrumb, the place's own actions, the
  * search, Add and Connect), and under it the place, scrolling inside the
- * pane: a folder's list fitted to the window, or a file alone. `here`:
- * what the tree is told (explorer.tsx Here).
+ * pane: a folder's list fitted to the window, or a file alone: its
+ * document in a centred reading column, and its facts in a side bar at the
+ * right (`facts`, facts-side.tsx), as an IDE shows a file between its tree
+ * and its outline. `here`: what the tree is told (explorer.tsx Here).
  */
 export function Pane({
   crumbs,
@@ -26,32 +29,45 @@ export function Pane({
   here,
   file = false,
   wide = false,
+  facts,
   children,
 }: {
+  /** A document's facts, in the right side bar. */
+  facts?: ReactNode;
   crumbs: Crumb[];
   /** The place's actions: `sm` buttons, `outline` but for one filled. */
   actions?: ReactNode;
-  here?: { value?: string; parent?: string; kids?: Record<string, TreeChildren> };
+  here?: { value?: string; parent?: string; name?: string; kids?: Record<string, TreeChildren> };
   /** A file is open: its own title is the screen's heading, not the breadcrumb's last word. */
   file?: boolean;
   /** A work page (a change request): the pane's whole width, as a list has it. */
   wide?: boolean;
   children: ReactNode;
 }) {
+  const content = (
+    <div className="scroll-quiet flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto md:pr-2">
+      {file && wide ? (
+        <div className="flex w-full flex-col">{children}</div>
+      ) : file ? (
+        // A file alone: one column at a reading measure, centred in the room it has.
+        <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
+      ) : (
+        children
+      )}
+    </div>
+  );
   return (
     <>
       {here && <Here {...here} />}
-      <PaneBar crumbs={crumbs} actions={actions} file={file} />
-      <div className="scroll-quiet flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto md:pr-2">
-        {file && wide ? (
-          <div className="flex w-full flex-col">{children}</div>
-        ) : file ? (
-          // A file alone: one column at a reading measure, centred in the pane.
-          <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
-        ) : (
-          children
-        )}
-      </div>
+      <PaneBar crumbs={crumbs} actions={actions} file={file} facts={facts !== undefined} />
+      {facts === undefined ? (
+        content
+      ) : (
+        <div className="flex min-h-0 min-w-0 flex-1 max-md:flex-col">
+          {content}
+          <FactsSide>{facts}</FactsSide>
+        </div>
+      )}
     </>
   );
 }

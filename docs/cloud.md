@@ -261,10 +261,10 @@ person makes (access, billing, approvals).
   | Place | Address | Call |
   | --- | --- | --- |
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
-  | A concept | `/dashboard/concepts/<id>`, which goes to its folder with its panel open (`/dashboard/folders/<dir>?open=<id>`): a concept has no page, it is read in the panel beside its list | `explorer.folder`, and `dashboard.concept` for the open row |
+  | A concept | `/dashboard/concepts/<id>`: the document alone in the pane, its facts in the right side bar (`/dashboard/folders/<dir>?open=<id>` goes there) | `dashboard.concept` |
   | A folder read as one page | `/dashboard/folders/<path>?view=read` | `explorer.folder` with `bodies` (20 concepts a page) |
   | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` (an item with a diff or a draft to read), `/needs/<group>?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
-  | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>?open=<id>` (its panel; `/files/<kind>/<id>` goes there) | `explorer.files`; a file's panel `sources.read` |
+  | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (the file alone in the pane; `/files/all/<id>` when its kind isn't known, and `/files/<kind>?open=<id>` goes there) | `explorer.files`; a file `sources.read` |
   | History, a day | `/dashboard/history`, `/history/<YYYY-MM-DD>?tz=` | `explorer.history` |
   | A search | `/dashboard/search?q=` (`&ask=1` asks Libro) | `dashboard.library`, or `dashboard.ask` |
 
@@ -290,8 +290,10 @@ person makes (access, billing, approvals).
 - **A file opens alone** in the pane, never under its row: a concept, a
   kept file, a change request, a Needs you item, each under a breadcrumb
   that leads back to the folder on the page the person left, with its
-  title, its text, and one closed "Details" (a concept's type, folder,
-  tags, links, files and versions).
+  title and its text in a centred column, and its facts in a side bar at
+  the right (a concept's folder, type, tags, links, files and versions; a
+  kept file's kind, size, origin and what cites it), which the header
+  row's last button hides.
 - **Needs you: agents and Libro prepare, a person approves.** Each item
   says who works it (`route`, `convex/routing.ts`). What is ready for the
   person (`route: "person"`) is grouped by what they are asked to do:
@@ -360,7 +362,7 @@ person makes (access, billing, approvals).
 - **History, the audit trail.** Every write to a concept is a numbered
   revision holding the concept whole (its id, its frontmatter, its body),
   with who wrote it (the person, the agent's app, or Libro) and, under
-  Approve changes, who approved it. An open concept's Details list its
+  Approve changes, who approved it. An open concept's facts list its
   versions newest first, each a sentence ("Maya, with Claude Code,
   updated the body and tags. Approved by Omar." and its time where the
   viewer is); a version opens the concept as it was (`?rev=N`) over what
@@ -623,9 +625,9 @@ how). Libro is the same on every plan, and self-hosted:
   and a source by its stemmed title (`sources.titleStem`), so a picture or a
   scanned PDF is found by its title and by the concepts written about it.
   No model reads a file, and deleting a source deletes its file.
-  A kept file has no page and isn't shown inside librocat: its row opens
-  the side panel (what it is, where it's from, what cites it), and "Open
-  in browser" opens a new tab: a saved page's own address; else the
+  A kept file isn't shown inside librocat: its page says what it is,
+  where it's from and what cites it, and "Open in browser" opens a new
+  tab: a saved page's own address; else the
   stored file by its file link with `?inline=1`, which `files.ts` serves
   inline only when its stored type can't script (a PDF, a PNG, JPEG, WebP
   or GIF, or text, always as `text/plain`), with `nosniff`, a
@@ -634,8 +636,7 @@ how). Libro is the same on every plan, and self-hosted:
   HTML, SVG, office files and anything unknown only download. A source
   with text and no file gets a text link (`text_<id>`, up to 2 MB) served
   the same way. Each counts against the library's file transfer, as a
-  download does. `/dashboard/files/<kind>/<id>` goes to
-  `/dashboard/files/<kind>?open=<id>`.
+  download does. Its address is `/dashboard/files/<kind>/<id>`.
 - **The review shelf** (`convex/libro.ts`, table `proposals`): once a week
   (cron, Monday 07:00 UTC, 200 libraries a run, each review a little
   apart), Libro reads

@@ -6,10 +6,9 @@ import { ExplorerList, type ListRow, ListRows } from "@/components/explorer-list
 import { Pane, PaneLine } from "@/components/explorer-pane";
 import { Stamp } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
-import { conceptPanel } from "@/components/row-document";
 import { GridLink } from "@/components/ui/grid";
 import { NavLink } from "@/components/ui/nav-link";
-import { folderHref, openHref, searchHref } from "@/lib/explorer";
+import { folderHref, searchHref } from "@/lib/explorer";
 import { type Asked, askLibro, conceptHref, searchLibrary } from "@/lib/librocat";
 import { entryLink, link } from "@/lib/utils";
 
@@ -21,8 +20,7 @@ type Found = {
   dir?: string;
 };
 
-const rowOf = (c: Found, at: string): ListRow => ({
-  expands: { open: openHref(at, c.id) },
+const rowOf = (c: Found): ListRow => ({
   key: c.id,
   href: conceptHref(c.id),
   id: c.id,
@@ -51,10 +49,7 @@ export async function SearchPane({
   q,
   ask,
   offset = 0,
-  open,
 }: {
-  /** The concept whose row is open (`?open=`). */
-  open?: string;
   q: string;
   ask: boolean;
   /** The person's minutes east of UTC, for a question about "today" or "last week". */
@@ -119,13 +114,8 @@ export async function SearchPane({
       ) : (
         <ExplorerList
           head={[{ label: ask ? "Also relevant" : "Name" }, { label: "Where", kind: "wide" }]}
-          rows={found.map((c) => rowOf(c, base))}
+          rows={found.map(rowOf)}
           base={base}
-          opened={
-            open && found.some((c) => c.id === open)
-              ? { key: open, panel: await conceptPanel(open) }
-              : undefined
-          }
         />
       )}
     </Pane>
