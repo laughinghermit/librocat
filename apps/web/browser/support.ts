@@ -141,3 +141,23 @@ export async function askUnanswered(who: Person, query: string) {
   client.setAuth(token);
   await client.mutation(api.mcp.searchWords, { query });
 }
+
+/**
+ * Libro's review of `who`'s library, now (its weekly run): waits until Needs
+ * you holds `count` proposals of `kind`, which Jev's screens file a moment
+ * after the run (the stack's fake gateway answers them, tests/fake-gateway.ts).
+ */
+export async function reviewNow(who: Person, kind: string, count: number) {
+  const { token } = runDev<{ token: string }>("dev:issueTestAccessToken", { email: who.email });
+  const client = new ConvexHttpClient(
+    process.env.LIBROCAT_E2E_CONVEX_URL ?? "http://127.0.0.1:3210",
+  );
+  client.setAuth(token);
+  await client.mutation(api.libro.runNow, {});
+  for (let i = 0; i < 80; i++) {
+    const { shelf } = await client.mutation(api.dashboard.overview, {});
+    if (shelf.filter((p) => p.kind === kind).length >= count) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Libro filed fewer than ${count} ${kind} proposals`);
+}

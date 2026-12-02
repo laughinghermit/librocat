@@ -50,7 +50,7 @@ test("Concepts opens on its shelves: a shelf, its concept, back, and a search in
   await expect(screen.getByText(/Vercel builds and runs convex deploy/)).toBeVisible();
   // A search from a shelf stays in it, until its chip is pressed.
   await app.open("/dashboard/concepts?shelf=runbooks");
-  const search = screen.getByLabel("Search concepts");
+  const search = screen.getByLabel("Search or ask Libro");
   await search.fill("refresh");
   await search.press("Enter");
   await expect(browser).toHaveURL(/q=refresh/);
@@ -93,7 +93,7 @@ test("Recent is the timeline: it narrows as you type, searches on Enter, and ope
   await expect(screen.getByText("Deploying the site", { visible: true })).toBeVisible();
 
   // Typing narrows the rows on screen at once, asking nothing.
-  const search = screen.getByLabel("Search concepts");
+  const search = screen.getByLabel("Search or ask Libro");
   await search.fill("deploy");
   await expect(screen.getByText("Token refresh", { visible: true })).toBeHidden();
   await expect(screen.getByText("Deploying the site", { visible: true })).toBeVisible();
@@ -156,7 +156,7 @@ test("the list fits the window at two heights, pages in place, and its order is 
   // coming back never move them.
   const chrome = () =>
     browser.evaluate(() =>
-      ["main h1", 'nav[aria-label="Library"]', 'input[aria-label="Search concepts"]']
+      ["main h1", 'nav[aria-label="Library"]', 'input[aria-label="Search or ask Libro"]']
         .map((s) => {
           const r = document.querySelector(s)?.getBoundingClientRect();
           return r
@@ -211,4 +211,42 @@ test("the list fits the window at two heights, pages in place, and its order is 
   await browser.keyboard.press("Escape");
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
+});
+
+test("a question in the search is asked of Libro: its answer over the word results", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  const who = await signIn(browser, "concepts-ask", "individual");
+  // The stack's fake Jev says a concept answers when its title says "jev" (tests/fake-gateway.ts).
+  await seedConcepts(who, [
+    {
+      type: "Note",
+      id: "ops/rotate",
+      title: "Rotating keys (jev)",
+      description: "How to rotate the signing key.",
+      body: "Create a new signing key, deploy it, then retire the old signing key.",
+    },
+    { type: "Note", id: "welcome", title: "Welcome" },
+  ]);
+  await app.open("/dashboard/concepts");
+  const search = screen.getByLabel("Search or ask Libro");
+  // Keywords are a word search: Libro isn't asked.
+  await search.fill("signing");
+  await search.press("Enter");
+  await expect(browser).toHaveURL(/q=signing/, { timeout: 20_000 });
+  await expect(screen.getByRole("button", /^Rotating keys/)).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("region", "Libro's answer")).toBeHidden();
+  // A question, on Enter: the concept that answers, its passage, and how sure Libro is.
+  await search.fill("How do we rotate the signing key?");
+  await expect(screen.getByRole("region", "Libro's answer")).toBeHidden();
+  await search.press("Enter");
+  const answer = screen.getByRole("region", "Libro's answer");
+  await expect(answer).toBeVisible({ timeout: 30_000 });
+  await expect(answer).toContainText("Rotating keys (jev)");
+  await expect(answer).toContainText("retire the old signing key");
+  await expect(screen.getByText(/Libro is \d+% sure/)).toBeVisible();
+  // The word results stay under it.
+  await expect(screen.getByRole("button", /^Rotating keys/)).toBeVisible();
 });
