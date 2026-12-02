@@ -568,6 +568,21 @@ export default defineSchema({
     .index("by_kind_value", ["workspaceId", "kind", "value"])
     .index("by_kind_count", ["workspaceId", "kind", "count"]),
 
+  // The library's shelves (a concept id's part before its first `/`; ""
+  // for ids with none): how many concepts each holds and when one last
+  // changed. Derived, kept in step by every concept write, rename and
+  // delete (shelves.ts), and rebuildable (shelves.ts rebuildShelves,
+  // migrations.ts backfillShelves): reading the shelves reads these rows,
+  // never the concepts. The thesaurus is not on a shelf.
+  shelves: defineTable({
+    workspaceId: v.id("workspaces"),
+    shelf: v.string(),
+    count: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace_shelf", ["workspaceId", "shelf"])
+    .index("by_workspace_updated", ["workspaceId", "updatedAt"]),
+
   // Retired accession numbers (Dana, ch. XIX): the ids of deleted concepts,
   // and of renamed ones (`movedTo`), so a new concept never takes one by
   // default and reading one says what became of it. The export writes them

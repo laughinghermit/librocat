@@ -8,6 +8,7 @@
  *   pnpm exec convex run migrations:indexPaths           (and --prod)
  *   pnpm exec convex run migrations:dropSearchText       (and --prod)
  *   pnpm exec convex run migrations:indexSourceTitles    (and --prod)
+ *   pnpm exec convex run migrations:backfillShelves      (and --prod)
  *
  * ./librocat runs them after every deploy (packages/cli/src/start.ts).
  */
@@ -281,5 +282,42 @@ export const libroSays = internalMutation({
       });
     }
     return { rewritten, more: !page.isDone };
+  },
+});
+
+/**
+ * The shelves table (shelves.ts) for every library: each library with
+ * concepts and no shelf rows yet is counted (`rebuildShelves`, scheduled
+ * one a library); `force: true` counts every library again. 50 libraries a
+ * run, each run scheduling the next. Safe to run again: a counted library
+ * is left as it is unless forced, and a rebuild only makes the rows match.
+ */
+export const backfillShelves = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())), force: v.optional(v.boolean()) },
+  handler: async (ctx, { cursor, force }) => {
+    const page = await ctx.db
+      .query("workspaces")
+      .paginate({ cursor: cursor ?? null, numItems: 50 });
+    let scheduled = 0;
+    for (const ws of page.page) {
+      if (!force) {
+        if (ws.conceptCount === 0) continue;
+        const counted = await ctx.db
+          .query("shelves")
+          .withIndex("by_workspace_shelf", (q) => q.eq("workspaceId", ws._id))
+          .first();
+        if (counted) continue;
+      }
+      await ctx.scheduler.runAfter(0, internal.shelves.rebuildShelves, { workspaceId: ws._id });
+      scheduled += 1;
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.backfillShelves, {
+        cursor: page.continueCursor,
+        force,
+      });
+    }
+    console.log(JSON.stringify({ backfillShelves: { scheduled, more: !page.isDone } }));
+    return { scheduled, more: !page.isDone };
   },
 });

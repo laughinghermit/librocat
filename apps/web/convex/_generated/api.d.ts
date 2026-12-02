@@ -55,6 +55,7 @@ import type * as portable from "../portable.js";
 import type * as probe from "../probe.js";
 import type * as reference from "../reference.js";
 import type * as report from "../report.js";
+import type * as shelves from "../shelves.js";
 import type * as signing from "../signing.js";
 import type * as size from "../size.js";
 import type * as sources from "../sources.js";
@@ -117,6 +118,7 @@ declare const fullApi: ApiFromModules<{
   probe: typeof probe;
   reference: typeof reference;
   report: typeof report;
+  shelves: typeof shelves;
   signing: typeof signing;
   size: typeof size;
   sources: typeof sources;

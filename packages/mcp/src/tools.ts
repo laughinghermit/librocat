@@ -154,6 +154,12 @@ export interface Backend {
   setTerm(tag: string, term: TermPatch | null): Maybe<unknown>;
   /** Finding aids: one Markdown shelf list per directory (`list` with `format: "markdown"`). */
   findingAid(opts: { dir?: string }): Maybe<unknown>;
+  /**
+   * The library's shelves (`list` with `format: "shelves"`), most recently
+   * changed first: `{ shelves: [{ shelf, count, updated_at }], total }`;
+   * `shelf: ""` holds the ids with no shelf.
+   */
+  shelves(): Maybe<unknown>;
   status(): Maybe<unknown>;
   /** Keep a source's text, so it can be quoted exactly later. */
   addSource(source: SourceWrite): Maybe<unknown>;
@@ -351,8 +357,10 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       description:
         "List concepts' catalog records, by type, tag, status, shelf, or author. Page a " +
         "whole library with `cursor`: null, then each page's `cursor` until it's null. " +
-        '`format: "markdown"` returns the finding aids instead: a Markdown shelf list per ' +
-        "directory.",
+        "`format: \"shelves\"` returns the library's shelves instead (an id's part before its " +
+        "first '/'), each with its concept count, most recently changed first: look here " +
+        'before filing a new concept. `format: "markdown"` returns the finding aids: a ' +
+        "Markdown shelf list per directory.",
       inputSchema: z.object({
         type: z.string().optional(),
         tag: z.string().optional(),
@@ -362,7 +370,7 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         limit: z.number().int().min(1).max(500).default(100).describe("At most 100 come back"),
         offset: z.number().int().min(0).default(0).describe("Through the first 500"),
         cursor: z.string().nullable().optional(),
-        format: z.enum(["json", "markdown"]).default("json"),
+        format: z.enum(["json", "markdown", "shelves"]).default("json"),
         dir: z.string().optional().describe("markdown: only this directory and below"),
       }),
     },
@@ -370,15 +378,17 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       run(() =>
         format === "markdown"
           ? be(ctx).findingAid({ dir })
-          : be(ctx).list({
-              type,
-              tag,
-              status,
-              shelf,
-              author,
-              limit,
-              ...(cursor !== undefined ? { cursor } : { offset }),
-            }),
+          : format === "shelves"
+            ? be(ctx).shelves()
+            : be(ctx).list({
+                type,
+                tag,
+                status,
+                shelf,
+                author,
+                limit,
+                ...(cursor !== undefined ? { cursor } : { offset }),
+              }),
       ),
   );
 

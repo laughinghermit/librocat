@@ -59,6 +59,7 @@ import {
   notFoundMessage,
   renderFindingAids,
   reusedNote,
+  shelfOf,
   shelfPrefix,
   type Term,
   THESAURUS_CONCEPT,
@@ -76,6 +77,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { hasAi, modelsInUse } from "./ai";
 import { appLabel } from "./apps";
 import { peopleOf } from "./people";
+import { deleteShelves, moveShelves } from "./shelves";
 import { sizeOf, takeUpTo } from "./size";
 import { payerOf, pooled, poolOf } from "./teamCover";
 
@@ -600,6 +602,7 @@ export async function retag(
     // A revision, as every write keeps; before filing, since it may name a new author.
     await recordRevision(ctx, d._id, "update", by);
     await reindexConcept(ctx, ws, d, await ctx.db.get(d._id));
+    await moveShelves(ctx, ws, d.cid, d.cid);
     changed += 1;
   }
   // A full page that changed nothing holds only stale rows: stop, rather than reread it forever.
@@ -1133,7 +1136,7 @@ export async function search(
     /** The caller, for `author: "me"`. */
     me?: string;
     limit?: number;
-  },
+  } & DateRange,
 ) {
   const limit = searchLimit(args.limit);
   if (args.query.trim() === "") return [];
@@ -1197,6 +1200,7 @@ export async function search(
     if (!doc) return false;
     if (tags && !doc.tags.some((t) => tags.includes(t))) return false;
     if (byAuthor && !byAuthor(doc.authors)) return false;
+    if (!inRange(changedAt(doc), args)) return false;
     const body = (b ?? (await bodyOf(ctx, ws, cid)))?.body;
     const source = body || doc.description || doc.title || "";
     out.push({ ...summaryOf(doc), snippet: makeSnippet(source, args.query) });
@@ -1266,7 +1270,20 @@ type ListArgs = {
   /** The caller, for `author: "me"`. */
   me?: string;
   limit?: number;
-};
+} & DateRange;
+
+/**
+ * When a concept last changed, as ms: from `since` (included) to `until`
+ * (not included); either may be left out. The Library's Date filter.
+ */
+export type DateRange = { since?: number; until?: number };
+
+/** Whether `at` falls in the range. Pure, exported for tests. */
+export const inRange = (at: number, { since, until }: DateRange) =>
+  (since === undefined || at >= since) && (until === undefined || at < until);
+
+/** When a concept last changed: its last write, else when it was made. */
+const changedAt = (d: Doc<"concepts">) => d.updatedAt ?? d._creationTime;
 
 /** What a list reads and keeps: the filters, the facet that leads it, and the shelf's ids. */
 async function listing(ctx: QueryCtx, ws: Id<"workspaces">, args: ListArgs) {
@@ -1281,9 +1298,11 @@ async function listing(ctx: QueryCtx, ws: Id<"workspaces">, args: ListArgs) {
   };
   const byAuthor = args.author ? await authorFilter(ctx, ws, args.author, args.me) : null;
   const authorKey = args.author ? await authorKeyOf(ctx, ws, args.author, args.me) : null;
+  const range = { since: args.since, until: args.until };
   const matches = (d: Doc<"concepts">) =>
     matchesFilters({ id: d.cid, type: d.type, status: d.status, tags: d.tags }, filters) &&
-    (!byAuthor || byAuthor(d.authors));
+    (!byAuthor || byAuthor(d.authors)) &&
+    inRange(changedAt(d), range);
   // Led by the catalog index: the most selective facet, else the shelf's ids.
   const facet: [string, string[]] | null = tags?.length
     ? ["tag", tags]
@@ -1387,7 +1406,7 @@ export async function recentPage(
 ) {
   const { limit, matches, facet, byId } = await listing(ctx, ws, args);
   const desc = args.order === "newest";
-  const when = (d: Doc<"concepts">) => d.updatedAt ?? d._creationTime;
+  const when = changedAt;
   // Its authors' keys too, for the dashboard's "who wrote it" (dashboard.ts whoOf).
   const row = (d: Doc<"concepts">) => ({
     ...summaryOf(d),
@@ -1429,11 +1448,23 @@ export async function recentPage(
   const order = desc ? "desc" : "asc";
   const at = parseRecentCursor(args.cursor);
   const concepts = () => ctx.db.query("concepts");
+  // The Date filter narrows the index's own range: a week reads that week.
+  const dated = args.since !== undefined || args.until !== undefined;
+  const span = (lo: number | undefined, open: boolean, hi: number | undefined) =>
+    concepts()
+      .withIndex("by_workspace_updated", (q) => {
+        const w = q.eq("workspaceId", ws);
+        const from = lo === undefined ? w : open ? w.gt("updatedAt", lo) : w.gte("updatedAt", lo);
+        return hi === undefined ? from : from.lt("updatedAt", hi);
+      })
+      .order(order);
   const runs = !at
     ? [
-        concepts()
-          .withIndex("by_workspace_updated", (q) => q.eq("workspaceId", ws))
-          .order(order),
+        dated
+          ? span(args.since ?? Number.NEGATIVE_INFINITY, false, args.until)
+          : concepts()
+              .withIndex("by_workspace_updated", (q) => q.eq("workspaceId", ws))
+              .order(order),
       ]
     : [
         concepts()
@@ -1447,13 +1478,9 @@ export async function recentPage(
         ...(desc && at.u === undefined
           ? []
           : [
-              concepts()
-                .withIndex("by_workspace_updated", (q) =>
-                  desc
-                    ? q.eq("workspaceId", ws).lt("updatedAt", at.u as number)
-                    : q.eq("workspaceId", ws).gt("updatedAt", at.u ?? Number.NEGATIVE_INFINITY),
-                )
-                .order(order),
+              desc
+                ? span(dated ? (args.since ?? Number.NEGATIVE_INFINITY) : undefined, false, at.u)
+                : span(at.u ?? Number.NEGATIVE_INFINITY, true, args.until),
             ]),
       ];
   const out: (ReturnType<typeof summaryOf> & { updated_at: number })[] = [];
@@ -1831,6 +1858,8 @@ async function writeRow(
     ...searchFieldsOf({ title: args.title, description: args.description, tags, body }),
   });
   await replaceLinks(ctx, ws._id, cid, row.links);
+  // Its shelf counts it (new) and changed now (shelves.ts).
+  await moveShelves(ctx, ws._id, existing?.cid ?? null, cid, row.updatedAt);
   await recordRevision(ctx, rowId, existing ? "update" : "create", by);
   // Filed after the revision, which may name a new author.
   await reindexConcept(ctx, ws._id, existing, await ctx.db.get(rowId));
@@ -2146,10 +2175,18 @@ export async function libraryHistory(
   cursor: string | null,
   admin: boolean,
   order: "newest" | "oldest" = "newest",
+  range: DateRange = {},
 ) {
+  // The Date filter is a range on when each was written here (its
+  // `_creationTime`, `placedAt` below; an import's revisions, when imported).
+  const { since, until } = range;
   const page = await ctx.db
     .query("revisions")
-    .withIndex("by_workspace", (q) => q.eq("workspaceId", ws))
+    .withIndex("by_workspace", (q) => {
+      const w = q.eq("workspaceId", ws);
+      const from = since === undefined ? w : w.gte("_creationTime", since);
+      return until === undefined ? from : from.lt("_creationTime", until);
+    })
     .order(order === "oldest" ? "asc" : "desc")
     .paginate({ cursor, numItems: LIBRARY_HISTORY_PAGE });
   const who = await revisionPeople(ctx, page.page, admin);
@@ -2220,6 +2257,7 @@ export async function deleteConcept(ctx: MutationCtx, ws: Doc<"workspaces">, cid
   const b = await bodyOf(ctx, ws._id, cid);
   if (b) await ctx.db.delete(b._id);
   await ctx.db.delete(row._id);
+  await moveShelves(ctx, ws._id, row.cid, null);
   const fresh = await ctx.db.get(ws._id);
   await ctx.db.patch(ws._id, {
     conceptCount: Math.max(0, ws.conceptCount - 1),
@@ -2622,6 +2660,8 @@ export async function rename(
   }
   const map = new Map([[oldId, newId]]);
   let relinked = 0;
+  // The shelves its linkers sit on changed too: each touched once.
+  const touched = new Set<string>();
   for (const src of new Set(inRows.map((r) => r.src))) {
     if (src === oldId) continue;
     const linker = await getByCid(ctx, ws._id, src);
@@ -2637,6 +2677,10 @@ export async function rename(
     });
     await replaceLinks(ctx, ws._id, linker.cid, links);
     await reindexConcept(ctx, ws._id, linker, await ctx.db.get(linker._id));
+    if (!touched.has(shelfOf(linker.cid))) {
+      touched.add(shelfOf(linker.cid));
+      await moveShelves(ctx, ws._id, linker.cid, linker.cid);
+    }
     relinked += res.changed;
   }
 
@@ -2652,6 +2696,8 @@ export async function rename(
   }
   await replaceLinks(ctx, ws._id, oldId, []);
   await replaceLinks(ctx, ws._id, newId, links);
+  // Out of its old shelf and onto its new one, or changed on the same one.
+  await moveShelves(ctx, ws._id, oldId, newId);
   // "See" references follow the move too: the concepts the old id superseded.
   for (const f of await filedUnder(ctx, ws._id, "superseded_by", oldId).take(1_000)) {
     const d = await getByCid(ctx, ws._id, f.cid);
@@ -2730,6 +2776,7 @@ export async function deleteSome(ctx: MutationCtx, ws: Id<"workspaces">, budget 
     .take(budget);
   for (const c of counts) await ctx.db.delete(c._id);
   if (counts.length === budget) return false;
+  if (!(await deleteShelves(ctx, ws, budget))) return false;
   const bodies = await ctx.db
     .query("bodies")
     .withIndex("by_workspace_cid", (q) => q.eq("workspaceId", ws))

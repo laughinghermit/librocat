@@ -81,6 +81,9 @@ that cites a file shows it; there's no separate type for that.
   project's concepts under one leading directory, its shelf (`acme/…`).
   Make a shelf for a project, never a separate library; separate libraries
   only when access must differ.
+  Before a new id, look at the shelves the library has (`list` with
+  `format: "shelves"`, each with its count) and file into one that fits;
+  start a new shelf only when none does.
 - **`title`**: the claim, not the topic. Weak: "Auth". Good: "Sessions
   expire after 30 days".
 - **`description`**: one standalone sentence a reader can act on without

@@ -32,7 +32,7 @@
  * nothing is filled, and the credit comes back.
  */
 
-import { normalizeTags, specificEntry, type Thesaurus } from "@librocat/core/library";
+import { normalizeTags, shelfOf, specificEntry, type Thesaurus } from "@librocat/core/library";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -74,7 +74,6 @@ export type Cataloged = {
   by: string[];
 };
 
-const shelfOf = (cid: string) => (cid.includes("/") ? cid.slice(0, cid.indexOf("/")) : "");
 /**
  * The most concepts of its shelf cataloging reads for the vocabulary's
  * examples, and bytes: each credit reads them, so a few hundred, not the

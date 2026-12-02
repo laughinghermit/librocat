@@ -63,6 +63,7 @@ test("list in markdown returns the finding aids", async () => {
   expect((await call("list", { format: "markdown", dir: "ops" })).calls).toEqual([
     ["findingAid", [{ dir: "ops" }]],
   ]);
+  expect((await call("list", { format: "shelves" })).calls).toEqual([["shelves", []]]);
   expect((await call("list", { tag: "x" })).calls[0]?.[0]).toBe("list");
   await client.close();
 });
