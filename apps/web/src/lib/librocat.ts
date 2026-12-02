@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { api } from "../../convex/_generated/api";
 import { getToken } from "./auth-server";
+import { dateRange, parseDate, type Range } from "./dates";
 import { conceptKinds, conceptType } from "./filters";
 import { configuredOrigin } from "./oauth";
 import { failure } from "./skew";
@@ -135,24 +136,53 @@ export type LibraryFilters = {
   from?: string;
   /** `oldest`: the list oldest first; none, newest first. */
   sort?: string;
+  /** Who wrote it (Concepts' Who): an agent's name or a `people` entry's `author`. */
+  who?: string;
+  /** `recent`: the list, not the shelves. */
+  view?: string;
+  /** The Date filter (lib/dates.ts). */
+  when?: string;
+  since?: string;
+  until?: string;
+  tz?: string;
 };
 
 /**
- * The Library in one counted call: a page of concepts through its filters,
+ * The Library in one counted call: its shelves (`shelves`: the Shelves
+ * view, which reads no concepts) or a page of concepts through its filters,
  * what each filter offers, the files, and (`review`) what needs the person.
  */
 export const getLibrary = (
-  // `from` only numbers the pages: not the call's.
-  { q, after, sort, from: _from, kind, type, ...filters }: LibraryFilters,
-  { review = false }: { review?: boolean } = {},
+  // `from` only numbers the pages, `view` picks the list: not the call's.
+  {
+    q,
+    after,
+    sort,
+    from: _from,
+    view: _view,
+    kind,
+    type,
+    who,
+    when,
+    since,
+    until,
+    tz,
+    ...filters
+  }: LibraryFilters,
+  { review = false, shelves = false }: { review?: boolean; shelves?: boolean } = {},
 ) =>
   mutate(api.dashboard.library, {
     query: q?.trim() || undefined,
     ...filters,
     // Two types: one picked is the server's filter, both (or none) are all.
     type: conceptType(conceptKinds({ kind, type })),
+    ...(who ? { author: who } : {}),
+    ...dateRange(parseDate((key) => ({ when, since, until, tz })[key])),
     cursor: after ?? null,
     review,
+    ...(shelves ? { shelves: true } : {}),
+    // Who writes here, for the Filter's Who.
+    people: true,
     order: sort === "oldest" ? "oldest" : "newest",
   });
 
@@ -167,12 +197,6 @@ export function whoWrote(person: string | null, agent: string | null): string {
   return person ?? agent ?? "Libro";
 }
 
-/** The shelf a concept sits on: its address up to the last slash ("billing/"), or "" at the top. */
-export const shelfOf = (id: string) => {
-  const slash = id.lastIndexOf("/");
-  return slash === -1 ? "" : id.slice(0, slash + 1);
-};
-
 /**
  * A concept's page in one counted call: the concept, its links both ways,
  * its history, `revision`'s snapshot, and the open proposals about it. A
@@ -186,8 +210,11 @@ export const getRevision = (id: string, revision: string) =>
   mutate(api.dashboard.revision, { id, revision });
 
 /** The library's changes, newest first, a page at a time (the Library's History tab). */
-export const getLibraryHistory = (cursor: string | null, order: "newest" | "oldest" = "newest") =>
-  mutate(api.dashboard.history, { cursor, order });
+export const getLibraryHistory = (
+  cursor: string | null,
+  order: "newest" | "oldest" = "newest",
+  range: Range = {},
+) => mutate(api.dashboard.history, { cursor, order, ...range });
 export type LibraryHistory = FunctionReturnType<typeof api.dashboard.history>;
 
 /** One change request, for its page (convex/changes.ts view); null when there's no such request. */

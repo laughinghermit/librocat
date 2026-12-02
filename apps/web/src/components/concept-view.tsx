@@ -23,14 +23,15 @@ import {
 } from "@/components/ui/item";
 import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
+import { agentMark } from "@/lib/agent-policy";
 import {
   conceptHref,
   getConceptPage,
   type History as HistoryOf,
-  shelfOf,
   sourceHref,
   whoWrote,
 } from "@/lib/librocat";
+import { shelfHref, shelfName, shelfOf } from "@/lib/shelves";
 import { formatDate, link } from "@/lib/utils";
 
 // The page, its tab title, and the open row share one counted call per request.
@@ -90,7 +91,18 @@ export async function ConceptView({
     ...(ownPage && concept.description
       ? [["Description", concept.description] as [string, string]]
       : []),
-    ...(shelfOf(concept.id) ? [["Shelf", shelfOf(concept.id)] as [string, string]] : []),
+    [
+      "Shelf",
+      <NavLink
+        key="shelf"
+        href={shelfHref(shelfOf(concept.id))}
+        prefetch={false}
+        className={link}
+        {...agentMark("library.shelf")}
+      >
+        {shelfName(shelfOf(concept.id))}
+      </NavLink>,
+    ],
     ...(concept.tags.length ? [["Tags", concept.tags.join(", ")] as [string, string]] : []),
     ...(concept.stale_after
       ? [

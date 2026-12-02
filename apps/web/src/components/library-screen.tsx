@@ -23,6 +23,7 @@ import { ConceptsToolbar } from "@/components/library-toolbar";
 import { ButtonLink } from "@/components/nav-button-link";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
+import { CatalogViews, ShelfCrumb, ShelfList } from "@/components/shelf-list";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Empty,
@@ -34,6 +35,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { NavLink } from "@/components/ui/nav-link";
+import { dateRange, parseDate } from "@/lib/dates";
 import { conceptKinds } from "@/lib/filters";
 import { planLine } from "@/lib/home";
 import { CONCEPTS, FILES, HISTORY, REVIEW } from "@/lib/hrefs";
@@ -50,7 +52,6 @@ import {
 } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
-import { nextFrom } from "@/lib/timeline";
 import { cn, formatBytes, quiet, stillReading } from "@/lib/utils";
 
 type Source = Library["sources"][number];
@@ -100,6 +101,7 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
   await requireSession();
   const { error, tab, libro, q, kind, type, who, tag, shelf, after, from, sort, hafter, hfrom } =
     params;
+  const { view, when, since, until, tz } = params;
   // Needs you was this page's tab (the weekly email linked it): it's its own address.
   if (tab === "review") {
     const keep = new URLSearchParams(
@@ -117,19 +119,35 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
         : tab === "concepts" || !landing
           ? "concepts"
           : undefined;
-  // Concepts' kinds (Notes, Decisions; an old `?type=Decision` is one), and
-  // only Concepts': Files' and History's filter their own rows on the page.
-  const kinds =
-    named === "files" || named === "history"
-      ? undefined
-      : conceptKinds({ kind, type }).join(",") || undefined;
+  // Concepts' kinds (Notes, Decisions; an old `?type=Decision` is one), its
+  // who, its date and its view, and only Concepts': Files' and History's
+  // filter their own rows on the page, under the same names.
+  const theirs = named === "files" || named === "history";
+  const kinds = theirs ? undefined : conceptKinds({ kind, type }).join(",") || undefined;
+  const date = { when, since, until, tz };
   return (
     <LibraryScreen
-      filters={{ q, kind: kinds, tag, shelf, after, from, sort }}
+      filters={{
+        q,
+        kind: kinds,
+        tag,
+        shelf,
+        after,
+        from,
+        sort,
+        ...(theirs ? {} : { who, view, ...date }),
+      }}
       error={error}
       tab={named}
       decision={libro}
-      history={{ after: hafter, from: hfrom }}
+      history={{
+        after: hafter,
+        from: hfrom,
+        // History's Date is the server's to range over.
+        ...(named === "history"
+          ? dateRange(parseDate((key) => date[key as keyof typeof date]))
+          : {}),
+      }}
     />
   );
 }
@@ -163,18 +181,26 @@ export async function LibraryScreen({
   decision?: string;
   /** What went wrong saving a link or deleting a file. */
   error?: string;
-  /** History's read, when the address names that tab: from its start, or `after`. */
-  history?: { after?: string; from?: string };
+  /** History's read, when the address names that tab: from its start, or `after`, over its date. */
+  history?: { after?: string; from?: string; since?: number; until?: number };
 }) {
   const { after, from: fromParam, ...rest } = filters;
-  const filtering = Object.values(rest).some(Boolean);
+  const { view, tz: _tz, sort: _sort, q, shelf, ...narrows } = rest;
+  // What narrows the concepts: a filter (not the order, nor the view).
+  const narrowed = Object.values(narrows).some(Boolean);
+  const filtering = narrowed || Boolean(q || shelf || rest.sort);
+  // Concepts opens on its shelves: nothing searched, filtered or opened, and Recent not asked for.
+  const browsing = !narrowed && !q && !shelf && !after && view !== "recent";
   // History reads its own rows (its own call) only when the address names it; else when it's opened.
   const [{ data, error }, { data: me }, remote, changes] = await Promise.all([
-    getLibrary(filters, { review: true }),
+    getLibrary(filters, { review: true, shelves: browsing }),
     getMe(),
     mcpUrl(),
     tab === "history"
-      ? getLibraryHistory(history?.after ?? null, filters.sort === "oldest" ? "oldest" : "newest")
+      ? getLibraryHistory(history?.after ?? null, filters.sort === "oldest" ? "oldest" : "newest", {
+          ...(history?.since === undefined ? {} : { since: history.since }),
+          ...(history?.until === undefined ? {} : { until: history.until }),
+        })
       : null,
   ]);
   const historyFrom = history?.after ? Math.max(1, Math.floor(Number(history.from)) || 1) : 1;
@@ -182,6 +208,10 @@ export async function LibraryScreen({
   // A Reader (and their agents) only read: no adding, no deciding.
   const reader = ws?.role === "reader";
   const items = data?.concepts ?? [];
+  // The shelves to browse by: a library with one shelf or none opens on its concepts (the same call brought them).
+  const shelves = browsing && (data?.shelves?.shelves.length ?? 0) > 1 ? data?.shelves : null;
+  // The two views are offered where there are shelves: on them, and on Recent, which only they lead to.
+  const views = shelves ? "shelves" : view === "recent" && !q && !shelf ? "recent" : null;
   const next = data?.cursor ?? null;
   // The page this read's rows start at: the Library numbers its pages across reads.
   const from = after ? Math.max(1, Math.floor(Number(fromParam)) || 1) : 1;
@@ -218,15 +248,16 @@ export async function LibraryScreen({
     files: `${FILES}${sorted ? `&${sorted}` : ""}`,
     history: `${HISTORY}${sorted ? `&${sorted}` : ""}`,
   };
+  /** Every filter off, for a shelf's "Clear filters": the shelf stays. */
+  const cleared = Object.fromEntries(Object.keys(narrows).map((k) => [k, undefined]));
   const pageHref = (more: LibraryFilters) => {
     const q = new URLSearchParams(
       Object.entries({ ...rest, ...more }).filter((e): e is [string, string] => Boolean(e[1])),
     );
     return `${CONCEPTS}${q.size ? `?${q}` : ""}`;
   };
-  const moreHref = next
-    ? pageHref({ after: next, from: String(nextFrom(from, items.length)) })
-    : null;
+  // The next read; the list numbers its pages on from these (Paged `moreFrom`).
+  const moreHref = next ? pageHref({ after: next }) : null;
 
   const concepts = (
     <>
@@ -238,10 +269,16 @@ export async function LibraryScreen({
       <DropZone disabled={reader}>
         {noConcepts ? (
           <FirstConcept reader={reader} />
+        ) : shelves ? (
+          <ShelfList shelves={shelves.shelves} more={shelves.total > shelves.shelves.length} />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-start gap-inner">
             <EmptyLine>
-              {next ? "None here yet: more concepts are further back." : "Nothing matches."}
+              {next
+                ? "None here yet: more concepts are further back."
+                : shelf && !narrowed && !q
+                  ? "This shelf is empty."
+                  : "Nothing matches."}
             </EmptyLine>
             <div className="flex gap-2">
               {moreHref && (
@@ -249,9 +286,16 @@ export async function LibraryScreen({
                   Look further
                 </ButtonLink>
               )}
-              <ButtonLink href={CONCEPTS} variant="ghost" size="sm" prefetch={false}>
-                Clear filters
-              </ButtonLink>
+              {(narrowed || q) && (
+                <ButtonLink
+                  href={shelf ? pageHref({ q: undefined, ...cleared }) : CONCEPTS}
+                  variant="ghost"
+                  size="sm"
+                  prefetch={false}
+                >
+                  Clear filters
+                </ButtonLink>
+              )}
             </div>
           </div>
         ) : (
@@ -275,6 +319,8 @@ export async function LibraryScreen({
             more={moreHref}
             offset={from - 1}
             first={from > 1 ? pageHref({}) : undefined}
+            // Recent, with nothing narrowing it, may keep its day headings.
+            headings={!narrowed && !q && !shelf}
           />
         )}
       </DropZone>
@@ -364,7 +410,19 @@ export async function LibraryScreen({
                 </LibraryPanel>
                 <LibraryPanel tab="concepts">
                   <ListSearch tab="concepts">
-                    <ConceptsToolbar types={data.types} />
+                    <div className="flex flex-col gap-inner">
+                      <ConceptsToolbar
+                        types={data.types}
+                        tags={data.tags}
+                        people={data.people ?? []}
+                        shelved={views !== null}
+                      />
+                      {views ? (
+                        <CatalogViews view={views} sort={rest.sort} />
+                      ) : (
+                        shelf && !q && <ShelfCrumb shelf={shelf} />
+                      )}
+                    </div>
                     {concepts}
                   </ListSearch>
                 </LibraryPanel>

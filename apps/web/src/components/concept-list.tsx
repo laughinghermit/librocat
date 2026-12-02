@@ -7,17 +7,17 @@ import { useTyped } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
 import { Paged } from "@/components/paged";
 import { EmptyLine } from "@/components/ui/empty";
-import { TIMELINE_PAGE as PER_PAGE } from "@/lib/timeline";
 
 export type Listed = { row: Row; href: string };
 
 /**
- * Concepts' timeline: the rows newest first, under the timeline's headings
- * (DayGroups), each page's own; a search's, by best match, with none. What's
- * typed in the search narrows the rows here as you type, asking nothing. A
- * read brings up to 100 rows: they page here, PER_PAGE at a time, with no
- * call, and past them `more` is the next read's address, its pages
- * numbered on from these (`offset`).
+ * Concepts' rows, newest first (a search's by best match): the whole
+ * library's (Recent), a shelf's, or what a filter keeps. What's typed in
+ * the search narrows the rows here as you type, asking nothing. A read
+ * brings up to 100 rows: they page here, a window's worth at a time
+ * (Paged `fit`), with no call, and past them `more` is the next read's
+ * address, its pages numbered on from these (`offset`). `headings`: Recent
+ * with nothing narrowing it may keep the day headings (DayGroups).
  */
 export function ConceptList({
   items,
@@ -25,6 +25,7 @@ export function ConceptList({
   more,
   offset,
   first,
+  headings = false,
 }: {
   items: Listed[];
   listHref: string;
@@ -34,6 +35,7 @@ export function ConceptList({
   offset: number;
   /** Page 1's address, when there are earlier reads. */
   first?: string;
+  headings?: boolean;
 }) {
   const { typed } = useTyped();
   const q = useSearchParams().get("q") ?? "";
@@ -50,13 +52,16 @@ export function ConceptList({
     <Paged
       key={narrowing}
       base={listHref}
-      perPage={PER_PAGE}
+      fit
       offset={narrowing ? 0 : offset}
       first={first}
       more={narrowing ? null : more}
+      moreFrom="from"
       total={matching.length}
-      render={(from, to) => (
+      render={(from, to, fit) => (
         <DayGroups
+          headings={headings && !narrowing && !more && from === 0 && to === matching.length}
+          fit={fit}
           rows={matching.slice(from, to)}
           at={(c) => c.row.updatedAt}
           rowKey={(c) => c.row.id}

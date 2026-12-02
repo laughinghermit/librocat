@@ -43,7 +43,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         }))}
         selfHost={selfHost}
       />
-      <main className="frame flex flex-1 flex-col pb-16">
+      {/* A list fitted to the window (paged.tsx) ends near the window's foot, its page numbers the last line. */}
+      <main className="frame flex flex-1 flex-col pb-16 has-data-fit:pb-6">
         {me?.paused.map((l) => (
           <PausedBanner key={l.id} library={l} />
         ))}

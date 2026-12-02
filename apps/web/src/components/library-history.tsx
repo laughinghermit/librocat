@@ -16,15 +16,15 @@ import {
 import { Paged } from "@/components/paged";
 import { Badge } from "@/components/ui/badge";
 import { EmptyLine } from "@/components/ui/empty";
+import { dateQuery, dateRange } from "@/lib/dates";
 import { applySelection, type Facets, optionsOf, selectionQuery } from "@/lib/filters";
 import { HISTORY } from "@/lib/hrefs";
 import type { LibraryHistory } from "@/lib/librocat";
-import { TIMELINE_PAGE as PER_PAGE } from "@/lib/timeline";
 import { sentence, shortWho } from "@/lib/utils";
 
 type Row = LibraryHistory["rows"][number];
 
-/** History's kinds of change, as its Filter offers them. */
+/** History's kinds of change, as its Filter's Action offers them. */
 const CHANGE_KINDS = [
   { value: "create", label: "Created" },
   { value: "update", label: "Updated" },
@@ -90,8 +90,10 @@ const FACETS: Facets<Row> = {
  * and when on the right, opening in place to what it changed.
  * Its rows are read the first time the tab opens (one counted call: an
  * indexed page of 100 changes), or came with the page when the address
- * named it; they page here 20 at a time, and past them `more` is the next
- * read's address. What's typed narrows them, and so does the Filter's kind.
+ * named it; they page here a window's worth at a time, and past them
+ * `more` is the next read's address. What's typed narrows them, and so do
+ * the Filter's Action and Who; its Date reads the changes of those days
+ * (one call: the server ranges over them).
  */
 export function HistoryTab({
   initial,
@@ -106,23 +108,27 @@ export function HistoryTab({
 }) {
   const [data, setData] = useState<LibraryHistory | null>(initial ?? null);
   const [failed, setFailed] = useState(false);
-  // The Filter's kinds and who, in the address (`?kind=create,update&who=Maya`).
-  const { sel, toggle, clear } = useSelection();
+  // The Filter's actions, who and date, in the address (`?kind=create,update&who=Maya&when=week`).
+  const { sel, toggle, setDate, clear } = useSelection();
   const { typed, setTyped } = useTyped();
   // The order every tab's Filter sets (`?sort=oldest`): the page reads it again.
   const order = useSearchParams().get("sort") === "oldest" ? "oldest" : "newest";
   const tab = useLibraryTab();
   const prepare = usePrepareTab();
-  const loaded = useRef(Boolean(initial));
+  // The date the rows here were read for; null before any read.
+  const dated = dateQuery(sel.date);
+  const readFor = useRef<string | null>(initial ? dated : null);
+  const date = useRef(sel.date);
+  date.current = sel.date;
 
   // Read once, before the tab first shows (library-tabs.tsx keeps the screen till then).
   useEffect(() => {
-    if (loaded.current) return prepare("history", null);
+    if (readFor.current !== null) return prepare("history", null);
     prepare("history", async () => {
-      if (loaded.current) return;
+      if (readFor.current !== null) return;
       try {
-        setData(await loadHistory(null, order));
-        loaded.current = true;
+        setData(await loadHistory(null, order, dateRange(date.current)));
+        readFor.current = dateQuery(date.current);
         setFailed(false);
       } catch {
         setFailed(true);
@@ -130,17 +136,23 @@ export function HistoryTab({
     });
     return () => prepare("history", null);
   }, [prepare, order]);
-  // Opened without the tab's switch (Back, after a refresh elsewhere): read it now.
+  // Opened without the tab's switch (Back, after a refresh elsewhere), or a
+  // new date picked: read it now, the rows here staying until it's back.
   useEffect(() => {
-    if (tab !== "history" || loaded.current) return;
-    loaded.current = true;
-    loadHistory(null, order)
-      .then(setData)
+    if (tab !== "history" || readFor.current === dated) return;
+    const was = readFor.current;
+    readFor.current = dated;
+    loadHistory(null, order, dateRange(date.current))
+      .then((next) => {
+        if (readFor.current !== dated) return;
+        setData(next);
+        setFailed(false);
+      })
       .catch(() => {
-        loaded.current = false;
+        if (readFor.current === dated) readFor.current = was;
         setFailed(true);
       });
-  }, [tab, order]);
+  }, [tab, order, dated]);
 
   if (failed && !data) {
     return <EmptyLine>The history couldn't be read. Open the tab again to retry.</EmptyLine>;
@@ -149,12 +161,13 @@ export function HistoryTab({
   const rows = data.rows;
   const words = typed.trim();
   const filtered = selectionQuery({ ...sel, oldest: false });
-  const shown = applySelection(rows, sel, FACETS)
+  // The server ranged over the date: here only the sections and the words narrow.
+  const shown = applySelection(rows, { ...sel, date: null }, FACETS)
     .map((r) => ({ r, sentence: rowSentence(r) }))
     .filter(({ r, sentence }) => !words || matchesWords(`${sentence} ${r.cid}`, words));
-  const narrowing = Boolean(words || filtered);
+  const narrowing = Boolean(words || sel.kind.length || sel.who.length);
   const more = data.cursor
-    ? `${HISTORY}${order === "oldest" ? "&sort=oldest" : ""}&hafter=${encodeURIComponent(data.cursor)}&hfrom=${offset + Math.max(1, Math.ceil(rows.length / PER_PAGE)) + 1}`
+    ? `${HISTORY}${order === "oldest" ? "&sort=oldest" : ""}${dated ? `&${dated}` : ""}&hafter=${encodeURIComponent(data.cursor)}`
     : null;
   return (
     <>
@@ -162,18 +175,32 @@ export function HistoryTab({
         search={
           <SearchBox value={typed} onChange={setTyped} placeholder="Search history" size="lg" />
         }
-        kind={CHANGE_KINDS.map((k) => ({
-          value: k.value,
-          label: k.label,
-          count: rows.filter((r) => kindOf(r, k.value)).length,
-        }))}
-        who={optionsOf(rows, whosOf, sel.who, shortWho)}
-        picked={sel}
-        onToggle={toggle}
+        facets={[
+          {
+            key: "kind",
+            label: "Action",
+            options: CHANGE_KINDS.map((k) => ({
+              value: k.value,
+              label: k.label,
+              count: rows.filter((r) => kindOf(r, k.value)).length,
+            })),
+            picked: sel.kind,
+            onToggle: (v) => toggle("kind", v),
+          },
+          {
+            key: "who",
+            label: "Who",
+            options: optionsOf(rows, whosOf, sel.who, shortWho),
+            picked: sel.who,
+            onToggle: (v) => toggle("who", v),
+          },
+        ]}
+        date={sel.date}
+        onDate={setDate}
         onClear={clear}
       />
       {rows.length === 0 ? (
-        <EmptyLine>No changes yet.</EmptyLine>
+        <EmptyLine>{dated ? "No changes in those days." : "No changes yet."}</EmptyLine>
       ) : shown.length === 0 ? (
         <EmptyLine>Nothing matches.</EmptyLine>
       ) : (
@@ -181,13 +208,16 @@ export function HistoryTab({
           key={`${words}:${filtered}`}
           base={`${HISTORY}${sel.oldest || filtered ? `&${selectionQuery(sel)}` : ""}`}
           param="hpage"
-          perPage={PER_PAGE}
+          fit
           offset={narrowing ? 0 : offset}
           first={first}
           more={narrowing ? null : more}
+          moreFrom="hfrom"
           total={shown.length}
-          render={(from, to) => (
+          render={(from, to, fit) => (
             <DayGroups
+              headings={!narrowing && !dated && !more && from === 0 && to === shown.length}
+              fit={fit}
               rows={shown.slice(from, to)}
               at={(s) => s.r.placedAt}
               rowKey={(s) => s.r.key}

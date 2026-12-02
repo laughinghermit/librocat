@@ -1,13 +1,11 @@
 /**
- * The Library's tabs and pages (src/lib/library-tabs.ts,
- * src/lib/timeline.ts): which tab an address names, and how
- * the timeline numbers its pages across reads.
+ * The Library's tabs and pages (src/lib/library-tabs.ts): which tab an
+ * address names, and which page numbers a list shows.
  */
 
 import { describe, expect, test } from "vitest";
 import { pagesAround, tabOf } from "../src/lib/library-tabs";
 import { kindOf } from "../src/lib/review-groups";
-import { nextFrom } from "../src/lib/timeline";
 
 describe("the kind Needs you's address names", () => {
   test("?kind= in any case; anything else is all", () => {
@@ -36,12 +34,6 @@ describe("the tab an address names", () => {
 });
 
 describe("the timeline's pages", () => {
-  test("a read of 100 rows is ten pages: the next read starts at the eleventh", () => {
-    expect(nextFrom(1, 100)).toBe(11);
-    expect(nextFrom(11, 99)).toBe(21);
-    expect(nextFrom(1, 0)).toBe(2);
-  });
-
   test("the first, the last, and the pages around the current one are numbered", () => {
     expect(pagesAround(1, 1)).toEqual([1]);
     expect(pagesAround(1, 5)).toEqual([1, 2, null, 5]);

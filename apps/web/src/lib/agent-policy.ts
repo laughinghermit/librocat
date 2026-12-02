@@ -6,8 +6,9 @@
  * bridge can reach carries one of the ids below (`agentMark`), in one of two
  * tiers:
  *
- * - `free`: reading and moving around (tabs, search, filters, pages,
- *   opening a row, switching library, Connect, copying a prompt). Runs.
+ * - `free`: reading and moving around (tabs, shelves, search, filters and
+ *   their chips, pages, opening a row, switching library, Connect, copying
+ *   a prompt). Runs.
  * - `ask`: anything that changes something, deleting, access and billing
  *   included. The person is asked in the page, Allow or Don't allow, before
  *   anything happens; never remembered. A control with its own dialog
@@ -41,6 +42,10 @@ export const CONTROLS = {
   "library.filter": { tier: "free" }, // Filter and order
   "library.row": { tier: "free" }, // a row opening in place, a short list's "Show all" toggle
   "library.view": { tier: "free" }, // a file's Preview and Text, a plan's Monthly or Annual
+  "library.catalog": { tier: "free" }, // Concepts' two views: Shelves, Recent
+  "library.shelf": { tier: "free" }, // a shelf's row, and the way back to the shelves
+  "library.date": { tier: "free" }, // the Date filter's From and To
+  "library.chip": { tier: "free" }, // a filter in force, beside Filter: pressing takes it off
   "account.menu": { tier: "free" }, // the top bar's account menu (its Sign out asks)
   "connect.open": { tier: "free" }, // Connect an agent, its agents' tabs
   "copy.prompt": { tier: "free" }, // Copy prompt, a command to copy
