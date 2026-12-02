@@ -1256,6 +1256,102 @@ export const DESK_HELD_OUT: { name: string; question: string; want: Expect }[] =
   },
 ];
 
+/**
+ * A larger library, nested like the demo's: top folders with subfolders,
+ * a "Start here" page that says where things are (so a concept could
+ * answer "where" too), and word hits from several folders.
+ */
+const NESTED: Candidates = {
+  members: [
+    { userId: "u-ana", name: "Ana Ruiz" },
+    { userId: "u-sam", name: "Sam Okafor" },
+  ],
+  agents: ["Claude Code", "Cursor"],
+  folders: [
+    {
+      path: "api",
+      about: "The public API: versions, auth, limits",
+      titles: ["Lists page with a cursor"],
+    },
+    { path: "billing", about: "Plans, Stripe, invoices", titles: [] },
+    { path: "decisions", about: "Decisions, one a page", titles: [] },
+    { path: "deploys", about: "Releasing and rolling back", titles: ["Merging to main deploys"] },
+    { path: "oncall", about: "The rota, incidents, runbooks", titles: ["One engineer a week"] },
+    { path: "product", titles: [] },
+    { path: "deploys/runbooks", titles: ["Undoing a bad release"] },
+    { path: "oncall/runbooks", titles: ["Moving traffic to another region"] },
+    { path: "billing/stripe", titles: ["Stripe webhooks are the source of truth"] },
+  ],
+  concepts: [],
+};
+const nestedDoc = (id: string, title: string, description: string): Doc => ({
+  id,
+  title,
+  description,
+  tags: [],
+  body: "",
+});
+const NESTED_DOCS: Doc[] = [
+  nestedDoc(
+    "welcome",
+    "Start here: how this library is organized",
+    "The top folders and what goes in each: runbooks sit under deploys and oncall, Stripe under billing.",
+  ),
+  nestedDoc(
+    "deploys/runbooks/undo-release",
+    "Undoing a bad release",
+    "Redeploy the previous tag, then watch errors for ten minutes.",
+  ),
+  nestedDoc("deploys/merge-to-main", "Merging to main deploys", "Every merge ships to production."),
+  nestedDoc(
+    "oncall/runbooks/region-move",
+    "Moving traffic to another region",
+    "A manual, 30-minute runbook: drain, switch DNS, verify.",
+  ),
+  nestedDoc("oncall/rota", "One engineer a week", "On call runs Monday to Monday."),
+  nestedDoc(
+    "billing/stripe/webhooks",
+    "Stripe webhooks are the source of truth",
+    "Plans change when the webhook says so.",
+  ),
+  nestedDoc("api/pagination", "Lists page with a cursor", "At most 100 items a page."),
+  nestedDoc("decisions/postgres", "We use Postgres", "One database for everything."),
+];
+
+/** Cases on the nested library, written after the seven demo questions were probed, in other words. */
+export const NESTED_CASES: { name: string; question: string; want: Expect }[] = [
+  {
+    name: "where: a runbook, though a concept could say how",
+    question: "where can I find the runbook for moving traffic to another region?",
+    want: { intent: "where", target: "oncall/runbooks/region-move" },
+  },
+  {
+    name: "where: a subfolder",
+    question: "which folder are our Stripe notes in?",
+    want: { intent: "where", target: "billing/stripe" },
+  },
+  {
+    name: "shelf for: a nested library",
+    question: "where would a page on rate limits for the public API belong?",
+    want: { intent: "shelf_for", shelfFor: "api" },
+  },
+  {
+    name: "stats: who wrote the most",
+    question: "who has edited the most concepts this week?",
+    want: { intent: "stats", when: "this_week" },
+  },
+  {
+    name: "changed: a folder, since Monday",
+    question: "anything new in deploys since Monday?",
+    want: { intent: "changed", shelf: "deploys", when: "this_week" },
+  },
+  {
+    name: "content: how, beside a runbook",
+    question: "what are the steps to undo a bad release?",
+    want: { intent: "content" },
+  },
+];
+
 /** Whether what Libro understood is what the case expects, and what it understood, in short. Pure. */
 export function deskScore(u: Understanding, intent: Intent, want: Expect) {
   const person =
@@ -1291,10 +1387,11 @@ async function deskCase(
   ask: Ask,
   c: (typeof DESK_CASES)[number],
   family = "librarian",
+  fixture: { desk: Candidates; docs: Doc[] } = { desk: DESK, docs: DESK_DOCS },
 ): Promise<Score> {
-  const concepts = DESK_DOCS.map((d) => askConcept(d, c.question));
+  const concepts = fixture.docs.map((d) => askConcept(d, c.question));
   const librarian: Candidates = {
-    ...DESK,
+    ...fixture.desk,
     concepts: concepts.map(({ id, title, description }) => ({ id, title, description })),
   };
   const { state, questions, index } = askAll({
@@ -1310,7 +1407,6 @@ async function deskCase(
   return { family, case: c.name, ...deskScore(u, intent, c.want), missing: false };
 }
 
-/** Every case once, through `ask`: 66 judgments in 15 requests, then Ask's (8 requests), see-also, shelving, coverage, and the librarian's desk (27 requests). */
 /** Every case, or only the librarian's desk (`desk`), for tuning it without the rest. */
 export async function judgeAll(ask: Ask, only?: "desk"): Promise<Score[]> {
   const scores: Score[] = [];
@@ -1328,6 +1424,10 @@ export async function judgeAll(ask: Ask, only?: "desk"): Promise<Score[]> {
   }
   for (const c of DESK_CASES) scores.push(await deskCase(ask, c));
   for (const c of DESK_HELD_OUT) scores.push(await deskCase(ask, c, "librarian: held out"));
+  const nested = { desk: NESTED, docs: NESTED_DOCS };
+  for (const c of NESTED_CASES) {
+    scores.push(await deskCase(ask, c, "librarian: nested library", nested));
+  }
   return scores;
 }
 
