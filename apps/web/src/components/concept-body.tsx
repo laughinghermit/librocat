@@ -34,11 +34,11 @@ function components(id: string): Components {
   return {
     // The page title is the h1, so the body's headings start one level down.
     h1: ({ children }) => <h2 className="type-heading">{children}</h2>,
-    h2: ({ children }) => <h3 className="font-semibold">{children}</h3>,
-    h3: ({ children }) => <h4 className="font-semibold">{children}</h4>,
-    h4: ({ children }) => <h5 className="font-semibold">{children}</h5>,
-    h5: ({ children }) => <h6 className="font-semibold">{children}</h6>,
-    h6: ({ children }) => <h6 className="font-semibold">{children}</h6>,
+    h2: ({ children }) => <h3 className="font-medium">{children}</h3>,
+    h3: ({ children }) => <h4 className="font-medium">{children}</h4>,
+    h4: ({ children }) => <h5 className="font-medium">{children}</h5>,
+    h5: ({ children }) => <h6 className="font-medium">{children}</h6>,
+    h6: ({ children }) => <h6 className="font-medium">{children}</h6>,
     ul: ({ children }) => <ul className="ml-6 list-disc space-y-2">{children}</ul>,
     ol: ({ children }) => <ol className="ml-6 list-decimal space-y-2">{children}</ol>,
     blockquote: ({ children }) => (
@@ -75,9 +75,7 @@ function components(id: string): Components {
       String(children).endsWith("\n") ? (
         <code>{children}</code>
       ) : (
-        <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm font-semibold">
-          {children}
-        </code>
+        <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">{children}</code>
       ),
     table: ({ children }) => <Table>{children}</Table>,
     thead: ({ children }) => <TableHeader>{children}</TableHeader>,

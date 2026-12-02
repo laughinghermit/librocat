@@ -67,7 +67,7 @@ export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="subtle"
             disabled={pending}
             onClick={() => run(other)}
             {...agentMark(other.control)}
@@ -82,7 +82,7 @@ export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant="ghost"
+                  variant="subtle"
                   aria-label="More"
                   disabled={pending}
                   {...agentMark("library.row-menu")}

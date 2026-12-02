@@ -339,7 +339,7 @@ export async function NeedsPane({
 
   // Something waits for an agent and none is connected: what to tell one, under its list.
   const prompt = agentList && forAgent.length > 0 && !tree?.agentConnected && !reader && (
-    <p className="flex flex-wrap items-center gap-2 py-3 pl-7.5 text-sm text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-2 py-3 pl-6 text-sm text-muted-foreground">
       No agent is connected yet. Tell yours: “{WAITING_PROMPT}”
       <CopyButton value={WAITING_PROMPT} text="Copy prompt" />
     </p>

@@ -71,7 +71,7 @@ export function ConnectTrigger({ place }: { place: "header" | "page" | "section"
       render={
         <Button
           variant={place === "section" ? "outline" : "default"}
-          size={place === "page" ? "default" : "sm"}
+          size={place === "section" ? "sm" : "default"}
           {...agentMark("connect.open")}
         />
       }

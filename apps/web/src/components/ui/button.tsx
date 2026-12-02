@@ -21,19 +21,23 @@ const buttonVariants = cva(
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:hover:bg-destructive/50 dark:focus-visible:ring-destructive/40",
         // A button that reads as a link (src/lib/utils.ts `link`): green, underlined, no box.
         link: "text-primary underline underline-offset-4 hover:text-primary/80",
+        // A row's second answer (Reject, Dismiss): a ghost button in muted words at 400 that
+        // darken on hover, beside the first answer's outline at 500.
+        subtle:
+          "font-normal text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         // Muted words that darken on hover, at the text's edge.
         quiet: "font-normal text-muted-foreground hover:text-foreground",
       },
-      // shadcn/ui's sizes: default 36px, sm 32px (dense rows and the header row), every
+      // shadcn/ui's sizes: default 36px (forms, page heads, the header row), sm 32px (rows), every
       // word 14px (xs alone is 12). sm sits in rows and toolbars, default in forms
       // and page headers, lg beside a Library tab's search, xl only for the
       // landing page's Start free.
       size: {
         default:
-          "h-9 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
+          "h-9 gap-2 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        lg: "h-10 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        sm: "h-8 gap-2 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        lg: "h-10 gap-2 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         xl: "h-12 gap-2 px-6 text-base has-data-[icon=inline-end]:pr-5 has-data-[icon=inline-start]:pl-5 [&_svg:not([class*='size-'])]:size-5",
         icon: "size-9",
         "icon-xs": "size-6 rounded-[min(var(--radius-md),10px)] [&_svg:not([class*='size-'])]:size-3",

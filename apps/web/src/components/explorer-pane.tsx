@@ -48,25 +48,28 @@ export function Pane({
   children: ReactNode;
 }) {
   const content = (
-    // The page's main landmark: what the header row is about.
-    <main className="scroll-quiet flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto md:pr-2">
-      {file && wide ? (
-        <div className="flex w-full flex-col">{children}</div>
-      ) : file && facts !== undefined ? (
-        // A document and its facts: one centred block, the text at a reading measure and the
-        // facts right beside it from `xl` (under it below that). The pair is centred as one.
-        <div className="page-block flex min-w-0 flex-col max-xl:max-w-2xl xl:flex-row xl:gap-12">
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-          <FactsSide action={action}>{facts}</FactsSide>
-        </div>
-      ) : file ? (
-        // A file alone: one column at a reading measure, centred in the room it has.
-        <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
-      ) : (
-        // A list: one centred block, so its right-hand columns sit near the names they describe
-        // on a wide window. It fills the pane up to that width; the pager ends at its edge.
-        <div className="list-block flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-      )}
+    // The page's main landmark: what the header row is about. Its 16px padding all round (8px
+    // and the scrollbar's kept 8px at the right) puts its content box exactly under the header
+    // row's, so the one container (`pane-block`) has the same edges in both.
+    <main className="scroll-quiet flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-4 pb-4 md:overflow-y-auto md:pr-2">
+      <div data-slot="pane-content" className="pane-block flex min-h-0 min-w-0 flex-1 flex-col">
+        {file && wide ? (
+          children
+        ) : file && facts !== undefined ? (
+          // A document and its facts: the text at a reading measure from the container's left
+          // edge, the facts filling the rest to its right edge from `xl` (under the text below).
+          <div className="flex min-w-0 flex-col max-xl:max-w-2xl xl:flex-row xl:gap-12">
+            <div className="flex min-w-0 flex-col xl:w-2xl">{children}</div>
+            <FactsSide action={action}>{facts}</FactsSide>
+          </div>
+        ) : file ? (
+          // A file alone: one column at a reading measure, from the container's left edge.
+          <div className="flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
+        ) : (
+          // A list spans the container; the pager ends at its edge.
+          children
+        )}
+      </div>
     </main>
   );
   return (
@@ -101,8 +104,9 @@ export function FileHead({
   meta?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-1 pt-6 pb-6">
-      {/* The rhythm under a title: 8px to its gist, 4px to the meta line, 24px to what follows. */}
+    <header className="flex flex-col gap-1 pt-4 pb-6">
+      {/* 16px under the pane's own 16: the title at 32px. Then 8px to its gist, 4px to the meta
+          line, 24px to what follows. */}
       <h1 className="type-title mb-1 min-w-0 break-words">
         {title}
         {badges && (
@@ -112,7 +116,7 @@ export function FileHead({
         )}
       </h1>
       {gist && <p className="text-base text-pretty text-muted-foreground">{gist}</p>}
-      {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
+      {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
       {/* Below `xl` the facts are under the text: the action has a line of its own here. */}
       {action && <div className="flex pt-3 xl:hidden print:hidden">{action}</div>}
     </header>

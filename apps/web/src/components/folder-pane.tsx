@@ -220,7 +220,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         first={sorted}
         under={
           data.connected.length > 0 && (
-            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 pl-7.5 text-sm">
+            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 pl-6 text-sm">
               <span className="text-xs font-medium text-muted-foreground">Connected to</span>
               {data.connected.map((c) => (
                 <span key={c.path} className="flex items-baseline gap-1.5">

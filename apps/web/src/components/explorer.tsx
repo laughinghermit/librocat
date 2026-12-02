@@ -274,12 +274,13 @@ export function ExplorerShell({
                   )}
                   <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
                     {settings || pathname === "/dashboard/library/new" ? (
-                      // A work page fills the pane, as a list does: the same edges, left and right.
-                      // Settings and a document share one centred block: the same edges, left and right.
+                      // Settings and New library sit in the pane's one container, as lists and
+                      // documents do: the same edges as the header row's content.
                       <div className="px-4 pb-16 md:pr-2">
-                        <div className="page-block">{children}</div>
+                        <div className="pane-block">{children}</div>
                       </div>
                     ) : (
+                      // Connect's page keeps its own frame (left as it is until asked).
                       <div className="frame pb-16">{children}</div>
                     )}
                   </main>
@@ -320,7 +321,7 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
   // The tree's own row (ui/tree.tsx TreeItemLabel, a root): its height, its
   // padding, the chevron's column left empty, then the icon's.
   const row =
-    "relative flex h-9 min-w-0 items-center gap-2 rounded-md pr-2 pl-1.5 text-sm text-foreground/80 outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:h-11";
+    "relative flex h-8 min-w-0 items-center gap-2 rounded-md pr-2 pl-2 text-sm text-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:h-11";
   const icon = "size-4 shrink-0 text-muted-foreground";
   return (
     <div className="flex flex-col gap-2">
@@ -332,7 +333,7 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
           <LinkPending />
         </NavLink>
       </div>
-      <nav aria-label="Settings" className="flex flex-col gap-px">
+      <nav aria-label="Settings" className="flex flex-col gap-1">
         {links.map((t) => (
           <NavLink
             key={t.href}
@@ -447,25 +448,34 @@ export function PaneBar({
       {trail}
     </div>
   );
+  // The hairline spans the pane; the row's content sits in the pane's one container
+  // (`pane-block`), so the breadcrumb starts where the list and the document start, and Add
+  // ends where they end.
   const row =
-    "relative h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden";
+    "h-14 min-w-0 shrink-0 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden";
   if (bare) {
     // Settings: where this is, and nothing else (no search, so no Ctrl or ⌘ K there).
-    return <div className={`${row} flex`}>{start}</div>;
+    return (
+      <div className={row}>
+        <div className="pane-block flex h-full items-center gap-2">{start}</div>
+      </div>
+    );
   }
   return (
-    <div
-      data-slot="pane-bar"
-      className={`${row} flex md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4`}
-    >
-      {start}
-      {/* The field and Ask Libro, one unit centred in the row: the same on every screen. */}
-      <div data-slot="pane-bar-search" className="flex shrink-0 justify-center">
-        <HeaderSearch />
-      </div>
-      <div data-slot="pane-bar-end" className="flex shrink-0 items-center justify-end gap-2">
-        {!roots.agentConnected && <ConnectTrigger place="header" />}
-        {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
+    <div data-slot="pane-bar" className={row}>
+      <div
+        data-slot="pane-bar-content"
+        className="pane-block relative flex h-full items-center gap-2 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4"
+      >
+        {start}
+        {/* The field and Ask Libro, one unit centred in the container: the same on every screen. */}
+        <div data-slot="pane-bar-search" className="flex shrink-0 justify-center">
+          <HeaderSearch />
+        </div>
+        <div data-slot="pane-bar-end" className="flex shrink-0 items-center justify-end gap-2">
+          {!roots.agentConnected && <ConnectTrigger place="header" />}
+          {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
+        </div>
       </div>
     </div>
   );
