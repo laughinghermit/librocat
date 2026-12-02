@@ -7,10 +7,13 @@
  * The cases are small, fixed, and made up (no library's data): cataloging
  * (which sentence describes a concept, which tags fit), duplicates, which
  * kinds of time-bound claim a concept makes (for its review date), merge
- * drafts that invent, tags that mean the same thing, and whether a watched
- * page's change affects a concept.
+ * drafts that invent, tags that mean the same thing, whether a watched
+ * page's change affects a concept, which concept and passage answer a
+ * question (Ask), see-also pairs, a shelf for a concept with none, and
+ * whether a newer concept says all an older one does.
  */
 
+import { type AskConcept, askQuestions, askState, passagesOf, readAsk, verdictOf } from "./ask";
 import type { Concept, VocabularyTerm } from "./indexation";
 import { descriptionCandidates, jevPicks, jevQuestions } from "./indexation";
 import type { Evaluation, Question } from "./jev";
@@ -19,7 +22,11 @@ import type { Draft } from "./libro";
 import {
   AFFECTED,
   type Change,
+  type CoveragePair,
   changeAffectsQuestions,
+  coverageQuestions,
+  coverageState,
+  coveredOf,
   type DateKind,
   datesQuestions,
   draftParts,
@@ -27,12 +34,19 @@ import {
   draftSupport,
   KIND_DAYS,
   KIND_SURE,
+  RELATED,
+  type RelatedPair,
+  relatedQuestions,
   SAME,
   SAME_TAG,
   type ScreenPair,
+  type ShelfChoice,
+  SURE_COVERED,
   sameSubjectQuestions,
   sameTagMeaningQuestions,
   screenState,
+  shelvePicks,
+  shelveQuestions,
   statedDate,
   type TagPair,
   type WatchConcept,
@@ -45,7 +59,8 @@ export type Ask = (
 ) => Promise<Evaluation | null>;
 
 /** One judgment: its family, which case, whether the model got it right, and what it said. */
-export type Score = { family: string; case: string; ok: boolean; missing: boolean };
+/** One judgment scored; `seen` is what Jev answered, shown beside a wrong one. */
+export type Score = { family: string; case: string; ok: boolean; missing: boolean; seen?: string };
 
 // ---- cataloging -------------------------------------------------------------------
 
@@ -616,7 +631,377 @@ async function watchCase(ask: Ask): Promise<Score[]> {
   }));
 }
 
-/** Every case once, through `ask`: 66 judgments in 15 requests. */
+// ---- Ask: which concept and passage answer a question ---------------------------------
+
+type Doc = { id: string; title: string; description: string; tags: string[]; body: string };
+
+const LIB: Record<string, Doc> = {
+  keys: {
+    id: "billing/stripe-keys",
+    title: "Stripe keys",
+    description: "We use two Stripe keys, a publishable one and a secret one.",
+    tags: ["stripe", "secrets"],
+    body:
+      "We use two Stripe keys: the publishable key in the browser and the secret key on the server.\n\n" +
+      "The secret key must never reach the browser, and it is rotated if it ever leaks.",
+  },
+  rotate: {
+    id: "billing/rotate-stripe-key",
+    title: "Rotating the Stripe secret key",
+    description: "Make a new secret key, set it on Convex, redeploy, then roll the old one.",
+    tags: ["stripe", "secrets", "runbook"],
+    body:
+      "Rotate the secret key when someone who had it leaves, or when it may have leaked.\n\n" +
+      "Create a new secret key in the Stripe dashboard. Set it as STRIPE_SECRET_KEY on Convex, " +
+      "redeploy, then roll the old key in Stripe.\n\n" +
+      "Webhook signing secrets are separate: rotate them from the webhook's own page.",
+  },
+  webhooks: {
+    id: "billing/stripe-webhooks",
+    title: "Stripe webhooks",
+    description: "Where Stripe sends events and which ones we act on.",
+    tags: ["stripe"],
+    body:
+      "Stripe sends events to /api/stripe/webhook, and the handler checks each signature with " +
+      "STRIPE_WEBHOOK_SECRET.\n\n" +
+      "We act on checkout.session.completed and customer.subscription.updated; every other event " +
+      "is acknowledged and ignored.",
+  },
+  deploy: {
+    id: "platform/deploy",
+    title: "Deploying the web app",
+    description: "Deploy from a green main with the release script; roll back with it.",
+    tags: ["deploys", "runbook"],
+    body:
+      "Deploys go out from the main branch only, once its CI run is green.\n\n" +
+      "Run the release script: it builds, uploads, and promotes in one step.\n\n" +
+      "If the error rate rises after a deploy, run the release script's rollback command: it " +
+      "promotes the previous build without rebuilding.",
+  },
+  postgres: {
+    id: "platform/use-postgres",
+    title: "Use Postgres for the orders service",
+    description: "The orders service stores its data in Postgres, not MySQL.",
+    tags: ["database", "decision"],
+    body:
+      "The orders service stores its data in Postgres.\n\n" +
+      "We chose Postgres over MySQL because the service needs transactional schema changes and " +
+      "JSONB columns for order metadata.\n\n" +
+      "Decided in March 2026 by the platform team.",
+  },
+  onboarding: {
+    id: "people/onboarding",
+    title: "Onboarding a new hire",
+    description: "A new hire gets a laptop, a buddy, and the #eng channel.",
+    tags: ["people"],
+    body:
+      "New hires get their laptop on their first day.\n\n" +
+      "Every new hire is paired with a buddy, an engineer from another team, for their first " +
+      "month.\n\n" +
+      "They join the #eng channel in Slack.",
+  },
+  price: {
+    id: "billing/team-price",
+    title: "Team plan price",
+    description: "What one Team seat costs.",
+    tags: ["pricing"],
+    body: "Team costs $15 a person a month, billed monthly, or $150 a person a year.",
+  },
+};
+
+/** A question, the candidates word search would find, and the right answer (or none) and passage. */
+const ASKS: {
+  name: string;
+  question: string;
+  from: string[];
+  answer: string | null;
+  passage?: string;
+}[] = [
+  {
+    name: "steps, beside an overview",
+    question: "How do we rotate the Stripe secret key?",
+    from: ["keys", "rotate", "webhooks"],
+    answer: "rotate",
+    passage: "Create a new secret key",
+  },
+  {
+    name: "a decision's reason",
+    question: "Why did we pick Postgres for the orders service?",
+    from: ["deploy", "postgres"],
+    answer: "postgres",
+    passage: "We chose Postgres over MySQL",
+  },
+  {
+    name: "on topic, no answer",
+    question: "Who is on call this week, and what is the rotation schedule?",
+    from: ["deploy", "rotate", "onboarding"],
+    answer: null,
+  },
+  {
+    name: "the third paragraph",
+    question: "How do I roll back a bad deploy?",
+    from: ["deploy", "rotate"],
+    answer: "deploy",
+    passage: "rollback command",
+  },
+  {
+    name: "which events",
+    question: "Which Stripe events does our webhook handle?",
+    from: ["rotate", "webhooks", "keys"],
+    answer: "webhooks",
+    passage: "checkout.session.completed",
+  },
+  {
+    name: "a number",
+    question: "How much does a Team seat cost per month?",
+    from: ["price", "onboarding", "webhooks"],
+    answer: "price",
+    passage: "$15 a person a month",
+  },
+  {
+    name: "in other words",
+    question: "Do new engineers get a mentor when they join?",
+    from: ["onboarding", "deploy"],
+    answer: "onboarding",
+    passage: "buddy",
+  },
+  {
+    name: "nothing near",
+    question: "What size are the nodes in our Kubernetes cluster?",
+    from: ["deploy", "postgres", "price"],
+    answer: null,
+  },
+];
+
+const askConcept = (d: Doc, question: string): AskConcept => ({
+  id: d.id,
+  title: d.title,
+  description: d.description,
+  tags: d.tags,
+  passages: passagesOf(d.body, question, d.description),
+  stale: false,
+  verified: false,
+});
+
+async function askCase(ask: Ask, c: (typeof ASKS)[number]): Promise<Score[]> {
+  const concepts = c.from.map((k) => askConcept(LIB[k] as Doc, c.question));
+  const { questions, index } = askQuestions(concepts);
+  const e = await ask(askState(c.question, concepts), questions);
+  const v = e ? verdictOf(concepts, readAsk(e, concepts.length, index)) : null;
+  const want = c.answer ? (LIB[c.answer] as Doc).id : null;
+  const out: Score[] = [
+    {
+      family: "ask",
+      case: c.name,
+      ok: v !== null && (v.answer?.id ?? null) === want,
+      missing: !e,
+      seen: e ? `${v?.ranked[0]} ${Math.round(100 * (v?.best ?? 0))}%` : undefined,
+    },
+  ];
+  if (c.passage) {
+    out.push({
+      family: "ask passage",
+      case: c.name,
+      ok: !!v?.answer && v.answer.passage.includes(c.passage),
+      missing: !e?.answers.passage,
+      seen: v?.answer?.passage.slice(0, 60),
+    });
+  }
+  return out;
+}
+
+// ---- see also: distinct subjects a reader of one wants next -----------------------------
+
+const brief = (d: Doc) => ({ id: d.id, title: d.title, description: d.description, tags: d.tags });
+const ROLLBACK: Doc = {
+  id: "platform/rollback-checklist",
+  title: "After a rollback",
+  description: "What to check and who to tell once a deploy is rolled back.",
+  tags: ["deploys"],
+  body: "",
+};
+const ROTATE_AGAIN: Doc = {
+  id: "ops/stripe-key-rotation",
+  title: "Stripe secret key rotation",
+  description: "New secret key in Stripe, set on Convex, redeploy, roll the old key.",
+  tags: ["stripe", "secrets"],
+  body: "",
+};
+const SEE_ALSO: { name: string; pair: RelatedPair; related: boolean }[] = [
+  {
+    name: "deploy and its rollback checklist",
+    pair: { a: brief(LIB.deploy as Doc), b: brief(ROLLBACK) },
+    related: true,
+  },
+  {
+    // Jev reads catalog records only: the webhooks record names the secret it checks.
+    name: "webhooks and the webhook secret's rotation",
+    pair: {
+      a: {
+        ...brief(LIB.webhooks as Doc),
+        description:
+          "Where Stripe sends events, the signing secret each is checked with, and which we act on.",
+      },
+      b: {
+        id: "billing/rotate-webhook-secret",
+        title: "Rotating the Stripe webhook signing secret",
+        description:
+          "Roll the signing secret on the webhook's page, then set STRIPE_WEBHOOK_SECRET.",
+        tags: ["stripe", "secrets", "runbook"],
+      },
+    },
+    related: true,
+  },
+  {
+    name: "price and onboarding",
+    pair: { a: brief(LIB.price as Doc), b: brief(LIB.onboarding as Doc) },
+    related: false,
+  },
+  {
+    name: "a duplicate",
+    pair: { a: brief(LIB.rotate as Doc), b: brief(ROTATE_AGAIN) },
+    related: false,
+  },
+];
+
+async function relatedCase(ask: Ask): Promise<Score[]> {
+  const pairs = SEE_ALSO.map((x) => x.pair);
+  const e = await ask({ pairs }, relatedQuestions(pairs.length));
+  return SEE_ALSO.map((x, i) => ({
+    family: "see also",
+    case: x.name,
+    ok: (e ? yes(e, `related${i}`) >= RELATED : false) === x.related,
+    missing: !e?.answers[`related${i}`],
+    seen: e ? String(Math.round(100 * yes(e, `related${i}`)) / 100) : undefined,
+  }));
+}
+
+// ---- shelving: a shelf for a concept with none --------------------------------------------
+
+const SHELVES: ShelfChoice[] = [
+  {
+    shelf: "billing",
+    titles: ["Stripe webhooks", "Team plan price", "Rotating the Stripe secret key"],
+  },
+  // Up to three titles a shelf, as libro.shelveScreen sends (SHELVE_TITLES).
+  {
+    shelf: "platform",
+    titles: ["Deploying the web app", "Use Postgres for the orders service", "CI on pull requests"],
+  },
+  { shelf: "people", titles: ["Onboarding a new hire", "Parental leave"] },
+];
+const UNSHELVED: { name: string; concept: Doc; shelf: string | null }[] = [
+  {
+    name: "a billing page",
+    concept: {
+      id: "stripe-customer-portal",
+      title: "Stripe customer portal",
+      description: "Customers change their card and cancel from Stripe's hosted portal.",
+      tags: ["stripe"],
+      body: "",
+    },
+    shelf: "billing",
+  },
+  {
+    name: "an infrastructure note",
+    concept: {
+      id: "ci-cache",
+      title: "CI build cache",
+      description: "The CI runs keep the pnpm store between builds to deploy faster.",
+      tags: ["ci"],
+      body: "",
+    },
+    shelf: "platform",
+  },
+  {
+    name: "fits none",
+    concept: {
+      id: "glossary",
+      title: "Glossary of the company's terms",
+      description: "What the words we use across every team mean.",
+      tags: [],
+      body: "",
+    },
+    shelf: null,
+  },
+];
+
+async function shelveCase(ask: Ask): Promise<Score[]> {
+  const concepts = UNSHELVED.map((u) => brief(u.concept));
+  const e = await ask({ concepts }, shelveQuestions(concepts.length, SHELVES));
+  const picks = e
+    ? shelvePicks(
+        e,
+        concepts.map((c) => c.id),
+        SHELVES,
+      )
+    : [];
+  return UNSHELVED.map((u, i) => ({
+    family: "shelving",
+    case: u.name,
+    ok: !!e && (picks.find((p) => p.id === u.concept.id)?.shelf ?? null) === u.shelf,
+    missing: !e?.answers[`shelf${i}`],
+    seen: JSON.stringify(
+      (e?.answers[`shelf${i}`] as { probabilities?: unknown } | undefined)?.probabilities,
+    ),
+  }));
+}
+
+// ---- coverage: does the newer say all the older does --------------------------------------
+
+const COVERAGE: { name: string; pair: CoveragePair; covered: boolean }[] = [
+  {
+    name: "the newer says it all",
+    pair: {
+      older: "ops/stripe-key-rotation",
+      newer: "billing/rotate-stripe-key",
+      parts: [
+        "New secret key in Stripe, set on Convex, redeploy, roll the old key.",
+        "Create a new secret key in Stripe and set it as STRIPE_SECRET_KEY on Convex.",
+        "Redeploy, then roll the old key in Stripe.",
+      ],
+      newerText: {
+        title: (LIB.rotate as Doc).title,
+        description: (LIB.rotate as Doc).description,
+        body: (LIB.rotate as Doc).body,
+      },
+    },
+    covered: true,
+  },
+  {
+    name: "the older has one more fact",
+    pair: {
+      older: "ops/stripe-key-rotation",
+      newer: "billing/rotate-stripe-key",
+      parts: [
+        "Create a new secret key in Stripe and set it as STRIPE_SECRET_KEY on Convex.",
+        "Redeploy, then roll the old key in Stripe.",
+        "Tell the finance team in #billing once the old key is rolled.",
+      ],
+      newerText: {
+        title: (LIB.rotate as Doc).title,
+        description: (LIB.rotate as Doc).description,
+        body: (LIB.rotate as Doc).body,
+      },
+    },
+    covered: false,
+  },
+];
+
+async function coverageCase(ask: Ask): Promise<Score[]> {
+  const pairs = COVERAGE.map((c) => c.pair);
+  const counts = pairs.map((p) => p.parts.length);
+  const e = await ask(coverageState(pairs), coverageQuestions(counts));
+  const least = e ? coveredOf(e, counts) : [];
+  return COVERAGE.map((c, i) => ({
+    family: "coverage",
+    case: c.name,
+    ok: !!e && (least[i] ?? 0) >= SURE_COVERED === c.covered,
+    missing: !e,
+  }));
+}
+
+/** Every case once, through `ask`: 66 judgments in 15 requests, then Ask's (8 requests), see-also, shelving, and coverage. */
 export async function judgeAll(ask: Ask): Promise<Score[]> {
   const scores: Score[] = [];
   for (const c of CATALOG) scores.push(...(await catalogCase(ask, c)));
@@ -625,6 +1010,10 @@ export async function judgeAll(ask: Ask): Promise<Score[]> {
   for (const d of DRAFTS) scores.push(...(await draftCase(ask, d)));
   scores.push(...(await tagsCase(ask)));
   scores.push(...(await watchCase(ask)));
+  for (const c of ASKS) scores.push(...(await askCase(ask, c)));
+  scores.push(...(await relatedCase(ask)));
+  scores.push(...(await shelveCase(ask)));
+  scores.push(...(await coverageCase(ask)));
   return scores;
 }
 
@@ -645,6 +1034,8 @@ export function tally(scores: Score[]) {
     share: Math.round((100 * right) / Math.max(1, scores.length)),
     families,
     // Which cases it got wrong, by family and case: where to look first.
-    wrong: scores.filter((s) => !s.ok).map((s) => `${s.family}: ${s.case}`),
+    wrong: scores
+      .filter((s) => !s.ok)
+      .map((s) => `${s.family}: ${s.case}${s.seen ? ` (${s.seen})` : ""}`),
   };
 }

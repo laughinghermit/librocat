@@ -17,6 +17,7 @@
  * Libro's synonym screen: two tags mean the same when both say "twin". The
  * source watch: a change affects a citing concept when the concept's title
  * or description shares a word of four letters or more with what changed.
+ * Ask Libro: a concept answers when its title says "jev".
  * Zero data retention is TypeSafe's own route only, as on the real gateway:
  * an evaluation that demands it while allowing other providers is refused,
  * and `/calls` counts the ones that asked for it (`zdr`). An evaluation
@@ -106,6 +107,14 @@ function evaluateAnswers(
         changed.has(w),
       );
       answers[id] = { type: "boolean", probability: touched ? 0.8 : 0.1 };
+      continue;
+    }
+    // Ask Libro: a concept answers the question when its title says "jev".
+    const answersQ = /^answers(\d+)$/.exec(id);
+    if (answersQ) {
+      const c = state.concepts?.[Number(answersQ[1])];
+      const says = (c?.title ?? "").toLowerCase().includes("jev");
+      answers[id] = { type: "boolean", probability: says ? 0.93 : 0.1 };
       continue;
     }
     // Libro's screening: two concepts whose titles both say "twin" are one subject.

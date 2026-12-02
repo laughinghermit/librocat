@@ -7,9 +7,17 @@
 
 import { THESAURUS_ID } from "@librocat/core/library";
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  internalMutation,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+} from "./_generated/server";
 import { appLabel } from "./apps";
+import { type AskResult, prepareAsk, runAsk } from "./ask";
 import { surfaced } from "./errors";
 import { linker } from "./files";
 import { pinnedNeedsOf } from "./home";
@@ -19,6 +27,7 @@ import { metered } from "./metered";
 import * as model from "./model";
 import { nameOf, peopleOf } from "./people";
 import { questionsSince, summarize } from "./reference";
+import { routeOf } from "./routing";
 import { shelvesOf } from "./shelves";
 import { describe, LIST_SOURCES, newestSources, roomBytes } from "./sources";
 import { authUserId, requireWorkspace, requireWritableWorkspace } from "./workspaces";
@@ -191,6 +200,41 @@ export const dismissGap = mutation({
 });
 
 type Shelf = Awaited<ReturnType<typeof openShelf>>;
+
+/**
+ * Each shelf's count of items waiting for the person (route `person`), for
+ * a badge on Concepts' shelves: from the open shelf already read, keyed by
+ * the concept's shelf ("" for none). Pure.
+ */
+export function shelfNeeds(shelf: { shelf: string | null; route: string }[]) {
+  const out: Record<string, number> = {};
+  for (const item of shelf) {
+    if (item.route !== "person" || item.shelf === null) continue;
+    out[item.shelf] = (out[item.shelf] ?? 0) + 1;
+  }
+  return out;
+}
+
+/**
+ * What Libro's routing leaves to whom (status `libro`): items for an agent
+ * (the open shelf's, this week's questions with no answer, the files no
+ * concept cites), items ready for the person, and what agents did this week.
+ */
+export async function libroCounts(ctx: MutationCtx, ws: Doc<"workspaces">, shelf?: Shelf) {
+  const open = shelf ?? (await openShelf(ctx, ws._id, { all: true }));
+  const now = Date.now();
+  const { gaps } = await questionsOf(ctx, ws, now);
+  const files = await waitingOf(ctx, ws, now);
+  const done = await ctx.db
+    .query("proposals")
+    .withIndex("by_workspace_done", (q) => q.eq("workspaceId", ws._id).gte("doneAt", now - 7 * DAY))
+    .take(model.OPEN_COUNTED);
+  return {
+    for_agents: open.filter((p) => p.route === "agent").length + gaps.length + files.length,
+    for_person: open.filter((p) => routeOf(p) === "person").length,
+    done_this_week: done.length,
+  };
+}
 type Counts = Awaited<ReturnType<typeof model.statusOf>>;
 
 /**
@@ -278,10 +322,16 @@ export const library = mutation({
      * library's members and its connected agents, a few rows).
      */
     people: v.optional(v.boolean()),
+    /**
+     * "all": Needs you with every kind, the newer ones too (related,
+     * shelve), each item with its route, group, shelf, and whether Libro is
+     * sure, and `shelf_needs`. Without it, as tabs from before them read it.
+     */
+    kinds: v.optional(v.literal("all")),
   },
   handler: async (
     ctx,
-    { query, cursor, review, needs, shelves: wantShelves, people: wantPeople, ...rest },
+    { query, cursor, review, needs, shelves: wantShelves, people: wantPeople, kinds, ...rest },
   ) => {
     const ws = await requireWorkspace(ctx);
     const me = (await authUserId(ctx)) ?? undefined;
@@ -312,7 +362,7 @@ export const library = mutation({
         // Each thing read once: the shelf gives the counts its size, the
         // counts give the filters their options, and the newest sources are
         // both the Files and where Needs you looks for files waiting.
-        const shelf = review ? await openShelf(c, ws._id) : undefined;
+        const shelf = review ? await openShelf(c, ws._id, { all: kinds === "all" }) : undefined;
         const status = await model.statusOf(c, ws, shelf?.length);
         const newest = await newestSources(c, ws, LIST_SOURCES);
         // Files oldest first are a read of their own, only when asked.
@@ -360,6 +410,10 @@ export const library = mutation({
           status,
           // Needs you, read only when asked.
           review: shelf ? await overviewOf(c, ws, { shelf, status, newest }) : null,
+          // Each shelf's items waiting for the person (Concepts' shelf badges).
+          ...(shelf && kinds === "all" ? { shelf_needs: shelfNeeds(shelf) } : {}),
+          // The files by kind, all of them (a few counted rows): the Files tab's groups.
+          source_counts: await model.topCounts(c, ws._id, "source_kind", 50),
           shelves,
           // The Who filter's choices, read only when asked.
           people: wantPeople ? await authorsHere(c, ws) : null,
@@ -547,3 +601,29 @@ async function downloadsOf(
   }
   return out;
 }
+
+// ---- Ask Libro (convex/ask.ts) ----------------------------------------------
+
+/** Ask's first step for the dashboard: the signed-in person's library, counted as one call. */
+export const askPrepare = internalMutation({
+  args: { question: v.string(), shelf: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const ws = await requireWorkspace(ctx);
+    const userId = (await authUserId(ctx)) ?? undefined;
+    return await metered(ctx, ws, (c) =>
+      surfaced(() => prepareAsk(c, ws, userId ? { userId } : {}, args)),
+    );
+  },
+});
+
+/**
+ * The Library's Ask: a question in plain words, and the concept and passage
+ * that answer it, with how sure Libro is (convex/ask.ts). One credit when
+ * Libro reads; free when it answered the same question lately, or finds
+ * nothing to read.
+ */
+export const ask = action({
+  args: { question: v.string(), shelf: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<AskResult> =>
+    await runAsk(ctx, await ctx.runMutation(internal.dashboard.askPrepare, args)),
+});
