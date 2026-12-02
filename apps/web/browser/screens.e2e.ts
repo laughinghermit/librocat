@@ -48,11 +48,14 @@ test("the public pages", { tags: ["screens"] }, async ({ app, browser, screen })
 
 const dashboardPages = [
   ["home", "/dashboard"],
-  ["needs-you", "/dashboard/review"],
+  ["needs-you", "/dashboard/needs"],
   ["concepts", "/dashboard/concepts"],
-  ["recent", "/dashboard/concepts?view=recent"],
-  ["shelf", "/dashboard/concepts?shelf=auth"],
+  ["map", "/dashboard/concepts?view=map"],
+  ["folder", "/dashboard/folders/auth"],
   ["concept", "/dashboard/concepts/ops/deploy"],
+  ["files", "/dashboard/files"],
+  ["history", "/dashboard/history"],
+  ["search", "/dashboard/search?q=deploy"],
   ["connect", "/dashboard/connect"],
   ["team", "/dashboard/settings/team"],
   ["billing", "/dashboard/billing"],

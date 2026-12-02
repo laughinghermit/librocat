@@ -30,7 +30,7 @@ test("a second person joins a Team library through its invite link", async ({
   await app.open(url as string);
   await expect(screen.getByText(/invited you as an Editor/)).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Join").tap();
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
     timeout: 20_000,
   });
   await app.open("/dashboard/settings/team");
@@ -66,15 +66,14 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   await app.open(url as string);
   await expect(screen.getByText(/invited you as a Reader/)).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", "Join").tap();
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
     timeout: 20_000,
   });
   await app.open("/dashboard/concepts");
   await expect(screen.getByText(/You can read this library/)).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("button", "Add")).toBeHidden();
   // An empty Library with no agent yet: its one step is to connect one.
-  await expect(screen.getByText("Connect your first agent")).toBeVisible();
-  await expect(screen.getByRole("navigation", "Library")).toBeHidden();
+  await expect(screen.getByRole("button", "Connect an agent")).toBeVisible();
 });
 
 test("an admin makes a teammate a Reader in two clicks, and the menu closes", async ({

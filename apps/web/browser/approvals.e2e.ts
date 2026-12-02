@@ -17,6 +17,11 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
     "aria-checked",
     "true",
   );
+  // Who approves is said under it: Admins, and Editors once the second switch is on.
+  await expect(screen.getByRole("switch", "Editors can approve too")).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
   // The owner's own agent writes: held for an admin, as everyone's is.
   await seedConcepts(owner, [
     {
@@ -26,25 +31,34 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
       body: "No deploys on Fridays.",
     },
   ]);
-  // It waits for an admin: the Library opens on Needs you, its count in green.
+  // It waits for an admin: the Library opens on Needs you, its count in the tree.
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
-  await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
-  await expect(screen.getByText("New concept: ops/deploy-freeze")).toBeVisible({ timeout: 20_000 });
-  // Its title opens the request's own page, with its diff, and a way back to Needs you.
-  await screen.getByRole("link", "New concept: ops/deploy-freeze").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/libro\//, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", "Needs you, 1 item")).toBeVisible();
+  const row = screen.getByRole("link", /^New concept: /);
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  // Its row opens the request alone, with what it adds, under the way back.
+  await row.tap();
+  await expect(browser).toHaveURL(/\/dashboard\/needs\/approve\//, { timeout: 20_000 });
   await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("link", "Needs you")).toHaveAttribute("href", "/dashboard/review");
+  await expect(screen.getByRole("link", "Approve changes")).toHaveAttribute(
+    "href",
+    "/dashboard/needs/approve",
+  );
+  // Send back asks for its note; Approve needs none.
+  await expect(screen.getByRole("button", "Send back")).toBeVisible();
   await screen.getByRole("button", "Approve").tap();
   await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
-  // Nothing waits now: the Library opens on Concepts, the concept on it.
+  // Nothing waits now: the Library opens on Concepts, the concept in its folder.
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/concepts/, { timeout: 20_000 });
-  await expect(screen.getByRole("button", /^Deploy freeze/)).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("link", /^Needs you 0/)).toBeVisible();
-  // The old list's address lands on Needs you, now clear.
+  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", "Needs you, 0 items")).toBeVisible();
+  await app.open("/dashboard/folders/ops");
+  await expect(screen.getByRole("link", "Deploy freeze")).toBeVisible({ timeout: 20_000 });
+  // The old addresses land on Needs you, now clear.
   await app.open("/dashboard/libro");
-  await expect(browser).toHaveURL(/\/dashboard\/review/);
-  await expect(screen.getByText("Nothing needs you.")).toBeVisible({ timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/needs$/);
+  await expect(screen.getByText(/^Nothing needs you\./)).toBeVisible({ timeout: 20_000 });
+  await app.open("/dashboard/review");
+  await expect(browser).toHaveURL(/\/dashboard\/needs$/);
 });

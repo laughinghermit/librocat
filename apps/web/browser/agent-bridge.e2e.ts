@@ -51,7 +51,7 @@ const snapshot = async (browser: Browser) =>
 const act = async (browser: Browser, steps: Json) =>
   (await call(browser, "act", { steps })) as unknown as ActResult;
 
-test("the Library to a browser agent: its shelves, tabs, search and rows; a view, a tab and a search run at once", async ({
+test("the explorer to a browser agent: its tree, rows and search; a root, a folder, a sort and a search run at once", async ({
   app,
   screen,
   browser,
@@ -67,39 +67,53 @@ test("the Library to a browser agent: its shelves, tabs, search and rows; a view
       description: "Cookies.",
     },
   ]);
-  // Two shelves: Concepts opens on them, each a row the agent can press.
   await app.open("/dashboard/concepts");
-  await expect(screen.getByRole("link", /^ops\s*1 concept/)).toBeVisible({ timeout: 20_000 });
-  const shelves = (await snapshot(browser)).map((c) => c.label ?? "");
-  expect(shelves.some((l) => l.startsWith("ops 1 concept"))).toBe(true);
-  expect(await act(browser, [{ ref: "Recent", action: "press" }])).toMatchObject({ ok: true });
-  await expect(browser).toHaveURL(/view=recent/, { timeout: 20_000 });
-  await expect(screen.getByRole("button", /^How we deploy/)).toBeVisible({ timeout: 20_000 });
-
+  await expect(screen.getByRole("link", "ops, folder, 1 concept").first()).toBeVisible({
+    timeout: 20_000,
+  });
+  // The tree's roots and the folders are links the agent reads by name, counts included.
   const page = await snapshot(browser);
-  const labels = page.map((c) => c.label);
-  for (const tab of ["Needs you 0", "Concepts 2", "Files 0", "History"]) {
-    expect(labels, `the ${tab} tab`).toContain(tab);
+  const labels = page.map((c) => c.label ?? "");
+  for (const root of ["Needs you, 0 items", "Concepts, 2 concepts", "Files, 0 files", "History"]) {
+    expect(labels, `the ${root} root`).toContain(root);
   }
-  expect(page.find((c) => c.label === "Search or ask Libro")).toMatchObject({ component: "input" });
-  const rows = page.filter((c) => c.component === "collapsible").map((c) => c.label ?? "");
-  expect(rows.some((r) => r.startsWith("How we deploy"))).toBe(true);
-  expect(rows.some((r) => r.startsWith("Sessions last a week"))).toBe(true);
-  // What only a person may do says so before the agent tries.
-  expect(page.find((c) => c.label === "Add")?.confirm).toBeUndefined();
+  expect(labels).toContain("ops, folder, 1 concept");
+  expect(page.find((c) => c.label === "Search this library")).toMatchObject({ component: "input" });
+  // Reading and moving around ask nothing; what changes something says so before the agent tries.
+  expect(page.find((c) => c.label === "ops, folder, 1 concept")?.confirm).toBeUndefined();
+  expect(page.find((c) => c.label === "Map")?.confirm).toBeUndefined();
 
-  expect(await act(browser, [{ ref: "Files 0", action: "press" }])).toMatchObject({ ok: true });
-  await expect(screen.getByRole("textbox", "Search files")).toBeVisible({ timeout: 10_000 });
-  // A tab is a link: its panel's search is on the page once it has opened.
-  expect(await act(browser, [{ ref: "Concepts 2", action: "press" }])).toMatchObject({ ok: true });
-  await expect(screen.getByRole("textbox", "Search or ask Libro")).toBeVisible({ timeout: 10_000 });
-  expect(
-    await act(browser, [{ ref: "Search or ask Libro", action: "setValue", args: ["deploy"] }]),
-  ).toMatchObject({ ok: true });
-  await expect(screen.getByText("How we deploy")).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByText("Sessions last a week")).toBeHidden();
-  // Nothing here asked the person.
-  await expect(screen.getByRole("alertdialog")).toBeHidden();
+  expect(await act(browser, [{ ref: "Files, 0 files", action: "press" }])).toMatchObject({
+    ok: true,
+  });
+  await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
+  expect(await act(browser, [{ ref: "Concepts, 2 concepts", action: "press" }])).toMatchObject({
+    ok: true,
+  });
+  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+  // A column's heading orders the list.
+  expect(await act(browser, [{ ref: "Name", action: "press" }])).toMatchObject({ ok: true });
+  await expect(browser).toHaveURL(/sort=name/, { timeout: 20_000 });
+  // The map's folders are links too, named as their rows are.
+  expect(await act(browser, [{ ref: "Map", action: "press" }])).toMatchObject({ ok: true });
+  await expect(browser).toHaveURL(/view=map/, { timeout: 20_000 });
+  await expect(browser.locator('svg a[aria-label="auth, folder, 1 concept"]')).toHaveCount(1);
+  // A search's results carry "Ask Libro", which spends a credit: the person is asked first.
+  await app.open("/dashboard/search?q=deploy");
+  await expect(screen.getByRole("link", "How we deploy")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("link", "Sessions last a week")).toBeHidden();
+  expect((await snapshot(browser)).find((c) => c.label === "Ask Libro")?.confirm).toBe(
+    "Asks the person first: Ask Libro this question (one credit).",
+  );
+  const asked = act(browser, [{ ref: "Ask Libro", action: "press" }]);
+  await expect(
+    screen.getByText("Your agent wants to ask Libro this question (one credit)"),
+  ).toBeVisible({
+    timeout: 10_000,
+  });
+  await screen.getByRole("button", "Don't allow").tap();
+  expect((await asked).ok).toBe(false);
+  await expect(browser).not.toHaveURL(/ask=1/);
 });
 
 test("a write waits for the person's Allow, which the agent can't give, and Undo puts it back", async ({
@@ -188,11 +202,8 @@ test("a decision in Needs you waits for the person: refused, the item stays", as
   await withWebMCP(browser);
   const who = await signIn(browser, "bridge-needs", "team");
   await askUnanswered(who, "rollback runbook");
-  await app.open("/dashboard/review");
-  // The question waits for an agent: one line, which opens to its row.
-  const waiting = screen.getByRole("button", /^1 waiting for (your|an) agent/);
-  await expect(waiting).toBeVisible({ timeout: 20_000 });
-  await waiting.tap();
+  await app.open("/dashboard/needs/agent");
+  // The question waits for an agent, in its own folder, with a Dismiss on its row.
   await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
   const dismiss = act(browser, [{ ref: "Dismiss", action: "press" }]);
   await expect(
@@ -200,8 +211,6 @@ test("a decision in Needs you waits for the person: refused, the item stays", as
   ).toBeVisible({ timeout: 10_000 });
   await screen.getByRole("button", "Don't allow").tap();
   expect((await dismiss).ok).toBe(false);
-  await app.open("/dashboard/review");
-  await expect(screen.getByRole("button", /^1 waiting for (your|an) agent/)).toBeVisible({
-    timeout: 20_000,
-  });
+  await app.open("/dashboard/needs/agent");
+  await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
 });

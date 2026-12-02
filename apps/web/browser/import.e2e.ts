@@ -20,9 +20,10 @@ test("a library imports an export's zip: its concepts, tags, source text, and fi
   await expect(screen.getByText(/Imported 2 concepts, 2 sources, 1 tag term\./)).toBeVisible({
     timeout: 60_000,
   });
-  await app.open("/dashboard/concepts?view=recent");
-  await expect(screen.getByRole("button", /^Imported note/)).toBeVisible();
-  await expect(screen.getByRole("button", /^Restore a library/)).toBeVisible();
+  await app.open("/dashboard/folders/notes");
+  await expect(screen.getByRole("link", /^Imported note/)).toBeVisible();
+  await app.open("/dashboard/folders/runbooks");
+  await expect(screen.getByRole("link", /^Restore a library/)).toBeVisible();
   // The attached file came back as a file, under its old id.
   await app.open("/dashboard/sources/src-checklist");
   await expect(screen.getByText("Restore checklist").first()).toBeVisible();
@@ -59,10 +60,10 @@ test("history travels: an export's versions come back in another library's Histo
   await browser.locator('input[type="file"]').setInputFiles([zip]);
   await expect(screen.getByText(/^Imported 1 concept/)).toBeVisible({ timeout: 60_000 });
   await app.open("/dashboard/concepts/ops/freeze");
-  await screen.getByRole("button", "3 versions").tap();
-  await expect(screen.getByText(/updated the body\. Imported /).first()).toBeVisible();
-  await expect(screen.getByText(/created this concept\. Imported /)).toBeVisible();
-  await screen.getByRole("button", /created this concept\. Imported /).tap();
+  await screen.getByRole("button", "Details").tap();
+  await expect(screen.getByText(/Imported /).first()).toBeVisible();
+  await screen.getByRole("link", /created this concept\./).tap();
+  await expect(browser).toHaveURL(/rev=/, { timeout: 20_000 });
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,
   });
