@@ -19,6 +19,43 @@
 @custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
 @custom-variant data-vertical (&:where([data-orientation="vertical"]));
 
+/* The one quiet scrollbar (the pane, the side tree, the side panel), as shadcn's
+   ScrollArea looks: thin, a thumb in the border colour that darkens under the
+   pointer, no track and no arrows, its room kept whether it shows or not, so
+   nothing shifts. 8px wide: a container that scrolls takes `pr-2` where its
+   other edge has `pl-4`, so both content edges sit 16px in. */
+@utility scroll-quiet {
+  scrollbar-gutter: stable;
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: var(--border);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+}
+
 /* A line that scrolls sideways without a bar (CopyField's command). */
 @utility no-scrollbar {
   -ms-overflow-style: none;
@@ -268,6 +305,14 @@
        frame never shifts sideways between screens (or when a dialog
        locks the scroll, which keeps the same gutter). */
     scrollbar-gutter: stable;
+  }
+  /* The dashboard's window never scrolls from `md` up (its pane does, with its own
+     quiet bar): no room is kept at the window's edge, so both edges are the same. */
+  @media screen and (min-width: 48rem) {
+    html:has([data-explorer]) {
+      scrollbar-gutter: auto;
+      overflow: hidden;
+    }
   }
 }
 

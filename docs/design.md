@@ -320,7 +320,13 @@ deliberate exception is a document (a concept, a kept file), centred at
 the reading measure.
 
 It takes the window's whole width and height; the pane scrolls, the tree
-scrolls, the page doesn't. The dashboard opens on Needs you when
+scrolls, the page doesn't. One scroll container each (the pane under
+its fixed header row, the tree, the side panel's body), all with the one
+quiet scrollbar (`scroll-quiet` in globals.css, as shadcn's ScrollArea
+looks: 8px, a thumb in the border colour, no track, no arrows, its room
+always kept): the container takes `pr-2` against `pl-4`, so content sits
+16px in on both sides, open or folded, and ends under Connect's right
+edge. The side bar folded shut takes no room and shows nothing. The dashboard opens on Needs you when
 something waits for the person, else on Concepts.
 
 Every place has one address, built by one function
