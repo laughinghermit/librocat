@@ -99,7 +99,7 @@ export async function RequestView({
           </>
         }
       />
-      <div className="flex max-w-reading flex-col gap-6 pb-6">
+      <div className="flex flex-col gap-6 pb-6">
         {(libro || conflict) && (
           <Alert variant="destructive">
             <AlertTriangle />

@@ -41,14 +41,16 @@ browser tools needed; `show` reaches only the user's own dashboard.
 Every control is in one of two groups. A control's `confirm` in the
 snapshot says which, before you try.
 
-- **Yours to do:** read the page; the Library's tree (Needs you, Concepts
-  and its folders, Files and its kinds, History) and Settings' tabs
+- **Yours to do:** read the page; the Library's tree (Needs you and its
+  groups, Concepts and its folders, Files and its kinds, History and its
+  days, and the files under each), the side bar's button, the account's
+  menu and Settings' tabs
   (Library, Team, Billing, Account); open a folder, a concept, a file, a
   change request, a Needs you item or a day of History, and come back by
   the breadcrumb; a column heading that sorts the list (Name, Changed);
   pages; a row's menu (Open, Copy link, Copy id); Concepts' List and Map;
-  a file's Details; the search field; switch library; open Connect and
-  copy a prompt or a command; type in a form's field; the Reload a page
+  a file's Details; the search field; switch library; open Connect
+  (`"Connect"`, a panel: pick the agent's tab, copy its one command); type in a form's field; the Reload a page
   offers when librocat has a new version.
 - **The user confirms** (`confirm` starts "Asks the person first"):
   everything that changes something. A decision in Needs you (approve,
@@ -77,11 +79,17 @@ Anything else on the page is refused too. A refused step comes back with
 1. `snapshot` once, then plan every step of the task in one `act`: steps
    name controls by their label (`"Search this library"`, `"Files, 12
    files"`), or by `ref` when two share words.
-2. The Library is a file explorer. The tree on the left has four roots,
-   each a link whose label carries its count (`"Needs you, 3 items"`,
-   `"Concepts, 120 concepts"`); Concepts' folders sit under it, and a
-   folder's own folders appear once its branch is open (`setOpen`,
-   `true`). The pane on the right shows one place: a folder's list, or
+2. The Library is a file explorer, as in a code editor. The side bar on
+   the left holds the library's name, a tree and the user's account. The
+   tree has four roots, each a link whose label carries its count
+   (`"Needs you, 3 items"`, `"Concepts, 120 concepts"`); each has
+   folders under it (`"deploys, folder, 21 concepts"`, `"Confirm,
+   folder, 3 items"`, `"PDFs, folder, 4 files"`, `"Dec 2, folder, 22
+   changes"`) and files under those (`"Rolling back a bad release,
+   concept"`, `"… , item"`, `"… , file"`, `"… , change"`). Pressing a
+   closed folder opens it in the tree and the pane; pressing an open one
+   closes it (or `setOpen`). A green dot labelled `"Needs you"` marks a
+   file with something waiting, and every folder above it. The pane on the right shows one place: a folder's list, or
    one file. In a list a folder's row reads `"deploys, folder, 21
    concepts"` and a concept's row is its title; press a row to open it,
    and a word of the breadcrumb (`"Concepts"`, `"deploys"`) to go back.
@@ -96,10 +104,13 @@ Anything else on the page is refused too. A refused step comes back with
    there is no filter.
 4. Needs you lists what the user is asked to decide: its groups first
    (`"Approve changes, folder, 3 items"`, `"Check merges"`, `"Confirm"`,
-   `"Retire"`, `"Waiting for your agent"`), then the items, each with its
-   one decision as a button on its row (`"Approve"`, `"Merge"`,
-   `"Retire"`) and the rest under `"More"`. A change request opens to
-   each change, before and after, with the buttons the user may press.
+   `"Retire"`, `"Waiting for your agent"`), then, inside a group, the
+   items, each with its one decision as a button on its row
+   (`"Approve"`, `"Merge"`, `"Retire"`) and the rest under `"More"`.
+   Only a change request, a merge and a replacement open on a page of
+   their own (each change, before and after, with the buttons the user
+   may press); any other item is its row, at
+   `/dashboard/needs/<group>?item=<id>`.
    Work what waits for an agent with `review_shelf`, not the page. The
    map (`"Map"` on Concepts) shows the top folders as links, each named
    as its row is.

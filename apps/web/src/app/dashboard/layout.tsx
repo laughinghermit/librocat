@@ -1,66 +1,94 @@
 import { AlertTriangle, Info } from "lucide-react";
 import type { Metadata } from "next";
+import { AccountMenu } from "@/components/account-menu";
 import { AgentBridge } from "@/components/agent-bridge";
-import { AppHeader } from "@/components/app-header";
+import { ErrorAlert } from "@/components/error-alert";
+import { ExplorerShell } from "@/components/explorer";
 import { LeaveLibraryControl } from "@/components/library-controls";
+import { LibrarySwitcher } from "@/components/library-switcher";
 import { LocalDate } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
 import { NotOnPage } from "@/components/not-on-page";
 import { UpgradeButton } from "@/components/plan-cards";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
+import { ShownPickup } from "@/components/shown-pickup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getLibraries, getMe, type Me } from "@/lib/librocat";
+import { getLibraries, getMe, getTree, libraryItems, type Me, mcpUrl } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 import { indexOveragePrice, usd } from "@/lib/site";
+import { folderKids, kindNodes, needGroups } from "@/lib/tree-nodes";
 import { formatBytes } from "@/lib/utils";
 
 // A person's own library: never in a search engine.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-// The dashboard shell: one bar on top, and under it the explorer (the
-// Library, at the window's full width) or a page's one column. It stays put as a person moves around: the
-// dashboard has no loading.tsx, so a click keeps the screen they're on
-// until the next one is ready (the clicked link shows a thin bar meanwhile,
-// link-pending.tsx), and never flashes grey placeholders. Coming back to
-// the tab re-reads the screen in place, at most once a minute.
+// The dashboard's shell (explorer.tsx ExplorerShell): a side bar the
+// window's height (the library, the tree, the account) and the pane beside
+// it, with no bar across the window. It stays put as a person moves
+// around: the dashboard has no loading.tsx, so a click keeps the screen
+// they're on until the next one is ready (the clicked link shows a thin
+// bar meanwhile, link-pending.tsx), and never flashes grey placeholders.
+// Coming back to the tab re-reads the screen in place, at most once a
+// minute. It reads the tree's four roots in one counted call (a Library
+// page under it shares the read within a request).
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
-  const [{ data: me }, { data: libraries }] = await Promise.all([getMe(), getLibraries()]);
-
+  const [{ data: me }, { data: libraries }, { data: tree, error }, remote] = await Promise.all([
+    getMe(),
+    getLibraries(),
+    getTree(),
+    mcpUrl(),
+  ]);
+  if (!tree) {
+    return (
+      <div className="frame pt-section">
+        <ErrorAlert>{error ?? "The library couldn't be read."}</ErrorAlert>
+      </div>
+    );
+  }
+  const banners = (
+    <div className="shrink-0 px-4 pb-4 empty:hidden">
+      {me?.paused.map((l) => (
+        <PausedBanner key={l.id} library={l} />
+      ))}
+      {!selfHost && me?.workspace?.grace && <GraceBanner workspace={me.workspace} />}
+      {!selfHost && me?.workspace && (
+        // Billing is where the banner leads: it says the same there.
+        <NotOnPage path="/dashboard/billing">
+          {/* A library in a grace is past its limits: the grace's banner says it. */}
+          {!me.workspace.grace && <LimitBanner workspace={me.workspace} />}
+          <CreditsBanner workspace={me.workspace} />
+        </NotOnPage>
+      )}
+    </div>
+  );
   return (
-    <div className="flex min-h-dvh flex-col md:has-data-explorer:h-dvh">
-      <AppHeader
-        email={me?.email ?? ""}
-        libraries={(libraries ?? []).map((l) => ({
-          id: l.id,
-          name: l.name,
-          plan: l.plan,
-          current: l.current,
-          role: l.owner ? "owner" : l.role,
-        }))}
-        selfHost={selfHost}
-      />
-      {/* The explorer fills the window, edge to edge, and scrolls inside its panes; every other page is the one framed column. */}
-      <main className="flex flex-1 flex-col md:has-data-explorer:min-h-0">
-        <div className="frame empty:hidden md:has-data-explorer:max-w-none">
-          {me?.paused.map((l) => (
-            <PausedBanner key={l.id} library={l} />
-          ))}
-          {!selfHost && me?.workspace?.grace && <GraceBanner workspace={me.workspace} />}
-          {!selfHost && me?.workspace && (
-            // Billing is where the banner leads: it says the same there.
-            <NotOnPage path="/dashboard/billing">
-              {/* A library in a grace is past its limits: the grace's banner says it. */}
-              {!me.workspace.grace && <LimitBanner workspace={me.workspace} />}
-              <CreditsBanner workspace={me.workspace} />
-            </NotOnPage>
-          )}
-        </div>
-        <div className="frame flex flex-1 flex-col pb-16 has-data-explorer:max-w-none has-data-explorer:px-0 has-data-explorer:pb-0 md:has-data-explorer:min-h-0">
-          {children}
-        </div>
-      </main>
+    <div className="flex min-h-dvh flex-col md:h-dvh">
+      <ExplorerShell
+        switcher={<LibrarySwitcher libraries={libraryItems(libraries)} selfHost={selfHost} />}
+        account={<AccountMenu email={me?.email ?? ""} name={me?.name ?? ""} />}
+        banners={banners}
+        roots={{
+          needs: tree.needs.count,
+          concepts: tree.concepts.total,
+          files: tree.files.total,
+          kids: {
+            needs: { nodes: needGroups(tree.needs.groups, tree.needs.agent) },
+            ...folderKids("", tree.concepts.folders, tree.concepts.files, tree.concepts.unfiled),
+            files: { nodes: kindNodes(tree.files.kinds) },
+          },
+          marks: tree.needs.marks,
+          decides: tree.decides && tree.role !== "reader",
+          reader: tree.role === "reader",
+          canSaveLinks: tree.canSaveLinks,
+          remote,
+          library: (libraries ?? []).find((l) => l.current)?.id ?? "",
+        }}
+      >
+        {children}
+        <ShownPickup shown={me?.workspace?.shown ?? null} />
+      </ExplorerShell>
       <RefreshOnReturn />
       <AgentBridge />
     </div>

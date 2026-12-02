@@ -142,7 +142,9 @@ export const ABOUT_MAX = 160;
  * process, Feature flags"). Pure.
  */
 export function aboutFrom(folders: string[], titles: string[]): string {
-  return [folders.join(", "), titles.join(", ")].filter(Boolean).join(" · ");
+  // Two concepts may share a title: say each name once.
+  const once = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))].join(", ");
+  return [once(folders), once(titles)].filter(Boolean).join(" · ");
 }
 
 /** How many folder names and newest titles a derived line reads (`aboutOf`). */

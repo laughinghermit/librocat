@@ -560,7 +560,8 @@ export const concept = mutation({
             downloads: {} as Record<string, string>,
           };
         }
-        const proposals = (await openShelf(c, ws._id)).filter(
+        // Every kind, as the explorer's dots count them (explorer.ts needsHere): a dotted concept says what waits.
+        const proposals = (await openShelf(c, ws._id, { all: true })).filter(
           (p) =>
             p.kind !== "synonym" &&
             (p.subject === id || p.target === id || (p.subjects?.includes(id) ?? false)),

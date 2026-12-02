@@ -25,6 +25,7 @@ export async function FolderMapPane() {
       ...f,
       name: f.path,
       href: folderHref(f.path),
+      about: data.nodes.find((n) => n.path === f.path)?.about ?? undefined,
       label: `${folderLabel(f.path, f.total)}${
         to.length ? `, connected to ${to.map((t) => `${t.path} (${t.count})`).join(", ")}` : ""
       }`,

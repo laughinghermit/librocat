@@ -5,6 +5,7 @@ import { LocalMoment } from "@/components/local-date";
 import { Badge } from "@/components/ui/badge";
 import { counted, dayLabel, folderLabel, historyHref, todayFor } from "@/lib/explorer";
 import { conceptHref, getHistory, type HistoryRows } from "@/lib/librocat";
+import { historyKids } from "@/lib/tree-nodes";
 
 type Row = HistoryRows["rows"][number];
 
@@ -74,18 +75,19 @@ export async function HistoryPane({
         key: d.day,
         href: historyHref(d.day, tz),
         id: d.day,
-        icon: "day",
+        icon: "folder",
         name: label,
         label: folderLabel(label, d.count, "change"),
-        line: `${counted(d.count, "change")} by ${
-          people.size === 1 ? [...people][0] : counted(people.size, "person", "people")
-        }`,
-        cells: ["", ""],
+        count: counted(d.count, "change"),
+        cells: [
+          "",
+          people.size <= 2 ? [...people].join(", ") : counted(people.size, "person", "people"),
+        ],
       };
     });
   }
   return (
-    <Pane crumbs={crumbs}>
+    <Pane crumbs={crumbs} here={params.after ? undefined : { kids: historyKids(data, tz, day) }}>
       {rows.length === 0 ? (
         <PaneLine>
           {day
@@ -94,8 +96,11 @@ export async function HistoryPane({
         </PaneLine>
       ) : (
         <ExplorerList
-          columns="history"
-          head={[{ label: day ? "Concept" : "Day" }, { label: "When" }, { label: "Who" }]}
+          head={[
+            { label: day ? "Concept" : "Day" },
+            { label: "When", kind: "date" },
+            { label: "Who", kind: "who" },
+          ]}
           rows={rows}
           base={base}
           more={

@@ -15,6 +15,7 @@ test("a second person joins a Team library through its invite link", async ({
   await expect(screen.getByRole("link", "Team")).toHaveAttribute("aria-current", "page");
   await screen.getByRole("button", "Copy invite link").tap();
   await expect(screen.getByText(/\/invite\//).first()).toBeVisible({ timeout: 15_000 });
+  // biome-ignore lint/performance/useDomNodeTextContent: what the screen shows, not the page's scripts
   const text = await browser.evaluate(() => document.body.innerText);
   const url = /https?:\/\/\S+\/invite\/[\w-]+/.exec(text)?.[0];
   expect(url, "an invite link on the Team page").toBeTruthy();
@@ -56,6 +57,7 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   await screen.getByRole("button", /^Readers/).tap();
   await screen.getByRole("button", "Copy invite link").tap();
   await expect(screen.getByText(/\/invite\//).first()).toBeVisible({ timeout: 15_000 });
+  // biome-ignore lint/performance/useDomNodeTextContent: what the screen shows, not the page's scripts
   const text = await browser.evaluate(() => document.body.innerText);
   const url = /https?:\/\/\S+\/invite\/[\w-]+/.exec(text)?.[0];
   expect(url, "an invite link on the Team page").toBeTruthy();

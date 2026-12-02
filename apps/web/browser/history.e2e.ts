@@ -79,17 +79,18 @@ test("History is a folder of days: a day lists its changes, newest first, and on
   await screen.getByRole("link", "History").tap();
   await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
   // One day so far: a folder that says how many changes, and by whom.
-  const today = screen.getByRole("link", "Today, folder, 22 changes");
+  // A day is named by its date, never "Today".
+  const today = screen.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, folder, 22 changes$/).first();
   await expect(today).toBeVisible({ timeout: 20_000 });
   await today.tap();
   await expect(browser).toHaveURL(/\/dashboard\/history\/\d{4}-\d{2}-\d{2}/, { timeout: 20_000 });
-  await expect(screen.getByRole("heading", "Today", { level: 1 })).toBeVisible();
+  await expect(screen.getByRole("heading", /^[A-Z][a-z]{2} \d{1,2}$/, { level: 1 })).toBeVisible();
   // Newest first, each row the concept, the kind of change, when and who.
-  await expect(screen.getByRole("link", "Note 22")).toBeVisible();
+  await expect(screen.getByRole("link", "Note 22").first()).toBeVisible();
   await expect(screen.getByText("Created").first()).toBeVisible();
   await expect(screen.getByRole("link", "Note 01")).toBeHidden();
   // A change opens the concept at that version.
-  await screen.getByRole("link", "Note 22").tap();
+  await screen.getByRole("link", "Note 22").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/notes\/n22\?rev=/, { timeout: 20_000 });
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,

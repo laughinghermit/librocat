@@ -27,6 +27,7 @@ import {
   sortOf,
   todayFor,
   tzOf,
+  wayTo,
   withOrder,
 } from "../src/lib/explorer";
 import { ago, fileKindWords } from "../src/lib/groups";
@@ -71,24 +72,47 @@ describe("every place has one address", () => {
 });
 
 describe("where an address is in the tree", () => {
-  test("a folder is itself; a concept is in its folder", () => {
+  test("a folder is itself; a concept is itself, under its folder", () => {
     expect(placeOf("/dashboard/folders/deploys/runbooks")).toEqual({
       root: "concepts",
       value: "concepts/deploys/runbooks",
     });
-    expect(placeOf("/dashboard/concepts/deploys/rollback")?.value).toBe("concepts/deploys");
-    expect(placeOf("/dashboard/concepts/readme")?.value).toBe("concepts");
+    expect(placeOf("/dashboard/concepts/deploys/rollback")).toEqual({
+      root: "concepts",
+      value: "concept:deploys/rollback",
+      parent: "concepts/deploys",
+    });
+    expect(placeOf("/dashboard/concepts/readme")?.parent).toBe("concepts");
     expect(placeOf("/dashboard/concepts")?.value).toBe("concepts");
     expect(folderOfValue("concepts/deploys")).toBe("deploys");
     expect(folderOfValue("concepts")).toBe("");
     expect(folderOfValue("files/pdf")).toBeNull();
   });
 
-  test("a file is in its kind, an item in Needs you, a day in History", () => {
-    expect(placeOf("/dashboard/files/pdf/s1")?.value).toBe("files/pdf");
-    expect(placeOf("/dashboard/files/all/s1")?.value).toBe("files");
-    expect(placeOf("/dashboard/needs/approve/p1")?.value).toBe("needs");
-    expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("history");
+  test("a file is under its kind, an item under its group, a day is a folder of History", () => {
+    expect(placeOf("/dashboard/files/pdf/s1")).toEqual({
+      root: "files",
+      value: "file:s1",
+      parent: "files/pdf",
+    });
+    expect(placeOf("/dashboard/files/all/s1")?.parent).toBe("files");
+    expect(placeOf("/dashboard/files/pdf")?.value).toBe("files/pdf");
+    expect(placeOf("/dashboard/needs/approve/p1")).toEqual({
+      root: "needs",
+      value: "need:p1",
+      parent: "needs/approve",
+    });
+    expect(placeOf("/dashboard/needs/merges")?.value).toBe("needs/merges");
+    expect(placeOf("/dashboard/needs")?.value).toBe("needs");
+    expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("history/2026-12-01");
+    expect(placeOf("/dashboard/history")?.value).toBe("history");
+  });
+
+  test("the way down to a folder opens every folder above it", () => {
+    expect(wayTo("concepts/api/auth")).toEqual(["concepts", "concepts/api", "concepts/api/auth"]);
+    expect(wayTo("needs/approve")).toEqual(["needs", "needs/approve"]);
+    expect(wayTo("history")).toEqual(["history"]);
+    expect(wayTo("concept:api/auth/keys")).toEqual([]);
   });
 
   test("the landing and Settings say nothing", () => {
@@ -160,9 +184,9 @@ describe("a column's order", () => {
 });
 
 describe("History's days", () => {
-  test("Today, Yesterday, then the date", () => {
-    expect(dayLabel("2026-12-02", "2026-12-02")).toBe("Today");
-    expect(dayLabel("2026-12-01", "2026-12-02")).toBe("Yesterday");
+  test("a day is its date, never Today or Yesterday", () => {
+    expect(dayLabel("2026-12-02", "2026-12-02")).toBe("Dec 2");
+    expect(dayLabel("2026-12-01", "2026-12-02")).toBe("Dec 1");
     expect(dayLabel("2026-11-28", "2026-12-02")).toBe("Nov 28");
     expect(dayLabel("2025-10-22", "2026-12-02")).toBe("Oct 22, 2025");
   });
@@ -229,10 +253,12 @@ describe("the map", () => {
     expect(mapLayout([{ path: "a", total: 1 }], [])).toHaveLength(1);
   });
 
-  test("a line's width follows its links", () => {
-    expect(edgeWidth(4, 4)).toBe(7);
-    expect(edgeWidth(0, 4)).toBe(1);
-    expect(edgeWidth(1, 4)).toBe(4);
+  test("a line's width follows its links, in three steps", () => {
+    expect(edgeWidth(4, 4)).toBe(8);
+    expect(edgeWidth(3, 4)).toBe(8);
+    expect(edgeWidth(2, 4)).toBe(4);
+    expect(edgeWidth(1, 4)).toBe(1.5);
+    expect(edgeWidth(0, 4)).toBe(1.5);
   });
 });
 

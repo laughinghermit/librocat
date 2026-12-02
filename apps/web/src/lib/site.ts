@@ -141,6 +141,36 @@ export function codingAgents(url: string = MCP_URL): CodingAgent[] {
   ];
 }
 
+/**
+ * Connect's choices, one thing to copy each (connect-panel.tsx): the four
+ * coding agents' own command or config entry, as `codingAgents` has them,
+ * and any other agent that uses MCP, with the entry most of them take in
+ * their MCP config (the address is in its line). `skills`: the command
+ * that adds the skills as files, where the agent doesn't load them from
+ * the server.
+ */
+export function connectChoices(url: string = MCP_URL) {
+  const coding = codingAgents(url).map((c) => ({
+    agent: c.agent as string,
+    method: c.method as CodingAgent["method"] | "mcp",
+    where: c.where,
+    copy: c.command ?? c.config?.json ?? url,
+    command: c.command !== undefined,
+    skills: c.skills,
+  }));
+  return [
+    ...coding,
+    {
+      agent: "Any other agent",
+      method: "mcp" as const,
+      where: `Any agent that uses MCP: add the server at ${url}. Most take this in their MCP config:`,
+      copy: JSON.stringify({ mcpServers: { librocat: { type: "http", url } } }),
+      command: false,
+      skills: undefined,
+    },
+  ];
+}
+
 /** How each package manager runs a package without installing it. */
 export const runners = { npm: "npx", pnpm: "pnpm dlx", yarn: "yarn dlx", bun: "bunx" } as const;
 
@@ -364,7 +394,8 @@ export const connectPage = {
       "Then the Agent Skills as files, for agents that don't load them from the server (Claude, Claude Code, and VS Code do):",
   },
   // The dashboard's connect panel (connect-panel.tsx): one line under its title.
-  panel: "The first time your agent uses librocat, your browser opens to sign in. No keys to copy.",
+  panel:
+    "Install it in your agent like this. The first time it uses librocat, your browser opens to sign in.",
 } as const;
 
 /**

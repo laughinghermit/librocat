@@ -27,7 +27,7 @@ export const trim = internalMutation({
   returns: v.null(),
   handler: async (ctx, { workspaceId }) => {
     const ws = await ctx.db.get(workspaceId);
-    if (!ws || ws.plan !== "free") return null;
+    if (ws?.plan !== "free") return null;
     const over = overFree(ws);
     const next = () => ctx.scheduler.runAfter(0, internal.graceTrim.trim, { workspaceId });
 

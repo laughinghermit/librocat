@@ -59,14 +59,17 @@ test("Files is a folder of kinds: a kind lists its files, and one opens alone un
   // A Markdown file has one view: its text, formatted, once it's read.
   await app.open("/dashboard/files");
   await expect(screen.getByRole("link", "Files, 3 files")).toBeVisible({ timeout: 20_000 });
-  // The kinds first, as folders with how many each holds; then every file, newest first.
+  // Files lists its kinds, as folders with how many each holds; the files are inside them.
   await expect(screen.getByRole("link", "PDFs, folder, 1 file").first()).toBeVisible();
-  await expect(screen.getByRole("link", "Seeded by an agent")).toBeVisible();
+  await expect(screen.getByRole("link", "Seeded by an agent")).toBeHidden();
   await expect(screen.getByRole("button", "Filter")).toBeHidden();
   await screen.getByRole("link", "PDFs, folder, 1 file").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/files\/pdf$/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Seeded by an agent")).toBeHidden();
-  await screen.getByRole("link", /one-page/).tap();
+  await screen
+    .getByRole("link", /one-page/)
+    .first()
+    .tap();
   await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/./, { timeout: 20_000 });
   await expect(screen.getByRole("tab", "Preview")).toBeVisible({ timeout: 30_000 });
   // No concept cites it yet, and an agent is connected (it seeded the
@@ -91,8 +94,14 @@ test("Files pages to fit the window, newest first", async ({ app, screen, browse
     who,
     Array.from({ length: 21 }, (_, i) => `File ${String(i + 1).padStart(2, "0")}`),
   );
+  // They are one kind: its folder holds them all.
   await app.open("/dashboard/files");
-  await expect(screen.getByRole("link", "File 21")).toBeVisible({ timeout: 20_000 });
+  await screen
+    .getByRole("link", /, folder, 21 files$/)
+    .first()
+    .tap();
+  await expect(browser).toHaveURL(/\/dashboard\/files\/./, { timeout: 20_000 });
+  await expect(screen.getByRole("link", "File 21").first()).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "File 01")).toBeHidden();
   const { rows, over } = await browser.evaluate(fitted);
   expect(over).toBe(0);

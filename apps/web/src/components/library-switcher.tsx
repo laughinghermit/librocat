@@ -4,7 +4,7 @@ import { Check, ChevronsUpDown, Library, Plus, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { switchLibrary } from "@/app/dashboard/library/actions";
-import { Button } from "@/components/ui/button";
+import { LogoMark } from "@/components/brand";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { agentMark } from "@/lib/agent-policy";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 export type LibraryItem = {
   id: string;
@@ -38,10 +39,31 @@ const ROLE = {
 } as Record<string, string>;
 
 /**
- * Which library the dashboard shows, its own control in the top bar after
- * the brand: its name and plan; open, every library with its plan and your
- * role there, then New library and, on Free, Upgrade. Switching changes
- * the dashboard only; each agent keeps the library its URL names.
+ * A row of the side bar's header or footer (shadcn's sidebar menu button,
+ * `lg`): 48px, two lines beside a square mark, chevrons at its end. A menu's
+ * trigger renders as it.
+ */
+export function SideRow({ className, ...props }: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "flex h-12 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60 data-popup-open:bg-muted",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/**
+ * Which library the dashboard shows, the side bar's header (shadcn's
+ * sidebar-07 team switcher, on our own parts): one row with librocat's
+ * mark, the library's name and, small and gray under it, its plan and
+ * your role there. Open, every library with its plan and your role (full
+ * names: the menu is as wide as they need), then New library and, on
+ * Free, Upgrade. Switching changes the dashboard only; each agent keeps
+ * the library its URL names.
  */
 export function LibrarySwitcher({
   libraries,
@@ -55,6 +77,13 @@ export function LibrarySwitcher({
   const current = libraries.find((l) => l.current) ?? libraries[0];
   if (!current) return null;
   const go = (href: string) => router.push(href);
+  // The row's second line: "Team · Admin".
+  const under = [
+    selfHost ? null : (PLAN[current.plan] ?? current.plan),
+    current.role ? ROLE[current.role] : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const pick = (id: string) =>
     start(async () => {
       const result = await switchLibrary(id);
@@ -65,31 +94,32 @@ export function LibrarySwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="ghost"
+          <SideRow
             disabled={pending}
             aria-label={`Library: ${current.name}`}
             {...agentMark("library.switch")}
           />
         }
       >
-        <span className="max-w-24 truncate font-medium xs:max-w-30 sm:max-w-48">
-          {current.name}
+        {/* The brand in the dashboard: Libro's head, the library's square mark. */}
+        <LogoMark className="size-8" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium">{current.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{under}</span>
         </span>
-        {!selfHost && (
-          <span className="hidden font-normal text-muted-foreground sm:inline">
-            {PLAN[current.plan] ?? current.plan}
-          </span>
-        )}
-        <ChevronsUpDown className="text-muted-foreground" />
+        <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={4} className="min-w-60">
+      <DropdownMenuContent
+        align="start"
+        sideOffset={4}
+        className="w-auto max-w-lg min-w-(--anchor-width)"
+      >
         <DropdownMenuGroup>
           <DropdownMenuLabel>Libraries</DropdownMenuLabel>
           {libraries.map((l) => (
             <DropdownMenuItem key={l.id} onClick={() => !l.current && pick(l.id)}>
               <Library />
-              <span className="min-w-0 flex-1 truncate">{l.name}</span>
+              <span className="min-w-0 flex-1">{l.name}</span>
               <span className="flex shrink-0 gap-2 text-xs text-muted-foreground">
                 {!selfHost && <span>{PLAN[l.plan] ?? l.plan}</span>}
                 {l.role && ROLE[l.role] && <span>{ROLE[l.role]}</span>}

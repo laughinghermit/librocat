@@ -14,17 +14,30 @@
  *   /dashboard/history[/<day>]         History, one day      (YYYY-MM-DD; ?tz= the viewer's minutes behind UTC)
  *   /dashboard/search?q=               what a search found   (&ask=1: with Libro's answer)
  *
- * The same scheme as the explorer's own addresses (src/lib/explorer.ts
- * hrefOf); one of the two should call the other.
+ * The explorer's own addresses are this function (src/lib/explorer.ts
+ * `hrefOf` and its named helpers call it): one builder for both sides.
  */
 
 /** Needs you's groups by their address's name. */
 export const NEED_SLUGS = ["approve", "merges", "confirm", "retire", "agent"] as const;
 export type NeedSlug = (typeof NEED_SLUGS)[number];
 
+/**
+ * The kinds of Needs you item with something to read before deciding (a
+ * change's diff, a merge's draft, a replacement's before and after): each
+ * opens alone. Every other kind (a tag pair, a see-also link, a review
+ * date, a move, retiring) is decided on its row, and has no page.
+ */
+export const NEED_PAGE_KINDS = ["add", "edit", "delete", "merge", "supersede"] as const;
+
+/** Whether a Needs you item of `kind` opens on a page of its own; else its row is all there is. Pure. */
+export const needHasPage = (kind: string): boolean =>
+  (NEED_PAGE_KINDS as readonly string[]).includes(kind);
+
 export type Location =
   | { root: "concepts"; folder?: string; file?: string; map?: boolean }
-  | { root: "needs"; group?: NeedSlug; item?: string }
+  // `row`: the item has no page (needHasPage): its address is its group's, with its row brought out.
+  | { root: "needs"; group?: NeedSlug; item?: string; row?: boolean }
   | { root: "files"; kind?: string; file?: string }
   | { root: "history"; day?: string; tz?: number }
   | { root: "search"; q: string; ask?: boolean };
@@ -41,8 +54,8 @@ export function locationHref(to: Location): string {
     }
     case "needs": {
       const group = to.group ? `/${to.group}` : "";
-      const item = to.group && to.item ? `/${encodeURIComponent(to.item)}` : "";
-      return `/dashboard/needs${group}${item}`;
+      const id = to.group && to.item ? encodeURIComponent(to.item) : "";
+      return `/dashboard/needs${group}${id ? (to.row ? `?item=${id}` : `/${id}`) : ""}`;
     }
     case "files": {
       if (to.file) {
