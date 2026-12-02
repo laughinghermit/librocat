@@ -3,8 +3,8 @@ name: drive-dashboard
 description: >-
   Use the librocat dashboard for the user from a browser that has it open,
   through the page's own tools (snapshot, query, act over WebMCP): read the
-  Library and Settings, move between tabs, search, open items, and ask for
-  the changes the user wants, which they confirm in the page. Use when the
+  Library and Settings, move through its folders, search, open items, and
+  ask for the changes the user wants, which they confirm in the page. Use when the
   user asks you to look at or do something "on the dashboard" or "in
   librocat's site" and your browser offers the page's tools.
 ---
@@ -31,19 +31,21 @@ Use the page for what the user wants to see or do on the screen itself.
 Every control is in one of two groups. A control's `confirm` in the
 snapshot says which, before you try.
 
-- **Yours to do:** read the page; the Library's tabs (Needs you, Concepts,
-  Files, History) and Settings' (Library, Team, Billing, Account);
-  Concepts' two views, Shelves and Recent; open a shelf and go back to the
-  shelves, and the same for a tab's other groups (a kind of file, a day,
-  what Needs you asks); search fields, Filter (its sections, the date, the order) and
-  the chips that take a filter off, pages; open a concept, a file, a change
-  request, or a History entry, and come back; switch library; open
-  Connect and copy a prompt or a command; type in a form's field; the
-  Reload a page offers when librocat has a new version.
+- **Yours to do:** read the page; the Library's tree (Needs you, Concepts
+  and its folders, Files and its kinds, History) and Settings' tabs
+  (Library, Team, Billing, Account); open a folder, a concept, a file, a
+  change request, a Needs you item or a day of History, and come back by
+  the breadcrumb; a column heading that sorts the list (Name, Changed);
+  pages; a row's menu (Open, Copy link, Copy id); Concepts' List and Map;
+  a file's Details; the search field; switch library; open Connect and
+  copy a prompt or a command; type in a form's field; the Reload a page
+  offers when librocat has a new version.
 - **The user confirms** (`confirm` starts "Asks the person first"):
   everything that changes something. A decision in Needs you (approve,
-  reject, replace, dismiss, a group's "Approve … sure …"), approving or rejecting a
-  change request, the library's name, Approve changes, Add, Import,
+  reject, replace, dismiss, a group's "Approve … sure …"), a change
+  request's Approve, Send back, Reject, Withdraw and Revert, "Ask Libro"
+  (it spends one of the library's credits), the library's name, Approve
+  changes, Editors can approve too, Add, Import,
   Export, the invite link and who it's for, a member's role, the user's
   name, Libro's review by email, pay-as-you-go; and deleting the account,
   deleting, emptying, or leaving a library, removing a member,
@@ -63,31 +65,34 @@ Anything else on the page is refused too. A refused step comes back with
 ## How to work
 
 1. `snapshot` once, then plan every step of the task in one `act`: steps
-   name controls by their label (`"Search or ask Libro"`, `"Files"`), or by
-   `ref` when two share words. A tab's label carries its count, like
-   `"Needs you 3"`.
-2. Concepts opens on its shelves when the library has more than one: a
-   shelf's row (`"deploys 5 concepts Nov 29"`) opens its concepts, and
-   `"Shelves"` goes back; `"Recent"` lists every concept, newest first.
-   A search covers the whole library, or the open shelf. You can fill the
-   search field, which narrows the rows on the page; a question is asked
-   of Libro only when the user presses Enter (it costs a credit), so ask
-   Libro with librocat's `ask` tool instead.
-3. Needs you lists what the user is asked to decide, under a heading for
-   each thing asked (`"Approve changes"`, `"Check merges"`, `"Confirm"`,
-   `"Retire"`). What waits for an agent is one line under it
-   (`"4 waiting for your agent …"`), which opens to its rows; work those
-   with `review_shelf`, not the page. A long Needs you, Files or History
-   shows its groups first, one row each (`"PDFs 12 files"`): press a row
-   to open it, and the breadcrumb's first word (`"All"`, `"Kinds"`,
-   `"Days"`) to go back.
-4. To filter, open `"Filter"` (`setOpen`, `true`), then `press` a choice in
-   its section, in the same `act`: `{ "ref": "Date", "action": "press",
-   "args": ["This week"] }`. The sections are Type, Kind or Action,
-   Subject, Who, Shelf, Date and Order, each only where it applies. A filter in
-   force is a chip beside Filter, labelled `"This week, remove"`: press it
-   to take the filter off. For other days, press `"Custom"` in Date, then
-   `setValue` the `"From"` and `"To"` fields with `YYYY-MM-DD`.
+   name controls by their label (`"Search this library"`, `"Files, 12
+   files"`), or by `ref` when two share words.
+2. The Library is a file explorer. The tree on the left has four roots,
+   each a link whose label carries its count (`"Needs you, 3 items"`,
+   `"Concepts, 120 concepts"`); Concepts' folders sit under it, and a
+   folder's own folders appear once its branch is open (`setOpen`,
+   `true`). The pane on the right shows one place: a folder's list, or
+   one file. In a list a folder's row reads `"deploys, folder, 21
+   concepts"` and a concept's row is its title; press a row to open it,
+   and a word of the breadcrumb (`"Concepts"`, `"deploys"`) to go back.
+   Every place has an address you can read from the page
+   (`/dashboard/folders/deploys/runbooks`,
+   `/dashboard/concepts/<id>`).
+3. To find something, fill `"Search this library"` and submit it: the
+   pane lists the concepts whose words match, each with its folder. It
+   costs nothing. `"Ask Libro"` on the results spends a credit and asks
+   the user first, so ask Libro with librocat's `ask` tool instead. A
+   list is ordered by pressing `"Name"` or `"Changed"` at its head;
+   there is no filter.
+4. Needs you lists what the user is asked to decide: its groups first
+   (`"Approve changes, folder, 3 items"`, `"Check merges"`, `"Confirm"`,
+   `"Retire"`, `"Waiting for your agent"`), then the items, each with its
+   one decision as a button on its row (`"Approve"`, `"Merge"`,
+   `"Retire"`) and the rest under `"More"`. A change request opens to
+   each change, before and after, with the buttons the user may press.
+   Work what waits for an agent with `review_shelf`, not the page. The
+   map (`"Map"` on Concepts) shows the top folders as links, each named
+   as its row is.
 5. For a change the user confirms, put it in its own `act`, after the steps
    that get you there, and read the result: `ok: false` with "said no" is
    the user's answer. Don't ask again unless they tell you to.
