@@ -7,6 +7,29 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Change requests, like a pull request but simpler. With Approve changes
+  on, an agent groups related writes into one request with its own title
+  and message for the reviewer (`request`, then `request_id`, on `ingest`,
+  `update`, and `delete`; at most 20 changes), approved or rejected
+  together or a change at a time. A reviewer can send a request back with
+  a note; the agent fixes it and sends it again to the same request. A
+  request whose concept changed meanwhile is marked out of date instead of
+  failing, for its agent to redo. Agents see all of it in `review_shelf`'s
+  `your_requests` (a `state` for each), and can `withdraw` their own.
+- Who approves: Admins, and Editors too when a library turns on "Editors
+  can approve too". Nobody approves their own request while someone else
+  could; a library's only Admin still can. An Admin's agent can turn
+  Editors' approving off (`manage_library` `set_editor_approvals`), never on.
+- The person who asked is emailed each decision, and those who approve get
+  at most one email an hour while requests wait, so none goes unannounced
+  (it was one a day, only when none was waiting).
+- An approved change can be reverted from its request (a new revision back
+  to the version before it), and each revision records the request that
+  made it.
+- `update` takes `base`, the `updated_at` read with `get_concept`: if the
+  concept was written since, nothing is written and the result says so.
+- `review_shelf` is no longer marked read-only (`take` claims items), and
+  its `kind` takes `add`, `edit`, and `delete`.
 - Ask Libro: the new `ask` tool answers a
   question from the library with the concept and the passage that answer
   it, how sure Libro is, and what else came close. One Libro credit; the

@@ -92,10 +92,14 @@ on a `stale` concept you checked and found still true is the one
 exception, since it changes nothing but its review date.
 
 When the library approves changes (a write returns `proposed: true`),
-`decide` is refused: an admin decides every proposal on the dashboard,
-and the shelf's `add`, `edit`, and `delete` are agents' writes waiting
-there. Tell the user what's waiting and give them the link
-(`/dashboard/libro`); your own requests are in `your_requests`.
+`decide` is refused: a person who approves (an admin, or an editor if the
+library allows, never for their own request) decides every proposal on
+the dashboard, and the shelf's `add`, `edit`, and `delete` are agents'
+writes waiting there (`changes`: how many in one request). Tell the user
+what's waiting and give them the link (`/dashboard/libro`). Your own
+requests are in `your_requests`: one `changes_requested` or `out_of_date`
+is yours to fix and send again with `request_id` (librocat-write), and
+`decide` with `withdraw` takes one back.
 
 Then `missing`, what the library lacks (no decision needed, so no yes to
 wait for):

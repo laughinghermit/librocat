@@ -139,16 +139,27 @@ library's cataloger; one you write yourself is better.
 ## When a write waits for approval
 
 A library can turn on **Approve changes**: then every new concept, edit,
-and deletion from an agent waits as a change request until one of its
-admins approves it on the dashboard. A held write returns
-`proposed: true`, its `request`, a `url`, and a `note`.
+and deletion from an agent waits as a change request until someone who
+approves it (an admin, or an editor if the library allows) does, on the
+dashboard. A held write returns `proposed: true`, its `request_id`, a
+`title`, a `url`, and a `note`.
 
-- Tell the person it is waiting for an admin, and give them the `url`. It
-  isn't searchable, and `get_concept` doesn't find it, until it's approved.
-- Don't write it again. A second write of the same concept replaces your
-  request (`replaced`), so only send one when something changed.
-- `review_shelf`'s `your_requests` says how each of yours stands:
-  `waiting`, `approved`, `rejected` (with the admin's `note`: fix what it
-  says and propose again), or `withdrawn`.
+- Group related writes into one request, like a small pull request: on the
+  first, `request: {title, message}` (the message is your own words for the
+  reviewer: what changed and why); on the rest, the returned `request_id`.
+  At most 20 changes a request.
+- Tell the person it waits, and give them the `url`. It isn't searchable,
+  and `get_concept` doesn't find it, until it's approved.
+- Don't write it again unless something changed: a second write of the same
+  concept replaces your change (`replaced`).
+- `review_shelf`'s `your_requests` says how each of yours stands (`state`):
+  `waiting`, `approved`, `rejected` (with a `note`), `withdrawn`,
+  `changes_requested` (fix what the `note` says, then send the same write
+  again with `request_id`), or `out_of_date` (the concept changed: read it
+  again and redo your change with `request_id`). `decide` with `withdraw`
+  takes back a request of yours.
 - `set_term` is refused while approvals are on: `propose` a `synonym`
   instead. Kept sources (`add_source`) and `files_changed` are not held.
+- Any `update`: pass `base`, the `updated_at` you read with `get_concept`;
+  if someone wrote the concept since, you get `conflict: true` and nothing
+  is written, so read it again first.
