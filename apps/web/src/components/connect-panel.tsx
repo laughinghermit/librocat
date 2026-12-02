@@ -66,9 +66,8 @@ export type ConnectController = ReturnType<typeof createDialogController>;
 /**
  * "Connect an agent": how to install librocat, over the page. One dialog
  * for the dashboard (library-dialogs.tsx), opened by its several triggers
- * (an empty library's button, the library and account menus, the command
- * palette, Settings › Team, and the header row's while no agent has
- * connected). What's in it is rendered only while it's open, reads
+ * (an empty library's button, the library and account menus, Settings ›
+ * Team, and the header row's while no agent has connected). What's in it is rendered only while it's open, reads
  * nothing, and changes nothing: it shows and copies.
  */
 export function ConnectDialog({

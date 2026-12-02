@@ -76,7 +76,7 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   // Where the search and the tree's first root sit: the same in every place.
   const chrome = () =>
     browser.evaluate(() =>
-      ['button[aria-label="Search, or ask Libro"]', 'a[href="/dashboard/needs"]']
+      ['[data-slot="search-field"]', 'a[href="/dashboard/needs"]']
         .map((s) => {
           const r = document.querySelector(s)?.getBoundingClientRect();
           return r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}` : "none";
@@ -135,7 +135,7 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   expect(kept).toEqual({ bar: true, tree: true, grey: 0 });
 });
 
-test("the header row is the same on every screen: the breadcrumb, the search centred, Add last", async ({
+test("the header row is the same on every screen: the breadcrumb, the search and Ask Libro centred, Add last", async ({
   app,
   screen,
   browser,
@@ -146,25 +146,31 @@ test("the header row is the same on every screen: the breadcrumb, the search cen
     { type: "Note", id: "notes/hello", title: "Hello", body: "Hello from the agent." },
   ]);
   await seedSources(who, ["Seeded by an agent"]);
-  // The search's x and width and Add's, the search's distance from the row's centre, and the
-  // row's buttons in order: one line per screen, the same on each.
+  // The field's x and width, Ask Libro's, and Add's; the pair's distance from the row's centre
+  // (one unit, within 1px); and the row's buttons in order: one line per screen, the same on each.
   const header = () =>
     browser.evaluate(() => {
       const bar = document.querySelector('[data-slot="pane-bar"]')?.getBoundingClientRect();
-      const search = document
-        .querySelector('[data-slot="pane-bar"] button[aria-label="Search, or ask Libro"]')
+      const field = document
+        .querySelector('[data-slot="pane-bar"] [data-slot="search-field"]')
+        ?.getBoundingClientRect();
+      const ask = document
+        .querySelector('[data-slot="pane-bar"] [data-control="library.mode"]')
         ?.getBoundingClientRect();
       const add = document
         .querySelector('[data-slot="pane-bar-end"] [data-control="library.add-menu"]')
         ?.getBoundingClientRect();
-      if (!bar || !search || !add) return "missing";
-      const off = Math.round(search.x + search.width / 2 - (bar.x + bar.width / 2));
+      if (!bar || !field || !ask || !add) return "missing";
+      const off = Math.round((field.x + ask.x + ask.width) / 2 - (bar.x + bar.width / 2));
       const buttons = Array.from(
-        document.querySelectorAll('[data-slot="pane-bar"] button'),
-        (b) => b.getAttribute("aria-label") || b.textContent?.trim() || "",
-      ).filter((t) => t !== "Side bar");
+        document.querySelectorAll<HTMLElement>('[data-slot="pane-bar"] button'),
+      )
+        .filter((b) => b.getClientRects().length > 0)
+        .map((b) => b.getAttribute("aria-label") || b.textContent?.trim() || "")
+        .filter((t) => t !== "Side bar");
       return [
-        `search ${Math.round(search.x)},${Math.round(search.width)} off ${Math.abs(off) <= 1 ? 0 : off}`,
+        `field ${Math.round(field.x)},${Math.round(field.width)}`,
+        `ask ${Math.round(ask.x)},${Math.round(ask.width)} off ${Math.abs(off) <= 1 ? 0 : off}`,
         `add ${Math.round(add.x)},${Math.round(add.width)}`,
         buttons.join(" | "),
       ].join("; ");
@@ -175,7 +181,9 @@ test("the header row is the same on every screen: the breadcrumb, the search cen
     timeout: 20_000,
   });
   const same = await header();
-  expect(same).toMatch(/off 0; .*; Search, or ask Libro \| Add$/);
+  expect(same).toMatch(/off 0; .*; Ask Libro \| Add$/);
+  // Ask Libro sits right after the field.
+  expect(same).toMatch(/^field (\d+),(\d+); ask /);
   // A document: its own action is on its title's line, not in the header row.
   await app.open("/dashboard/concepts/notes/hello");
   await expect(screen.getByRole("heading", "Hello", { level: 1 })).toBeVisible({
@@ -339,7 +347,7 @@ test("Settings takes the side bar: its sections where the tree was, and the way 
   // The header row is "Settings › Team" and nothing else: no search, Add or Connect.
   await expect(screen.getByRole("heading", "Team", { level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("heading", "Settings")).toBeHidden();
-  await expect(screen.getByLabel("Search, or ask Libro")).toBeHidden();
+  await expect(browser.locator('[data-slot="search-bar"]')).toHaveCount(0);
   await expect(browser.locator('[data-slot="pane-bar-end"]')).toHaveCount(0);
   // Connect lives in Team's Agents section instead.
   await expect(screen.getByRole("button", "Connect an agent")).toBeVisible();

@@ -63,7 +63,9 @@ export function Pane({
         // A file alone: one column at a reading measure, centred in the room it has.
         <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
       ) : (
-        children
+        // A list: one centred block, so its right-hand columns sit near the names they describe
+        // on a wide window. It fills the pane up to that width; the pager ends at its edge.
+        <div className="list-block flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       )}
     </main>
   );

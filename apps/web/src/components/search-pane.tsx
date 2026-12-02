@@ -40,10 +40,11 @@ const rowOf = (c: Found): ListRow => ({
 });
 
 /**
- * What a search found (`/dashboard/search?q=`): the concepts whose words
- * match, each with its folder, in one counted call that costs no credit.
- * "Ask Libro" asks the same words as a question (`&ask=1`: one call, one
- * credit) and shows its answer over the rows, which that call brings too.
+ * What a search found (`/dashboard/search?q=`, the header's Search field):
+ * the concepts whose words match, each with its folder, in one counted
+ * call that costs no credit; its heading is "Search". Asked (Ask Libro in
+ * the header, or "Ask Libro this" here: `&ask=1`, one call, one credit),
+ * the heading is "Libro's answer", over the rows that call brings too.
  */
 export async function SearchPane({
   q,
@@ -55,15 +56,13 @@ export async function SearchPane({
   /** The person's minutes east of UTC, for a question about "today" or "last week". */
   offset?: number;
 }) {
-  // An asked question says so where the screen says where it is.
-  const crumbs = ask
-    ? [{ label: "Ask Libro", href: searchHref(q) }, { label: q }]
-    : [{ label: "Search" }, { label: `“${q}”` }];
+  // The screen is the search's, or Libro's answer: what was typed stays in the field above.
+  const crumbs = [{ label: ask ? "Libro's answer" : "Search" }];
   if (!q) {
     return (
-      <Pane crumbs={[{ label: "Search" }]}>
+      <Pane crumbs={crumbs}>
         <PaneLine icon={<Search />}>
-          Search this library by word, or ask Libro a question, from the field above.
+          Type words in Search above and press Enter, or press Ask Libro first to ask a question.
         </PaneLine>
       </Pane>
     );
@@ -94,11 +93,11 @@ export async function SearchPane({
   return (
     <Pane crumbs={crumbs}>
       {ask ? (
-        <LibroAnswer asked={asked} />
+        <LibroAnswer q={q} asked={asked} />
       ) : (
         // Not asked yet: the same words, as a question, one press away.
         <p className={`${quietLine} flex flex-wrap items-center gap-x-2 pt-3`}>
-          These are the concepts with these words.
+          These are the concepts with “{q}”.
           <AskLibro q={q} />
         </p>
       )}
@@ -162,7 +161,7 @@ const others = (list: { id: string; title: string }[]) =>
  * not asked (no credit left, or it couldn't be
  * reached): one quiet line, and the word matches stand.
  */
-function LibroAnswer({ asked: r }: { asked: Asked | null }) {
+function LibroAnswer({ q, asked: r }: { q: string; asked: Asked | null }) {
   if (!r || r.fallback === "libro_unavailable") {
     return (
       <p className={`${quietLine} py-3`}>
@@ -191,8 +190,9 @@ function LibroAnswer({ asked: r }: { asked: Asked | null }) {
       aria-labelledby="libro-answer"
       className="my-3 flex shrink-0 flex-col gap-2 rounded-lg bg-muted/40 p-4"
     >
+      {/* The screen's heading says it's Libro's answer: this says to what. */}
       <h2 id="libro-answer" className="text-sm font-medium text-muted-foreground">
-        Libro's answer
+        “{q}”
       </h2>
       {r.understood.line && <p className={quietLine}>Libro understood: {r.understood.line}</p>}
       {r.kind === "list" && r.list ? (

@@ -7,15 +7,22 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Search is a field again, with Ask Libro right beside it, like a
+  librarian at the desk. Type words and press Enter to search, free;
+  press Ask Libro first and Enter asks Libro (one credit), with ready
+  questions under the empty field. It goes back to Search after asking,
+  so no credit is spent by accident. ⌘K / Ctrl K focuses the field. The
+  command palette is gone: the tree opens places, a row's menu copies a
+  link or requests a change on a folder, and Connect an agent is in the
+  library and account menus.
 - The header row is the same on every Library screen: where you are,
   the search in the middle, and Add at the right. Page actions moved
   onto what they act on: Request a change at the end of a concept's
   title, a file's Delete after Download, and a folder's Request a change
   in its right-click menu. Needs you has no bulk approval: each item is
   decided on its row. Connect an agent
-  is in the library and account menus, the search dialog (⌘K, with
-  "Copy link to this page") and Settings › Team, and shows in the header
-  only until an agent has connected. A folder is its list: the Read view
+  is in the library and account menus and Settings › Team, and shows in
+  the header only until an agent has connected. A folder is its list: the Read view
   is gone (`?view=read` opens the list). The green dot is the tree's;
   lists say what waits in a Needs you column ("3 waiting", "Move").
 - Needs you lists only what you decide. In the tree it opens to its

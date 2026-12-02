@@ -32,8 +32,7 @@ export type RequestController = ReturnType<typeof createDialogController>;
  * next agent connected writes the change, and it comes back to approve.
  * Nobody edits the text here, and there's nothing to copy to an agent.
  * One dialog for the dashboard (library-dialogs.tsx): a concept's title
- * row, a folder's right-click menu and the command palette open it, each
- * naming what it's on (`target`).
+ * row and a folder's right-click menu open it, each naming what it's on (`target`).
  */
 export function RequestChangeDialog({
   controller,

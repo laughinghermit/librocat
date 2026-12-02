@@ -116,6 +116,15 @@
   max-width: 61rem;
 }
 
+/* A list's block (Needs you, a folder, Files, History, search): up to 72rem,
+   centred like a document. Two widths, both centred: lists 72rem, documents
+   and Settings 61rem. Nothing spans a wide window. */
+@utility list-block {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 72rem;
+}
+
 @utility type-display {
   font-family: var(--font-serif);
   font-weight: 600;

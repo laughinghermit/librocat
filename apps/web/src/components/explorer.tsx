@@ -397,7 +397,7 @@ export function PaneBar({
   /** A file (or a page with its own title) is open: the breadcrumb's last word isn't the screen's heading. */
   file?: boolean;
 }) {
-  const { roots, known } = useExplorer();
+  const { roots } = useExplorer();
   const trail = (
     <Breadcrumb className="min-w-0 flex-1 max-lg:ml-1">
       <BreadcrumbList>
@@ -450,13 +450,8 @@ export function PaneBar({
   const row =
     "relative h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden";
   if (bare) {
-    // Settings: where this is, and nothing else; Ctrl or ⌘ K opens the same dialog there.
-    return (
-      <div className={`${row} flex`}>
-        {start}
-        <HeaderSearch known={known} reader={roots.reader} quiet />
-      </div>
-    );
+    // Settings: where this is, and nothing else (no search, so no Ctrl or ⌘ K there).
+    return <div className={`${row} flex`}>{start}</div>;
   }
   return (
     <div
@@ -464,8 +459,9 @@ export function PaneBar({
       className={`${row} flex md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4`}
     >
       {start}
+      {/* The field and Ask Libro, one unit centred in the row: the same on every screen. */}
       <div data-slot="pane-bar-search" className="flex shrink-0 justify-center">
-        <HeaderSearch known={known} reader={roots.reader} />
+        <HeaderSearch />
       </div>
       <div data-slot="pane-bar-end" className="flex shrink-0 items-center justify-end gap-2">
         {!roots.agentConnected && <ConnectTrigger place="header" />}

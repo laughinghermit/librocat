@@ -1,23 +1,18 @@
 import { sentenceOf } from "@librocat/core/history";
 import { CONCEPT_SOFT_LIMIT } from "@librocat/core/library";
+import { FileText, Paperclip } from "lucide-react";
 import { cache } from "react";
 import { ConceptBody } from "@/components/concept-body";
-import { ConceptLink } from "@/components/concept-link";
 import { FileNotice } from "@/components/file-notice";
-import { LocalDate, LocalMoment, Stamp } from "@/components/local-date";
+import { LocalDate, LocalMoment } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
 import { RevisionChanges } from "@/components/revision-changes";
-import { Fact, FactItem, FactList, Facts } from "@/components/section";
+import { Fact, FactItem, FactList, FactRow, Facts } from "@/components/section";
+import { Badge } from "@/components/ui/badge";
+import { Reveal } from "@/components/ui/collapsible";
 import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
-import {
-  changeHref,
-  dirOf,
-  fileHref,
-  folderOrUnfiledHref,
-  todayFor,
-  UNFILED_NAME,
-} from "@/lib/explorer";
+import { changeHref, fileHref, todayFor } from "@/lib/explorer";
 import { conceptHref, getConceptPage, whoWrote } from "@/lib/librocat";
 import { itemHref, waitsLine } from "@/lib/need-words";
 import { formatDate, link } from "@/lib/utils";
@@ -107,98 +102,103 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
   const concept = page.concept;
   if (!concept) return null;
   const graph = page.graph;
-  // A concept linked twice (in its text and as a source) is named once.
-  const outbound = [...new Set((graph?.edges ?? []).filter((e) => e.src === id).map((e) => e.dst))];
-  const inbound = [...new Set((graph?.edges ?? []).filter((e) => e.dst === id).map((e) => e.src))];
   const titleOf = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.title || nid;
-  const exists = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.exists ?? false;
+  const exists = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.exists ?? true;
+  // One list of the concepts it is tied to, whichever way the link runs, each named once:
+  // what it links to first, then what links to it.
+  const related = [
+    ...new Set(
+      (graph?.edges ?? [])
+        .filter((e) => e.src === id || e.dst === id)
+        .sort((a, b) => Number(b.src === id) - Number(a.src === id))
+        .map((e) => (e.src === id ? e.dst : e.src)),
+    ),
+  ].filter((nid) => nid !== id);
   const revisions = page.history?.revisions ?? [];
-  const _downloads = page.downloads ?? {};
-  const dir = dirOf(concept.id);
   const read = page.revision ?? null;
   // The version shown: the one read, else the newest.
   const shown = read?.snapshot.revision ?? String(revisions[0]?.revision ?? "");
-  const versions = revisions.length > 0 && (
-    <Fact name="Versions">
-      <FactList>
-        {revisions.map((r) => {
-          const said = `${sentenceOf(r, r.changed.summary)}${r.approver ? ` Approved by ${r.approver}.` : ""}${r.imported_at ? ` Imported ${formatDate(r.imported_at)}.` : ""}`;
-          return (
-            <FactItem key={r.revision} title={said}>
-              <NavLink
-                href={changeHref(todayFor(0, r.at), r.revision, id)}
-                prefetch={false}
-                aria-current={shown === String(r.revision) ? "true" : undefined}
-                className="underline-offset-4 hover:underline aria-[current=true]:font-medium"
-              >
-                <Stamp at={r.at} />
-                <span className="text-muted-foreground">
-                  {" · "}
-                  {r.libro ? "Libro" : [r.person, r.agent].filter(Boolean).join(", ") || "An agent"}
-                  {r.imported_at ? ", imported" : ""}
-                </span>
-              </NavLink>
-            </FactItem>
-          );
-        })}
-      </FactList>
-    </Fact>
+  const whoOf = (r: (typeof revisions)[number]) =>
+    r.libro ? "Libro" : [r.person, r.agent].filter(Boolean).join(", ") || "An agent";
+  const list = (
+    <ul className="flex flex-col gap-1">
+      {revisions.map((r) => {
+        const said = `${sentenceOf(r, r.changed.summary)}${r.approver ? ` Approved by ${r.approver}.` : ""}${r.imported_at ? ` Imported ${formatDate(r.imported_at)}.` : ""}`;
+        return (
+          <li key={r.revision} title={said} className="truncate">
+            <NavLink
+              href={changeHref(todayFor(0, r.at), r.revision, id)}
+              prefetch={false}
+              aria-current={shown === String(r.revision) ? "true" : undefined}
+              className="underline-offset-4 hover:underline aria-[current=true]:font-medium"
+            >
+              {/* The time too: two versions of one day read apart. */}
+              <LocalMoment at={r.at} />
+              <span className="text-muted-foreground">
+                {" · "}
+                {whoOf(r)}
+                {r.imported_at ? ", imported" : ""}
+              </span>
+            </NavLink>
+          </li>
+        );
+      })}
+    </ul>
   );
-  const folder = (
-    <Fact name="Folder">
-      <NavLink href={folderOrUnfiledHref(dir)} prefetch={false} className={link}>
-        {dir || UNFILED_NAME}
-      </NavLink>
+  const newest = revisions[0];
+  // The sum on one line; the list under it once asked for (one version is its own line).
+  const versions = newest && (
+    <Fact name="Versions">
+      {revisions.length === 1 ? (
+        list
+      ) : (
+        <Reveal
+          summary={
+            <>
+              {revisions.length} versions
+              <span className="block text-muted-foreground">
+                Last changed <LocalDate at={newest.at} /> by {whoOf(newest)}
+              </span>
+            </>
+          }
+        >
+          {list}
+        </Reveal>
+      )}
     </Fact>
   );
   if (read) {
     return (
       <Facts stacked>
-        <Fact name="Version">
-          {read.snapshot.revision}, from <LocalMoment at={read.snapshot.at} />
-        </Fact>
-        <Fact name="Change">
-          {sentenceOf(read.who, read.summary)}
-          {read.who.approver && ` Approved by ${read.who.approver}.`}
-          {read.importedAt && ` Imported ${formatDate(read.importedAt)}.`}
-        </Fact>
-        <Fact name="Now">
+        <Fact name="Viewing">
+          <LocalMoment at={read.snapshot.at} />
+          <span className="block text-muted-foreground">
+            {sentenceOf(read.who, read.summary)}
+            {read.who.approver && ` Approved by ${read.who.approver}.`}
+            {read.importedAt && ` Imported ${formatDate(read.importedAt)}.`}
+          </span>
           <NavLink href={conceptHref(id)} prefetch={false} className={link}>
             Current version
           </NavLink>
         </Fact>
-        {folder}
         {versions}
       </Facts>
     );
   }
+  // In one order everywhere: tags, sources, related, versions. A part with nothing is left out.
   return (
     <Facts stacked>
-      {folder}
       {concept.tags.length > 0 && (
         <Fact name="Tags">
-          <FactList>
+          <span className="flex flex-wrap gap-1.5">
             {concept.tags.map((tag) => (
-              <FactItem key={tag} title={tag}>
+              <Badge key={tag} variant="outline">
                 {tag}
-              </FactItem>
+              </Badge>
             ))}
-          </FactList>
+          </span>
         </Fact>
       )}
-      {outbound.length > 0 && (
-        <Fact name="Links to">
-          <Linked
-            items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
-          />
-        </Fact>
-      )}
-      {inbound.length > 0 && (
-        <Fact name="Linked from">
-          <Linked items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
-        </Fact>
-      )}
-      {versions}
       {concept.stale_after && (
         <Fact name="Review by">
           {formatDate(concept.stale_after.slice(0, 10))}
@@ -209,15 +209,32 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
         <Fact name="Sources">
           <FactList>
             {concept.stored_sources.map((s) => (
-              <FactItem key={s.id} title={s.title}>
-                <NavLink href={fileHref(s.id)} prefetch={false} className={link}>
-                  {s.title}
-                </NavLink>
-              </FactItem>
+              <FactRow key={s.id} href={fileHref(s.id)} title={s.title} icon={<Paperclip />} />
             ))}
           </FactList>
         </Fact>
       )}
+      {related.length > 0 && (
+        <Fact name="Related">
+          <FactList>
+            {related.map((nid) =>
+              exists(nid) ? (
+                <FactRow
+                  key={nid}
+                  href={conceptHref(nid)}
+                  title={titleOf(nid)}
+                  icon={<FileText />}
+                />
+              ) : (
+                <FactItem key={nid} title={`${nid} (missing)`}>
+                  <span className="text-muted-foreground">{nid} (missing)</span>
+                </FactItem>
+              ),
+            )}
+          </FactList>
+        </Fact>
+      )}
+      {versions}
     </Facts>
   );
 }
@@ -269,17 +286,4 @@ function writtenBy(authors: string[] | undefined): string | null {
   }
   const uniq = (xs: string[]) => [...new Set(xs)].join(", ") || null;
   return people.length || agents.length ? whoWrote(uniq(people), uniq(agents)) : null;
-}
-
-/** Concepts named in a fact, one a row, each a link to it. */
-function Linked({ items }: { items: { id: string; title: string; ok: boolean }[] }) {
-  return (
-    <FactList>
-      {items.map((l) => (
-        <FactItem key={l.id} title={l.ok ? l.title : `${l.id} (missing)`}>
-          {l.ok ? <ConceptLink id={l.id}>{l.title}</ConceptLink> : `${l.id} (missing)`}
-        </FactItem>
-      ))}
-    </FactList>
-  );
 }

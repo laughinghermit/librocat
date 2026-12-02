@@ -87,7 +87,7 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await expect(
     screen.getByText("Re-run the last good deploy.", { exact: false }).first(),
   ).toBeVisible();
-  await expect(screen.getByText("Links to")).toBeVisible();
+  await expect(screen.getByText("Related", { exact: true })).toBeVisible();
   // Its one action is on its title's line; the header row holds none (Copy link is the palette's).
   await expect(screen.getByRole("button", "Request a change")).toBeVisible();
   await expect(screen.getByRole("button", "Copy link")).toBeHidden();
@@ -262,41 +262,38 @@ test("the search is a word search; Libro answers only when asked, over the other
   ]);
   await app.open("/dashboard/folders/ops");
   await expect(screen.getByRole("link", "Signing key storage")).toBeVisible({ timeout: 20_000 });
-  // Ctrl+K opens the dialog: with nothing typed, questions ready to ask and the places to go.
+  // Ctrl+K focuses the header's Search field: no dialog, nothing listed while typing.
   await browser.keyboard.press("Control+k");
-  const search = browser.locator('[role="dialog"] input');
+  const search = browser.locator('[data-slot="pane-bar"] input[aria-label="Search"]');
   await expect(search).toBeFocused();
-  await expect(screen.getByRole("option", "Ask Libro: What needs me?")).toBeVisible();
-  await expect(screen.getByRole("option", "Go to Concepts")).toBeVisible();
-  // Words to look for: Search is the first row, the one Enter runs, and Ask the second.
-  await search.fill("signing");
-  await expect(browser.locator('[role="dialog"] [role="option"]').first()).toHaveAttribute(
-    "aria-label",
-    "Search for signing",
-  );
-  // A folder whose name matches is a place to go, from the tree at hand.
-  await search.fill("op");
-  await expect(screen.getByRole("option", "Go to ops, in Concepts")).toBeVisible();
-  // A question puts Ask Libro first; the word search stays one arrow away, and free.
+  await expect(search).toHaveAttribute("placeholder", "Search");
+  await expect(browser.locator('[role="dialog"]')).toHaveCount(0);
   await search.fill("How do we rotate the signing key?");
-  await expect(browser.locator('[role="dialog"] [role="option"]').first()).toHaveAttribute(
-    "aria-label",
-    "Ask Libro: How do we rotate the signing key?",
-  );
-  await screen.getByRole("option", "Search for How do we rotate the signing key?").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/search\?q=How/, { timeout: 20_000 });
-  await expect(browser.locator('[role="dialog"]')).toBeHidden();
+  await expect(browser.locator('[role="listbox"]')).toHaveCount(0);
+  // Enter searches by word, whatever the words: a question stays a word search, free.
+  await browser.keyboard.press("Enter");
+  await expect(browser).toHaveURL(/\/dashboard\/search\?q=How[^&]*$/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Search", { level: 1 })).toBeVisible();
   await expect(screen.getByRole("link", "Rotating keys (jev)")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Welcome")).toBeHidden();
-  await expect(screen.getByRole("region", "Libro's answer")).toBeHidden();
+  await expect(screen.getByRole("region", /^“/)).toBeHidden();
   // Each result says its folder, a link to it.
   await expect(
     browser.locator('[role="row"] a[href="/dashboard/folders/ops"]').first(),
   ).toBeVisible();
-  // Asked, with one press: the concept that answers, its passage, and how sure Libro is.
-  await screen.getByRole("button", "Ask Libro this").tap();
+  // Ask Libro, beside the field: pressed, the field asks (one credit) and offers ready questions.
+  // (By its control: "Ask Libro this" on the results is another button.)
+  const ask = browser.locator('[data-slot="pane-bar"] [data-control="library.mode"]');
+  await ask.tap();
+  await expect(ask).toHaveAttribute("aria-pressed", "true");
+  await expect(search).toHaveAttribute("placeholder", "Ask Libro about this library");
+  await search.fill("How do we rotate the signing key?");
+  await browser.keyboard.press("Enter");
   await expect(browser).toHaveURL(/ask=1/, { timeout: 30_000 });
-  const answer = screen.getByRole("region", "Libro's answer");
+  await expect(screen.getByRole("heading", "Libro's answer", { level: 1 })).toBeVisible({
+    timeout: 30_000,
+  });
+  const answer = screen.getByRole("region", "“How do we rotate the signing key?”");
   await expect(answer).toBeVisible({ timeout: 30_000 });
   await expect(answer).toContainText("Rotating keys (jev)");
   await expect(answer).toContainText("retire the old signing key");
@@ -306,8 +303,19 @@ test("the search is a word search; Libro answers only when asked, over the other
   await expect(
     browser.locator('[role="row"] a[href="/dashboard/concepts/ops/rotate"]'),
   ).toHaveCount(0);
-  // An asked question is named where the screen says where it is.
-  await expect(screen.getByRole("link", "Ask Libro")).toBeVisible();
+  // Asked, the mode is Search again: no second credit by accident.
+  await expect(ask).toHaveAttribute("aria-pressed", "false");
+  // A ready question, from the empty field in Libro's mode.
+  await app.open("/dashboard/concepts");
+  await ask.tap();
+  await search.fill("");
+  await search.focus();
+  await expect(screen.getByRole("option", "What changed this week?")).toBeVisible();
+  await screen.getByRole("option", "What changed this week?").tap();
+  await expect(browser).toHaveURL(/ask=1/, { timeout: 30_000 });
+  await expect(screen.getByRole("heading", "Libro's answer", { level: 1 })).toBeVisible({
+    timeout: 30_000,
+  });
   // A search that finds nothing says so, and offers Libro.
   await app.open("/dashboard/search?q=zzzunknownword");
   await expect(screen.getByText(/^No concept has these words\./)).toBeVisible({ timeout: 20_000 });
