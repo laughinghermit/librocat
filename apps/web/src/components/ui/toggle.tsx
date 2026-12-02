@@ -19,7 +19,6 @@ function Toggle({
 }: React.ComponentProps<typeof TogglePrimitive> & Pick<VariantProps<typeof buttonVariants>, "size">) {
   return (
     <TogglePrimitive
-      data-slot="toggle"
       onPointerDown={quietFocus(onPointerDown)}
       className={cn(
         buttonVariants({ variant: "outline", size }),

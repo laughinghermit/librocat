@@ -42,7 +42,8 @@ export function SortOrder() {
         value={[shown]}
         disabled={pending}
         // Pressing the pressed one leaves the order as it is.
-        onValueChange={(v: string[]) => v[0] && pick(v[0])}
+        deselectable={false}
+        onValueChange={([v]: string[]) => pick(v)}
       >
         <ToggleGroupItem value="newest">Newest</ToggleGroupItem>
         <ToggleGroupItem value="oldest">Oldest</ToggleGroupItem>

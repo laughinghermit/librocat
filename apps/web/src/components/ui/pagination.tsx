@@ -34,7 +34,6 @@ function Pagination({
       aria-label={label}
       // Turning a page only reads: the agent bridge may (lib/agent-policy.ts).
       data-control="nav.link"
-      data-slot="pagination"
       className={cn("mx-auto flex w-full justify-center", className)}
       {...props}
     />
@@ -47,7 +46,6 @@ function PaginationContent({
 }: React.ComponentProps<typeof PaginationListPrimitive>) {
   return (
     <PaginationListPrimitive
-      data-slot="pagination-content"
       className={cn("flex items-center gap-0.5", className)}
       {...props}
     />
@@ -55,7 +53,7 @@ function PaginationContent({
 }
 
 function PaginationItem(props: React.ComponentProps<typeof PaginationItemPrimitive>) {
-  return <PaginationItemPrimitive data-slot="pagination-item" {...props} />
+  return <PaginationItemPrimitive {...props} />
 }
 
 /**
@@ -146,7 +144,6 @@ function PaginationEllipsis({
 }) {
   return (
     <PaginationEllipsisPrimitive
-      data-slot="pagination-ellipsis"
       className={cn(
         "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
         className

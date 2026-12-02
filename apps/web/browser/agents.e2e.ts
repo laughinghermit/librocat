@@ -62,9 +62,11 @@ test("a person creates a second library and switches between them", async ({
   await expect(screen.getByRole("radio", "My library")).toBeVisible();
   await app.open("/dashboard/settings");
   await screen.getByRole("button", /Client work/).tap();
-  // Each library in the menu says its plan and your role there.
-  await expect(screen.getByRole("menuitem", /^My library\s*Individual\s*Owner/)).toBeVisible();
-  await screen.getByRole("menuitem", /^My library/).tap();
+  // Each library in the menu says its plan and your role there; the open one is checked.
+  await expect(screen.getByRole("menuitemradio", /^My library\s*Individual\s*Owner/)).toBeVisible();
+  await expect(screen.getByRole("menuitemradio", /^Client work/)).toBeChecked();
+  await expect(screen.getByRole("menuitemradio", /^My library/)).not.toBeChecked();
+  await screen.getByRole("menuitemradio", /^My library/).tap();
   await expect(screen.getByRole("button", /My library/)).toBeVisible({ timeout: 10_000 });
 });
 

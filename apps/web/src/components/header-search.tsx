@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { useReportPending } from "@/components/ui/nav-progress";
 import { SearchBar, SearchField, SearchModeToggle } from "@/components/ui/search-bar";
-import { Kbd, useShortcut } from "@/components/ui/shortcut";
+import { Kbd, useShortcut, useShortcutHint } from "@/components/ui/shortcut";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
 import { type EntryMode, entryHref, PLACEHOLDER, READY } from "@/lib/ask-entry";
@@ -60,6 +60,8 @@ export function HeaderSearch() {
     },
     { description: "Search" },
   );
+  // The field says its shortcut to a screen reader; the Kbd at its end is hidden from one.
+  const shortcut = useShortcutHint("mod+k");
 
   const go = (value: string) => {
     // The asker's clock goes with a question: "today" and "last week" are theirs.
@@ -141,6 +143,7 @@ export function HeaderSearch() {
           inputRef={input}
           inputProps={{
             "aria-label": "Search",
+            "aria-keyshortcuts": shortcut.ariaKeyshortcuts,
             placeholder: PLACEHOLDER[mode],
             enterKeyHint: libro ? "send" : "search",
             onKeyDown: (e) => {

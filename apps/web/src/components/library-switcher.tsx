@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, Library, Plug, Plus, Sparkles } from "lucide-react";
+import { ChevronsUpDown, Library, Plug, Plus, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { switchLibrary } from "@/app/dashboard/library/actions";
@@ -10,9 +10,10 @@ import { useLibraryDialogs } from "@/components/library-dialogs";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -118,20 +119,25 @@ export function LibrarySwitcher({
         sideOffset={4}
         className="w-auto max-w-lg min-w-(--anchor-width)"
       >
-        <DropdownMenuGroup>
+        {/* One of them is the library shown: a radio group, so its check is its state, not a picture. */}
+        <DropdownMenuRadioGroup
+          value={current.id}
+          onValueChange={(id) => {
+            if (typeof id === "string" && id !== current.id) pick(id);
+          }}
+        >
           <DropdownMenuLabel>Libraries</DropdownMenuLabel>
           {libraries.map((l) => (
-            <DropdownMenuItem key={l.id} onClick={() => !l.current && pick(l.id)}>
+            <DropdownMenuRadioItem key={l.id} value={l.id} closeOnSelect>
               <Library />
               <span className="min-w-0 flex-1">{l.name}</span>
               <span className="flex shrink-0 gap-2 text-xs text-muted-foreground">
                 {!selfHost && <span>{PLAN[l.plan] ?? l.plan}</span>}
                 {l.role && ROLE[l.role] && <span>{ROLE[l.role]}</span>}
               </span>
-              <Check className={l.current ? undefined : "invisible"} />
-            </DropdownMenuItem>
+            </DropdownMenuRadioItem>
           ))}
-        </DropdownMenuGroup>
+        </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         {dialogs && (
           <DropdownMenuItem

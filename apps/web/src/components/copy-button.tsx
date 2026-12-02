@@ -96,7 +96,9 @@ export function CopyButton({
     );
   }
   return (
-    <Tooltip>
+    // Pressing keeps the tooltip open, so "Copied" shows; it names the button (no aria-label
+    // of its own, so it isn't read twice).
+    <Tooltip closeOnPress={false} type="label">
       <TooltipTrigger
         render={
           <Button
@@ -105,7 +107,6 @@ export function CopyButton({
             size="icon"
             className={cn("size-8 shrink-0", className)}
             onClick={copy}
-            aria-label={tip}
             {...agentMark("copy.prompt")}
           />
         }
@@ -146,10 +147,7 @@ export function CopyField({
           <InputGroupText className="font-mono">$</InputGroupText>
         </InputGroupAddon>
       )}
-      <code
-        data-slot="input-group-control"
-        className="no-scrollbar fade-end min-w-0 flex-1 overflow-x-auto pr-6 pl-2.5 font-mono text-sm whitespace-nowrap"
-      >
+      <code className="no-scrollbar fade-end min-w-0 flex-1 overflow-x-auto pr-6 pl-2.5 font-mono text-sm whitespace-nowrap">
         {value}
       </code>
       <InputGroupAddon align="inline-end">

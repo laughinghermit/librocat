@@ -8,17 +8,13 @@ function Textarea({
   className,
   value,
   defaultValue,
-  "data-slot": slot,
   ...props
 }: Omit<React.ComponentProps<typeof TextareaPrimitive>, "value" | "defaultValue"> & {
   value?: NativeValue
   defaultValue?: NativeValue
-  /** Replaces the SDK's `textarea` (InputGroupTextarea's `input-group-control`). */
-  "data-slot"?: string
 }) {
   return (
     <TextareaPrimitive
-      render={slot ? <textarea data-slot={slot} /> : undefined}
       value={value === undefined ? undefined : String(value)}
       defaultValue={defaultValue === undefined ? undefined : String(defaultValue)}
       className={cn(

@@ -8,6 +8,9 @@ import {
 } from "@ui-sdk/react/avatar"
 import { cn } from "@/lib/utils"
 
+/** The avatar's name, for its image's `alt` and its fallback's hidden text (avatar.md). */
+const Named = React.createContext<string | undefined>(undefined)
+
 function Avatar({
   className,
   size = "default",
@@ -18,13 +21,16 @@ function Avatar({
   size?: "default" | "sm" | "lg"
   /** `square`: a rounded square, for the account's row under the tree. */
   shape?: "round" | "square"
-  /** Whose picture it is ("Ada's picture"): its name, for a screen reader and the agent bridge. */
+  /**
+   * Whose picture it is ("Ada's picture"): the image's `alt`, and hidden
+   * text beside the initials, so a screen reader and the agent bridge read
+   * the name whether the image or the initials show (avatar.md).
+   */
   label?: string
 }) {
   return (
+    <Named.Provider value={label}>
     <AvatarPrimitive
-      role={label ? "img" : undefined}
-      aria-label={label}
       data-size={size}
       data-shape={shape}
       className={cn(
@@ -33,12 +39,14 @@ function Avatar({
       )}
       {...props}
     />
+    </Named.Provider>
   )
 }
 
-function AvatarImage({ className, ...props }: React.ComponentProps<typeof AvatarImagePrimitive>) {
+function AvatarImage({ className, alt, ...props }: React.ComponentProps<typeof AvatarImagePrimitive>) {
   return (
     <AvatarImagePrimitive
+      alt={React.useContext(Named) ?? alt}
       className={cn(
         "aspect-square size-full rounded-full object-cover group-data-[shape=square]/avatar:rounded-lg",
         className
@@ -50,8 +58,10 @@ function AvatarImage({ className, ...props }: React.ComponentProps<typeof Avatar
 
 function AvatarFallback({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof AvatarFallbackPrimitive>) {
+  const name = React.useContext(Named)
   return (
     <AvatarFallbackPrimitive
       className={cn(
@@ -59,7 +69,16 @@ function AvatarFallback({
         className
       )}
       {...props}
-    />
+    >
+      {name ? (
+        <>
+          <span aria-hidden>{children as React.ReactNode}</span>
+          <span className="sr-only">{name}</span>
+        </>
+      ) : (
+        children
+      )}
+    </AvatarFallbackPrimitive>
   )
 }
 

@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark, type ControlId } from "@/lib/agent-policy";
+import { refusesClose } from "@/lib/pending";
 
 /**
  * An action that asks first, in a dialog over the page: its title asks, its
@@ -23,8 +24,9 @@ import { agentMark, type ControlId } from "@/lib/agent-policy";
  * sends `action` (a server action, with `fields` as hidden inputs) or calls
  * `onConfirm`. The dialog stays open with a spinner while that runs (for
  * `onConfirm`, while `pending`), then closes, so what follows shows: a
- * toast, another page, or an error. Confirm is red only when the action
- * can't be undone.
+ * toast, another page, or an error. While it runs, nothing else closes it:
+ * Escape, a press outside and Cancel are refused (UI SDK's `details.cancel()`).
+ * Confirm is red only when the action can't be undone.
  */
 export function ConfirmButton({
   control,
@@ -78,9 +80,18 @@ export function ConfirmButton({
       setOpen(false);
     }
   }, [confirmed, pending]);
+  // A server action's form is pending (its buttons report it).
+  const [submitting, setSubmitting] = useState(false);
+  const busy = confirmed || pending || submitting;
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next, details) => {
+        if (refusesClose(next, busy)) details.cancel();
+        else setOpen(next);
+      }}
+    >
       <AlertDialogTrigger
         render={
           <Button
@@ -109,6 +120,7 @@ export function ConfirmButton({
             <FormButtons
               confirm={confirm}
               destructive={destructive}
+              onPending={setSubmitting}
               onDone={() => setOpen(false)}
             />
           </form>
@@ -165,17 +177,20 @@ function Buttons({
 function FormButtons({
   confirm,
   destructive,
+  onPending,
   onDone,
 }: {
   confirm: string;
   destructive: boolean;
+  onPending: (pending: boolean) => void;
   onDone: () => void;
 }) {
   const { pending } = useFormStatus();
   const was = useRef(false);
   useEffect(() => {
+    onPending(pending);
     if (was.current && !pending) onDone();
     was.current = pending;
-  }, [pending, onDone]);
+  }, [pending, onPending, onDone]);
   return <Buttons confirm={confirm} destructive={destructive} pending={pending} />;
 }

@@ -29,7 +29,12 @@ function DrawerClose(props: React.ComponentProps<typeof DrawerClosePrimitive>) {
   return <DrawerClosePrimitive {...props} />
 }
 
-/** The sheet and the dimmed page behind it. It scrolls inside itself. */
+/**
+ * The sheet and the dimmed page behind it: a size and a surface only; the
+ * drawer places and moves it (drawer.md "Composition"). Long content goes
+ * in an inner `min-h-0 flex-1 overflow-y-auto` area, so a drag scrolls it
+ * first ("Scrollable Content"): the explorer's drawer has one.
+ */
 function DrawerContent({
   className,
   children,
@@ -40,7 +45,7 @@ function DrawerContent({
       <DrawerBackdropPrimitive className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
       <DrawerContentPrimitive
         className={cn(
-          "scroll-quiet fixed inset-y-0 left-0 z-50 flex [scrollbar-gutter:auto] w-[min(20rem,85vw)] flex-col gap-2 overflow-y-auto bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
+          "flex h-full w-[min(20rem,85vw)] flex-col gap-2 bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
           className
         )}
         {...props}

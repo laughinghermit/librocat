@@ -44,7 +44,13 @@ function DialogOverlay({
   )
 }
 
-/** The dialog, the dimmed page behind it, and a close button in its corner. Renders in place, in the top layer. */
+/**
+ * The dialog, the dimmed page behind it, and a close button in its corner.
+ * Renders in place, in the top layer. A long dialog keeps its header in
+ * view and scrolls what's under it (dialog.md "Scrollable Content"): the
+ * dialog holds to the window's height, and each part under the header
+ * scrolls within it.
+ */
 function DialogContent({
   className,
   children,
@@ -57,7 +63,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogContentPrimitive
         className={cn(
-          "scroll-quiet fixed inset-0 z-50 m-auto flex h-fit [scrollbar-gutter:auto] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col gap-5 overflow-y-auto rounded-xl bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none sm:p-8 backdrop:bg-transparent transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none",
+          "fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col gap-5 overflow-hidden rounded-xl *:data-[slot=dialog-header]:shrink-0 *:not-data-[slot=dialog-header]:min-h-0 *:not-data-[slot=dialog-header]:scroll-quiet *:not-data-[slot=dialog-header]:overflow-y-auto *:not-data-[slot=dialog-header]:[scrollbar-gutter:auto] bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none sm:p-8 backdrop:bg-transparent transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none",
           className
         )}
         {...props}

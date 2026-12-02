@@ -62,7 +62,7 @@ export function PlanCards({
       }
     >
       <Tabs value={interval} onValueChange={(v) => setInterval(v as Interval)}>
-        <TabsList>
+        <TabsList aria-label="Billing period">
           <TabsTrigger value="annual">Yearly (2 months free)</TabsTrigger>
           <TabsTrigger value="monthly">Monthly</TabsTrigger>
         </TabsList>

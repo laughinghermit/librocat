@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from "vitest";
-import { MIN_SHOWN, SHOW_AFTER, shownAt } from "../src/lib/pending";
+import { MIN_SHOWN, refusesClose, SHOW_AFTER, shownAt } from "../src/lib/pending";
 
 describe("when a waiting indicator shows", () => {
   test("not before SHOW_AFTER; asks again then", () => {
@@ -36,5 +36,16 @@ describe("when a waiting indicator shows", () => {
     });
     // A long wait keeps it as long as it runs.
     expect(shownAt({ started: 0, ended: null, appeared: 150, now: 9000 }).shown).toBe(true);
+  });
+});
+
+describe("a confirm dialog while its action runs", () => {
+  test("Escape, a press outside or Cancel can't close it mid-action", () => {
+    expect(refusesClose(false, true)).toBe(true);
+  });
+  test("closes as usual when nothing runs, and opening is never refused", () => {
+    expect(refusesClose(false, false)).toBe(false);
+    expect(refusesClose(true, true)).toBe(false);
+    expect(refusesClose(true, false)).toBe(false);
   });
 });
