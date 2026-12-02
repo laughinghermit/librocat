@@ -44,7 +44,7 @@ describe("every place has one address", () => {
     expect(fileHref("s1")).toBe("/dashboard/files/all/s1");
     expect(fileHref("s 1", "pdf")).toBe("/dashboard/files/pdf/s%201");
     expect(hrefOf({ root: "history", day: "2026-12-01", tz: 300 })).toBe(
-      "/dashboard/history?day=2026-12-01&tz=300",
+      "/dashboard/history?from=2026-12-01&to=2026-12-01&tz=300",
     );
     expect(searchHref("how do we deploy?")).toBe("/dashboard/search?q=how%20do%20we%20deploy%3F");
     expect(hrefOf({ root: "search", q: "x", ask: true })).toBe("/dashboard/search?q=x&ask=1");
@@ -103,7 +103,11 @@ describe("where an address is in the tree", () => {
     expect(placeOf("/dashboard/needs/merges/p2")?.value).toBe("needs/merges");
     expect(placeOf("/dashboard/needs/merges")?.value).toBe("needs");
     expect(placeOf("/dashboard/needs")?.value).toBe("needs");
-    expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("day:2026-12-01");
+    expect(placeOf("/dashboard/history/2026-12-01")).toEqual({
+      root: "history",
+      value: "day:2026-12-01",
+      parent: "week:2026-12-01",
+    });
     expect(placeOf("/dashboard/history")?.value).toBe("history");
   });
 
@@ -111,6 +115,13 @@ describe("where an address is in the tree", () => {
     expect(wayTo("concepts/api/auth")).toEqual(["concepts", "concepts/api", "concepts/api/auth"]);
     expect(wayTo("needs/approve")).toEqual(["needs", "needs/approve"]);
     expect(wayTo("history")).toEqual(["history"]);
+    expect(wayTo("week:2026-12-01")).toEqual([
+      "history",
+      "year:2026",
+      "month:2026-12",
+      "week:2026-12-01",
+    ]);
+    expect(wayTo("month:2026-11")).toEqual(["history", "year:2026", "month:2026-11"]);
     expect(wayTo("concept:api/auth/keys")).toEqual([]);
   });
 

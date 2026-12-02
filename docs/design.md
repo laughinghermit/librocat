@@ -137,7 +137,7 @@ it or quieten it.
 | What | Class or token | Use |
 | --- | --- | --- |
 | Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | The public header, footer and sections, Connect's page. The explorer takes the window's whole width instead |
-| Pane container | `pane-block` (`--container-pane`, 72rem, centred) | The dashboard pane's one container: the header row's content, every list, every document, Settings and New library (Connect's page keeps `frame`). The breadcrumb's left edge is the list's and the document's; Add's right edge is theirs; the search is centred in it. Below 72rem + padding it fills the pane inside its 16px padding. Only the header row's hairline spans the pane |
+| Pane container | `pane-block` (`--container-pane`, 80rem, centred, at least 2rem from the pane’s edges from `md`) | The dashboard pane's one container: the header row's content, every list, every document, Settings and New library (Connect's page keeps `frame`). The breadcrumb's left edge is the list's and the document's; Add's right edge is theirs; the search is centred in it. Below 72rem + padding it fills the pane inside its 16px padding. Only the header row's hairline spans the pane |
 | Reading width | `max-w-reading` (40rem) | Prose: an opened concept's text, legal pages, a section's note |
 | Form width | `max-w-form` (22rem) | The auth column, a single-field form (`SaveField`) |
 | Between sections | `gap-section`, `py-section`, `pt-section` (2rem) | Under a header, between sections, between a body and its sections |
@@ -288,13 +288,20 @@ Buttons in one row are one size.
   everything that needs the person. Items are never tree rows: a row
   brought out (`?item=`), a request's page or a merge's marks its kind.
   All four roots open one level: Needs you to its kinds, Concepts to
-  folders and files, Files to kinds, History to days. History's days are those of the timeline's
-  first page, dates only ("Dec 2, 2026"),
-  each a leaf with a calendar icon, at most 14, then "Older" (on down the timeline). A day opens the
-  timeline narrowed to it (`?day=`) and is marked; a version's address
-  reveals and marks its day; History itself is the whole timeline. The
-  days are read when the root first opens, or learned from the History
-  screen's own read. A click anywhere on a folder's row toggles it:
+  folders and files, Files to kinds, History to years. History is
+  filed by year ("2026"), month ("December"), week ("Dec 1 – 6") and
+  day ("Dec 2, 2026", the leaf, a calendar icon); year, month and week
+  are folders, only periods with changes exist, newest first, no counts
+  (`history-periods.ts`). Weeks start on Monday for everyone and are
+  clipped to their month, so a day is under one month: Mon Nov 30 2026
+  is the week "Nov 30" under November (a week of one day is named by that
+  day), Dec 1 to 6 the week "Dec 1 – 6" under December. Days are the
+  viewer's own (`?tz=`). Any level opens the timeline narrowed to it
+  (`?from=&to=`) and is marked; a version's address reveals its year,
+  month and week and marks its day; History itself is the whole
+  timeline. Each level's periods are one read when it first opens (a
+  month's weeks and days together), or come with that screen's own
+  read. A click anywhere on a folder's row toggles it:
   closed, it opens and shows in the pane; open, it closes and the pane
   stays. Its chevron alone opens it in place, the pane unchanged (the
   tree reads what's inside, once). A folder's children are read once,
@@ -453,7 +460,7 @@ the section's parts, each a legend over its fields (`SettingsSection`,
 header row that names them.
 
 **One container.** Everything in the pane sits in one centred container
-(`pane-block`, 72rem): the header row's content, lists (Needs you, a
+(`pane-block`, 80rem): the header row's content, lists (Needs you, a
 folder, Files, History, a search), a document, every Settings page, New
 library. The breadcrumb starts where the list and the document start,
 Add ends where they end, and the search is centred between. Narrower
@@ -489,7 +496,7 @@ any of them:
 | A concept | `/dashboard/concepts/<id>`: the document (`/dashboard/folders/<dir>?open=<id>`, from the panel's time, goes there) |
 | Needs you, one kind, an item on its row, an item with a page | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>`, `?item=<id>`, `/needs/approve/<request>` and `/needs/merges/<id>` (`/needs/<group>` redirects to `?kind=<group>`) |
 | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (`/files/all/<id>` when the kind isn't known; `?open=<id>` goes there) |
-| History, a day, one change of it | `/dashboard/history`, `?day=<YYYY-MM-DD>` (the old `/history/<day>` redirects there), `/history/<day>/<revision>/<concept id>` (its day marked in the tree) |
+| History, a year, month, week or day, one change of it | `/dashboard/history`, `?from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` (the old `?day=` and `/history/<day>` redirect to that day's span), `/history/<day>/<revision>/<concept id>` (its day marked in the tree) |
 | One change of a request of several | `/dashboard/needs/approve/<request>#<change>` (its section of the request's page) |
 | A search, with Libro's answer | `/dashboard/search?q=`, `&ask=1` |
 
@@ -598,7 +605,7 @@ cite it as a short list (or "No concept cites this yet. …"). No meta
 line: its kind, size and date are in the facts.
 
 *History*: a change opens the concept's document as that version left
-it (History › title, its day marked in the tree), what it changed over the text, and in the
+it (History › 2026 › December › Dec 1 – 6 › Dec 2, 2026 › title, its day marked in the tree), what it changed over the text, and in the
 facts that version (which, when, who), "Current version", and the
 versions to step through.
 
@@ -753,8 +760,12 @@ column heading.
 
 **History** is one timeline, newest first, under date headings, paged;
 its columns are Change (the title and a kind badge), Time and By, and
-each change opens the concept at that version. `?day=` narrows it to
-that day ("History › Dec 1, 2026"), as a day chosen in the tree does.
+each change opens the concept at that version. A year, a month, a week
+or a day chosen in the tree narrows it to that span (`?from=&to=`), its
+breadcrumb the way down, each step a link ("History › 2026 › December ›
+Dec 1 – 6 › Dec 2, 2026"). A change is filed under the day it was
+written into the library (an imported change's own date stays on its
+version).
 
 **Dates, one rule everywhere**: a date is always written with its year
 ("Nov 20, 2026"): in lists, facts, versions, meta lines, requests, the

@@ -4,9 +4,10 @@ import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
 import { LocalTime } from "@/components/local-date";
 import { Badge } from "@/components/ui/badge";
-import { changeHref, dayLabel, historyHref, todayFor } from "@/lib/explorer";
+import { changeHref } from "@/lib/explorer";
+import { dayAt, dayName, type Span, spanCrumbs } from "@/lib/history-periods";
 import { getHistory, type HistoryRows } from "@/lib/librocat";
-import { historyKids } from "@/lib/tree-nodes";
+import { historyKids, spanHref } from "@/lib/tree-nodes";
 
 type Row = HistoryRows["rows"][number];
 
@@ -22,31 +23,40 @@ const KIND_WORD: Record<string, string> = {
 const whoOf = (r: Row) =>
   r.libro ? "Libro" : [r.person, r.agent].filter(Boolean).join(", ") || "An agent";
 
-/** The day (`YYYY-MM-DD`) a moment falls on for someone `tz` minutes behind UTC. */
-const dayAt = (at: number, tz: number) => todayFor(tz, at);
-
 /**
  * History, one timeline as an IDE shows a file's: every change to a
- * concept, newest first, under the date it was made (a date, never
- * "Today"), each row the concept and what was done to it, when, and by
- * whom, opening the concept at that version. `day`: that day's changes
- * alone (`?day=`, where an old day's address lands). Dates are the
- * viewer's own (`tz`, minutes behind UTC, in the address). One counted
- * call (convex/explorer.ts history).
+ * concept, newest first, under the date it was written into the library
+ * (a date, never "Today"), each row the concept and what was done to it,
+ * when, and by whom, opening the concept at that version. `span`: the
+ * timeline narrowed to a year, a month, a week or a day (`?from=&to=`), as
+ * the tree files it (history-periods.ts); its breadcrumb is the way down
+ * (History › 2026 › December › Dec 1 – 6 › Dec 2, 2026), each step a link.
+ * Dates are the viewer's own (`tz`, minutes behind UTC, in the address).
+ * One counted call (convex/explorer.ts history), which also says what the
+ * tree lists under the span.
  */
 export async function HistoryPane({
-  day,
+  span,
   tz,
   params,
 }: {
-  day?: string;
+  span?: Span;
   tz: number;
-  params: { after?: string; from?: string };
+  /** The next read (`after`) and the page it starts on (`at`: `from` names the span here). */
+  params: { after?: string; at?: string };
 }) {
-  const top: Crumb = { label: "History", href: day ? historyHref(undefined, tz) : undefined };
-  const today = todayFor(tz);
-  const crumbs: Crumb[] = day ? [top, { label: dayLabel(day, today) }] : [top];
-  const { data, error } = await getHistory({ day, cursor: params.after, offset: -tz });
+  const steps = spanCrumbs(span);
+  const crumbs: Crumb[] = steps.map((c, i) => ({
+    label: c.label,
+    href: i < steps.length - 1 ? spanHref(c.span, tz) : undefined,
+  }));
+  const here = steps[steps.length - 1];
+  const { data, error } = await getHistory({
+    from: span?.from,
+    to: span?.to,
+    cursor: params.after,
+    offset: -tz,
+  });
   if (!data) {
     return (
       <Pane crumbs={crumbs}>
@@ -56,12 +66,12 @@ export async function HistoryPane({
       </Pane>
     );
   }
-  const base = historyHref(day, tz);
-  // Each date once, over its changes.
+  const base = spanHref(span, tz);
+  // Each date once, over its changes: the day each was written into the library.
   const rows: ListRow[] = [];
   let over = "";
   for (const r of data.rows) {
-    const on = dayAt(r.at, tz);
+    const on = dayAt(r.placedAt, tz);
     if (on !== over) {
       over = on;
       rows.push({
@@ -70,7 +80,7 @@ export async function HistoryPane({
         href: "",
         id: on,
         icon: "revision",
-        name: dayLabel(on, today),
+        name: dayName(on),
         cells: [],
       });
     }
@@ -83,24 +93,25 @@ export async function HistoryPane({
       badge: (
         <Badge variant="outline">{r.id ? (KIND_WORD[r.kind] ?? "Updated") : "Deleted since"}</Badge>
       ),
-      cells: [<LocalTime key="at" at={r.at} />, whoOf(r)],
+      cells: [<LocalTime key="at" at={r.placedAt} />, whoOf(r)],
     });
   }
+  const parent = steps.length > 1 ? steps[steps.length - 2] : undefined;
   return (
     <Pane
       crumbs={crumbs}
-      // A day's own screen marks that day under History; the timeline's first page teaches
-      // the tree History's days, so opening it there needs no read.
-      here={
-        day
-          ? { value: `day:${day}`, parent: "history" }
-          : { value: "history", kids: params.after ? undefined : historyKids(data, tz) }
-      }
+      // Where the span is in the tree (a day under its week), and what lies under it, from this
+      // same read: opening it there needs no other.
+      here={{
+        value: here?.value || "history",
+        ...(here?.value.startsWith("day:") && parent ? { parent: parent.value } : {}),
+        kids: params.after ? undefined : historyKids(data, span, tz),
+      }}
     >
       {rows.length === 0 ? (
         <PaneLine icon={<History />}>
-          {day
-            ? "Nothing changed that day."
+          {span
+            ? "Nothing changed then."
             : "No changes yet. Every change to a concept is kept here."}
         </PaneLine>
       ) : (
@@ -117,15 +128,10 @@ export async function HistoryPane({
               ? `${base}${base.includes("?") ? "&" : "?"}after=${encodeURIComponent(data.cursor)}`
               : null
           }
-          moreFrom="from"
-          offset={params.after ? Math.max(0, Number(params.from) - 1 || 0) : 0}
+          moreFrom="at"
+          offset={params.after ? Math.max(0, Number(params.at) - 1 || 0) : 0}
           first={base}
         />
-      )}
-      {"capped" in data && data.capped && (
-        <p className="pt-2 text-xs text-muted-foreground">
-          A very busy day: these are its first changes.
-        </p>
       )}
     </Pane>
   );

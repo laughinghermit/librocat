@@ -9,7 +9,6 @@ import {
   AGENT_GROUP,
   conceptLabel,
   counted,
-  dayLabel,
   fileHref,
   filesHref,
   folderHref,
@@ -18,15 +17,22 @@ import {
   NEED_GROUPS,
   needKindValue,
   needsHref,
-  TREE_DAYS,
   TREE_FILES,
   type TreeChildren,
   type TreeNode,
-  todayFor,
   UNFILED,
   UNFILED_HREF,
   UNFILED_NAME,
 } from "./explorer";
+import {
+  dayName,
+  monthName,
+  type Span,
+  spanOfValue,
+  type Unit,
+  weekName,
+  weeksOf,
+} from "./history-periods";
 import { conceptHref } from "./hrefs";
 import type { Files, HistoryRows, Needs } from "./librocat";
 
@@ -169,36 +175,79 @@ export function fileKids(kind: string, data: Files): Kids {
   return { [`files/${kind}`]: capped([], files, filesHref(kind), total) };
 }
 
+/** A History address for a span of days, inclusive. */
+export const spanHref = (span: Span | undefined, tz: number) =>
+  historyHref({ ...(span ? { from: span.from, to: span.to } : {}), tz });
+
+const periodFolder = (value: string, name: string, label: string, tz: number): TreeNode => ({
+  value,
+  href: spanHref(spanOfValue(value), tz),
+  name,
+  label,
+  kind: "folder",
+  branch: true,
+});
+
 /**
- * History's days, as the timeline's first page has them: each a leaf named
- * by its date (never "Today"; how many changes is in its name for a screen
- * reader, not on the row), the latest TREE_DAYS;
- * "Older" goes on down the timeline. `tz`: the viewer's minutes behind UTC.
+ * History's periods as the tree lists them (history-periods.ts), from
+ * which a read found (convex/explorer.ts historyPeriods, or a History
+ * screen's first page): History's years; a year's months; a month's
+ * weeks, each with its days. Year, month and week are folders, a day the
+ * leaf ("Dec 2, 2026"), newest first, no counts. `of`: the year or month
+ * the keys are under. `tz`: the viewer's minutes behind UTC.
  */
-export function historyKids(data: HistoryRows, tz: number): Kids {
-  const today = todayFor(tz);
-  const days = data.days.slice(0, TREE_DAYS);
-  const nodes = days.map((d): TreeNode => {
-    const name = dayLabel(d.day, today);
+export function periodKids(unit: Unit, of: string | null, keys: string[], tz: number): Kids {
+  if (unit === "year") {
     return {
-      value: `day:${d.day}`,
-      href: historyHref(d.day, tz),
-      name,
-      label: `${name}, ${d.count.toLocaleString("en-US")} change${d.count === 1 ? "" : "s"}`,
-      kind: "file",
-      icon: "day",
+      history: { nodes: keys.map((y) => periodFolder(`year:${y}`, y, y, tz)) },
     };
-  });
-  const older =
-    data.cursor !== null
-      ? `${historyHref(undefined, tz)}${tz ? "&" : "?"}after=${encodeURIComponent(data.cursor)}`
-      : data.days.length > TREE_DAYS
-        ? historyHref(undefined, tz)
-        : null;
-  return {
-    history: {
-      nodes,
-      ...(older ? { more: { href: older, total: data.days.length, label: "Older" } } : {}),
+  }
+  if (unit === "month") {
+    return {
+      [`year:${of}`]: {
+        nodes: keys.map((m) =>
+          periodFolder(`month:${m}`, monthName(m), `${monthName(m)} ${m.slice(0, 4)}`, tz),
+        ),
+      },
+    };
+  }
+  const weeks = weeksOf(keys);
+  const out: Kids = {
+    [`month:${of}`]: {
+      nodes: weeks.map((w) => {
+        const name = weekName(w.start, w.end);
+        return periodFolder(`week:${w.start}`, name, `Week of ${name}, ${w.start.slice(0, 4)}`, tz);
+      }),
     },
   };
+  for (const w of weeks) {
+    out[`week:${w.start}`] = {
+      nodes: w.days.map(
+        (d): TreeNode => ({
+          value: `day:${d}`,
+          href: spanHref({ from: d, to: d }, tz),
+          name: dayName(d),
+          label: dayName(d),
+          kind: "file",
+          icon: "day",
+        }),
+      ),
+    };
+  }
+  return out;
+}
+
+/** The tree's periods from a History screen's first page (what lies under its span), else none. */
+export function historyKids(
+  data: HistoryRows,
+  span: Span | undefined,
+  tz: number,
+): Kids | undefined {
+  if (!("periods" in data) || !data.periods) return undefined;
+  const of = span
+    ? data.periods.unit === "month"
+      ? span.from.slice(0, 4)
+      : span.from.slice(0, 7)
+    : null;
+  return periodKids(data.periods.unit, of, data.periods.keys, tz);
 }

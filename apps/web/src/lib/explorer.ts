@@ -12,7 +12,7 @@
  *   /dashboard/needs/<group>/<id>      a change request or a merge, to read before deciding
  *   /dashboard/files[/<kind>]          Files, one kind
  *   /dashboard/files/<kind>/<id>       a kept file, the file
- *   /dashboard/history                 History, one timeline (?day=YYYY-MM-DD: that day's changes; ?tz=)
+ *   /dashboard/history                 History, one timeline (?from=&to=YYYY-MM-DD: a year, month, week or day; ?tz=)
  *   /dashboard/history/<day>/<rev>/<id>  a concept as that version left it
  *   /dashboard/search?q=               what a search found       (&ask=1: with Libro's answer)
  *
@@ -20,6 +20,7 @@
  * page `?page=`, its next read `?after=` with `?from=`.
  */
 
+import { isDay, wayToPeriod, weekOf } from "./history-periods";
 import { type Location, locationHref, type NeedSlug } from "./location-url";
 
 export type { Location, NeedSlug };
@@ -156,8 +157,12 @@ export const filesHref = (kind?: string) => hrefOf({ root: "files", kind });
  */
 export const fileHref = (id: string, kind = "all") => hrefOf({ root: "files", kind, file: id });
 
-/** History's address, a day's; `tz` is the viewer's minutes behind UTC (Date#getTimezoneOffset). */
-export const historyHref = (day?: string, tz?: number) => hrefOf({ root: "history", day, tz });
+/**
+ * History's address, narrowed to a span of days (`from`..`to`, inclusive: a year, a month, a
+ * week, a day); `tz` is the viewer's minutes behind UTC (Date#getTimezoneOffset).
+ */
+export const historyHref = (at: { from?: string; to?: string; tz?: number } = {}) =>
+  hrefOf({ root: "history", ...at });
 
 /** One change of a day of History: the concept `id` as its version `revision` left it. */
 export const changeHref = (day: string, revision: number | string, id: string, tz?: number) =>
@@ -238,11 +243,11 @@ export function placeOf(pathname: string): Place | null {
       : { root: "files", value: kind };
   }
   if (first === "history") {
-    // A version's address names its day: that day is marked under History (`?day=` is the
-    // day's own screen, which says so itself).
+    // A version's address names its day: that day is marked under its week, month and year
+    // (a span's own screen, `?from=&to=`, says where it is itself).
     const [day] = path;
-    return day && /^\d{4}-\d{2}-\d{2}$/.test(day)
-      ? { root: "history", value: `day:${day}`, parent: "history" }
+    return isDay(day)
+      ? { root: "history", value: `day:${day}`, parent: `week:${weekOf(day).start}` }
       : { root: "history", value: "history" };
   }
   if (first === "search") return { root: "search", value: "" };
@@ -252,6 +257,8 @@ export function placeOf(pathname: string): Place | null {
 /** The tree values to open on the way down to a folder's value, itself last: `concepts`, `concepts/api`, `concepts/api/auth`. Pure. */
 export function wayTo(value: string): string[] {
   if (value === UNFILED) return ["concepts", UNFILED];
+  // History's periods: History, the year, the month, the week.
+  if (/^(year|month|week):/.test(value)) return wayToPeriod(value);
   if (!value || value.includes(":")) return [];
   const parts = value.split("/");
   return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
@@ -281,9 +288,6 @@ export type TreeChildren = {
   /** `label`: the row's own word ("Older"), in place of "Show all N". */
   more?: { href: string; total: number; label?: string };
 };
-
-/** The most days the tree lists under History. */
-export const TREE_DAYS = 14;
 
 /** The most files the tree lists under one folder (convex/explorer.ts TREE_FILES). */
 export const TREE_FILES = 20;
@@ -331,8 +335,10 @@ export function legacyHref(pathname: string, q: Query = {}): string | null {
   if (!library) return null;
   if (q.tab === "review") return needsHref(group(q.group));
   if (q.tab === "files") return filesHref(q.group);
-  if (q.tab === "history")
-    return historyHref(/^\d{4}-\d{2}-\d{2}$/.test(q.group ?? "") ? q.group : undefined);
+  if (q.tab === "history") {
+    const day = isDay(q.group) ? q.group : undefined;
+    return historyHref(day ? { from: day, to: day } : {});
+  }
   if (q.q?.trim()) return searchHref(q.q.trim());
   if (q.shelf) return folderHref(q.shelf === "/" ? "" : q.shelf);
   // `view=map`: the map of folders, removed 2026-12-02; each folder's "Connected to" is the graph.

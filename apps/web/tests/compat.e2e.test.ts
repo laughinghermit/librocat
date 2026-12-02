@@ -64,4 +64,20 @@ run("the calls of sites deployed before 2026-12-01 still succeed", async () => {
     limit: 20,
   });
   expect(read.files.map((f) => f.id)).toContain("notes/compat");
+
+  // History's day read as one day (by year, month, week and day since 2026-12-02): `day` is still
+  // taken, and the new read by span finds the same change, with its years for the tree.
+  const today = new Date().toISOString().slice(0, 10);
+  const day = await client.mutation(api.explorer.history, { day: today, offset: 0 });
+  expect(day.rows.map((r) => r.id)).toContain("notes/compat");
+  const span = await client.mutation(api.explorer.history, { from: today, to: today, offset: 0 });
+  expect(span.rows.map((r) => r.id)).toContain("notes/compat");
+  const all = await client.mutation(api.explorer.history, { offset: 0 });
+  expect("periods" in all && all.periods).toEqual({ unit: "year", keys: [today.slice(0, 4)] });
+  const days = await client.mutation(api.explorer.historyPeriods, {
+    unit: "day",
+    of: today.slice(0, 7),
+    offset: 0,
+  });
+  expect(days.keys).toEqual([today]);
 });

@@ -29,6 +29,11 @@ type Control = {
   does?: string;
   /** For `ask`: a change the toast can put back ("Changed by your agent. Undo"). */
   undo?: boolean;
+  /**
+   * For `ask` on a box that holds other controls: only these actions ask; the
+   * controls inside (filling the field, the mode) are decided by their own ids.
+   */
+  asksOn?: readonly string[];
 };
 
 /** Every control the bridge may reach, by id. */
@@ -38,7 +43,7 @@ export const CONTROLS = {
   "nav.reload": { tier: "free" }, // the dashboard error's "Try again"
   "list.more": { tier: "free" }, // "Show all N" under a short list
   "library.switch": { tier: "free" }, // the library selector
-  "library.search": { tier: "free" }, // the header's Search field, and a phone's search button
+  "library.search": { tier: "free" }, // the header's Search field, its submit, and a phone's search button
   "library.mode": { tier: "free" }, // Ask Libro, beside the field: changes nothing until Enter (library.ask)
   "library.tree": { tier: "free" }, // the explorer's tree: opening a branch, a narrow window's menu button
   "library.sort": { tier: "free" }, // a column's name: the list's order
@@ -65,7 +70,8 @@ export const CONTROLS = {
   "change.send-back": { tier: "ask", does: "Send this change request back to its agent" },
   "change.revert": { tier: "ask", does: "Revert this approved change" },
   "change.ask": { tier: "ask", does: "Leave this note for your agents to change it" },
-  "library.ask": { tier: "ask", does: "Ask Libro this question (one credit)" },
+  // The search pair's submit in Libro's mode (ui/search-bar.tsx SearchBar): typing stays free.
+  "library.ask": { tier: "ask", does: "Ask Libro this question (one credit)", asksOn: ["submit"] },
   "library.editor-approvals": {
     tier: "ask",
     does: "Let Editors approve changes, or only Admins",
@@ -165,7 +171,10 @@ export function decide(step: Step): Decision {
       return { run: false, reason: "Not something the agent can do here; ask the person." };
     }
     const known = ids as ControlId[];
-    const asks = known.filter((id) => CONTROLS[id].tier === "ask");
+    const asks = known.filter((id) => {
+      const c: Control = CONTROLS[id];
+      return c.tier === "ask" && (!c.asksOn || c.asksOn.includes(step.action));
+    });
     if (asks.length)
       return { ask: asks.map((id) => (CONTROLS[id] as Control).does).join("; "), control: asks[0] };
   }

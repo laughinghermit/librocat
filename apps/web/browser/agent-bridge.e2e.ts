@@ -51,7 +51,7 @@ const snapshot = async (browser: Browser) =>
 const act = async (browser: Browser, steps: Json) =>
   (await call(browser, "act", { steps })) as unknown as ActResult;
 
-test("the explorer to a browser agent: its tree, rows and search; a root, a folder, a sort and a search run at once", async ({
+test("the explorer to a browser agent: its tree, rows and search; a root, a folder, a sort and a search run at once, a question asks", async ({
   app,
   screen,
   browser,
@@ -78,6 +78,8 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
     expect(labels, `the ${root} root`).toContain(root);
   }
   expect(labels).toContain("ops, folder, 1 concept");
+  // The rows' right-click menu has a name (it is one menu, its rows the triggers).
+  expect(labels).toContain("Row menu");
   // The header's search: the field and Ask Libro beside it (pressing it changes nothing).
   expect(page.find((c) => c.label === "Search")).toBeDefined();
   expect(page.find((c) => c.label === "Ask Libro")?.confirm).toBeUndefined();
@@ -95,6 +97,31 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   // A column's heading orders the list.
   expect(await act(browser, [{ ref: "Name", action: "press" }])).toMatchObject({ ok: true });
   await expect(browser).toHaveURL(/sort=name/, { timeout: 20_000 });
+  // The search: the agent fills the field and submits it, the Enter it can't press. Free.
+  expect(
+    await act(browser, [
+      { ref: "Search", action: "setValue", args: ["deploy"] },
+      { ref: "search-bar", action: "submit" },
+    ]),
+  ).toMatchObject({ ok: true });
+  await expect(browser).toHaveURL(/\/dashboard\/search\?q=deploy$/, { timeout: 20_000 });
+  // In Libro's mode the same submit spends a credit: filling is free, the submit asks.
+  expect(
+    await act(browser, [
+      { ref: "Ask Libro", action: "press" },
+      { ref: "Search", action: "setValue", args: ["how do we deploy"] },
+    ]),
+  ).toMatchObject({ ok: true });
+  expect((await snapshot(browser)).find((c) => c.component === "search-bar")?.confirm).toBe(
+    "Asks the person first: Ask Libro this question (one credit).",
+  );
+  const question = act(browser, [{ ref: "search-bar", action: "submit" }]);
+  await expect(
+    screen.getByText("Your agent wants to ask Libro this question (one credit)"),
+  ).toBeVisible({ timeout: 10_000 });
+  await screen.getByRole("button", "Don't allow").tap();
+  expect((await question).ok).toBe(false);
+  await expect(browser).not.toHaveURL(/ask=1/);
   // A search's results carry "Ask Libro this", which spends a credit: the person is asked first.
   await app.open("/dashboard/search?q=deploy");
   await expect(screen.getByRole("link", "How we deploy")).toBeVisible({ timeout: 20_000 });
