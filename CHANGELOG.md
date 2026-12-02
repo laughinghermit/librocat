@@ -7,6 +7,19 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Ask Libro is the librarian's desk too. Asked about the library itself
+  (what waits, what changed and who changed it, where something is, which
+  shelf something goes on, its numbers, who wrote something), Libro answers
+  from the library's records, in the same one request and one credit, and
+  says what it understood ("changes by Maya, last week"). `ask` returns
+  `kind` (`answer`, `list`, `place`, `stats`, `none`) and `understood`;
+  its earlier fields stay. A question no word matches now costs its credit
+  too. `get_concept` returns the concept's dashboard `url`.
+- `show`: an agent makes its person's open dashboard go to a concept, a
+  folder, a kept file, a Needs you group, a History day, or a search, and
+  gets the place's `url`. The dashboard picks it up when the person returns
+  to it; nothing polls.
+
 - Folders at any depth: every `/` in an id is a folder, counted with what's
   directly in it and what's beneath it, and joined to other folders by the
   links and see-alsos between their concepts. The dashboard's new Library
