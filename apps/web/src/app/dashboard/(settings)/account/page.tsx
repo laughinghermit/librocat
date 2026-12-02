@@ -55,7 +55,7 @@ export default async function AccountPage({
         {me && (
           <SettingsSection title="Profile">
             <SettingRows>
-              <SettingRow title="Name" description={`You sign in with ${me.email}.`}>
+              <SettingRow stacked title="Name" description={`You sign in with ${me.email}.`}>
                 <NameForm name={me.name} />
               </SettingRow>
               <SettingRow title="Picture" description="Your teammates see it beside your name.">

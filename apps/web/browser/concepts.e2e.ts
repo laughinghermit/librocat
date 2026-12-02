@@ -67,7 +67,9 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
     timeout: 20_000,
   });
   await expect(screen.getByRole("heading", "Rolling back", { level: 1 })).toBeVisible();
-  await expect(screen.getByText("Re-run the last good deploy.", { exact: false })).toBeVisible();
+  await expect(
+    screen.getByText("Re-run the last good deploy.", { exact: false }).first(),
+  ).toBeVisible();
   await expect(screen.getByText("Links to")).toBeVisible();
   await expect(screen.getByRole("button", "Copy link")).toBeVisible();
   // The tree marks it, in its folder.
@@ -82,7 +84,9 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/deploys\/runbooks\/rollback$/, {
     timeout: 20_000,
   });
-  await expect(screen.getByText("Re-run the last good deploy.", { exact: false })).toBeVisible();
+  await expect(
+    screen.getByText("Re-run the last good deploy.", { exact: false }).first(),
+  ).toBeVisible();
   // A link in its text opens that concept the same way.
   await screen.getByRole("link", "release").tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/deploys\/release$/, {

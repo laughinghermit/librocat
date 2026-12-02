@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  CalendarDays,
   CircleHelp,
   Clock,
   CreditCard,
@@ -12,7 +13,7 @@ import {
   History,
   Inbox,
   Library,
-  PanelLeft,
+  Menu,
   Paperclip,
   User,
   Users,
@@ -32,7 +33,6 @@ import {
 import { treeChildren } from "@/app/dashboard/explorer-actions";
 import { AttachProvider } from "@/components/attach-files";
 import { ConnectButton } from "@/components/connect-panel";
-import { FactsToggle } from "@/components/facts-side";
 import { HeaderSearch } from "@/components/header-search";
 import { LibraryAdd } from "@/components/library-add";
 import { LibroToast } from "@/components/libro-toast";
@@ -50,12 +50,6 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { ChangeLetter, NeedsDot } from "@/components/ui/grid";
 import { NavLink } from "@/components/ui/nav-link";
-import {
-  createResizableController,
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable";
 import { useShortcut } from "@/components/ui/shortcut";
 import {
   Tree,
@@ -128,7 +122,6 @@ type Explorer = {
   /** Where the screen says it is, when its address alone doesn't (`/dashboard`, a file whose kind the page read). */
   here: ({ pathname: string } & Spot) | null;
   setHere: (here: ({ pathname: string } & Spot) | null) => void;
-  panes: ReturnType<typeof createResizableController>;
   drawer: boolean;
   setDrawer: (open: boolean) => void;
   account: ReactNode;
@@ -151,8 +144,6 @@ const useExplorer = () => {
   if (!value) throw new Error("the explorer's parts need its shell");
   return value;
 };
-
-const TREE = "explorer-tree";
 
 /**
  * The dashboard's shell (docs/design.md, "The explorer"), the anatomy of
@@ -189,7 +180,6 @@ export function ExplorerShell({
   const [learned, setLearned] = useState<Record<string, TreeChildren>>({});
   const [here, setHere] = useState<Explorer["here"]>(null);
   const [drawer, setDrawer] = useState(false);
-  const [panes] = useState(() => createResizableController());
   const learn = useCallback((kids: Record<string, TreeChildren>) => {
     setLearned((was) => ({ ...was, ...kids }));
   }, []);
@@ -235,14 +225,13 @@ export function ExplorerShell({
       learn,
       here,
       setHere,
-      panes,
       drawer,
       setDrawer,
       account,
       expanded,
       setExpanded,
     }),
-    [roots, known, learn, here, panes, drawer, account, expanded, setExpanded],
+    [roots, known, learn, here, drawer, account, expanded, setExpanded],
   );
   // The explorer's places bring their own header row and fill the pane; any other page is one framed column under a row of its own.
   const explorer = pathname === LIBRARY || placeOf(pathname) !== null;
@@ -252,35 +241,21 @@ export function ExplorerShell({
     <ExplorerContext value={value}>
       <AttachProvider>
         <LibroToast />
-        <ResizablePanelGroup
-          data-explorer
-          autoSaveId="librocat-explorer"
-          controller={panes}
-          className="flex-1"
-        >
-          <ResizablePanel
-            id={TREE}
-            defaultSize="272px"
-            minSize="200px"
-            maxSize="440px"
-            collapsible
-            // Folded shut it takes no room and shows nothing: no sliver of its scrollbar or account row.
-            className="overflow-hidden data-collapsed:invisible max-md:hidden print:hidden"
-          >
-            <div className="flex h-full flex-col">
-              <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
-              <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
-                {settings ? (
-                  <SettingsSide current={settings} selfHost={selfHost} />
-                ) : (
-                  <ExplorerTree />
-                )}
-              </div>
-              <div className="shrink-0 border-t p-2">{account}</div>
+        {/* Two fixed panes: the tree at its one width, and the place. Nothing here opens,
+            closes or resizes; below `lg` the tree is the drawer the header row's button opens. */}
+        <div data-explorer className="flex min-h-0 min-w-0 flex-1">
+          <aside className="flex w-68 shrink-0 flex-col border-r max-lg:hidden print:hidden">
+            <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
+            <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
+              {settings ? (
+                <SettingsSide current={settings} selfHost={selfHost} />
+              ) : (
+                <ExplorerTree />
+              )}
             </div>
-          </ResizablePanel>
-          <ResizableHandle aria-label="Resize the side bar" {...agentMark("library.tree")} />
-          <ResizablePanel id="explorer-pane" className="flex flex-1 flex-col max-md:!flex-auto">
+            <div className="shrink-0 border-t p-2">{account}</div>
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col">
             {banners}
             {explorer ? (
               children
@@ -295,15 +270,18 @@ export function ExplorerShell({
                 <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
                   {settings || pathname === "/dashboard/library/new" ? (
                     // A work page fills the pane, as a list does: the same edges, left and right.
-                    <div className="px-4 pb-16 md:pr-2">{children}</div>
+                    // Settings and a document share one centred block: the same edges, left and right.
+                    <div className="px-4 pb-16 md:pr-2">
+                      <div className="page-block">{children}</div>
+                    </div>
                   ) : (
                     <div className="frame pb-16">{children}</div>
                   )}
                 </main>
               </>
             )}
-          </ResizablePanel>
-        </ResizablePanelGroup>
+          </div>
+        </div>
         <Drawer open={drawer} onOpenChange={setDrawer}>
           <DrawerContent>
             <DrawerTitle>Library</DrawerTitle>
@@ -339,7 +317,7 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
   // The tree's own row (ui/tree.tsx TreeItemLabel, a root): its height, its
   // padding, the chevron's column left empty, then the icon's.
   const row =
-    "relative flex h-8 min-w-0 items-center gap-2 rounded-md pr-2 pl-1.5 text-sm text-foreground/80 outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:h-11";
+    "relative flex h-9 min-w-0 items-center gap-2 rounded-md pr-2 pl-1.5 text-sm text-foreground/80 outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:h-11";
   const icon = "size-4 shrink-0 text-muted-foreground";
   return (
     <div className="flex flex-col gap-2">
@@ -406,11 +384,8 @@ export function PaneBar({
   actions,
   file = false,
   bare = false,
-  facts = false,
 }: {
   crumbs: Crumb[];
-  /** A document is open with its facts beside it: the row ends in their button. */
-  facts?: boolean;
   /** Settings: the breadcrumb alone, without the Library's search, Add and Connect. */
   bare?: boolean;
   /** The place's actions: `sm` buttons, `outline` but for one filled. */
@@ -423,8 +398,8 @@ export function PaneBar({
     <>
       <div className="relative flex h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden">
         <TreeToggle />
-        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
-        <Breadcrumb className="ml-1 flex-1">
+        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border lg:hidden" />
+        <Breadcrumb className="flex-1 max-lg:ml-1">
           <BreadcrumbList>
             {crumbs.map((c, i) => {
               // A long way down keeps its root, the folder the place is in, and the place:
@@ -480,7 +455,6 @@ export function PaneBar({
             </div>
           </>
         )}
-        {facts && <FactsToggle />}
       </div>
       {actions && (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-b px-4 py-2 empty:hidden md:hidden">
@@ -513,28 +487,23 @@ export function CrumbLink({ href, children }: { href: string; children: ReactNod
 }
 
 /**
- * The pane's first button: it shows or hides the folders (on a phone it
- * opens them as a drawer). ⌘B or Ctrl B does the same.
+ * Below `lg` the tree doesn't fit beside the place: this button, first in
+ * the header row, opens it as a drawer (it closes on a place chosen). From
+ * `lg` there is none: the tree is always there.
  */
 export function TreeToggle() {
-  const { panes, setDrawer } = useExplorer();
-  const toggle = () => {
-    if (window.matchMedia("(min-width: 48rem)").matches) {
-      if (!panes.expand(TREE)) panes.collapse(TREE);
-    } else setDrawer(true);
-  };
-  useShortcut("mod+b", toggle, { description: "Show or hide the side bar" });
+  const { setDrawer } = useExplorer();
   return (
     <Button
       variant="ghost"
       size="icon-sm"
       aria-label="Side bar"
-      title="Show or hide the side bar"
-      className="-ml-1.5"
+      title="Folders and files"
+      className="-ml-1.5 lg:hidden"
       {...agentMark("library.tree")}
-      onClick={toggle}
+      onClick={() => setDrawer(true)}
     >
-      <PanelLeft />
+      <Menu />
     </Button>
   );
 }
@@ -595,6 +564,7 @@ const FILE_ICONS = {
   change: <GitPullRequest />,
   question: <CircleHelp />,
   revision: <History />,
+  day: <CalendarDays />,
 } as const;
 
 /** The open file's icon, by what its tree value says it is. */
@@ -647,7 +617,7 @@ function ExplorerTree() {
     (item: string) => {
       const was = asked.current.get(item);
       if (was) return was;
-      const read = treeChildren(item).then(learn, (exc) => {
+      const read = treeChildren(item, new Date().getTimezoneOffset()).then(learn, (exc) => {
         asked.current.delete(item);
         throw exc;
       });
@@ -668,7 +638,7 @@ function ExplorerTree() {
     // Not before what's remembered is read.
     if (!read) return;
     for (const v of above) {
-      if (!known[v] && v !== "history") void load(v).catch(() => {});
+      if (!known[v]) void load(v).catch(() => {});
     }
     const way = above.filter((v) => known[v]);
     if (way.length === 0) return;
@@ -800,6 +770,7 @@ function ExplorerTree() {
                   <TreeItemSpacer />
                   {FILE_ICONS[n.icon ?? "concept"]}
                   <span className="truncate">{n.name}</span>
+                  {n.count !== undefined && <Count n={n.count} />}
                   {/* One slot at the row's right edge, as an editor's decorations: its letter, else its dot. */}
                   {(n.mark || mark) && (
                     <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
@@ -845,14 +816,17 @@ function ExplorerTree() {
                 <NavLink
                   href={kids.more.href}
                   prefetch={false}
-                  aria-label={`Show all ${kids.more.total.toLocaleString("en-US")} in ${parent.slice(parent.lastIndexOf("/") + 1)}`}
+                  aria-label={
+                    kids.more.label ??
+                    `Show all ${kids.more.total.toLocaleString("en-US")} in ${parent.slice(parent.lastIndexOf("/") + 1)}`
+                  }
                   onClick={close}
                 />
               }
             >
               <TreeItemSpacer />
               <span className="truncate text-muted-foreground">
-                Show all {kids.more.total.toLocaleString("en-US")}
+                {kids.more.label ?? `Show all ${kids.more.total.toLocaleString("en-US")}`}
               </span>
               <LinkPending />
             </TreeItemLabel>
@@ -879,7 +853,8 @@ function ExplorerTree() {
           const branch =
             r.value === "needs"
               ? roots.needs + roots.waiting > 0
-              : r.value !== "history" && (known[r.value]?.nodes.length ?? 0) > 0;
+              : // History's days are read when it opens, like Needs you's items.
+                r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
           const n = counts[r.value];
           return (
             <TreeItem key={r.value} value={r.value} branch={branch} label={r.name}>

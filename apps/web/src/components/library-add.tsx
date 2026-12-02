@@ -73,7 +73,12 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="outline" disabled={busy !== null} {...agentMark("library.add-menu")} />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy !== null}
+              {...agentMark("library.add-menu")}
+            />
           }
         >
           {busy ? <Spinner /> : <Plus />}

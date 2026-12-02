@@ -1,9 +1,9 @@
 "use server";
 
 import { folderOfValue, type TreeChildren } from "@/lib/explorer";
-import { getChildren, getFiles, getNeeds } from "@/lib/librocat";
+import { getChildren, getFiles, getHistory, getNeeds } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
-import { fileKids, folderKids, needKids } from "@/lib/tree-nodes";
+import { fileKids, folderKids, historyKids, needKids } from "@/lib/tree-nodes";
 
 /**
  * What's inside a folder of the explorer's tree, for a branch opened
@@ -11,7 +11,7 @@ import { fileKids, folderKids, needKids } from "@/lib/tree-nodes";
  * answers with every folder that call read (Needs you's items come with
  * each request's changed files), so their branches open without another.
  */
-export async function treeChildren(value: string): Promise<Record<string, TreeChildren>> {
+export async function treeChildren(value: string, tz = 0): Promise<Record<string, TreeChildren>> {
   await requireSession();
   const v = String(value).slice(0, 600);
   const fail = (error: string | null | undefined, what: string): never => {
@@ -33,6 +33,13 @@ export async function treeChildren(value: string): Promise<Record<string, TreeCh
     const { data, error } = await getFiles(kind, undefined, 20);
     if (!data) return fail(error, "files");
     return fileKids(kind, data);
+  }
+  if (v === "history") {
+    // History's days: the timeline's first page says them. `tz`: the viewer's minutes behind UTC.
+    const offset = Math.max(-840, Math.min(840, Math.round(Number(tz) || 0)));
+    const { data, error } = await getHistory({ offset: -offset });
+    if (!data) return fail(error, "history");
+    return historyKids(data, offset);
   }
   return {};
 }

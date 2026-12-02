@@ -60,7 +60,7 @@ const tabVariants = cva(
       },
       size: {
         default: "h-8 px-3 text-sm",
-        sm: "h-7 px-2.5 text-sm",
+        sm: "h-8 px-2.5 text-sm",
       },
     },
     compoundVariants: [{ variant: "line", class: "h-9 px-2" }],

@@ -6,6 +6,7 @@ import { LocalTime } from "@/components/local-date";
 import { Badge } from "@/components/ui/badge";
 import { changeHref, dayLabel, historyHref, todayFor } from "@/lib/explorer";
 import { getHistory, type HistoryRows } from "@/lib/librocat";
+import { historyKids } from "@/lib/tree-nodes";
 
 type Row = HistoryRows["rows"][number];
 
@@ -86,7 +87,16 @@ export async function HistoryPane({
     });
   }
   return (
-    <Pane crumbs={crumbs}>
+    <Pane
+      crumbs={crumbs}
+      // A day's own screen marks that day under History; the timeline's first page teaches
+      // the tree History's days, so opening it there needs no read.
+      here={
+        day
+          ? { value: `day:${day}`, parent: "history" }
+          : { value: "history", kids: params.after ? undefined : historyKids(data, tz) }
+      }
+    >
       {rows.length === 0 ? (
         <PaneLine icon={<History />}>
           {day

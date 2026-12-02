@@ -75,7 +75,11 @@ export default async function LibrarySettingsPage({
             {admin && (
               <SettingsSection title="General">
                 <SettingRows>
-                  <SettingRow title="Name" description="What your team and their agents see.">
+                  <SettingRow
+                    stacked
+                    title="Name"
+                    description="What your team and their agents see."
+                  >
                     <RenameLibraryForm name={current.name} />
                   </SettingRow>
                 </SettingRows>

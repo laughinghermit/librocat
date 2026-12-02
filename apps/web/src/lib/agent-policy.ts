@@ -39,7 +39,7 @@ export const CONTROLS = {
   "list.more": { tier: "free" }, // "Show all N" under a short list
   "library.switch": { tier: "free" }, // the library selector
   "library.search": { tier: "free" },
-  "library.tree": { tier: "free" }, // the explorer's tree: opening a branch, showing or resizing the folders
+  "library.tree": { tier: "free" }, // the explorer's tree: opening a branch, a narrow window's menu button
   "library.sort": { tier: "free" }, // a column's name: the list's order
   "library.row-menu": { tier: "free" }, // a row's menu: Open, Copy link, Copy id
   "library.row": { tier: "free" }, // a disclosure: a file's Details, a short list's "Show all"

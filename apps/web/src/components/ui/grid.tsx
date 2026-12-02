@@ -264,6 +264,7 @@ function GridName({
   label,
   count,
   line,
+  gist,
   mark,
   badge,
   children,
@@ -276,6 +277,12 @@ function GridName({
   count?: React.ReactNode
   /** A folder's one muted line: never a file's. */
   line?: React.ReactNode
+  /**
+   * A file's one sentence, on its own line of the row: after the name and
+   * its chips, muted, cut short with the whole of it as its tooltip. For a
+   * list whose rows are one line each (Needs you), so they keep one height.
+   */
+  gist?: string
   /** What the dot says ("2 need you"); none: no dot. */
   mark?: string
   badge?: React.ReactNode
@@ -311,6 +318,14 @@ function GridName({
           )}
           {mark && <NeedsDot label={mark} />}
           {badge && <span className="flex shrink-0 max-md:hidden">{badge}</span>}
+          {gist && (
+            <span
+              title={gist}
+              className="relative z-10 min-w-0 shrink-99 truncate text-xs text-muted-foreground max-md:hidden"
+            >
+              {gist}
+            </span>
+          )}
         </div>
         {line !== undefined && (
           <p className="truncate text-xs/5 text-muted-foreground">{line || " "}</p>

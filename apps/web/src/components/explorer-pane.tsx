@@ -19,9 +19,8 @@ export type { Crumb };
  * the side bar's button, the breadcrumb, the place's own actions, the
  * search, Add and Connect), and under it the place, scrolling inside the
  * pane: a folder's list fitted to the window, or a file alone: its
- * document in a centred reading column, and its facts in a side bar at the
- * right (`facts`, facts-side.tsx), as an IDE shows a file between its tree
- * and its outline. `here`: what the tree is told (explorer.tsx Here).
+ * document in a centred reading column with its facts beside the text
+ * (`facts`, facts-side.tsx): part of the document, never a third pane. `here`: what the tree is told (explorer.tsx Here).
  */
 export function Pane({
   crumbs,
@@ -49,6 +48,13 @@ export function Pane({
     <main className="scroll-quiet flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto md:pr-2">
       {file && wide ? (
         <div className="flex w-full flex-col">{children}</div>
+      ) : file && facts !== undefined ? (
+        // A document and its facts: one centred block, the text at a reading measure and the
+        // facts right beside it from `xl` (under it below that). The pair is centred as one.
+        <div className="page-block flex min-w-0 flex-col max-xl:max-w-2xl xl:flex-row xl:gap-12">
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+          <FactsSide>{facts}</FactsSide>
+        </div>
       ) : file ? (
         // A file alone: one column at a reading measure, centred in the room it has.
         <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
@@ -60,15 +66,8 @@ export function Pane({
   return (
     <>
       {here && <Here {...here} />}
-      <PaneBar crumbs={crumbs} actions={actions} file={file} facts={facts !== undefined} />
-      {facts === undefined ? (
-        content
-      ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 max-md:flex-col">
-          {content}
-          <FactsSide>{facts}</FactsSide>
-        </div>
-      )}
+      <PaneBar crumbs={crumbs} actions={actions} file={file} />
+      {content}
     </>
   );
 }

@@ -103,6 +103,17 @@
  *   entry    a concept's or a file's title in a list (the book face, small)
  *   lede     the line under a public page's title
  */
+/*
+ * The one centred block a document and a Settings section share: the text's
+ * measure (42rem), a gap and the facts column (16rem). Lists fill the pane;
+ * everything else is this wide, so their left and right edges are the same.
+ */
+@utility page-block {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 61rem;
+}
+
 @utility type-display {
   font-family: var(--font-serif);
   font-weight: 600;

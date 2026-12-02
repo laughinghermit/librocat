@@ -20,7 +20,7 @@ import {
 import { locationHref } from "../src/lib/location-url";
 import { mayAsk, SHOWN_APART, shownKey, shownWords } from "../src/lib/shown";
 import { codingAgents, connectChoices } from "../src/lib/site";
-import { fileKids, folderKids, kindNodes, needKids } from "../src/lib/tree-nodes";
+import { fileKids, folderKids, historyKids, kindNodes, needKids } from "../src/lib/tree-nodes";
 
 describe("one URL builder", () => {
   test("the explorer's hrefOf is location-url's locationHref", () => {
@@ -160,6 +160,39 @@ describe("the tree's folders and files", () => {
       href: "/dashboard/needs/approve/r9",
       icon: "change",
     });
+  });
+
+  test("History opens one level: its days, each a leaf with its date and its count, then Older", () => {
+    const days = Array.from({ length: 16 }, (_, i) => ({
+      day: `2026-11-${String(30 - i).padStart(2, "0")}`,
+      count: i + 1,
+    }));
+    const kids = historyKids(
+      { days: [{ day: "2026-12-02", count: 3 }, ...days], rows: [], cursor: "c1" } as never,
+      0,
+    );
+    expect(Object.keys(kids)).toEqual(["history"]);
+    expect(kids.history?.nodes).toHaveLength(14);
+    expect(kids.history?.nodes[0]).toMatchObject({
+      value: "day:2026-12-02",
+      href: "/dashboard/history?day=2026-12-02",
+      kind: "file",
+      icon: "day",
+      count: 3,
+    });
+    expect(kids.history?.nodes[0]?.name).toMatch(/^Dec 2/);
+    expect(kids.history?.nodes[0]?.name).not.toMatch(/Today|Yesterday/);
+    expect(kids.history?.nodes[0]?.label).toMatch(/, 3 changes$/);
+    expect(kids.history?.more).toEqual({
+      href: "/dashboard/history?after=c1",
+      total: 17,
+      label: "Older",
+    });
+    // A short history has no more to go to.
+    expect(
+      historyKids({ days: [{ day: "2026-12-02", count: 1 }], rows: [], cursor: null } as never, 0)
+        .history?.more,
+    ).toBeUndefined();
   });
 
   test("Files' folders are its kinds; a kind lists its files", () => {
@@ -390,10 +423,11 @@ describe("change requests in the tree, as an editor's source control", () => {
     expect(changeHref("2026-12-02", 3, "api/keys")).toBe(
       "/dashboard/history/2026-12-02/3/api/keys",
     );
-    // History has nothing under it in the tree: a change's page marks History itself.
+    // A version's address names its day: that day is marked, under History.
     expect(placeOf("/dashboard/history/2026-12-02/3/api/keys")).toEqual({
       root: "history",
-      value: "history",
+      value: "day:2026-12-02",
+      parent: "history",
     });
   });
 

@@ -1,12 +1,13 @@
 import { Capped } from "@/components/capped";
 import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@/components/ui/field";
 
 /**
  * One part of a Settings page, in two columns: its name (and at most one
@@ -65,11 +66,11 @@ export function Section({
 }
 
 /**
- * One part of a Settings page: its heading over what it holds (at most one
- * short muted line under the heading, `description`; `note`, what the part
- * does, in a sentence or two; `action`, the part's own button, at the
- * heading's right), a hairline above each but the first. Its settings are
- * SettingRows; a list or a form follows as `children`, at the full width.
+ * One part of a Settings page (shadcn's FieldSet): its legend, at most one
+ * short muted line under it (`description`; `note`, what the part does, in
+ * a sentence or two; `action`, the part's own button, at that line's
+ * right), then its fields, a hairline above each part but the first. Its
+ * settings are SettingRows; a list or a form follows as `children`.
  */
 export function SettingsSection({
   title,
@@ -87,52 +88,65 @@ export function SettingsSection({
   id?: string;
 }) {
   return (
-    <section
-      id={id}
-      className="flex flex-col gap-3 border-t py-section first:border-t-0 first:pt-0"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-          <h2 className="type-heading">{title}</h2>
-          {description && (
-            <p className="max-w-measure text-sm text-muted-foreground">{description}</p>
-          )}
-          {note && <SectionNote>{note}</SectionNote>}
-        </div>
-        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
-      </div>
-      {children}
-    </section>
+    // The hairline is the wrapper's: a fieldset's own border would run through its legend.
+    <div id={id} className="border-t py-section first:border-t-0 first:pt-0">
+      <FieldSet className="min-w-0">
+        <FieldLegend className="mb-1">{title}</FieldLegend>
+        {(description || note || action) && (
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+              {description && <FieldDescription>{description}</FieldDescription>}
+              {note && <SectionNote>{note}</SectionNote>}
+            </div>
+            {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+          </div>
+        )}
+        {children}
+      </FieldSet>
+    </div>
   );
 }
 
-/** A section's settings, one row each, a hairline between them. */
+/** A section's settings (shadcn's FieldGroup): one under the other, evenly spaced. */
 export function SettingRows({ children }: { children: React.ReactNode }) {
-  return <ItemGroup>{children}</ItemGroup>;
+  return <FieldGroup>{children}</FieldGroup>;
 }
 
 /**
- * One setting, the same row everywhere in Settings: its name, one muted
- * line under it, and its control (a switch, a button, a field) at the
- * row's right edge; under them on a phone when it doesn't fit beside.
+ * One setting (shadcn's Field), the same everywhere in Settings. A switch
+ * or a button: its name and one muted line at the left, the control at the
+ * column's right edge (under them when the column is too narrow).
+ * `stacked`, a text field: its name above, the field the column's width,
+ * the muted line under it.
  */
 export function SettingRow({
   title,
   description,
+  stacked = false,
   children,
 }: {
   title: React.ReactNode;
   description?: React.ReactNode;
+  stacked?: boolean;
   children?: React.ReactNode;
 }) {
+  if (stacked) {
+    return (
+      <Field>
+        <FieldTitle>{title}</FieldTitle>
+        {children}
+        {description && <FieldDescription>{description}</FieldDescription>}
+      </Field>
+    );
+  }
   return (
-    <Item variant="flush" size="sm">
-      <ItemContent>
-        <ItemTitle>{title}</ItemTitle>
-        {description && <ItemDescription full>{description}</ItemDescription>}
-      </ItemContent>
-      {children && <ItemActions>{children}</ItemActions>}
-    </Item>
+    <Field orientation="responsive">
+      <FieldContent>
+        <FieldTitle>{title}</FieldTitle>
+        {description && <FieldDescription>{description}</FieldDescription>}
+      </FieldContent>
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+    </Field>
   );
 }
 
