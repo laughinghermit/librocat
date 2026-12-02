@@ -15,16 +15,15 @@ export type { Crumb };
 
 /**
  * The explorer's main pane, one shape for every place (docs/design.md,
- * "The explorer"): one header row that never moves (explorer.tsx PaneBar:
- * the side bar's button, the breadcrumb, the place's own actions, the
- * search, Add and Connect), and under it the place, scrolling inside the
+ * "The explorer"): one header row that never moves and is the same on
+ * every screen (explorer.tsx PaneBar: the breadcrumb, the search, Add),
+ * and under it the place, scrolling inside the
  * pane: a folder's list fitted to the window, or a file alone: its
  * document in a centred reading column with its facts beside the text
  * (`facts`, facts-side.tsx): part of the document, never a third pane. `here`: what the tree is told (explorer.tsx Here).
  */
 export function Pane({
   crumbs,
-  actions,
   here,
   file = false,
   wide = false,
@@ -34,8 +33,6 @@ export function Pane({
   /** A document's facts, in the right side bar. */
   facts?: ReactNode;
   crumbs: Crumb[];
-  /** The place's actions: `sm` buttons, `outline` but for one filled. */
-  actions?: ReactNode;
   here?: { value?: string; parent?: string; name?: string; kids?: Record<string, TreeChildren> };
   /** A file is open: its own title is the screen's heading, not the breadcrumb's last word. */
   file?: boolean;
@@ -66,7 +63,7 @@ export function Pane({
   return (
     <>
       {here && <Here {...here} />}
-      <PaneBar crumbs={crumbs} actions={actions} file={file} />
+      <PaneBar crumbs={crumbs} file={file} />
       {content}
     </>
   );
@@ -76,30 +73,37 @@ export function Pane({
  * A file alone in the pane: its title in the book face, its gist (a
  * concept's description: what it says, in a line), at most one muted line
  * of who and when, then the document, in the pane's one centred column
- * (72 characters or so: `Pane file`).
+ * (72 characters or so: `Pane file`). `action`: the document's one action
+ * (a concept's Request a change), at the right end of the title's line,
+ * on the document block's right edge.
  */
 export function FileHead({
   title,
   badges,
   gist,
   meta,
+  action,
 }: {
   title: string;
   badges?: ReactNode;
+  action?: ReactNode;
   /** What the file says, in a line: under the title, and nowhere else. */
   gist?: string;
   meta?: ReactNode;
 }) {
   return (
     <header className="flex flex-col gap-1 pt-6 pb-6">
-      <h1 className="type-title min-w-0 break-words">
-        {title}
-        {badges && (
-          <span className="ml-3 inline-flex gap-2 align-middle font-sans tracking-normal">
-            {badges}
-          </span>
-        )}
-      </h1>
+      <div className="flex items-start justify-between gap-4">
+        <h1 className="type-title min-w-0 break-words">
+          {title}
+          {badges && (
+            <span className="ml-3 inline-flex gap-2 align-middle font-sans tracking-normal">
+              {badges}
+            </span>
+          )}
+        </h1>
+        {action && <div className="flex shrink-0 pt-1 print:hidden">{action}</div>}
+      </div>
       {gist && <p className="text-base text-pretty text-muted-foreground">{gist}</p>}
       {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
     </header>

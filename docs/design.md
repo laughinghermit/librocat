@@ -121,6 +121,15 @@ it or quieten it.
 14. **Two panes: tree | document; facts sit beside the text, never a
     pane.** Nothing opens or closes but folders and a narrow window's
     menu: no collapse button, no resize handle, no facts toggle.
+15. **The header row holds only global things and is pixel-identical on
+    every Library screen: [breadcrumb] … [search, centred] … [+ Add]. No
+    page actions in it.** An action sits on what it acts on (a
+    document's title line, a file's buttons, a row's menu, a list's
+    heading) or in the palette; Connect shows in the row only until an
+    agent has connected. A dialog several triggers open is one dialog
+    with UI SDK's dialog controller (`library-dialogs.tsx`), not one
+    copy a trigger. The green dot belongs to the tree; panes say what
+    waits in words.
 
 ## Tokens (`apps/web/src/app/globals.css`)
 
@@ -172,7 +181,7 @@ never sets these):
 | Control | Height |
 | --- | --- |
 | Button `default` | 36px (`h-9`) |
-| Button `sm`: dense rows and the whole header row (search, Add, Connect, a page's actions) | 32px (`h-8`) |
+| Button `sm`: dense rows and the whole header row (search, Add, Connect until an agent has connected) | 32px (`h-8`) |
 | Button `xs` | 24px (`h-6`), its words 12px |
 | Input | 36px |
 | Icon | 16px |
@@ -212,33 +221,51 @@ Buttons in one row are one size.
   height at one fixed width (17rem, `w-68`), always there (no collapse
   button, no shortcut, no resize handle), beside the pane. Side bar header:
   `LibrarySwitcher` (the cat mark, the library's name, its plan and your
-  role; its menu lists every library, then New library). Content: the
-  tree. Footer: `AccountMenu` (avatar, name, email; its menu opens beside
-  it: Settings, Team, Billing, Account, then Sign out). Below `lg` the
-  pane is the screen and the side bar is a `Drawer`, with Connect in it,
-  opened by the menu button ("Side bar") at the left of the header row
-  and closed when a place is chosen.
-- `PaneBar`: the pane's one header row (shadcn's `SidebarInset` header):
-  [breadcrumb … the place's own actions | search | Add | Connect]. The
-  breadcrumb starts at the pane's content edge (below `lg` after the
-  menu button and a short rule). The search, Add and Connect sit at the
-  same x, width and height on every Library screen (a browser test
-  checks it). Every control in the row is `sm` (32px). Settings' row is
-  the breadcrumb alone. A phone keeps the menu button, the place's name
-  alone, a search button and Add; the place's actions go on one line
-  under the row. One rule everywhere: a place's actions sit left of the
-  search from `md` up, under the row below it. The pane's content is the
-  page's `<main>` landmark.
-- **Header-row actions**: a page's actions are `outline`, `sm`, an icon
-  and a word, in one order: the page's own (the destructive one last
-  among them), then Copy link, then the fixed trio (search, Add,
-  Connect). "Request a change" has its icon too.
+  role; its menu lists every library, then Connect an agent and New
+  library). Content: the tree. Footer: `AccountMenu` (avatar, name, email;
+  its menu opens beside it: Settings, Team, Billing, Account, Connect an
+  agent, then Sign out). Below `lg` the pane is the screen and the side
+  bar is a `Drawer`, opened by the menu button ("Side bar") at the left
+  of the header row and closed when a place is chosen.
+- `PaneBar`: the pane's one header row (shadcn's `SidebarInset` header,
+  VS Code's command center). **The header row holds only global things
+  and is pixel-identical on every Library screen: [breadcrumb] … [search,
+  centred] … [+ Add]. No page actions in it.** It is a grid of three
+  (`grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`): the breadcrumb's cell (after the menu
+  button and a short rule below `lg`) gives way and truncates, the
+  search sits centred at one width, and the right cell holds Add, the
+  last thing on every screen (a Reader has none). The one exception:
+  while no agent has ever connected to this library, a green (default)
+  "Connect" sits just left of Add; once one has, nothing. Every control
+  in the row is `sm` (32px); a browser test checks the search's and
+  Add's x and width are the same on a list, a document, a file, Needs
+  you and History. Settings' row is the breadcrumb alone. A phone keeps,
+  in order, the menu button, the place's name, a search button and Add.
+  The pane's content is the page's `<main>` landmark.
+- **Where a page's actions live instead**, each on the thing it acts on:
+  a document's "Request a change" at the right end of its title's line
+  (outline, icon and word); a kept file's buttons under its title (Open
+  in browser, Download, then Delete, last and quiet); a folder's Request
+  a change in its row's right-click menu and the palette. Connect an agent (one
+  dialog, `library-dialogs.tsx`) opens from the library's menu, the
+  account's menu, the palette, Settings › Team's Agents and an empty
+  library's own button. Copy link is a row's right-click menu and the
+  palette's "Copy link to this page".
 - **The search field** is one UI SDK button (`CommandField` in
   `ui/command.tsx`) at every width: a field from `md`, the magnifier on a
   phone, so the agent bridge lists "Search, or ask Libro" once. ⌘K /
-  Ctrl K opens the palette on Settings too, where no field shows.
+  Ctrl K opens the palette on Settings too, where no field shows. Its
+  "Go to" group ends with what's done from anywhere: Connect an agent,
+  Copy link to this page, and on a folder Request a change to this
+  folder.
 - `ExplorerTree` (`ui/tree.tsx`): an IDE's file tree. Concepts has its
-  folders and Files its kinds, with files under them; Needs you opened
+  folders and Files its kinds, with files under them. **Concepts' top
+  level shows only folders, always:** concepts whose id has no folder are
+  listed under one virtual folder, "Unfiled" ("Concepts not in a folder
+  yet."), last, shown only while one exists; it behaves as any folder
+  (address `/dashboard/concepts?unfiled=1`, tree value `concepts:unfiled`,
+  neither of which a real folder can have; breadcrumb "Concepts › Unfiled
+  › title"; Folder fact "Unfiled"). A display rule only: no id changes; Needs you opened
   lists its items directly (one flat list, as an editor's Source
   Control, read when it opens, one call), a request of several being the
   one folder there, holding its changed files. All four roots open one
@@ -272,11 +299,17 @@ Buttons in one row are one size.
   until pressed, since what's under it is read when it opens. Choosing a root or a file
   closes a phone's drawer.
 - **The green dot** is the one mark, with one meaning, as an editor marks
-  an uncommitted file: something here waits in Needs you. A file carries
-  it, and so does every folder above it, in the tree (at the row's end)
-  and in the pane (after the name). It reads "Needs you", or on a folder
-  "Needs you: 3 waiting inside", and goes when the item is decided. A
-  dotted concept's open row says "Needs you: …" with a link to the item.
+  an uncommitted file: something here waits in Needs you. **The dot
+  belongs to the tree; panes say what waits in words.** In the tree a
+  file carries it at its row's end, and so does every folder above it.
+  It reads "Needs you", or on a folder "Needs you: 3 waiting inside",
+  and goes when the item is decided. In a list, the **Needs you** column
+  (between Name and Items) says it in green words, no chip, no icon: a
+  folder's "3 waiting", a concept's "A move" (the words of the notice on
+  its own page, `WAITS` in `lib/need-words.ts`), a link to the folder or
+  to the item in Needs you. A column no row on the page fills is left
+  out, and it gives way after By as the pane narrows. A concept's open
+  page says "Needs you: …" with a link to the item.
 - `Pane`: `PaneBar`, then the place. `FileHead`: an opened file's title
   (`type-title`), one badge, one meta line.
 - `Grid` (`ui/grid.tsx`): the one list, flex rows of fixed-width cells
@@ -286,7 +319,7 @@ Buttons in one row are one size.
   it, with one quiet arrow for the order in force; `GridRow` is 40px
   (44px on a phone), or 56px with a second line; `GridName` is the row's
   link (the whole row is its target; a row decided in place has no
-  link), with a folder's muted line (cut to the name column), the dot,
+  link), with a folder's muted line (cut to the name column),
   at most one badge, and a file's `gist` on the same line (Needs you); `GridActions` is the last column, a row's
   decision, and on a phone the row's second line. A folder's row has
   real columns under their headings, the same template as the files
@@ -296,9 +329,9 @@ Buttons in one row are one size.
   leaves and runs to two lines before it is cut: nothing is truncated
   while there is room. A phone keeps the name and one column. Rows,
   hairlines and heading cells sit on the pane's content edges (the
-  header row's: its first icon, Connect's right edge); only a row's
+  header row's: its first icon, Add's right edge); only a row's
   hover runs 8px into the padding. Right-click a row: Open, Copy link,
-  Copy id.
+  Copy id, and on a folder Request a change.
 - `ShortList`: the same rows in a Settings section (Members with their
   pictures, Invites waiting, Agents), ten a page.
 - `ExplorerList`: a `Grid` from rows, folders first, in `Paged`.
@@ -369,7 +402,7 @@ header with the logo.
 
 ```
 side bar (17rem, fixed) | pane
-  [cat] Acme engineering|  Concepts › deploys     actions  [Search, or ask Libro]  + Add  Connect
+  [cat] Acme engineering|  Concepts › deploys        [Search, or ask Libro]        + Add
         Team · Admin    |  Grid: folders, then files       as many as fit the window
   Needs you          10 |  "Connected to" under the list
   Concepts          120 |  Paged                           page numbers on the window's last line
@@ -412,7 +445,7 @@ its fixed header row, the tree), both with the one
 quiet scrollbar (`scroll-quiet` in globals.css, as shadcn's ScrollArea
 looks: 8px, a thumb in the border colour, no track, no arrows, its room
 always kept): the container takes `pr-2` against `pl-4`, so content sits
-16px in on both sides, open or folded, and ends under Connect's right
+16px in on both sides, open or folded, and ends under Add's right
 edge. The dashboard opens on Needs you when
 something waits for the person, else on Concepts.
 
@@ -426,7 +459,6 @@ any of them:
 | Concepts' root | `/dashboard/concepts` |
 | A folder | `/dashboard/folders/<path>` |
 | A concept | `/dashboard/concepts/<id>`: the document (`/dashboard/folders/<dir>?open=<id>`, from the panel's time, goes there) |
-| A folder as one page | `/dashboard/folders/<path>?view=read` |
 | Needs you, one kind, an item on its row, an item with a page | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>`, `?item=<id>`, `/needs/approve/<request>` and `/needs/merges/<id>` (`/needs/<group>` redirects to `?kind=<group>`) |
 | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (`/files/all/<id>` when the kind isn't known; `?open=<id>` goes there) |
 | History, a day, one change of it | `/dashboard/history`, `?day=<YYYY-MM-DD>` (the old `/history/<day>` redirects there), `/history/<day>/<revision>/<concept id>` (its day marked in the tree) |
@@ -473,25 +505,28 @@ says who does, from the first slot's edge. A long word is shortened
 the concept it is about. In the tree it is still a file under Needs you;
 choosing it opens the list with that row brought out (`?item=<id>`: its
 page shows, the row shaded). Its old `/needs/<group>/<id>` address
-redirects there. "Approve N sure …" and "Approve N new concepts" stay in
-the header row.
+redirects there. Every item is decided on its own row: there is no bulk
+approval (removed 2026-12-02), and the Decide heading is the word alone.
 
 **Tree | document; folders list; only change requests and merges are
 other pages.** The tree is the list: choosing a file in it
 (or a row of a folder's list, a search result, a link, `show`) shows
 only that file in the pane, at its own address. Nothing opens over or
-beside a list. A folder shows its list (rows with columns, the gist,
-Connected to, List | Read); only a folder's row ends in a chevron.
+beside a list. A folder is its list (header row, column heads, rows:
+the gist, Needs you, Connected to), nothing else; a concept is read on
+its own page. Only a folder's row ends in a chevron. A folder's Request
+a change is in its row's right-click menu and the palette.
 
-*The document* (`Pane file facts`): the header row (breadcrumb up its
-folders, then its actions: Request a change, Copy link; a kept file's
-Delete), and under it one centred block (`page-block`): from `xl`
+*The document* (`Pane file facts`): the header row (the breadcrumb up
+its folders, the search, Add), and under it one centred block (`page-block`): from `xl`
 (1280px) the text at its measure (42rem) and, right beside it with a
 gap, the facts column (16rem); below `xl` a centred reading column
 (`max-w-2xl`) with the facts under the text. The text column holds the
-title in the book face, the description as the gist line under it
-(`FileHead gist`), one quiet line (changed, by), at most one notice,
-then the text.
+title in the book face with its one action at the right end of the
+same line (a concept's Request a change, outline, icon and word, for
+Editors and Admins; `FileHead action`), the description as the gist
+line under it (`FileHead gist`), one quiet line (changed, by), at most
+one notice, then the text.
 
 **One notice pattern on a document** (`FileNotice`): a quiet row under
 the meta line, a green dot when it waits for the person, one sentence,
@@ -521,7 +556,7 @@ kept file and an old version sit the same way.
 the reading column holds its title (the browser tab's title too), its
 ways out (Open in browser, the primary: a new tab with a saved page's own
 address, the stored PDF or picture in the browser's viewer, or its text
-as plain text; Download; Copy link), then "Cited by", the concepts that
+as plain text; Download; then Delete, last and quiet), then "Cited by", the concepts that
 cite it as a short list (or "No concept cites this yet. …"). No meta
 line: its kind, size and date are in the facts.
 
@@ -537,12 +572,8 @@ and `]` open the file before and after in the folder. Choosing the open
 file again changes nothing. One read a document (the concept's page, or
 the file's); no list is read with it, the tree holds its folder.
 
-A folder also **reads as one page**: List | Read in the header row
-(`?view=read`; List is always where a folder opens, and nothing is
-remembered). Read is the folder's name and scope note, a contents
-list, each of its own concepts as a section, and its sub-folders as
-links at the end; 20 concepts a page, "Next" going on; it prints as the
-document alone.
+A folder has no Read view (removed 2026-12-02): `?view=read` redirects
+to the folder's own address.
 
 **A work page opens alone, and uses the width.** A change request and a
 merge fill the pane under the header row (`Pane file wide`): a diff is
@@ -658,19 +689,17 @@ in the column heading.
   and the decision bar. A concept that exists only
   as a request lists in its folder in the Concepts tree, marked **A**,
   and opens to what's proposed.
-- **Request a change** (`RequestChange`, in a concept's and a folder's
-  header row, Editors and Admins): a small dialog, one field, "What
+- **Request a change** (`RequestChangeDialog`, one for the dashboard:
+  a concept's title line, a folder's row menu and the palette open it,
+  Editors and Admins): a small dialog, one field, "What
   should change?", and Send. No editor and nothing to copy: the note
   waits under Waiting for your agent with the dot on its target, the next
   agent connected writes the change, and it comes back as a change
   request saying who asked and what for.
-- **Approve all** for what Libro is sure of: the list's header row holds
-  one outline `sm` button for each kind with two or more sure items,
-  named for what it takes ("Approve 3 sure review dates"), and "Approve
-  N new concepts" for an Admin.
 - **Waiting for your agent** lists what an agent writes or checks first,
   each row saying which agent is on it and holding a Dismiss. With no
-  agent connected one line says so and holds the one Copy prompt.
+  agent connected one line under the list says so and holds the one
+  Copy prompt.
 - Who may approve is Settings' to say: "Approve changes", and under it
   "Editors can approve too".
 
@@ -764,6 +793,6 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A root with its own way to group, open or go back | Folder rows, one flat list, and the breadcrumb |
 | "Copy prompt" on a row an agent will pick up, or a second button in an empty state | The one "waiting for your agent" line; an empty state's one action |
 | Asking Libro without showing it will (a hidden guess, a call while typing) | The dialog's highlighted first row: what Enter runs, and its price |
-| Approve buttons for every kind over the list | One "Approve … sure …" a kind with two or more, in the header row |
+| Approve-all buttons over the list, or any page action in the header row | A decision on each row; each action on what it acts on |
 | `rounded-*`, a colour, `text-xl`, a custom gap on a page | The wrapper's variant, a token, a `type-*` class |
 | A new wrapper look from memory | shadcn/ui's recipe, then list any difference above |

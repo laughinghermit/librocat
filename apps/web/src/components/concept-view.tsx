@@ -10,9 +10,16 @@ import { RevisionChanges } from "@/components/revision-changes";
 import { Fact, FactItem, FactList, Facts } from "@/components/section";
 import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
-import { changeHref, dirOf, fileHref, folderHref, todayFor } from "@/lib/explorer";
+import {
+  changeHref,
+  dirOf,
+  fileHref,
+  folderOrUnfiledHref,
+  todayFor,
+  UNFILED_NAME,
+} from "@/lib/explorer";
 import { conceptHref, getConceptPage, whoWrote } from "@/lib/librocat";
-import { itemHref } from "@/lib/need-words";
+import { itemHref, WAITS } from "@/lib/need-words";
 import { formatDate, link } from "@/lib/utils";
 
 // The page and its tab title share one counted call per request.
@@ -22,22 +29,6 @@ type Page = NonNullable<Awaited<ReturnType<typeof getConceptPage>>["data"]>;
 
 /** The versions a concept's facts list at first; "Show all" brings the rest. */
 const _VERSIONS_BESIDE = 5;
-
-/** What waits on a concept, as its page's one line names it. */
-export const WAITS: Record<string, string> = {
-  date: "a review date",
-  stale: "a check: it's past its review date",
-  synonym: "a tag pair",
-  merge: "a possible duplicate",
-  supersede: "a replacement",
-  deprecate: "retiring",
-  gap: "an unanswered question",
-  add: "a new concept",
-  edit: "an edit",
-  delete: "a deletion",
-  related: "a see-also link",
-  shelve: "a move",
-};
 
 /**
  * A concept, the document in the explorer's pane: what waits on it (a
@@ -155,8 +146,8 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
   );
   const folder = (
     <Fact name="Folder">
-      <NavLink href={folderHref(dir)} prefetch={false} className={link}>
-        {dir || "Concepts"}
+      <NavLink href={folderOrUnfiledHref(dir)} prefetch={false} className={link}>
+        {dir || UNFILED_NAME}
       </NavLink>
     </Fact>
   );

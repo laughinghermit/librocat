@@ -54,4 +54,14 @@ run("the calls of sites deployed before 2026-12-01 still succeed", async () => {
   // The map of folders (removed from the dashboard 2026-12-02): a tab still on it reads it.
   const map = await client.mutation(api.explorer.map, {});
   expect(Array.isArray(map.nodes)).toBe(true);
+
+  // A folder read as one page (removed from the dashboard 2026-12-02): `bodies` is still taken.
+  const read = await client.mutation(api.explorer.folder, {
+    path: "notes",
+    order: "name",
+    cursor: null,
+    bodies: true,
+    limit: 20,
+  });
+  expect(read.files.map((f) => f.id)).toContain("notes/compat");
 });

@@ -1,11 +1,6 @@
-import { AlertTriangle, CheckCheck } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { redirect } from "next/navigation";
-import {
-  approveAll,
-  decideChange,
-  decideProposal,
-  dismissGap,
-} from "@/app/dashboard/libro/actions";
+import { decideChange, decideProposal, dismissGap } from "@/app/dashboard/libro/actions";
 import { dismissNote } from "@/app/dashboard/note-actions";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
@@ -38,7 +33,7 @@ import { ago } from "@/lib/groups";
 import { conceptHref, getNeeds, getTree, type Need } from "@/lib/librocat";
 import { needHasPage } from "@/lib/location-url";
 import { isChange, itemHref, nameOf, noteHref } from "@/lib/need-words";
-import { SURE_NOUNS, sureGroups, workedBy } from "@/lib/review-groups";
+import { SURE_NOUNS, workedBy } from "@/lib/review-groups";
 import { needKids } from "@/lib/tree-nodes";
 import { formatDate } from "@/lib/utils";
 
@@ -347,51 +342,16 @@ export async function NeedsPane({
   const rows: ListRow[] =
     named === AGENT_GROUP ? forAgent : [...shown.map(itemRow), ...(named ? [] : forAgent)];
 
-  // "Approve all": each kind Libro is sure of two or more of, and an Admin's new concepts.
-  const adds =
-    tree?.role === "admin"
-      ? shown.filter((p) => p.kind === "add" && !("changes" in p && (p.changes ?? 1) > 1))
-      : [];
-  const sure = named === AGENT_GROUP ? [] : sureGroups(shown);
-  const bulk = decides && named !== AGENT_GROUP && (adds.length > 1 || sure.length > 0) && (
-    <>
-      {adds.length > 1 && (
-        <form
-          action={approveAll.bind(
-            null,
-            adds.map((p) => p.id),
-            false,
-          )}
-        >
-          <SubmitButton size="sm" variant="outline" {...agentMark("needs.bulk")}>
-            <CheckCheck /> Approve {adds.length} new concepts
-          </SubmitButton>
-        </form>
-      )}
-      {sure.map((g) => (
-        <form key={g.kind} action={approveAll.bind(null, g.ids, true)}>
-          <SubmitButton size="sm" variant="outline" {...agentMark("needs.bulk")}>
-            <CheckCheck /> Approve {g.ids.length} sure {g.noun}
-          </SubmitButton>
-        </form>
-      ))}
-    </>
-  );
-  // Something waits for an agent and none is connected: what to tell one.
+  // Something waits for an agent and none is connected: what to tell one, under the list.
   const prompt = forAgent.length > 0 && !tree?.agentConnected && !reader && (
-    <CopyButton value={WAITING_PROMPT} text="Copy prompt" />
+    <p className="flex flex-wrap items-center gap-2 py-3 pl-7.5 text-sm text-muted-foreground">
+      No agent is connected yet. Tell yours: “{WAITING_PROMPT}”
+      <CopyButton value={WAITING_PROMPT} text="Copy prompt" />
+    </p>
   );
   return (
     <Pane
       crumbs={crumbs}
-      actions={
-        bulk || prompt ? (
-          <>
-            {bulk}
-            {prompt}
-          </>
-        ) : undefined
-      }
       here={{
         ...(focus && rows.some((r) => r.key === focus)
           ? { value: `need:${focus}`, parent: "needs" }
@@ -420,6 +380,7 @@ export async function NeedsPane({
           rows={rows}
           base={here}
           focus={focus}
+          under={prompt || undefined}
         />
       )}
     </Pane>

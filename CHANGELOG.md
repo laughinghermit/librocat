@@ -7,6 +7,19 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- The header row is the same on every Library screen: where you are,
+  the search in the middle, and Add at the right. Page actions moved
+  onto what they act on: Request a change at the end of a concept's
+  title, a file's Delete after Download, and a folder's Request a change
+  in its right-click menu. Needs you has no bulk approval: each item is
+  decided on its row. Connect an agent
+  is in the library and account menus, the search dialog (⌘K, with
+  "Copy link to this page") and Settings › Team, and shows in the header
+  only until an agent has connected. A folder is its list: the Read view
+  is gone (`?view=read` opens the list). The green dot is the tree's;
+  lists say what waits in a Needs you column ("3 waiting", "A move").
+- Concepts' top level shows only folders: concepts in no folder are
+  listed under "Unfiled", the last folder. Nothing about them changes.
 - The side tree starts closed: four rows with their counts, and folders
   open only when you press them. Landing on a concept, file or request
   opens just the folders above it.

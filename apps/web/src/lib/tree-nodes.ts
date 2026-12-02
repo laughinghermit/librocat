@@ -24,6 +24,9 @@ import {
   type TreeChildren,
   type TreeNode,
   todayFor,
+  UNFILED,
+  UNFILED_HREF,
+  UNFILED_NAME,
 } from "./explorer";
 import { conceptHref } from "./hrefs";
 import type { Files, HistoryRows, Needs } from "./librocat";
@@ -63,16 +66,45 @@ export const conceptNode = (f: FileRow): TreeNode => ({
   needs: f.needs ? 1 : 0,
 });
 
-/** A Concepts folder ("" its root): its folders, then its first concepts of `count`. */
+/** Unfiled, the root's last folder: the concepts in no folder (`count` of them). */
+export const unfiledNode = (count: number): TreeNode => ({
+  value: UNFILED,
+  href: UNFILED_HREF,
+  name: UNFILED_NAME,
+  label: folderLabel(UNFILED_NAME, count),
+  kind: "folder",
+  branch: true,
+});
+
+/**
+ * A Concepts folder: its folders, then its first concepts of `count`. The
+ * root ("") lists folders only, Unfiled last, holding the concepts in no
+ * folder.
+ */
 export function folderKids(
   path: string,
   folders: FolderRow[],
   files: FileRow[],
   count: number,
 ): Kids {
-  const value = path ? `concepts/${path}` : "concepts";
+  if (path) {
+    return {
+      [`concepts/${path}`]: capped(
+        folders.map(folderNode),
+        files.map(conceptNode),
+        folderHref(path),
+        count,
+      ),
+    };
+  }
+  const loose = Math.max(count, files.length);
   return {
-    [value]: capped(folders.map(folderNode), files.map(conceptNode), folderHref(path), count),
+    concepts: { nodes: [...folders.map(folderNode), ...(loose > 0 ? [unfiledNode(loose)] : [])] },
+    ...(loose > 0
+      ? {
+          [UNFILED]: capped([], files.map(conceptNode), UNFILED_HREF, loose),
+        }
+      : {}),
   };
 }
 

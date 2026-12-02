@@ -40,6 +40,37 @@ export const SEARCH = "/dashboard/search";
 /** A folder's address; "" is Concepts' root. */
 export const folderHref = (path: string) => hrefOf({ root: "concepts", folder: path || undefined });
 
+/**
+ * "Unfiled": Concepts' top level shows only folders, and the concepts in
+ * no folder are listed under this one virtual folder, last. A display
+ * rule alone: no id changes. Its address is the root's with `?unfiled=1`
+ * and its tree value has a colon, so neither can be a real folder's (a
+ * folder's address is `/dashboard/folders/<path>`, its value
+ * `concepts/<path>`): a real folder named "unfiled" keeps its own.
+ */
+export const UNFILED = "concepts:unfiled";
+export const UNFILED_HREF = `${CONCEPTS}?unfiled=1`;
+export const UNFILED_NAME = "Unfiled";
+export const UNFILED_LINE = "Concepts not in a folder yet.";
+
+/** A concept's folder as the tree and the breadcrumb show it: its own, else Unfiled. Pure. */
+export const folderValueOf = (dir: string) => (dir ? `concepts/${dir}` : UNFILED);
+
+/**
+ * The way down to a concept, as its breadcrumb shows it: Concepts, its
+ * folders (or Unfiled, for one in no folder), then its title. Pure.
+ */
+export function conceptCrumbs(id: string, title: string): { label: string; href?: string }[] {
+  const dir = dirOf(id);
+  const way = dir
+    ? [...ancestors(dir), dir].map((p) => ({ label: nameOf(p), href: folderHref(p) }))
+    : [{ label: UNFILED_NAME, href: UNFILED_HREF }];
+  return [{ label: "Concepts", href: CONCEPTS }, ...way, { label: title }];
+}
+
+/** A concept's folder's address: its own, else Unfiled's. Pure. */
+export const folderOrUnfiledHref = (dir: string) => (dir ? folderHref(dir) : UNFILED_HREF);
+
 /** The folder an id sits in: its part before the last `/`, "" for none (convex/folders.ts dirOf). */
 export function dirOf(id: string): string {
   const slash = id.lastIndexOf("/");
@@ -174,11 +205,8 @@ export function placeOf(pathname: string): Place | null {
     if (path.length === 0) return { root: "concepts", value: "concepts" };
     const id = path.join("/");
     const dir = dirOf(id);
-    return {
-      root: "concepts",
-      value: `concept:${id}`,
-      parent: dir ? `concepts/${dir}` : "concepts",
-    };
+    // A concept in no folder is listed under Unfiled.
+    return { root: "concepts", value: `concept:${id}`, parent: folderValueOf(dir) };
   }
   if (first === "folders") return { root: "concepts", value: ["concepts", ...path].join("/") };
   if (first === "needs") {
@@ -212,19 +240,10 @@ export function placeOf(pathname: string): Place | null {
 
 /** The tree values to open on the way down to a folder's value, itself last: `concepts`, `concepts/api`, `concepts/api/auth`. Pure. */
 export function wayTo(value: string): string[] {
+  if (value === UNFILED) return ["concepts", UNFILED];
   if (!value || value.includes(":")) return [];
   const parts = value.split("/");
   return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
-}
-
-/**
- * A folder read as one page: its concepts as they came (by title), an
- * introduction first ("Start here…", or an `index`/`readme` id). Pure.
- */
-export function readOrder<T extends { id: string; title: string }>(files: T[]): T[] {
-  const first = (f: T) =>
-    /^start here\b/i.test(f.title) || /(^|\/)(index|readme|start-here)$/i.test(f.id);
-  return [...files.filter(first), ...files.filter((f) => !first(f))];
 }
 
 /** A row of the tree under a folder: a folder (it may hold more) or a file. */

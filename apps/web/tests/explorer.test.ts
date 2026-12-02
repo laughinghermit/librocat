@@ -79,7 +79,8 @@ describe("where an address is in the tree", () => {
       value: "concept:deploys/rollback",
       parent: "concepts/deploys",
     });
-    expect(placeOf("/dashboard/concepts/readme")?.parent).toBe("concepts");
+    // A concept in no folder is under Unfiled, the root's virtual last folder.
+    expect(placeOf("/dashboard/concepts/readme")?.parent).toBe("concepts:unfiled");
     expect(placeOf("/dashboard/concepts")?.value).toBe("concepts");
     expect(folderOfValue("concepts/deploys")).toBe("deploys");
     expect(folderOfValue("concepts")).toBe("");

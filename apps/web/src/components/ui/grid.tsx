@@ -24,7 +24,9 @@ import { LinkPending } from "@/components/link-pending"
  * A file's row is one line, 40px; a folder's is two, its name and one
  * muted line, 56px (the tree's rows are 32px: one 8px scale). A phone
  * keeps the name and the date. Right-click a row for its menu (Open, Copy
- * link, Copy id): nothing in it changes anything.
+ * link, Copy id, and on a folder Request a change, which opens its dialog):
+ * nothing in it changes anything by itself. The green dot is the tree's:
+ * a list says what waits in words, in its Needs you column (GridWaits).
  */
 const CELL = {
   /** A folder's path. */
@@ -44,12 +46,19 @@ const CELL = {
    * where the first slot does.
    */
   decide: "w-46 max-md:w-auto",
+  /** What waits for the person on a row, in words ("3 waiting", "A move"). */
+  needs: "w-36",
 } as const
+
+/** Below which width a column gives way, before the phone's own cut. */
+const NARROW = { lg: "max-lg:hidden", xl: "max-xl:hidden" } as const
+
+type GridNarrow = keyof typeof NARROW
 
 type GridCellKind = keyof typeof CELL
 
-/** What a row's menu acts on: where it opens, and the id to copy. */
-type RowTarget = { href: string; id: string }
+/** What a row's menu acts on: where it opens, the id to copy, and a folder's path to ask a change on. */
+type RowTarget = { href: string; id: string; request?: string }
 
 type RowMenu = ReturnType<typeof createMenuController<RowTarget>>
 const RowMenuContext = React.createContext<RowMenu | null>(null)
@@ -57,9 +66,18 @@ const RowMenuContext = React.createContext<RowMenu | null>(null)
 const MENU_ITEM =
   "relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
 
-function Grid({ className, children, ...props }: React.ComponentProps<"div">) {
+function Grid({
+  className,
+  children,
+  onRequest,
+  ...props
+}: React.ComponentProps<"div"> & {
+  /** A folder row's Request a change: opens its dialog (library-dialogs.tsx). */
+  onRequest?: (dir: string) => void
+}) {
   const router = useRouter()
   const [menu] = React.useState(() => createMenuController<RowTarget>())
+  const [asks, setAsks] = React.useState(false)
   const copy = (text: string, said: string) =>
     navigator.clipboard.writeText(text).then(
       () => toast.success(said),
@@ -77,12 +95,17 @@ function Grid({ className, children, ...props }: React.ComponentProps<"div">) {
       </div>
       <MenuPrimitive
         controller={menu}
+        // Which row it's for: a folder's menu offers Request a change too.
+        onPayloadChange={(payload: unknown) =>
+          setAsks(Boolean(onRequest && (payload as RowTarget | undefined)?.request))
+        }
         onAction={(action: string) => {
           const target = menu.getPayload()
           if (!target) return
           if (action === "open") router.push(target.href)
           if (action === "link") void copy(`${window.location.origin}${target.href}`, "Link copied")
           if (action === "id") void copy(target.id, "Id copied")
+          if (action === "request" && target.request) onRequest?.(target.request)
         }}
       >
         <MenuContentPrimitive
@@ -99,6 +122,11 @@ function Grid({ className, children, ...props }: React.ComponentProps<"div">) {
           <MenuItemPrimitive value="id" data-control="library.row-menu" className={MENU_ITEM}>
             Copy id
           </MenuItemPrimitive>
+          {asks && (
+            <MenuItemPrimitive value="request" data-control="library.row-menu" className={MENU_ITEM}>
+              Request a change
+            </MenuItemPrimitive>
+          )}
         </MenuContentPrimitive>
       </MenuPrimitive>
     </RowMenuContext>
@@ -162,9 +190,12 @@ function GridColumn({
   phone = false,
   sort,
   media = false,
+  narrow,
   ...props
 }: React.ComponentProps<"div"> & {
   kind?: GridCellKind
+  /** Below this width the column gives way. */
+  narrow?: GridNarrow
   /** The rows lead with an avatar, not an icon: the name's heading starts past it. */
   media?: boolean
   /** Whether a phone keeps this column (the name and the date). */
@@ -195,6 +226,7 @@ function GridColumn({
         "flex min-w-0 items-center",
         kind ? ["shrink-0", CELL[kind]] : "flex-1",
         !phone && "max-md:hidden",
+        narrow && NARROW[narrow],
         className
       )}
       {...props}
@@ -262,7 +294,8 @@ function GridRow({
 /**
  * A row's name, the link that opens it (the whole row is its target):
  * an icon, the name, a folder's count beside it and its one muted line
- * under it, and a small green dot when something in it needs the person.
+ * under it. What waits on it is said in its row's Needs you cell, not
+ * with a dot (the dot is the tree's).
  * `label` is what a screen reader and a browser agent hear: "deploys,
  * folder, 18 concepts".
  */
@@ -273,7 +306,6 @@ function GridName({
   count,
   line,
   gist,
-  mark,
   badge,
   children,
 }: {
@@ -291,8 +323,6 @@ function GridName({
    * list whose rows are one line each (Needs you), so they keep one height.
    */
   gist?: string
-  /** What the dot says ("2 need you"); none: no dot. */
-  mark?: string
   badge?: React.ReactNode
   children: React.ReactNode
 }) {
@@ -324,7 +354,6 @@ function GridName({
           {count !== undefined && (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{count}</span>
           )}
-          {mark && <NeedsDot label={mark} />}
           {badge && <span className="flex shrink-0 max-md:hidden">{badge}</span>}
           {gist && (
             <span
@@ -346,7 +375,7 @@ function GridName({
 /**
  * The small green dot: something here needs the person. It says so to a
  * pointer (its tooltip) and to a screen reader (its name): "Needs you: 2
- * items". The one mark of its kind, in a list's rows and in the tree.
+ * items". The tree's mark alone: a list says it in words (GridWaits).
  */
 function NeedsDot({ label, className }: { label: string; className?: string }) {
   return (
@@ -365,8 +394,9 @@ function GridCell({
   className,
   kind,
   phone = false,
+  narrow,
   ...props
-}: React.ComponentProps<"div"> & { kind: GridCellKind; phone?: boolean }) {
+}: React.ComponentProps<"div"> & { kind: GridCellKind; phone?: boolean; narrow?: GridNarrow }) {
   return (
     <div
       role="cell"
@@ -376,6 +406,7 @@ function GridCell({
         // With the room, it says all it has: two lines before it's cut.
         kind === "wide" && "lg:line-clamp-2 lg:whitespace-normal",
         !phone && "max-md:hidden",
+        narrow && NARROW[narrow],
         className
       )}
       {...props}
@@ -410,6 +441,26 @@ function GridLink({ className, ...props }: React.ComponentProps<typeof NavLink>)
       prefetch={false}
       className={cn(
         "relative z-10 rounded-sm underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+/**
+ * What waits for the person on a row, in words, in its Needs you cell: a
+ * folder's "3 waiting", a concept's "A move". Green as the tree's dot,
+ * no chip, no icon; a link over the row's own (to the item in Needs you,
+ * or into the folder).
+ */
+function GridWaits({ className, ...props }: React.ComponentProps<typeof NavLink>) {
+  return (
+    <NavLink
+      prefetch={false}
+      data-slot="grid-waits"
+      className={cn(
+        "relative z-10 rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50",
         className
       )}
       {...props}
@@ -456,5 +507,5 @@ function GridOpens({ shown = false }: { shown?: boolean }) {
 }
 
 export {
-  ChangeLetter, Grid, GridActions, GridGroup, GridOpens, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
-export type { GridCellKind, RowTarget }
+  ChangeLetter, Grid, GridActions, GridGroup, GridOpens, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, GridWaits, NeedsDot }
+export type { GridCellKind, GridNarrow, RowTarget }

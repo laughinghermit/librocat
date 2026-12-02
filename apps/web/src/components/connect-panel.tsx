@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { CopyButton, CopyField } from "@/components/copy-button";
-import { Button } from "@/components/ui/button";
 import {
+  type createDialogController,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { agentMark } from "@/lib/agent-policy";
@@ -61,38 +60,26 @@ export function ConnectPicker({ remote }: { remote: string }) {
   );
 }
 
+/** What opens Connect from anywhere in the dashboard (library-dialogs.tsx): its triggers and code share it. */
+export type ConnectController = ReturnType<typeof createDialogController>;
+
 /**
- * "Connect": it opens how to install librocat over the page, in the
- * pane's header row (`quiet`; in the drawer on a phone) and on an empty library (its one filled button). What's in
- * it is rendered only while it's open, reads nothing, and changes nothing:
- * it shows and copies.
+ * "Connect an agent": how to install librocat, over the page. One dialog
+ * for the dashboard (library-dialogs.tsx), opened by its several triggers
+ * (an empty library's button, the library and account menus, the command
+ * palette, Settings › Team, and the header row's while no agent has
+ * connected). What's in it is rendered only while it's open, reads
+ * nothing, and changes nothing: it shows and copies.
  */
-export function ConnectButton({
+export function ConnectDialog({
+  controller,
   remote,
-  quiet = false,
-  wide = false,
 }: {
+  controller: ConnectController;
   remote: string;
-  /** The header row's: outlined, and just "Connect". */
-  quiet?: boolean;
-  /** A phone's drawer: the row's full width. */
-  wide?: boolean;
 }) {
   return (
-    <Dialog>
-      <DialogTrigger
-        render={
-          <Button
-            variant={quiet ? "outline" : "default"}
-            // In the header row (quiet) it is the row's size, as the search and Add are.
-            size={quiet && !wide ? "sm" : "default"}
-            className={wide ? "w-full" : undefined}
-            {...agentMark("connect.open")}
-          />
-        }
-      >
-        {quiet ? "Connect" : "Connect an agent"}
-      </DialogTrigger>
+    <Dialog controller={controller}>
       <DialogContent className="sm:max-w-2xl" {...agentMark("connect.open")}>
         <DialogHeader>
           <DialogTitle>Connect an agent</DialogTitle>

@@ -2,11 +2,12 @@ import { Trash2 } from "lucide-react";
 import { deleteSource } from "@/app/dashboard/sources/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 
-/** Delete a kept file, after asking (in its header row): its file and text go, back to Files. */
+/** Delete a kept file, after asking (last of the buttons under its title, quiet): its file and text go, back to Files. */
 export function DeleteSource({ id }: { id: string }) {
   return (
     <ConfirmButton
       control="file.delete"
+      quiet
       label={
         <>
           <Trash2 /> Delete

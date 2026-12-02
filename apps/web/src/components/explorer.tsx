@@ -32,9 +32,9 @@ import {
 } from "react";
 import { treeChildren } from "@/app/dashboard/explorer-actions";
 import { AttachProvider } from "@/components/attach-files";
-import { ConnectButton } from "@/components/connect-panel";
 import { HeaderSearch } from "@/components/header-search";
 import { LibraryAdd } from "@/components/library-add";
+import { ConnectTrigger, LibraryDialogs } from "@/components/library-dialogs";
 import { LibroToast } from "@/components/libro-toast";
 import { LinkPending } from "@/components/link-pending";
 import {
@@ -63,6 +63,7 @@ import { agentMark } from "@/lib/agent-policy";
 import {
   counted,
   dirOf,
+  folderValueOf,
   hrefOf,
   type Location,
   needsMark,
@@ -70,6 +71,8 @@ import {
   placeOf,
   type TreeChildren,
   type TreeNode,
+  UNFILED,
+  UNFILED_NAME,
   wayTo,
 } from "@/lib/explorer";
 import { LIBRARY } from "@/lib/hrefs";
@@ -107,6 +110,8 @@ export type TreeRoots = {
   canSaveLinks: boolean;
   /** This library's MCP address, for Connect. */
   remote: string;
+  /** Whether any agent has ever connected to this library: until one has, the header row offers Connect. */
+  agentConnected: boolean;
   /** The library's id: what's open in its tree is remembered by it. */
   library: string;
 };
@@ -149,8 +154,8 @@ const useExplorer = () => {
  * The dashboard's shell (docs/design.md, "The explorer"), the anatomy of
  * shadcn's sidebar-07 on our own parts: a side bar the window's full
  * height (which library this is, the tree, the person's account at its
- * foot), and the pane beside it, whose one header row is each page's own
- * (PaneBar). A handle between them remembers its width in this browser
+ * foot), and the pane beside it, under one header row that is the same
+ * on every screen (PaneBar). A handle between them remembers its width in this browser
  * and closes the side bar when dragged shut. It stays as the person
  * moves: only the pane's content changes, and the tree keeps every branch
  * it has read. On a phone the pane is the screen and the side bar is a
@@ -239,70 +244,69 @@ export function ExplorerShell({
   const settings = settingsNav.find((t) => t.href === pathname) ?? null;
   return (
     <ExplorerContext value={value}>
-      <AttachProvider>
-        <LibroToast />
-        {/* Two fixed panes: the tree at its one width, and the place. Nothing here opens,
+      <LibraryDialogs remote={roots.remote}>
+        <AttachProvider>
+          <LibroToast />
+          {/* Two fixed panes: the tree at its one width, and the place. Nothing here opens,
             closes or resizes; below `lg` the tree is the drawer the header row's button opens. */}
-        <div data-explorer className="flex min-h-0 min-w-0 flex-1">
-          <aside className="flex w-68 shrink-0 flex-col border-r max-lg:hidden print:hidden">
-            <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
-            <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
-              {settings ? (
-                <SettingsSide current={settings} selfHost={selfHost} />
-              ) : (
-                <ExplorerTree />
-              )}
-            </div>
-            <div className="shrink-0 border-t p-2">{account}</div>
-          </aside>
-          <div className="flex min-w-0 flex-1 flex-col">
-            {banners}
-            {explorer ? (
-              children
-            ) : (
-              <>
+          <div data-explorer className="flex min-h-0 min-w-0 flex-1">
+            <aside className="flex w-68 shrink-0 flex-col border-r max-lg:hidden print:hidden">
+              <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
+              <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
                 {settings ? (
-                  // Settings: where this is, and nothing else. The section's name is the screen's heading.
-                  <PaneBar crumbs={[{ label: "Settings" }, { label: settings.label }]} bare />
+                  <SettingsSide current={settings} selfHost={selfHost} />
                 ) : (
-                  <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
+                  <ExplorerTree />
                 )}
-                <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
-                  {settings || pathname === "/dashboard/library/new" ? (
-                    // A work page fills the pane, as a list does: the same edges, left and right.
-                    // Settings and a document share one centred block: the same edges, left and right.
-                    <div className="px-4 pb-16 md:pr-2">
-                      <div className="page-block">{children}</div>
-                    </div>
-                  ) : (
-                    <div className="frame pb-16">{children}</div>
-                  )}
-                </main>
-              </>
-            )}
-          </div>
-        </div>
-        <Drawer open={drawer} onOpenChange={setDrawer}>
-          <DrawerContent>
-            <DrawerTitle>Library</DrawerTitle>
-            <DrawerDescription>
-              Which library this is, its folders and files, and your account.
-            </DrawerDescription>
-            <div className="shrink-0 border-b pb-2">{switcher}</div>
-            <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
-              {settings ? (
-                <SettingsSide current={settings} selfHost={selfHost} />
+              </div>
+              <div className="shrink-0 border-t p-2">{account}</div>
+            </aside>
+            <div className="flex min-w-0 flex-1 flex-col">
+              {banners}
+              {explorer ? (
+                children
               ) : (
-                <ExplorerTree />
+                <>
+                  {settings ? (
+                    // Settings: where this is, and nothing else. The section's name is the screen's heading.
+                    <PaneBar crumbs={[{ label: "Settings" }, { label: settings.label }]} bare />
+                  ) : (
+                    <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
+                  )}
+                  <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
+                    {settings || pathname === "/dashboard/library/new" ? (
+                      // A work page fills the pane, as a list does: the same edges, left and right.
+                      // Settings and a document share one centred block: the same edges, left and right.
+                      <div className="px-4 pb-16 md:pr-2">
+                        <div className="page-block">{children}</div>
+                      </div>
+                    ) : (
+                      <div className="frame pb-16">{children}</div>
+                    )}
+                  </main>
+                </>
               )}
             </div>
-            <div className="flex shrink-0 flex-col gap-2 border-t pt-2">
-              {!settings && <ConnectButton remote={roots.remote} quiet wide />}
-              {account}
-            </div>
-          </DrawerContent>
-        </Drawer>
-      </AttachProvider>
+          </div>
+          <Drawer open={drawer} onOpenChange={setDrawer}>
+            <DrawerContent>
+              <DrawerTitle>Library</DrawerTitle>
+              <DrawerDescription>
+                Which library this is, its folders and files, and your account.
+              </DrawerDescription>
+              <div className="shrink-0 border-b pb-2">{switcher}</div>
+              <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
+                {settings ? (
+                  <SettingsSide current={settings} selfHost={selfHost} />
+                ) : (
+                  <ExplorerTree />
+                )}
+              </div>
+              <div className="shrink-0 border-t pt-2">{account}</div>
+            </DrawerContent>
+          </Drawer>
+        </AttachProvider>
+      </LibraryDialogs>
     </ExplorerContext>
   );
 }
@@ -373,95 +377,102 @@ function pageName(pathname: string): string {
 export type Crumb = { label: string; href?: string };
 
 /**
- * The pane's one header row (shadcn's SidebarInset header): the side
- * bar's button, a short rule, the breadcrumb, and at its end the page's
- * own actions, the search, Add and Connect. A phone keeps the button, the
- * place's own name, a search button and Add; the page's actions go on a
- * line of their own under the row, and Connect is in the drawer.
+ * The pane's one header row (shadcn's SidebarInset header; VS Code's
+ * command center): the same on every Library screen, and only what's
+ * global. The breadcrumb at the left (after the side bar's button below
+ * `lg`), the search centred at one width, and Add the last thing at the
+ * right; "Connect" just before Add while no agent has connected to this
+ * library. A page's own actions are on the page, never here. The row is a
+ * grid of three: the breadcrumb's cell gives way (truncating) so the
+ * search never moves or overlaps it. A phone keeps the button, the place's
+ * own name, a search button and Add, in that order.
  */
 export function PaneBar({
   crumbs,
-  actions,
   file = false,
   bare = false,
 }: {
   crumbs: Crumb[];
-  /** Settings: the breadcrumb alone, without the Library's search, Add and Connect. */
+  /** Settings: the breadcrumb alone, without the Library's search and Add. */
   bare?: boolean;
-  /** The place's actions: `sm` buttons, `outline` but for one filled. */
-  actions?: ReactNode;
   /** A file (or a page with its own title) is open: the breadcrumb's last word isn't the screen's heading. */
   file?: boolean;
 }) {
   const { roots, known } = useExplorer();
-  return (
-    <>
-      <div className="relative flex h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden">
-        <TreeToggle />
-        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border lg:hidden" />
-        <Breadcrumb className="flex-1 max-lg:ml-1">
-          <BreadcrumbList>
-            {crumbs.map((c, i) => {
-              // A long way down keeps its root, the folder the place is in, and the place:
-              // the steps between are three dots that go to the last of them.
-              const skipped = crumbs.length > 4 && i > 0 && i < crumbs.length - 2;
-              if (skipped && i > 1) return null;
-              if (skipped) {
-                const last = crumbs[crumbs.length - 3];
-                return (
-                  <Fragment key="skipped">
-                    <BreadcrumbSeparator />
-                    <BreadcrumbEllipsis
-                      href={last?.href}
-                      label={crumbs
-                        .slice(1, -2)
-                        .map((x) => x.label)
-                        .join(" / ")}
-                    />
-                  </Fragment>
-                );
-              }
-              return (
-                <Fragment key={`${c.label}:${c.href ?? ""}`}>
-                  {i > 0 && <BreadcrumbSeparator />}
-                  <BreadcrumbItem parent={i < crumbs.length - 1} titled={file}>
-                    {c.href ? (
-                      <CrumbLink href={c.href}>{c.label}</CrumbLink>
-                    ) : i < crumbs.length - 1 ? (
-                      // A step that isn't a place of its own ("Settings"): words only.
-                      <span>{c.label}</span>
-                    ) : (
-                      <BreadcrumbPage heading={!file}>{c.label}</BreadcrumbPage>
-                    )}
-                  </BreadcrumbItem>
-                </Fragment>
-              );
-            })}
-          </BreadcrumbList>
-        </Breadcrumb>
-        {actions && (
-          <div className="flex shrink-0 items-center gap-2 empty:hidden max-md:hidden">
-            {actions}
-          </div>
-        )}
-        {/* Settings shows no field, and Ctrl or ⌘ K opens the same dialog there. */}
-        {bare && <HeaderSearch known={known} quiet />}
-        {!bare && (
-          <>
-            <HeaderSearch known={known} />
-            {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
-            <div className="flex max-md:hidden">
-              <ConnectButton remote={roots.remote} quiet />
-            </div>
-          </>
-        )}
+  const trail = (
+    <Breadcrumb className="min-w-0 flex-1 max-lg:ml-1">
+      <BreadcrumbList>
+        {crumbs.map((c, i) => {
+          // A long way down keeps its root, the folder the place is in, and the place:
+          // the steps between are three dots that go to the last of them.
+          const skipped = crumbs.length > 4 && i > 0 && i < crumbs.length - 2;
+          if (skipped && i > 1) return null;
+          if (skipped) {
+            const last = crumbs[crumbs.length - 3];
+            return (
+              <Fragment key="skipped">
+                <BreadcrumbSeparator />
+                <BreadcrumbEllipsis
+                  href={last?.href}
+                  label={crumbs
+                    .slice(1, -2)
+                    .map((x) => x.label)
+                    .join(" / ")}
+                />
+              </Fragment>
+            );
+          }
+          return (
+            <Fragment key={`${c.label}:${c.href ?? ""}`}>
+              {i > 0 && <BreadcrumbSeparator />}
+              <BreadcrumbItem parent={i < crumbs.length - 1} titled={file}>
+                {c.href ? (
+                  <CrumbLink href={c.href}>{c.label}</CrumbLink>
+                ) : i < crumbs.length - 1 ? (
+                  // A step that isn't a place of its own ("Settings"): words only.
+                  <span>{c.label}</span>
+                ) : (
+                  <BreadcrumbPage heading={!file}>{c.label}</BreadcrumbPage>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
+          );
+        })}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+  const start = (
+    <div data-slot="pane-bar-start" className="flex min-w-0 items-center gap-2 max-md:flex-1">
+      <TreeToggle />
+      <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border lg:hidden" />
+      {trail}
+    </div>
+  );
+  const row =
+    "relative h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden";
+  if (bare) {
+    // Settings: where this is, and nothing else; Ctrl or ⌘ K opens the same dialog there.
+    return (
+      <div className={`${row} flex`}>
+        {start}
+        <HeaderSearch known={known} reader={roots.reader} quiet />
       </div>
-      {actions && (
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-b px-4 py-2 empty:hidden md:hidden">
-          {actions}
-        </div>
-      )}
-    </>
+    );
+  }
+  return (
+    <div
+      data-slot="pane-bar"
+      className={`${row} flex md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-4`}
+    >
+      {start}
+      <div data-slot="pane-bar-search" className="flex shrink-0 justify-center">
+        <HeaderSearch known={known} reader={roots.reader} />
+      </div>
+      <div data-slot="pane-bar-end" className="flex shrink-0 items-center justify-end gap-2">
+        {!roots.agentConnected && <ConnectTrigger place="header" />}
+        {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
+      </div>
+    </div>
   );
 }
 
@@ -637,15 +648,22 @@ function ExplorerTree() {
   }, [wanted, known, setExpanded]);
 
   const needing = useMemo(
-    () => ({ concepts: new Set(roots.marks.concepts), folders: new Map(roots.marks.folders) }),
+    () => ({
+      concepts: new Set(roots.marks.concepts),
+      folders: new Map(roots.marks.folders),
+      // Unfiled's dot: the concepts in no folder that something waits on.
+      unfiled: roots.marks.concepts.filter((id) => !id.includes("/")).length,
+    }),
     [roots.marks],
   );
   const needsOf = (n: TreeNode) =>
-    n.value.startsWith("concepts/")
-      ? (needing.folders.get(n.value.slice(9)) ?? 0)
-      : n.value.startsWith("concept:") && needing.concepts.has(n.value.slice(8))
-        ? 1
-        : 0;
+    n.value === UNFILED
+      ? needing.unfiled
+      : n.value.startsWith("concepts/")
+        ? (needing.folders.get(n.value.slice(9)) ?? 0)
+        : n.value.startsWith("concept:") && needing.concepts.has(n.value.slice(8))
+          ? 1
+          : 0;
 
   /**
    * Pressing a folder's row, anywhere on it, as in an IDE: open, it closes
@@ -720,8 +738,7 @@ function ExplorerTree() {
     // A concept that exists only as a waiting request shows in its folder, marked new.
     const added = (roots.marks.adds ?? [])
       .filter((a) => {
-        const dir = dirOf(a.id);
-        return (dir ? `concepts/${dir}` : "concepts") === parent;
+        return folderValueOf(dirOf(a.id)) === parent;
       })
       .map(
         (a): TreeNode => ({
@@ -801,7 +818,7 @@ function ExplorerTree() {
                   prefetch={false}
                   aria-label={
                     kids.more.label ??
-                    `Show all ${kids.more.total.toLocaleString("en-US")} in ${parent.slice(parent.lastIndexOf("/") + 1)}`
+                    `Show all ${kids.more.total.toLocaleString("en-US")} in ${parent === UNFILED ? UNFILED_NAME : parent.slice(parent.lastIndexOf("/") + 1)}`
                   }
                   onClick={close}
                 />

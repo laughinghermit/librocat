@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronsUpDown, LogOut, Plug } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useLibraryDialogs } from "@/components/library-dialogs";
 import { SideRow } from "@/components/library-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -46,7 +47,7 @@ function Person({ email, name, image }: { email: string; name: string; image?: s
  * on our own parts): one row with the avatar, the name and the email
  * under it. Its menu opens beside the row (over it, at the foot of a
  * phone's drawer): who it is again, then Settings' sections (Settings,
- * Team, Billing, Account), then Sign out.
+ * Team, Billing, Account), Connect an agent, then Sign out.
  */
 export function AccountMenu({
   email,
@@ -59,6 +60,7 @@ export function AccountMenu({
   image?: string | null;
 }) {
   const router = useRouter();
+  const dialogs = useLibraryDialogs();
   const shown = name.trim() || email;
   // Beside the row where there's room for it; over it on a phone.
   const [wide, setWide] = useState(true);
@@ -98,6 +100,20 @@ export function AccountMenu({
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
+        {dialogs && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                {...agentMark("connect.open")}
+                onClick={() => void dialogs.connect.open()}
+              >
+                <Plug />
+                Connect an agent
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem

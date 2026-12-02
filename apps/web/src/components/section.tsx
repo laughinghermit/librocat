@@ -91,7 +91,10 @@ export function SettingsSection({
     // The hairline is the wrapper's: a fieldset's own border would run through its legend.
     <div id={id} className="border-t py-section first:border-t-0 first:pt-0">
       <FieldSet className="min-w-0">
-        <FieldLegend className="mb-1">{title}</FieldLegend>
+        {/* A heading inside the legend: a screen reader's list of headings still names the section. */}
+        <FieldLegend className="mb-1">
+          <h2>{title}</h2>
+        </FieldLegend>
         {(description || note || action) && (
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">

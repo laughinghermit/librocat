@@ -11,7 +11,7 @@ import { describe, expect, test } from "vitest";
 import type { Id } from "../convex/_generated/dataModel";
 import type { MutationCtx } from "../convex/_generated/server";
 import { withDirs } from "../convex/dashboard";
-import { dayOf, dayStart, daysOf, kindsOf } from "../convex/explorer";
+import { dayOf, dayStart, daysOf, kindsOf, waitsOn } from "../convex/explorer";
 import {
   ancestorsOf,
   childFolders,
@@ -495,6 +495,33 @@ describe("what needs the person, by folder", () => {
     expect(n.total).toBe(4);
     expect(n.concepts.has("billing/stripe/webhooks")).toBe(true);
     expect(n.concepts.has("oncall/contacts")).toBe(false);
+  });
+
+  test("what waits on each concept, for its row's Needs you cell: the first person's item, a change by its request", () => {
+    const w = waitsOn([
+      { id: "p1", kind: "shelve", group: "confirm", route: "person", subject: "writing-style" },
+      { id: "p2", kind: "merge", group: "check_merge", route: "person", subject: "writing-style" },
+      {
+        id: "c1",
+        kind: "add",
+        group: "approve_change",
+        route: "person",
+        subject: "api/a",
+        subjects: ["api/a", "api/b"],
+        request: "r1",
+      },
+      { id: "p3", kind: "stale", group: "retire", route: "agent", subject: "oncall/contacts" },
+      { id: "p4", kind: "synonym", group: "confirm", route: "person", subject: "k8s" },
+    ]);
+    expect(w.get("writing-style")).toEqual({ id: "p1", kind: "shelve", group: "confirm" });
+    expect(w.get("api/b")).toEqual({
+      id: "c1",
+      kind: "add",
+      group: "approve_change",
+      request: "r1",
+    });
+    expect(w.has("oncall/contacts")).toBe(false);
+    expect(w.has("k8s")).toBe(false);
   });
 });
 

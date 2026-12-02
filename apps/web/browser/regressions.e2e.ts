@@ -117,13 +117,14 @@ test("on a phone, Connect's tabs and copy blocks fit", { session: "library" }, a
   expect(overflowing).toEqual([]);
 });
 
-test("on a phone, Connect is in the drawer and its panel fits the screen", {
+test("on a phone, Connect is in the library's menu and its panel fits the screen", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   await browser.setViewport({ width: 390, height: 844 });
   await app.open("/dashboard");
   await screen.getByRole("button", "Side bar").tap();
-  await screen.getByRole("button", "Connect").tap();
+  await screen.getByRole("button", /^Library: /).tap();
+  await screen.getByRole("menuitem", "Connect an agent").tap();
   await expect(screen.getByRole("dialog", "Connect an agent")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("tab", "Any other agent")).toBeVisible();
   expect(await browser.evaluate(noSideScroll)).toBe(true);

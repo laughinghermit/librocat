@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import { aboutFrom } from "../convex/folders";
 import {
   askHref,
+  conceptCrumbs,
   conceptLabel,
   fileHref,
   folderHref,
@@ -16,8 +17,12 @@ import {
   placeOf,
   searchHref,
   TREE_FILES,
+  UNFILED,
+  UNFILED_HREF,
+  wayTo,
 } from "../src/lib/explorer";
 import { locationHref } from "../src/lib/location-url";
+import { itemHref, waitsWord } from "../src/lib/need-words";
 import { mayAsk, SHOWN_APART, shownKey, shownWords } from "../src/lib/shown";
 import { codingAgents, connectChoices } from "../src/lib/site";
 import { fileKids, folderKids, historyKids, kindNodes, needKids } from "../src/lib/tree-nodes";
@@ -107,6 +112,58 @@ describe("the tree's folders and files", () => {
     expect(kids?.more).toEqual({ href: "/dashboard/folders/api", total: 40 });
     // The root's own: Concepts'.
     expect(Object.keys(folderKids("", [folder], [], 0))).toEqual(["concepts"]);
+  });
+
+  test("Concepts' top level is folders only: the concepts in no folder are under Unfiled, last", () => {
+    const loose = [
+      { id: "welcome", title: "Welcome", needs: false },
+      { id: "faq", title: "FAQ", needs: true },
+    ];
+    const kids = folderKids(
+      "",
+      [folder, { ...folder, path: "unfiled", name: "unfiled" }],
+      loose,
+      2,
+    );
+    expect(Object.keys(kids)).toEqual(["concepts", UNFILED]);
+    // A real folder named "unfiled" keeps its own value and address: the two never merge.
+    expect(kids.concepts?.nodes.map((n) => [n.value, n.href])).toEqual([
+      ["concepts/api/auth", "/dashboard/folders/api/auth"],
+      ["concepts/unfiled", "/dashboard/folders/unfiled"],
+      [UNFILED, UNFILED_HREF],
+    ]);
+    expect(kids.concepts?.nodes.at(-1)).toMatchObject({
+      name: "Unfiled",
+      kind: "folder",
+      branch: true,
+      label: "Unfiled, folder, 2 concepts",
+    });
+    expect(kids[UNFILED]?.nodes.map((n) => n.value)).toEqual(["concept:welcome", "concept:faq"]);
+    // None in no folder: no Unfiled.
+    expect(Object.keys(folderKids("", [folder], [], 0))).toEqual(["concepts"]);
+    expect(folderKids("", [folder], [], 0).concepts?.nodes).toHaveLength(1);
+  });
+
+  test("a direct link to a concept in no folder reveals it under Unfiled", () => {
+    expect(placeOf("/dashboard/concepts/welcome")).toEqual({
+      root: "concepts",
+      value: "concept:welcome",
+      parent: UNFILED,
+    });
+    expect(wayTo(UNFILED)).toEqual(["concepts", UNFILED]);
+    expect(placeOf("/dashboard/concepts/api/limits")?.parent).toBe("concepts/api");
+    expect(placeOf("/dashboard/folders/unfiled")?.value).toBe("concepts/unfiled");
+    expect(conceptCrumbs("welcome", "Welcome")).toEqual([
+      { label: "Concepts", href: "/dashboard/concepts" },
+      { label: "Unfiled", href: UNFILED_HREF },
+      { label: "Welcome" },
+    ]);
+    expect(conceptCrumbs("api/auth/keys", "Keys").map((c) => c.label)).toEqual([
+      "Concepts",
+      "api",
+      "auth",
+      "Keys",
+    ]);
   });
 
   test("Needs you is one flat list: each item a file, a request by its request, what waits for an agent last", () => {
@@ -217,12 +274,20 @@ describe("the tree's folders and files", () => {
   });
 });
 
-describe("the green dot", () => {
+describe("the green dot, the tree's alone", () => {
   test("a file needs you; a folder says how many wait inside; nothing waiting, no dot", () => {
     expect(needsMark(1, false)).toBe("Needs you");
     expect(needsMark(3, true)).toBe("Needs you: 3 waiting inside");
     expect(needsMark(0, true)).toBeUndefined();
     expect(needsMark(undefined, false)).toBeUndefined();
+  });
+
+  test("a list says what waits in words: the concept page's own, to the item in Needs you", () => {
+    expect(waitsWord("shelve")).toBe("A move");
+    expect(waitsWord("merge")).toBe("A possible duplicate");
+    expect(waitsWord("date")).toBe("A review date");
+    expect(waitsWord("something-new")).toBe("A decision");
+    expect(itemHref({ id: "p1", kind: "shelve", group: "confirm" })).toContain("/dashboard/needs");
   });
 });
 

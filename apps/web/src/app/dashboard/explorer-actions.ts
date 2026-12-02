@@ -1,6 +1,6 @@
 "use server";
 
-import { folderOfValue, type TreeChildren } from "@/lib/explorer";
+import { folderOfValue, type TreeChildren, UNFILED } from "@/lib/explorer";
 import { getChildren, getFiles, getHistory, getNeeds } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { fileKids, folderKids, historyKids, needKids } from "@/lib/tree-nodes";
@@ -17,7 +17,8 @@ export async function treeChildren(value: string, tz = 0): Promise<Record<string
   const fail = (error: string | null | undefined, what: string): never => {
     throw new Error(error ?? `The ${what} couldn't be read.`);
   };
-  const path = folderOfValue(v);
+  // Unfiled is the root's: its read brings the concepts in no folder.
+  const path = v === UNFILED ? "" : folderOfValue(v);
   if (path !== null) {
     const { data, error } = await getChildren(path, true);
     if (!data) return fail(error, "folder");

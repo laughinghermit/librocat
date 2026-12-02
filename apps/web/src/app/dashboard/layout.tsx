@@ -84,6 +84,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           reader: tree.role === "reader",
           canSaveLinks: tree.canSaveLinks,
           remote,
+          agentConnected: tree.agentConnected,
           library: (libraries ?? []).find((l) => l.current)?.id ?? "",
         }}
       >

@@ -31,6 +31,8 @@ const FREE = [
   "account.menu",
   "connect.open",
   "copy.prompt",
+  "copy.link",
+  "change.request",
   "file.download",
   "form.field",
   "form.cancel",
@@ -41,7 +43,6 @@ const FREE = [
 
 const ASK = [
   "needs.decide",
-  "needs.bulk",
   "needs.dismiss",
   "change.approve",
   "change.reject",

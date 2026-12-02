@@ -53,7 +53,8 @@ test("a concept's versions: who changed what, and an old version read in full ov
   await expect(browser.locator('[data-op="remove"]').first()).toContainText("Click Redeploy.");
   await expect(browser.locator('[data-op="add"]').first()).toContainText("Click Re-run all jobs.");
   await expect(screen.getByText("Post in the incident channel.", { exact: false })).toBeHidden();
-  await screen.getByRole("main").getByRole("link", "Current version").tap();
+  // The notice over the text and the facts beside it both lead back.
+  await screen.getByRole("main").getByRole("link", "Current version").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/ops\/rollback$/, {
     timeout: 20_000,
   });
@@ -78,13 +79,17 @@ test("History is one timeline: changes under their dates, newest first, and one 
   await app.open("/dashboard/concepts");
   await screen.getByRole("link", "History").tap();
   await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
-  // One day so far: one heading, a date and never "Today"; no folders of days, in the pane or the tree.
+  // One day so far: one heading, a date with its year and never "Today". Chosen in the tree,
+  // History opened like any root: the four roots and its one day, a leaf.
   const heads = browser.locator('[data-slot="grid-group"]');
   await expect(heads).toHaveCount(1, { timeout: 20_000 });
-  await expect(heads.first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/);
+  await expect(heads.first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  await expect(browser.locator('[role="tree"] a')).toHaveCount(5);
+  // Its chevron closes it and opens it again, as the other roots': one level, its days.
+  const chevron = browser.locator('[role="tree"] a[href^="/dashboard/history"] > :first-child');
+  await chevron.tap();
   await expect(browser.locator('[role="tree"] a')).toHaveCount(4);
-  // History opens like the other roots, one level: its days, each a date with its count.
-  await browser.locator('[role="tree"] a[href^="/dashboard/history"] > :first-child').tap();
+  await chevron.tap();
   const inTree = screen.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d+ changes$/);
   await expect(inTree).toBeVisible({ timeout: 20_000 });
   await inTree.tap();
