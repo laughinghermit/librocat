@@ -49,16 +49,7 @@ export async function FolderRead({ path, params }: { path: string; params: Folde
     <Pane
       file
       crumbs={crumbs}
-      actions={
-        <FolderView
-          library={data.library}
-          name={name}
-          list={`${base}?view=list`}
-          read={read}
-          view="read"
-          chosen
-        />
-      }
+      actions={<FolderView name={name} list={base} read={read} view="read" />}
     >
       <article className="flex flex-col gap-8 pt-6 pb-6">
         {!params.after && (

@@ -42,6 +42,16 @@ run("sign-up, workspace creation, credits, and the pay-as-you-go rule", async ()
     title: "On the free plan",
   });
   expect(free.id).toBe("notes/free");
+  expect((free as { note?: string }).note).toBeUndefined();
+  // Over the soft limit (2,000 characters) a write still succeeds, and says so.
+  const long = (await client.mutation(api.mcp.ingest, {
+    type: "Note",
+    id: "notes/free",
+    title: "On the free plan",
+    body: "A sentence of the long kind. ".repeat(80),
+  })) as { id: string; note?: string };
+  expect(long.id).toBe("notes/free");
+  expect(long.note).toMatch(/^This concept is 2,319 characters; concepts read best under 2,000\./);
   await client.mutation(api.mcp.remove, { id: "notes/free" });
   // Free gets the review shelf too (here, without Jev: the mechanical review).
   for (const id of ["notes/free-double", "archive/free-double"]) {

@@ -85,13 +85,19 @@ export const setMemberRole = internalMutation({
 
 /** Put `userId` in `workspaceId` as an Editor, with no invite (team.e2e). LIBROCAT_E2E=1 only. */
 export const addMember = internalMutation({
-  args: { workspaceId: v.id("workspaces"), userId: v.string() },
+  args: {
+    workspaceId: v.id("workspaces"),
+    userId: v.string(),
+    /** A visitor who leaves again (the landing pictures' photographer): the seats stay as they are. */
+    visitor: v.optional(v.boolean()),
+  },
   returns: v.null(),
-  handler: async (ctx, { workspaceId, userId }) => {
+  handler: async (ctx, { workspaceId, userId, visitor }) => {
     if (process.env.LIBROCAT_E2E !== "1") {
       throw new Error("addMember is off: set LIBROCAT_E2E=1 on a dev deployment");
     }
     await ctx.db.insert("members", { workspaceId, userId, role: "member" });
+    if (visitor) return null;
     // A paid library never shows more people than seats: the seat comes with the person.
     const ws = await ctx.db.get(workspaceId);
     const people = await ctx.db

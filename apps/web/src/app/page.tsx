@@ -68,8 +68,8 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/library.webp",
       width: 480,
-      height: 580,
-      alt: "librocat's Library, listed like a file explorer: the folders api, billing, decisions, deploys, oncall, and product, each with how many concepts it holds and when it last changed, then the concepts beside them.",
+      height: 679,
+      alt: 'librocat\'s Library, listed like a file explorer: the deploys folder with its folders ci, environments, kubernetes, and runbooks, then a concept open in its row, "API releases go to 5% of traffic for ten minutes first", its text and a table of what fails the canary.',
     },
     body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved. Ask it where something is, and it can show you the place in your open dashboard, where a folder of concepts reads as one page.",
   },
@@ -88,7 +88,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/changes.webp",
       width: 480,
-      height: 519,
+      height: 799,
       alt: "A change request in librocat: Gabriella's Codex agent asks to edit the concept on rolling back a bad release, the lines it removes and adds shown one by one, with Approve, Send back, and Reject.",
     },
     body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one. Ask Libro about the library itself (what waits, what changed, where something is): it points you to concepts, and never writes.",
