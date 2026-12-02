@@ -4,10 +4,7 @@
  * names the groups).
  */
 
-/** An item as the bulk approval reads it. */
-type Sure = { id: string; kind: string; sure: boolean; route: string };
-
-/** The kinds a person approves together once Libro is sure, each with its plural. */
+/** The kinds whose rows say "Libro is sure" when it is, each with its plural. */
 export const SURE_NOUNS: Record<string, string> = {
   date: "review dates",
   synonym: "tag pairs",
@@ -16,28 +13,6 @@ export const SURE_NOUNS: Record<string, string> = {
   merge: "merges",
   supersede: "replacements",
 };
-
-/** Kinds whose approval moves or rewrites concepts: at most this many at once (convex/libro.ts SURE_HEAVY_MAX). */
-const HEAVY = new Set(["shelve", "merge", "supersede"]);
-export const HEAVY_MAX = 20;
-
-/**
- * What "Approve all" offers: for each kind Libro is sure of two or more
- * items waiting for the person, their ids (convex/libro.ts approveAll with
- * `sure` takes one kind at a time, and never a change request, a retiring,
- * or a concept past its date). One item has its own button. Pure.
- */
-export function sureGroups(items: Sure[]): { kind: string; noun: string; ids: string[] }[] {
-  const out: { kind: string; noun: string; ids: string[] }[] = [];
-  for (const [kind, noun] of Object.entries(SURE_NOUNS)) {
-    const ids = items
-      .filter((p) => p.kind === kind && p.sure && p.route === "person")
-      .map((p) => p.id)
-      .slice(0, HEAVY.has(kind) ? HEAVY_MAX : undefined);
-    if (ids.length > 1) out.push({ kind, noun, ids });
-  }
-  return out;
-}
 
 /** An item's agent, as routing says it (convex/libro.ts openShelf). */
 type Worked = {

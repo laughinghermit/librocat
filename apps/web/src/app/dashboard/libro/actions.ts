@@ -63,27 +63,6 @@ export async function decideProposal(
 }
 
 /**
- * "Approve all": the items of one kind Libro is sure of (`sure`), or the
- * new concepts agents asked to add. One the server leaves (it changed
- * meanwhile) stays on the list.
- */
-export async function approveAll(ids: string[], sure = false): Promise<void> {
-  let failed = false;
-  try {
-    const token = await getToken();
-    await fetchMutation(
-      api.libro.approveAll,
-      { ids: ids as Id<"proposals">[], ...(sure === true ? { sure: true } : {}) },
-      { token },
-    );
-  } catch {
-    failed = true;
-  }
-  if (failed) redirect(withLibro(REVIEW, "decision"));
-  refresh();
-}
-
-/**
  * A change request: approve it, send it back to its agent with what to
  * change (a note, required), reject it with an optional reason, or
  * withdraw your own. `id` is the change, or the request of several it

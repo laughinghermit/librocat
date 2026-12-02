@@ -28,26 +28,43 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
     { type: "Note", id: "welcome", title: "Welcome" },
   ]);
   await app.open("/dashboard/concepts");
-  // The root: its folders first, each with how many concepts are in and under it, then its own files.
+  // The root lists folders only, each with how many concepts are in and under it, and last
+  // Unfiled: the concepts in no folder.
   const rows = () =>
     browser.evaluate(() =>
       Array.from(document.querySelectorAll('[role="row"][data-fit-row] a')).map(
         (a) => a.getAttribute("aria-label") ?? a.textContent?.trim() ?? "",
       ),
     );
-  await expect(screen.getByRole("link", "Welcome")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("link", "Unfiled, folder, 1 concept")).toBeVisible({
+    timeout: 20_000,
+  });
   expect(await rows()).toEqual([
     "decisions, folder, 1 concept",
     "deploys, folder, 2 concepts",
-    "Welcome",
+    "Unfiled, folder, 1 concept",
   ]);
-  // A folder's row is two lines high, a file's one: the same two heights everywhere.
+  // A folder's row is two lines high, the same everywhere.
   const heights = await browser.evaluate(() =>
     Array.from(document.querySelectorAll("[data-fit-row]")).map(
       (r) => `${r.getAttribute("data-fit-row")}:${Math.round(r.getBoundingClientRect().height)}`,
     ),
   );
-  expect(heights).toEqual(["tall:56", "tall:56", "row:40"]);
+  expect(heights).toEqual(["tall:56", "tall:56", "tall:56"]);
+  // Unfiled opens like any folder, at its own address; a concept in it is under it.
+  await screen.getByRole("link", "Unfiled, folder, 1 concept").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts\?unfiled=1$/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Unfiled", { level: 1 })).toBeVisible();
+  await screen.getByRole("link", "Welcome").first().tap();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts\/welcome$/, { timeout: 20_000 });
+  await expect(
+    screen.getByRole("navigation", "Breadcrumb").getByRole("link", "Unfiled"),
+  ).toBeVisible();
+  await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText("Welcome");
+  await app.open("/dashboard/concepts");
+  await expect(screen.getByRole("link", "Unfiled, folder, 1 concept")).toBeVisible({
+    timeout: 20_000,
+  });
   // The tree starts closed, its four roots alone; Concepts opens by its chevron, in place.
   await expect(browser.locator('[role="tree"] a')).toHaveCount(4);
   await openRoot(browser, "concepts");
@@ -71,7 +88,9 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
     screen.getByText("Re-run the last good deploy.", { exact: false }).first(),
   ).toBeVisible();
   await expect(screen.getByText("Links to")).toBeVisible();
-  await expect(screen.getByRole("button", "Copy link")).toBeVisible();
+  // Its one action is on its title's line; the header row holds none (Copy link is the palette's).
+  await expect(screen.getByRole("button", "Request a change")).toBeVisible();
+  await expect(screen.getByRole("button", "Copy link")).toBeHidden();
   // The tree marks it, in its folder.
   await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText(
     "Rolling back",
@@ -92,12 +111,11 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/deploys\/release$/, {
     timeout: 20_000,
   });
-  await app.open("/dashboard/folders/deploys");
-  // The folder reads as one page: List | Read.
-  await screen.getByRole("link", "Read deploys as one page").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\?view=read$/, { timeout: 20_000 });
+  // A folder is its list: no List | Read, and the old Read address lands on the list.
+  await app.open("/dashboard/folders/deploys?view=read");
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys$/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "deploys", { level: 1 })).toBeVisible();
-  await expect(screen.getByRole("navigation", "Contents")).toBeVisible();
+  await expect(screen.getByRole("link", "Read deploys as one page")).toBeHidden();
   // Addresses from before the explorer still land.
   await app.open("/dashboard/concepts?shelf=deploys");
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys$/, { timeout: 20_000 });
@@ -194,16 +212,22 @@ test("a folder's list fits the window at two heights, pages in place, sorts from
   await expect(screen.getByRole("link", pad(25))).toBeVisible({ timeout: 20_000 });
 });
 
-test("a row's menu; the map's old address is the list", { session: "library" }, async ({
-  app,
-  screen,
-  browser,
-}) => {
+test("a row's menu, a folder's Request a change in it; the map's old address is the list", {
+  session: "library",
+}, async ({ app, screen, browser }) => {
+  // A folder's row menu also asks for a change on the folder: the dialog, over the list.
+  await app.open("/dashboard/concepts");
+  await browser.locator('main [role="row"] a[href="/dashboard/folders/auth"]').secondaryTap();
+  await screen.getByRole("menuitem", "Request a change").tap();
+  await expect(screen.getByRole("dialog", "Request a change")).toBeVisible();
+  await browser.keyboard.press("Escape");
+  await expect(screen.getByRole("dialog")).toBeHidden();
   await app.open("/dashboard/folders/auth");
-  // Right-click a row: Open, Copy link, Copy id; nothing in it changes anything.
+  // Right-click a concept's row: Open, Copy link, Copy id; nothing in it changes anything.
   await screen.getByRole("link", "Sessions").secondaryTap();
   await expect(screen.getByRole("menuitem", "Copy link")).toBeVisible();
   await expect(screen.getByRole("menuitem", "Copy id")).toBeVisible();
+  await expect(screen.getByRole("menuitem", "Request a change")).toBeHidden();
   await screen.getByRole("menuitem", "Open").tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/auth\/sessions$/, { timeout: 20_000 });
   // The map of folders is gone: its old address is the list.

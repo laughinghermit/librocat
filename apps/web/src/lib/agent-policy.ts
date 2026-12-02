@@ -41,12 +41,14 @@ export const CONTROLS = {
   "library.search": { tier: "free" },
   "library.tree": { tier: "free" }, // the explorer's tree: opening a branch, a narrow window's menu button
   "library.sort": { tier: "free" }, // a column's name: the list's order
-  "library.row-menu": { tier: "free" }, // a row's menu: Open, Copy link, Copy id
+  "library.row-menu": { tier: "free" }, // a row's menu: Open, Copy link, Copy id, a folder's Request a change
   "library.row": { tier: "free" }, // a disclosure: a file's Details, a short list's "Show all"
   "library.view": { tier: "free" }, // a file's Preview and Text, a change's Proposed, a plan's Monthly or Annual
   "account.menu": { tier: "free" }, // the top bar's account menu (its Sign out asks)
-  "connect.open": { tier: "free" }, // Connect an agent, its agents' tabs
+  "connect.open": { tier: "free" }, // Connect an agent (every trigger, one dialog), its agents' tabs
   "copy.prompt": { tier: "free" }, // Copy prompt, a command to copy
+  "copy.link": { tier: "free" }, // the palette's Copy link to this page
+  "change.request": { tier: "free" }, // opens Request a change (its Send asks: change.ask)
   "file.download": { tier: "free" }, // a file's own download, and "Open in browser"
   "form.field": { tier: "free" }, // typing in a form's field saves nothing; its button asks
   "form.cancel": { tier: "free" }, // closing a form without saving
@@ -56,7 +58,6 @@ export const CONTROLS = {
 
   // Ask first: an ordinary write, once the person allows it.
   "needs.decide": { tier: "ask", does: "Decide this item in Needs you" },
-  "needs.bulk": { tier: "ask", does: "Approve a whole group of items in Needs you" },
   "needs.dismiss": { tier: "ask", does: "Dismiss this item from Needs you" },
   "change.approve": { tier: "ask", does: "Approve this change request" },
   "change.reject": { tier: "ask", does: "Reject this change request" },

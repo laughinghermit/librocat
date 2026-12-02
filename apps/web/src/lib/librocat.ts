@@ -129,19 +129,8 @@ export const getTree = cache(() => mutate(api.explorer.tree, {}));
 export type Tree = FunctionReturnType<typeof api.explorer.tree>;
 
 /** One folder: its folders, a page of its concepts, what it's connected to. One counted call. */
-export const getFolder = (
-  path: string,
-  order: "newest" | "oldest" | "name",
-  cursor?: string,
-  /** As one page (the Read view): each concept with its body, a short page at a time. */
-  bodies = false,
-) =>
-  mutate(api.explorer.folder, {
-    path,
-    order,
-    cursor: cursor ?? null,
-    ...(bodies ? { bodies: true, limit: 20 } : { limit: 100 }),
-  });
+export const getFolder = (path: string, order: "newest" | "oldest" | "name", cursor?: string) =>
+  mutate(api.explorer.folder, { path, order, cursor: cursor ?? null, limit: 100 });
 export type Folder = FunctionReturnType<typeof api.explorer.folder>;
 
 /** The folders inside one, for opening a branch of the tree. One counted call. */

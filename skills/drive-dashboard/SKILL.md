@@ -49,13 +49,17 @@ snapshot says which, before you try.
   Settings, under `"Back to library"`); open a folder, a concept, a file, a
   change request, a Needs you item or History, and come back by
   the breadcrumb; a column heading that sorts the list (Name, Changed);
-  pages; a row's menu (Open, Copy link, Copy id);
+  pages; a row's menu (Open, Copy link, Copy id; on a folder's row also
+  Request a change, which opens its dialog);
   a file's Details; the search field; switch library; open Connect
-  (`"Connect"`, a panel: pick the agent's tab, copy its one command); type in a form's field; the Reload a page
+  (`"Connect an agent"` in the library's menu, the account's menu, the
+  search dialog and Settings › Team; `"Connect"` in the top row only
+  while no agent has connected; a panel: pick the agent's tab, copy its
+  one command); type in a form's field; the Reload a page
   offers when librocat has a new version.
 - **The user confirms** (`confirm` starts "Asks the person first"):
   everything that changes something. A decision in Needs you (approve,
-  reject, replace, dismiss, the list's "Approve … sure …"), a change
+  reject, replace, dismiss, each on its row), a change
   request's Approve, Send back, Reject, Withdraw and Revert, "Ask Libro"
   (it spends one of the library's credits), the library's name, Approve
   changes, Editors can approve too, Add, Import,
@@ -85,36 +89,43 @@ Anything else on the page is refused too. A refused step comes back with
    tree starts closed: four roots, each a link whose label carries its
    count (`"Needs you, 3 items"`, `"Concepts, 120 concepts"`). Open a
    root with its chevron or its row; under Concepts are folders
-   (`"deploys, folder, 21 concepts"`), under Files kinds (`"PDFs, folder,
+   (`"deploys, folder, 21 concepts"`; the last, `"Unfiled"`, holds the
+   concepts in no folder), under Files kinds (`"PDFs, folder,
    4 files"`), under Needs you its items directly (`"Edit: Rolling back,
    edited"`, `"… , item"`, `"… , question"`; a request of several is a
    folder of its changed files), under History its days (`"Dec 2, 3
    changes"`, then `"Older"`; a day narrows the timeline to it).
    Pressing a closed folder opens it, one level, in the tree and the
    pane; pressing an open one closes it (or `setOpen`). Landing on a
-   concept's address opens just the folders above it. A green dot labelled `"Needs you"` marks a
-   file with something waiting, and every folder above it. The pane on the right shows one place: a folder's list, or
-   one file. In a list a folder's row reads `"deploys, folder, 21
+   concept's address opens just the folders above it. In the tree, a
+   green dot labelled `"Needs you"` marks a file with something waiting,
+   and every folder above it; a list says it in words instead, in its
+   Needs you column (`"3 waiting"` on a folder, `"A move"` on a concept,
+   a link to it). The pane on the right shows one place: a folder's list, or
+   one file. Its top row is the same everywhere: the breadcrumb, the
+   search, and `"Add"`. In a list a folder's row reads `"deploys, folder, 21
    concepts"` and a concept's row is its title; press a folder's row to
    go there, and a word of the breadcrumb (`"Concepts"`, `"deploys"`) to
    go back. Pressing a concept (its row, or its file in the tree) shows
-   it alone in the pane: its title and text, `"Request a change"` and
-   `"Copy link"` in the top row, and its facts (folder, tags, links,
+   it alone in the pane: its title, with `"Request a change"` at the end
+   of the title's line, its text, and its facts (folder, tags, links,
    versions, each a list, `"Show all N"` past five) beside the text, or
    under it as `"Details"` on a narrow window: always on the page, with
    no button to show them. A kept file opens the same way
    and isn't shown in the dashboard: its page has `"Open in browser"` (a
-   new tab) and `"Download"`. A Needs-you item without a page is decided
+   new tab), `"Download"` and `"Delete"` under its title. A Needs-you item without a page is decided
    on its row, in the Needs you list. History is one timeline, newest
    first under date headings (`/dashboard/history?day=2026-12-01` starts
-   at a day). `"Read deploys as one page"` shows a folder's
-   concepts as one document. Every place has an address you can read
+   at a day). A folder is its list; each concept is read on its own
+   page. Every place has an address you can read
    from the page (`/dashboard/folders/deploys/runbooks`; a concept's
    address is `/dashboard/concepts/<id>`).
 3. To find something, press `"Search, or ask Libro"`, fill the dialog's
    field, and press `"Search for <words>"`: the pane lists the concepts
    whose words match, each with its folder. It costs nothing. The
-   dialog's `"Go to <place>"` rows open a root or a folder. Its
+   dialog's `"Go to <place>"` rows open a root or a folder; after them,
+   `"Connect an agent"`, `"Copy link to this page"`, and on a folder
+   `"Request a change to this folder"`. Its
    `"Ask Libro: <question>"` rows spend a credit and ask the user
    first, so ask Libro with librocat's `ask` tool instead. A
    list is ordered by pressing `"Name"` or `"Changed"` at its head;
@@ -135,7 +146,8 @@ Anything else on the page is refused too. A refused step comes back with
    changes"`, `"Send back"`, `"Reject"`; the note's field appears once
    Send back or Reject is pressed; `"Proposed"` on an edit shows its
    text whole). A concept with a waiting edit offers `"Current"`
-   and `"Proposed"`. `"Request a change"` on a concept or a folder leaves
+   and `"Proposed"`. `"Request a change"` on a concept (its title's line)
+   or a folder (its row's menu, or the search dialog) leaves
    the user's sentence for agents (it asks the user first); as an agent,
    write the change yourself with librocat's tools instead. Any other
    item is its row, at `/dashboard/needs?item=<id>`.

@@ -6,6 +6,28 @@ import { counted, hrefOf, needSlug } from "./explorer";
 import type { Need } from "./librocat";
 import { needHasPage } from "./location-url";
 
+/** What waits on a concept, as its page's one line names it. */
+export const WAITS: Record<string, string> = {
+  date: "a review date",
+  stale: "a check: it's past its review date",
+  synonym: "a tag pair",
+  merge: "a possible duplicate",
+  supersede: "a replacement",
+  deprecate: "retiring",
+  gap: "an unanswered question",
+  add: "a new concept",
+  edit: "an edit",
+  delete: "a deletion",
+  related: "a see-also link",
+  shelve: "a move",
+};
+
+/** What waits on a concept, as a list's Needs you cell says it: "A move". */
+export const waitsWord = (kind: string) => {
+  const w = WAITS[kind] ?? "a decision";
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
+
 /** Each kind of item in a person's words. */
 export const NEED_KIND: Record<Need["kind"], string> = {
   date: "Needs a review date",

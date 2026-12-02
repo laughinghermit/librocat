@@ -6,13 +6,17 @@ import {
   Folder,
   Inbox,
   Library,
+  Link2,
+  MessageSquarePlus,
   Paperclip,
+  Plug,
   Search,
   Settings,
   Sparkles,
 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useTransition } from "react";
+import { useLibraryDialogs } from "@/components/library-dialogs";
 import {
   Command,
   CommandDialog,
@@ -27,9 +31,10 @@ import {
 } from "@/components/ui/command";
 import { Kbd, useShortcut } from "@/components/ui/shortcut";
 import { Spinner } from "@/components/ui/spinner";
-import { agentMark } from "@/lib/agent-policy";
+import { agentMark, type ControlId } from "@/lib/agent-policy";
 import { entryOrder, placesFor, READY } from "@/lib/ask-entry";
-import { askHref, SEARCH, searchHref, type TreeChildren } from "@/lib/explorer";
+import { askHref, placeOf, SEARCH, searchHref, type TreeChildren } from "@/lib/explorer";
+import { toast } from "@/lib/toast";
 
 const WHAT = "Search, or ask Libro";
 
@@ -52,14 +57,19 @@ const ROOT_ICON: Record<string, ReactNode> = {
  * first. Under them, the folders whose names match, from the tree already
  * here. Nothing is called while typing: a request is made only by choosing
  * a row. The dialog stays, its row turning, until the answer's page is
- * ready.
+ * ready. "Go to" ends with what's done from anywhere: Connect an agent,
+ * Copy link to this page, and on a folder Request a change (Editors and
+ * Admins), which the header row doesn't hold.
  */
 export function HeaderSearch({
   known,
+  reader = false,
   quiet = false,
 }: {
   /** No field in the row (Settings): the dialog alone, opened by its shortcut. */
   quiet?: boolean;
+  /** A Reader asks for no change. */
+  reader?: boolean;
   /** What the tree has read: each folder's children, by its value. */
   known: Record<string, TreeChildren>;
 }) {
@@ -98,6 +108,50 @@ export function HeaderSearch({
   const order = entryOrder(q);
   const places = placesFor(q, known);
   const turning = (value: string, icon: ReactNode) => (running === value ? <Spinner /> : icon);
+  // What's done from anywhere, after the places: each closes the palette first.
+  const dialogs = useLibraryDialogs();
+  const place = placeOf(pathname);
+  const dir = place?.value.startsWith("concepts/") ? place.value.slice(9) : "";
+  const then = (run: () => void) => {
+    setOpen(false);
+    // The palette gives focus back before the next dialog takes it.
+    requestAnimationFrame(run);
+  };
+  type Doing = { key: string; name: string; icon: ReactNode; control: ControlId; run: () => void };
+  const link: Doing = {
+    key: "link",
+    name: "Copy link to this page",
+    icon: <Link2 />,
+    control: "copy.link",
+    run: () =>
+      then(() =>
+        navigator.clipboard.writeText(window.location.href).then(
+          () => toast.success("Link copied"),
+          () => toast.error("Couldn't copy that."),
+        ),
+      ),
+  };
+  const doings: Doing[] = [];
+  if (dialogs) {
+    doings.push({
+      key: "connect",
+      name: "Connect an agent",
+      icon: <Plug />,
+      control: "connect.open",
+      run: () => then(() => void dialogs.connect.open()),
+    });
+  }
+  doings.push(link);
+  if (dialogs && dir && !reader) {
+    doings.push({
+      key: "request",
+      name: "Request a change to this folder",
+      icon: <MessageSquarePlus />,
+      control: "change.request",
+      run: () => then(() => dialogs.requestChange({ dir })),
+    });
+  }
+  const shownDoings = doings.filter((d) => !q || d.name.toLowerCase().includes(q.toLowerCase()));
 
   const rows = {
     search: (
@@ -208,7 +262,7 @@ export function HeaderSearch({
                   ))}
                 </CommandGroup>
               )}
-              {places.length > 0 && (
+              {places.length + shownDoings.length > 0 && (
                 <>
                   <CommandSeparator />
                   <CommandGroup>
@@ -225,6 +279,18 @@ export function HeaderSearch({
                         {turning(`go:${p.key}`, ROOT_ICON[p.key] ?? <Folder />)}
                         <span className="truncate">{p.name}</span>
                         <CommandHint>{p.within ?? <ArrowRight />}</CommandHint>
+                      </CommandItem>
+                    ))}
+                    {shownDoings.map((d) => (
+                      <CommandItem
+                        key={d.key}
+                        value={`do:${d.key}`}
+                        disabled={running !== null}
+                        onSelect={d.run}
+                        {...agentMark(d.control)}
+                      >
+                        {d.icon}
+                        <span className="truncate">{d.name}</span>
                       </CommandItem>
                     ))}
                   </CommandGroup>

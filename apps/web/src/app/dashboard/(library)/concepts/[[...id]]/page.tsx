@@ -1,24 +1,21 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ConceptFacts, ConceptMeta, ConceptView, conceptPage } from "@/components/concept-view";
-import { CopyButton } from "@/components/copy-button";
 import { ErrorAlert } from "@/components/error-alert";
 import { type Crumb, FileHead, Pane } from "@/components/explorer-pane";
 import { FolderPane, type FolderParams, STATUS_LABEL } from "@/components/folder-pane";
+import { RequestChangeButton } from "@/components/library-dialogs";
 import { ProposedSwitch } from "@/components/proposed-switch";
-import { RequestChange } from "@/components/request-change";
 import { Badge } from "@/components/ui/badge";
 import {
-  ancestors,
   CONCEPTS,
+  conceptCrumbs,
   dirOf,
-  folderHref,
+  folderValueOf,
   legacyHref,
-  nameOf,
   partHref,
 } from "@/lib/explorer";
 import { conceptHref, getTree } from "@/lib/librocat";
-import { siteOrigin } from "@/lib/site-origin";
 
 type Props = {
   params: Promise<{ id?: string[] }>;
@@ -67,14 +64,8 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
     (p) => p.route === "person" && (p.kind === "edit" || p.kind === "delete"),
   );
   const change = waits && "request" in waits && waits.request ? waits.request : null;
-  const crumbs: Crumb[] = [
-    { label: "Concepts", href: CONCEPTS },
-    ...[...ancestors(dir), ...(dir ? [dir] : [])].map((p) => ({
-      label: nameOf(p),
-      href: folderHref(p),
-    })),
-    { label: concept?.title || id },
-  ];
+  // A concept in no folder is under Unfiled: "Concepts › Unfiled › title".
+  const crumbs: Crumb[] = conceptCrumbs(id, concept?.title || id);
   return (
     <Pane
       file
@@ -84,20 +75,10 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
         concept
           ? {
               value: `concept:${id}`,
-              parent: dir ? `concepts/${dir}` : "concepts",
+              parent: folderValueOf(dir),
               name: concept.title || id,
             }
           : undefined
-      }
-      actions={
-        <>
-          {canAsk && concept && <RequestChange target={{ id }} />}
-          <CopyButton
-            value={`${await siteOrigin()}${conceptHref(id)}`}
-            text="Copy link"
-            label="Link copied"
-          />
-        </>
       }
       facts={data && concept ? <ConceptFacts id={id} page={data} /> : undefined}
     >
@@ -116,6 +97,8 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
             }
             gist={concept.description || undefined}
             meta={<ConceptMeta concept={concept} />}
+            // The document's one action, on its title's line.
+            action={canAsk ? <RequestChangeButton target={{ id }} /> : undefined}
           />
           {change ? (
             <ProposedSwitch id={id} request={change} part={partHref(change, waits?.id ?? change)}>

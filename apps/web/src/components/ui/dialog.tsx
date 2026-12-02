@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import {
+  createDialogController,
   Dialog as DialogPrimitive,
   DialogBackdrop as DialogBackdropPrimitive,
   DialogClose as DialogClosePrimitive,
@@ -107,7 +108,9 @@ function DialogDescription({
   )
 }
 
+/** One dialog, several triggers: each trigger and the dialog take the same controller, and code opens it with `controller.open()`. */
 export {
+  createDialogController,
   Dialog,
   DialogContent,
   DialogDescription,

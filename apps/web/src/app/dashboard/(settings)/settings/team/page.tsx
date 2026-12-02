@@ -1,6 +1,7 @@
 import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
 import { ShortList } from "@/components/explorer-list";
+import { ConnectTrigger } from "@/components/library-dialogs";
 import { ButtonLink } from "@/components/nav-button-link";
 import { CheckoutButton } from "@/components/plan-cards";
 import { SectionNote, Sections, SettingsSection } from "@/components/section";
@@ -37,7 +38,7 @@ const ROLE_LABEL = { admin: "Admin", editor: "Editor", reader: "Reader" } as con
 /**
  * Settings › Team: inviting people (an Admin's), the invites an Admin's
  * agent emailed and still waiting, the members with their roles, and the
- * agents in your libraries, yours with Disconnect.
+ * agents in your libraries, yours with Disconnect, and Connect an agent.
  */
 export default async function TeamPage({
   searchParams,
@@ -230,21 +231,27 @@ export default async function TeamPage({
             />
           </SettingsSection>
 
-          {/* Every agent in your libraries; only yours can be disconnected. None yet: no section. */}
-          {all.length > 0 && (
-            <SettingsSection
-              id="agents"
-              title="Agents"
-              action={all.length > 1 ? <SortOrder /> : undefined}
-            >
-              {/* A new order starts from its first page: the pager keeps its place otherwise. */}
+          {/* Every agent in your libraries; only yours can be disconnected. Connect adds one. */}
+          <SettingsSection
+            id="agents"
+            title="Agents"
+            note={all.length === 0 ? "No agent is connected to this library yet." : undefined}
+            action={
+              <>
+                {all.length > 1 && <SortOrder />}
+                <ConnectTrigger place="section" />
+              </>
+            }
+          >
+            {all.length > 0 && (
+              // A new order starts from its first page: the pager keeps its place otherwise.
               <ConnectedAgents
                 key={sort === "oldest" ? "oldest" : "newest"}
                 agents={listed}
                 page={Number(page) || 1}
               />
-            </SettingsSection>
-          )}
+            )}
+          </SettingsSection>
         </Sections>
       )}
     </>

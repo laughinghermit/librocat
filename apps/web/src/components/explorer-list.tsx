@@ -10,6 +10,7 @@ import {
   Paperclip,
 } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { useLibraryDialogs } from "@/components/library-dialogs";
 import { Paged } from "@/components/paged";
 import {
   Grid,
@@ -20,6 +21,7 @@ import {
   GridGroup,
   GridHead,
   GridName,
+  type GridNarrow,
   GridOpens,
   GridRow,
 } from "@/components/ui/grid";
@@ -51,9 +53,9 @@ export type ListRow = {
   line?: string;
   /** A file's one sentence, beside its name on the row's one line (Needs you): never with `line`. */
   gist?: string;
-  /** What its green dot says. */
-  mark?: string;
   badge?: ReactNode;
+  /** A folder's path: its right-click menu offers Request a change on it. */
+  request?: string;
   /** The cells after the name, one for each column after it; "" where the row has nothing to say. */
   cells: ReactNode[];
   /** In the `actions` column: the row's buttons (a row with none shows its cell there). */
@@ -68,6 +70,8 @@ export type ListColumn = {
   kind?: GridCellKind;
   /** A phone keeps this column too (a date always stays). */
   phone?: boolean;
+  /** Below this width the column gives way, before the phone's own cut. */
+  narrow?: GridNarrow;
   sort?: { href: string; direction: "ascending" | "descending" | null };
 };
 
@@ -186,8 +190,9 @@ export function ListRows({
     );
   // A folder's row ends in a chevron: it goes there. The others keep the room.
   const opens = rows.some((r) => r.icon === "folder");
+  const dialogs = useLibraryDialogs();
   return (
-    <Grid>
+    <Grid onRequest={dialogs ? (dir) => dialogs.requestChange({ dir }) : undefined}>
       <GridHead>
         <GridColumn phone sort={head[0]?.sort} media={rows.some((r) => r.media)}>
           {head[0]?.label}
@@ -197,6 +202,7 @@ export function ListRows({
             key={c.label}
             kind={c.kind}
             phone={c.phone ?? c.kind === "date"}
+            narrow={c.narrow}
             sort={c.sort}
           >
             {c.label}
@@ -212,7 +218,11 @@ export function ListRows({
             key={r.key}
             data-row-key={r.key}
             tall={r.line !== undefined}
-            menu={r.href ? { href: r.href, id: r.id } : undefined}
+            menu={
+              r.href
+                ? { href: r.href, id: r.id, ...(r.request ? { request: r.request } : {}) }
+                : undefined
+            }
             focused={focus === r.key}
             decides={Boolean(r.actions)}
           >
@@ -222,7 +232,6 @@ export function ListRows({
               label={r.label}
               line={r.line}
               gist={r.gist}
-              mark={r.mark}
               badge={r.badge}
             >
               {r.name}
@@ -233,7 +242,12 @@ export function ListRows({
                   {r.actions}
                 </GridActions>
               ) : (
-                <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
+                <GridCell
+                  key={c.label}
+                  kind={c.kind ?? "who"}
+                  phone={c.phone ?? c.kind === "date"}
+                  narrow={c.narrow}
+                >
                   {r.cells[c.i]}
                 </GridCell>
               ),

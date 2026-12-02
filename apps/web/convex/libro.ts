@@ -2383,7 +2383,9 @@ export function checkGroup(rows: { kind: string; sure?: boolean }[], sure: boole
  * request whose id was taken meanwhile is left, to decide on its own); or,
  * with `sure`, items of one kind Libro is sure of. Each is decided as one
  * approval would be, with the same role checks (decideProposal). Anything
- * else is decided one at a time.
+ * else is decided one at a time. The dashboard stopped offering a bulk
+ * approval on 2026-12-02: kept for tabs opened before 2026-12-02; remove
+ * it in a later release.
  */
 export const approveAll = mutation({
   args: {

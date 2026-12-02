@@ -240,11 +240,15 @@ person makes (access, billing, approvals).
   below). There is no bar across the window: a side bar runs its height
   (the library selector with librocat's mark at its top, the tree, the
   account and Settings at its foot), and the pane beside it has one
-  header row: the breadcrumb, the place's own actions, the search
-  field, a quiet **Add** (Attach files, Save a link)
-  and **Connect** (a panel over the page: pick Claude Code, Codex, Grok
-  Build, GitHub Copilot or any other agent that uses MCP, and copy its
-  one command or config; nothing is remembered). The tree has four
+  header row, the same on every screen and holding only what's global:
+  the breadcrumb, the search field centred, and a quiet **Add** (Attach
+  files, Save a link) last; no page's actions. **Connect** (a panel over
+  the page: pick Claude Code, Codex, Grok Build, GitHub Copilot or any
+  other agent that uses MCP, and copy its one command or config;
+  nothing is remembered) opens from the library's menu, the account's
+  menu, the search dialog, Settings › Team's Agents and an empty
+  library's button; the header row shows it, green, only until an agent
+  has connected (`explorer.tree`'s `agentConnected`). The tree has four
   roots: **Needs you** (its count is what waits for the person to
   decide; opened, its items in one list, a request of several a folder
   of its changed files), **Concepts** (its folders to any depth, then
@@ -254,8 +258,11 @@ person makes (access, billing, approvals).
   folder opens and closes on a click, one level at a time (its chevron
   opens it in the tree alone), and landing on a deep address opens just the folders
   above it. What's open is kept in the browser tab (`sessionStorage`,
-  by library), with no call. A green dot marks a file with something in Needs you and every
-  folder above it (`explorer.tree`'s `needs.marks`). The side bar and
+  by library), with no call. In the tree, a green dot marks a file with something in Needs you and every
+  folder above it (`explorer.tree`'s `needs.marks`); a list says it in
+  words in its Needs you column ("3 waiting" on a folder, "A move" on a
+  concept, a link to the item: `explorer.folder`'s `waits` on each
+  concept). The side bar and
   the pane are two fixed panes across the whole window (the side bar
   17rem, nothing to resize or hide); below 1024px the pane alone, with
   the side bar in a drawer the header row's menu button opens. Settings
@@ -266,7 +273,6 @@ person makes (access, billing, approvals).
   | --- | --- | --- |
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
   | A concept | `/dashboard/concepts/<id>`: the document alone in the pane, its facts beside the text (`/dashboard/folders/<dir>?open=<id>` goes there) | `dashboard.concept` |
-  | A folder read as one page | `/dashboard/folders/<path>?view=read` | `explorer.folder` with `bodies` (20 concepts a page) |
   | Needs you, one kind, an item | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>` (one kind; `/needs/<group>` redirects there), `/needs/approve/<request>` and `/needs/merges/<id>` (an item with a diff or a draft to read), `?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
   | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (the file alone in the pane; `/files/all/<id>` when its kind isn't known, and `/files/<kind>?open=<id>` goes there) | `explorer.files`; a file `sources.read` |
   | History, a day | `/dashboard/history`, `?day=<YYYY-MM-DD>&tz=` (the old `/history/<day>` redirects there) | `explorer.history` |
@@ -290,8 +296,11 @@ person makes (access, billing, approvals).
   (never fewer than 5; `src/lib/fit.ts`, `paged.tsx`), its page numbers on
   the window's last line. Under it, "Connected to decisions, oncall"
   links the folders its concepts point to most. A row's right-click menu
-  is Open, Copy link, Copy id. A new library is one sentence and its
-  first step.
+  is Open, Copy link, Copy id, and on a folder Request a change. A
+  folder is its list; it has no Read view (removed 2026-12-02:
+  `?view=read` redirects to the folder, and `explorer.folder` still
+  takes `bodies` for tabs opened before then). A new library is one
+  sentence and its first step.
 - **A file opens alone** in the pane, never under its row: a concept, a
   kept file, a change request, a Needs you item, each under a breadcrumb
   that leads back to the folder on the page the person left, with its
@@ -300,7 +309,9 @@ person makes (access, billing, approvals).
   files, each list of several values a row each, the first five then
   "Show all N"; a kept file's kind, size, origin, date and who added it,
   with what cites it in the page): part of the document, never a pane,
-  with no toggle. A concept's description is the line under its title. Dates are
+  with no toggle. A concept's description is the line under its title;
+  its Request a change sits at the end of the title's line, and a kept
+  file's Open in browser, Download and Delete under its title. Dates are
   a time for today, otherwise the date, never "Today" or "Yesterday".
 - **Needs you: agents and Libro prepare, a person approves.** Each item
   says who works it (`route`, `convex/routing.ts`). What is ready for the
@@ -308,18 +319,17 @@ person makes (access, billing, approvals).
   asked to do (change requests, merges, Confirm, Retire), with a Kind
   column (`?kind=` narrows it to one), each item a row with its one
   decision in the last column and its other answer beside it (`⋯` only
-  for two or more). The list holds one button for two or more of a kind
-  Libro is sure of ("Approve 3
-  sure review dates", `libro.approveAll` with `sure: true`; the rows it
-  takes carry a "Libro is sure" badge), and an Admin approves two or more
-  new concepts the same way. A row names its concept's folder and, when
+  for two or more); a row Libro is sure of carries a "Libro is sure"
+  badge. There is no bulk approval (removed 2026-12-02; `libro.approveAll`
+  is kept for tabs opened before then). A row names its concept's folder and, when
   an agent prepared it, which. What an agent does first (`route:
   "agent"`: a question with no answer, a file no concept cites, a concept
   past its review date, a pair to draft a merge for) ends the list as
   **Waiting for your agent** ("Claude Code is on it", each with a
   Dismiss); nobody is asked to copy a prompt to an agent that is
-  connected. While none is, the list says so and offers one prompt to
-  copy. **Request a change**: on a concept's or a folder's page an
+  connected. While none is, a line under the list says so and offers one
+  prompt to copy. **Request a change**: on a concept's title line, a
+  folder's row menu, or the search dialog (one dialog for all), an
   Editor or Admin writes one sentence of what should change
   (`notes.ask`, at most 500 characters, no secrets, counted as a write;
   a Reader can't). The note waits in Waiting for your agent
@@ -448,9 +458,11 @@ without the person:
 - **Free**: reading and moving around. The explorer's tree (its roots,
   folders and kinds are links; opening a branch, showing the tree on a
   narrow window), a list's rows, a column heading that sorts, a row's
-  menu (Open, Copy link, Copy id), pages, the breadcrumb, a
-  file's Details, the search field, Settings' tabs, "Show all", Copy
-  link, the library selector, Connect and its copy buttons, typing in a
+  menu (Open, Copy link, Copy id, a folder's Request a change), pages,
+  the breadcrumb, a file's Details, the search field and its "Copy link
+  to this page", Settings' tabs, "Show all", the library selector,
+  Connect (wherever it opens) and its copy buttons, opening Request a
+  change (its Send asks), typing in a
   form's field (it saves nothing), and the Reload a tab left open over a
   new version offers.
 - **Ask first**: anything that changes something. The step waits while
@@ -458,8 +470,8 @@ without the person:
   (`data-agent-confirm`) and our one dialog, "Your agent wants to …",
   Allow or Don't allow; the dialog is kept from the agent
   (`data-agent-hidden`), so it can't answer, and nothing is remembered
-  from one step to the next. Needs you's decisions (one, the list's
-  "Approve … sure …", or a change request's Approve and Reject on its row), a change request's
+  from one step to the next. Needs you's decisions (one, or a change
+  request's Approve and Reject on its row), a change request's
   Approve, Send back, Reject, Withdraw and Revert, Ask Libro (it spends a
   credit), the library's name, Approve changes, Editors can approve too, Add,
   Import, Export, the invite link and who it's for, a member's role, your
@@ -724,9 +736,9 @@ how). Libro is the same on every plan, and self-hosted:
     90%.
   - **Sure:** each judgment that clears a higher bar is marked `sure`
     (synonyms 95%, review dates 90% or written out, merges 90% support),
-    and Needs you can approve a group of sure items of one kind together
-    (`libro.approveAll` with `sure: true`: one kind, at most 20 moves or
-    rewrites a time; an item that no longer applies is left). Nothing is
+    and its row in Needs you says "Libro is sure"; each is still approved
+    on its own row (the dashboard's bulk approval was removed 2026-12-02;
+    `libro.approveAll` stays for tabs opened before then). Nothing is
     applied without a person.
   - **Failures:** when a call fails, nothing is marked done, and the next
     review retries.
@@ -899,8 +911,7 @@ What it gives back:
 - **When it comes:** by email (Resend) at 08:00 UTC, an hour after Libro's
   review: every Monday on paid plans and on a self-hosted librocat, and on
   the month's first Monday on Free; its link opens the dashboard's Needs you,
-  where what needs a decision is live, ordered by what is asked (two or
-  more items of a kind that Libro is sure of approve in one click).
+  where what needs a decision is live, ordered by what is asked.
 - **In Needs you, from the same questions:** what agents couldn't find (the
   report's "No answer yet") and files waiting (sources added in the last 30
   days no concept cites) wait for an agent, under the one line "N waiting

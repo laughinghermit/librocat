@@ -2,13 +2,20 @@
  * The main screen, the Library as a file explorer: a new library's one
  * step (Connect an agent, in a panel over it), the tree's four roots and
  * which place `/dashboard` opens on, moving around without a reload or a
- * grey flash, and Needs you: its groups as folders, a decision on its row,
- * Approve all for what Libro is sure of, and what waits for an agent.
+ * grey flash, the header row the same on every screen, and Needs you: one
+ * list, a decision on its row, and what waits for an agent.
  */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { askUnanswered, openRoot, reviewNow, seedConcepts, signIn } from "./support.ts";
+import {
+  askUnanswered,
+  openRoot,
+  reviewNow,
+  seedConcepts,
+  seedSources,
+  signIn,
+} from "./support.ts";
 
 test("a new library is one step: Connect an agent, in a panel that Escape closes", async ({
   app,
@@ -25,6 +32,11 @@ test("a new library is one step: Connect an agent, in a panel that Escape closes
   // Nothing in it yet: one sentence, what to tell an agent, and the way to connect one.
   await expect(screen.getByText(/^Nothing here yet\. Connect an agent/)).toBeVisible();
   await expect(screen.getByRole("link", "Concepts, 0 concepts")).toBeVisible();
+  // No agent has connected yet: the header row offers Connect too, green, just before Add.
+  await expect(browser.locator('[data-slot="pane-bar-end"] > button')).toHaveText([
+    "Connect",
+    "Add",
+  ]);
   // The panel opens over the screen, with the agents' tabs, and closes on Escape.
   await screen.getByRole("button", "Connect an agent").tap();
   await expect(screen.getByRole("dialog", "Connect an agent")).toBeVisible();
@@ -123,6 +135,80 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   expect(kept).toEqual({ bar: true, tree: true, grey: 0 });
 });
 
+test("the header row is the same on every screen: the breadcrumb, the search centred, Add last", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  const who = await signIn(browser, "home-header", "individual");
+  // The agent that seeds it connects: the header row holds no Connect.
+  await seedConcepts(who, [
+    { type: "Note", id: "notes/hello", title: "Hello", body: "Hello from the agent." },
+  ]);
+  await seedSources(who, ["Seeded by an agent"]);
+  // The search's x and width and Add's, the search's distance from the row's centre, and the
+  // row's buttons in order: one line per screen, the same on each.
+  const header = () =>
+    browser.evaluate(() => {
+      const bar = document.querySelector('[data-slot="pane-bar"]')?.getBoundingClientRect();
+      const search = document
+        .querySelector('[data-slot="pane-bar"] button[aria-label="Search, or ask Libro"]')
+        ?.getBoundingClientRect();
+      const add = document
+        .querySelector('[data-slot="pane-bar-end"] [data-control="library.add-menu"]')
+        ?.getBoundingClientRect();
+      if (!bar || !search || !add) return "missing";
+      const off = Math.round(search.x + search.width / 2 - (bar.x + bar.width / 2));
+      const buttons = Array.from(
+        document.querySelectorAll('[data-slot="pane-bar"] button'),
+        (b) => b.getAttribute("aria-label") || b.textContent?.trim() || "",
+      ).filter((t) => t !== "Side bar");
+      return [
+        `search ${Math.round(search.x)},${Math.round(search.width)} off ${Math.abs(off) <= 1 ? 0 : off}`,
+        `add ${Math.round(add.x)},${Math.round(add.width)}`,
+        buttons.join(" | "),
+      ].join("; ");
+    });
+  // A list.
+  await app.open("/dashboard/concepts");
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  const same = await header();
+  expect(same).toMatch(/off 0; .*; Search, or ask Libro \| Add$/);
+  // A document: its own action is on its title's line, not in the header row.
+  await app.open("/dashboard/concepts/notes/hello");
+  await expect(screen.getByRole("heading", "Hello", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(await header()).toBe(same);
+  await expect(screen.getByRole("button", "Request a change")).toBeVisible();
+  await expect(screen.getByRole("button", "Copy link")).toBeHidden();
+  // A file: Delete is the last of the buttons under its title.
+  await app.open("/dashboard/files");
+  await screen
+    .getByRole("link", /, folder, 1 file$/)
+    .first()
+    .tap();
+  await screen.getByRole("link", "Seeded by an agent").first().tap();
+  await expect(browser).toHaveURL(/\/dashboard\/files\/[^/?]+\/[^/?]+/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Seeded by an agent", { level: 1 })).toBeVisible();
+  expect(await header()).toBe(same);
+  await expect(browser.locator("main button").last()).toHaveText("Delete");
+  // Needs you, and History.
+  await app.open("/dashboard/needs");
+  await expect(screen.getByRole("heading", "Needs you", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(await header()).toBe(same);
+  await screen.getByRole("link", "History").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
+  await expect(browser.locator('[data-slot="grid-group"]').first()).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(await header()).toBe(same);
+});
+
 test("the tree's links are the keyboard's: a ring for the keyboard, none for a click", {
   session: "library",
 }, async ({ app, screen, browser }) => {
@@ -134,7 +220,7 @@ test("the tree's links are the keyboard's: a ring for the keyboard, none for a c
   await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
 });
 
-test("Needs you is one list: each item's kind, a decision on its row, Approve all for what Libro is sure of, and the agent's", async ({
+test("Needs you is one list: each item's kind, a decision on its row, and the agent's", async ({
   app,
   screen,
   browser,
@@ -178,13 +264,22 @@ test("Needs you is one list: each item's kind, a decision on its row, Approve al
   await expect(browser).toHaveURL(/\/dashboard\/needs\?kind=agent$/, { timeout: 20_000 });
   await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
   await expect(screen.getByText("Needs a review date: Pricing")).toBeHidden();
-  // In Concepts, a folder with something waiting carries a dot that says how many.
+  // In Concepts, a folder with something waiting says how many in its Needs you column, in
+  // words: the green dot is the tree's alone.
   await app.open("/dashboard/concepts");
-  await expect(browser.locator('[role="row"] [title="Needs you: 2 waiting inside"]')).toHaveCount(
-    1,
-    {
-      timeout: 20_000,
-    },
+  await expect(browser.locator('[role="row"] [data-slot="grid-waits"]')).toHaveText(["2 waiting"], {
+    timeout: 20_000,
+  });
+  await expect(browser.locator('main [data-slot="needs-dot"]')).toHaveCount(0);
+  // Inside the folder, each concept says what waits on it, as its own page does, linking to it.
+  await app.open("/dashboard/folders/plans");
+  await expect(browser.locator('[role="row"] [data-slot="grid-waits"]')).toHaveText(
+    ["A review date", "A review date"],
+    { timeout: 20_000 },
+  );
+  await expect(browser.locator('[data-slot="grid-waits"]').first()).toHaveAttribute(
+    "href",
+    /\/dashboard\/needs\?/,
   );
   // A review date has nothing to read before deciding: it has no page. Its row carries
   // its one sentence, which opens the concept to check, its folder, and its decisions.
@@ -210,8 +305,12 @@ test("Needs you is one list: each item's kind, a decision on its row, Approve al
   const row = new URL(await browser.evaluate(() => window.location.href)).searchParams.get("item");
   await app.open(`/dashboard/needs/confirm/${row}`);
   await expect(browser).toHaveURL(/\/dashboard\/needs\?item=./, { timeout: 20_000 });
-  // Libro is sure of both dates: one press approves them, and the count goes down in the tree.
-  await screen.getByRole("button", "Approve 2 sure review dates").tap();
+  // Each date is approved on its own row ("Set date"), and the count goes down in the tree.
+  // Nothing in the header row or the Decide heading approves them in bulk.
+  await expect(browser.locator('[data-slot="grid-head"] button')).toHaveCount(0);
+  await screen.getByRole("button", /^Set /).first().tap();
+  await expect(screen.getByRole("link", "Needs you, 1 item")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("button", /^Set /).first().tap();
   await expect(screen.getByRole("link", "Needs you, 0 items")).toBeVisible({ timeout: 20_000 });
   // Dismiss takes the question off the agent's list.
   await app.open("/dashboard/needs?kind=agent");
@@ -233,7 +332,9 @@ test("Settings takes the side bar: its sections where the tree was, and the way 
   await expect(screen.getByRole("heading", "Team", { level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("heading", "Settings")).toBeHidden();
   await expect(screen.getByLabel("Search, or ask Libro")).toBeHidden();
-  await expect(screen.getByRole("button", "Connect")).toBeHidden();
+  await expect(browser.locator('[data-slot="pane-bar-end"]')).toHaveCount(0);
+  // Connect lives in Team's Agents section instead.
+  await expect(screen.getByRole("button", "Connect an agent")).toBeVisible();
   // The side bar lists Settings' sections in place of the tree.
   await expect(screen.getByRole("tree", "Library")).toBeHidden();
   const nav = screen.getByRole("navigation", "Settings");

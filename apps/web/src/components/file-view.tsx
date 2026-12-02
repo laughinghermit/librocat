@@ -14,10 +14,9 @@ import { ButtonLink } from "@/components/nav-button-link";
 import { RefreshWhile } from "@/components/refresh-while";
 import { Fact, Facts } from "@/components/section";
 import { agentMark } from "@/lib/agent-policy";
-import { FILES, fileHref, filesHref } from "@/lib/explorer";
+import { FILES, filesHref } from "@/lib/explorer";
 import { fileKindWords } from "@/lib/groups";
 import { getMe, type IndexCredits, originOf, readSource } from "@/lib/librocat";
-import { siteOrigin } from "@/lib/site-origin";
 import { formatBytes, stillReading } from "@/lib/utils";
 
 /**
@@ -51,9 +50,9 @@ const DONE = { saved: "Link saved. Libro is reading it." };
  * its name, how far Libro has read it, its ways out (Open
  * in browser: a saved page's own address, else the file in a tab of its
  * own by a file link with `?inline=1`, which convex/files.ts shows only
- * when it can't script, or the text held as plain text; Download; Copy
- * link), and the concepts that cite it. Its facts in the right side bar
- * (kind, size, origin, added, by), each said once; Delete in the header row. One counted call (convex/sources.ts read).
+ * when it can't script, or the text held as plain text; Download; then
+ * Delete, last and quiet), and the concepts that cite it. Its facts in the
+ * right side bar (kind, size, origin, added, by), each said once. One counted call (convex/sources.ts read).
  */
 export async function FileView({ id, done }: { id: string; done?: string }) {
   const [{ data: src, error }, { data: me }] = await Promise.all([filePage(id), getMe()]);
@@ -94,7 +93,6 @@ export async function FileView({ id, done }: { id: string; done?: string }) {
       ]}
       // Its kind and name, which its address may not say: the tree lists it under its kind.
       here={{ value: `file:${src.id}`, parent: `files/${src.kind}`, name: src.title }}
-      actions={<DeleteSource id={src.id} />}
       facts={
         <Facts stacked>
           <Fact name="Kind">{kind}</Fact>
@@ -167,11 +165,8 @@ export async function FileView({ id, done }: { id: string; done?: string }) {
               mime={src.file?.mime ?? "application/octet-stream"}
             />
           )}
-          <CopyButton
-            value={`${await siteOrigin()}${fileHref(src.id, src.kind)}`}
-            text="Copy link"
-            label="Link copied"
-          />
+          {/* Last, and quiet: the one button here that changes anything. */}
+          <DeleteSource id={src.id} />
         </div>
         {src.cited_by && (
           <section className="flex flex-col gap-2 border-t pt-6">

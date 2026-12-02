@@ -102,6 +102,39 @@ async function needsHere(ctx: MutationCtx, ws: Doc<"workspaces">) {
 
 type Needs = ReturnType<typeof needsByFolder>;
 
+/**
+ * The first item waiting for the person on each concept (as needsByFolder
+ * counts them: a person's, not a tag pair), with what its Needs you
+ * address needs. Pure, over the open shelf already read.
+ */
+export function waitsOn(
+  shelf: {
+    id: string;
+    kind: string;
+    group: string;
+    route: string;
+    subject: string;
+    subjects?: string[];
+    request?: string;
+  }[],
+) {
+  const out = new Map<string, { id: string; kind: string; group: string; request?: string }>();
+  for (const p of shelf) {
+    if (p.route !== "person" || p.kind === "synonym") continue;
+    for (const id of p.subjects?.length ? p.subjects : [p.subject]) {
+      if (!out.has(id)) {
+        out.set(id, {
+          id: p.id,
+          kind: p.kind,
+          group: p.group,
+          ...(p.request ? { request: p.request } : {}),
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /** A folder as the explorer lists it: its name, counts, when it changed, and what needs the person beneath it. */
 const folderRowOf = (f: Folder, needs: Needs) => ({
   path: f.path,
@@ -252,8 +285,9 @@ export const folder = mutation({
     limit: v.optional(v.number()),
     /**
      * Each listed concept with its `body` too: the folder read as one page
-     * (the dashboard's Read view). One body row a concept of the page, so
-     * O(page); the caller asks for a short page (READ_PAGE at most).
+     * (the dashboard's Read view, removed 2026-12-02). One body row a
+     * concept of the page, so O(page), READ_PAGE at most. Kept for tabs
+     * opened before 2026-12-02; remove it in a later release.
      */
     bodies: v.optional(v.boolean()),
   },
@@ -263,7 +297,8 @@ export const folder = mutation({
     const order: FileOrder = args.order ?? "newest";
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
-        const { needs } = await needsHere(c, ws);
+        const { shelf, needs } = await needsHere(c, ws);
+        const waits = waitsOn(shelf);
         const limit = args.bodies
           ? Math.min(pageSize(args.limit), READ_PAGE)
           : pageSize(args.limit);
@@ -338,6 +373,8 @@ export const folder = mutation({
             updatedAt: d.updatedAt ?? d._creationTime,
             ...who(d.authors ?? []),
             needs: needs.concepts.has(d.cid),
+            // The first item waiting for the person on it: its list says what, and links to it.
+            waits: waits.get(d.cid) ?? null,
           })),
           connected,
           total,
