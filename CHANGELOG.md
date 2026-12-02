@@ -13,22 +13,25 @@ change a tool argument. A patch version never does.
 - Needs you is one list, like an editor's Source Control: change
   requests, merges, Confirm, Retire, then what waits for an agent, with
   a Kind column. `?kind=` narrows it; the old `/dashboard/needs/<group>`
-  addresses redirect. A row's one other answer is a button beside its
-  decision; "⋯" only holds two or more.
-- History is one timeline, newest first under date headings, with no day
-  folders. `?day=` starts it at a day; the old `/dashboard/history/<day>`
-  redirects.
+  addresses redirect. Every row is one line, its sentence beside its
+  name. A row's one other answer is a button beside its decision; "⋯"
+  only holds two or more; the decisions line up down the list.
+- History is one timeline, newest first under date headings. In the tree
+  it opens to its latest days ("Dec 2", with how many changes), then
+  "Older"; a day narrows the timeline to it (`?day=`). The old
+  `/dashboard/history/<day>` redirects.
 - A document's facts are lists, one item a row, the first five then
   "Show all N". A concept's description is the line under its title, and
   its versions read "Nov 20 · Priya, Claude Code".
 - Dates read one way everywhere: a time for today, otherwise the date.
   Never "Today" or "Yesterday".
-- The Library is laid out like an IDE: tree, document, facts. Choosing a
-  concept (in the tree, a folder's list, search, or by a link) shows it
-  alone in the pane at `/dashboard/concepts/<id>`, its text in a centred
-  column and its facts (folder, tags, links, sources, versions) in
-  a side bar at the right, which the header row's last button hides
-  (remembered; a drawer on a narrow window, a "Details" part on a phone).
+- The Library is laid out like an IDE, in two fixed panes: the tree and
+  the document. The tree is always there from 1024px wide (nothing to
+  resize or hide), a drawer below that. Choosing a concept (in the tree,
+  a folder's list, search, or by a link) shows it alone in the pane at
+  `/dashboard/concepts/<id>`, its text in a centred block with its facts
+  (folder, tags, links, sources, versions) right beside it on a wide
+  screen and under it as "Details" on a narrower one. No toggle.
   Up, Down and Enter walk the tree; `[` and `]` open the file before and
   after in the folder. A change in History opens the concept as that
   version left it, with that version's facts.
@@ -61,10 +64,11 @@ change a tool argument. A patch version never does.
   runs the first, which is Ask when the words read as a question.
   Nothing is called while typing. Asked where something is, the
   dashboard goes there and says so.
-- Settings and a change request fill the pane as the lists do, on the
-  same left and right edges; descriptions and diffs keep a reading
-  measure. Team's members, invites and agents and Billing's plan, seats
-  and pay-as-you-go are the same rows as everything else.
+- A change request fills the pane as the lists do; descriptions and
+  diffs keep a reading measure. Settings and a document share one
+  centred block, so they have the same left and right edges. Team's
+  members, invites and agents and Billing's plan, seats and pay-as-you-go
+  are the same rows as everything else.
 - A folder's row has columns: how many it holds and its last change,
   and ends in a chevron.
 - Every empty place says so the same way: its icon, one sentence, at
@@ -77,9 +81,11 @@ change a tool argument. A patch version never does.
 - A change request is one page: every change a section under one
   decision, at the pane's width. A changed file in the tree goes to its
   section; the per-change pages redirect there.
-- Settings: every setting is one kind of row (name, one line, control at
-  the right) under its section's heading, on the same left edge as the
-  Library's lists.
+- Settings follows shadcn's field layout: each section a heading and one
+  line, a switch or button beside its name, a text field under its name,
+  a hairline between sections.
+- Slightly larger type and controls: a document's text is 16px, buttons
+  and fields 36px (32px in the header row and in rows), tree rows 36px.
 - A note for agents that was answered or dismissed is deleted 90 days
   later. A profile picture is checked to be 256 by 256 pixels at most,
   and a browser keeps it an hour.

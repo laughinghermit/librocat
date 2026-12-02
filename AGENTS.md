@@ -44,7 +44,8 @@ this file keeps what an agent tends to forget.
   oxlint rule); everything else imports the wrappers. Style a part by its
   state attributes, which are present or absent (`data-open:`,
   `data-selected:`), never the SDK's `web.css`. Keep their fixes, such as
-  button.tsx's hover.
+  button.tsx's hover. Before writing interaction code, check UI SDK's
+  parts and controllers; hand-write only what it lacks.
 - The dashboard hands the person's browser agent UI SDK's agent bridge
   (`src/lib/agent-bridge.ts`, docs/cloud.md "The dashboard's page tools").
   Classify every new dashboard control: give it an id from

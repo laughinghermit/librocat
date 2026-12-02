@@ -15,13 +15,13 @@ its look and our tokens differ, our tokens win.
 **The dashboard functions and looks like an IDE, simplified: an IDE where
 you don't write anything, for memory and context management. You browse
 folders and files, review change requests, and add files.** Explorer =
-Concepts and Files (tree | document | facts). Source Control = Needs you
+Concepts and Files (tree | document, its facts beside the text). Source Control = Needs you
 (change requests with M/A/D marks and side-by-side diffs, decisions on a
 row). Timeline = History. Command Palette = "Search, or ask Libro"
 (Ctrl/⌘ K). New file = Add (a kept file or a web page; concepts come from
 agents or "Request a change"). Simplified means no tabs or split
 editors, no status bar, no activity bar, no settings JSON, no terminal:
-one tree, one document, one facts side bar. Between an IDE-familiar
+one tree and one document: two panes. Between an IDE-familiar
 behaviour and something novel, take the IDE-familiar one (shadcn's
 layout as the visual reference, UI SDK underneath). This settles ties.
 
@@ -66,7 +66,9 @@ it or quieten it.
    count and date in their columns, a chevron at its end); a file's row is one line (its name, at most one badge, then
    its columns). Concepts' folders and Files' kinds are folder rows; the
    rest lives where the row opens. Needs you and History are one list each,
-   with no folders.
+   with no folders. Needs you's rows stay one line: an item's one sentence
+   follows its name and chips on that line, muted, cut short with the
+   whole as its tooltip (`ListRow.gist`; hidden on a phone).
 5. **No redundancy.** Nothing is said or offered twice on a screen: no
    label repeating its heading, no badge repeating the line, no meta line
    repeating the row, no two controls going to the same place, no toast for
@@ -109,13 +111,19 @@ it or quieten it.
     right tier (free, or ask first for anything that changes something)
     with its tests; without one the agent is refused. A value only the person may read (an invite
     link) sits in `data-agent-hidden`.
+13. **UI SDK first.** Before writing interaction code, check UI SDK's
+    parts and controllers; hand-write only what it lacks.
+14. **Two panes: tree | document; facts sit beside the text, never a
+    pane.** Nothing opens or closes but folders and a narrow window's
+    menu: no collapse button, no resize handle, no facts toggle.
 
 ## Tokens (`apps/web/src/app/globals.css`)
 
 | What | Class or token | Use |
 | --- | --- | --- |
-| Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | Settings, the public header, footer and sections. The explorer takes the window's whole width instead |
-| Reading width | `max-w-reading` (40rem) | Prose: an opened concept, file or request in the explorer's pane, legal pages, a section's note |
+| Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | The public header, footer and sections, Connect's page. The explorer takes the window's whole width instead |
+| Page block | `page-block` (61rem, centred) | A document (its text at 42rem, a 3rem gap, its facts at 16rem) and every Settings page: the same left and right edges. Lists fill the pane instead |
+| Reading width | `max-w-reading` (40rem) | Prose: an opened concept's text, legal pages, a section's note |
 | Form width | `max-w-form` (22rem) | The auth column, a single-field form (`SaveField`) |
 | Between sections | `gap-section`, `py-section`, `pt-section` (2rem) | Under a header, between sections, between a body and its sections |
 | Inside a section | `gap-inner` (1rem) | Between the things a section holds |
@@ -141,8 +149,33 @@ Type, one class per level, never `text-2xl` and the like on a page:
 | Heading | `type-heading` (Plex Sans 16px medium) | A section's name |
 | Entry | `type-entry` (Literata 16px) | A title inside a block (Libro's answer, `ItemEntryTitle`); an explorer row's name is `text-sm` |
 | Lede | `type-lede` (18px, muted) | Under a public page's title |
-| Body, secondary | `text-sm`, `text-sm text-muted-foreground` | Rows, forms, notes |
+| Body, secondary | `text-sm`, `text-xs text-muted-foreground` | Rows, forms, notes; a row's gist, table heads, fact labels |
 | Mono | `font-mono` | Only what a person copies: a command, a path, an id, code in a diff |
+
+**One type and size scale** for the dashboard, from the wrappers (a page
+never sets these):
+
+| Role | Size / line height / weight |
+| --- | --- |
+| UI text: tree rows, list rows, buttons, inputs, the breadcrumb, fact values | 14px / 20px (`text-sm`), regular; the open place medium |
+| Secondary: a row's gist, a folder's line, table heads, fact labels, badges | 12px (`text-xs`), never smaller |
+| Reading body, in a document | 16px / 1.625 (`text-base leading-relaxed`); code in it 14px |
+| Document and page title | `type-title`: Literata 30px / 1.2, medium (500) |
+| Section heading, a Settings legend | `type-heading`: Plex Sans 16px / 1.5, medium |
+| Dialog title | `type-subtitle`: Literata 20px / 1.35, medium |
+
+| Control | Height |
+| --- | --- |
+| Button `default` | 36px (`h-9`) |
+| Button `sm`: dense rows and the whole header row (search, Add, Connect, a page's actions) | 32px (`h-8`) |
+| Button `xs` | 24px (`h-6`), its words 12px |
+| Input | 36px |
+| Icon | 16px |
+| Tree row | 36px (44px to touch) |
+| List row | 40px, one line; 56px, a folder's two lines; 44px on a phone |
+
+Before 2026-12-02 the default button was 32px, `sm` 28px at 12.8px,
+inputs and tree rows 32px, and a document's body 14px.
 
 ## Components
 
@@ -159,9 +192,10 @@ Type, one class per level, never `text-2xl` and the like on a page:
 
 | Size | Use |
 | --- | --- |
-| `sm` (28px) | In rows (a grid's action column), section actions, the header row's Add and Connect |
-| `default` (32px) | Page headers and forms |
-| `lg` (36px) | Not used in the dashboard |
+| `xs` (24px) | A copy button inside a field (`icon-xs`) |
+| `sm` (32px) | In rows (a grid's action column), section actions, everything in the header row |
+| `default` (36px) | Forms and Settings' rows |
+| `lg` (40px) | Not used in the dashboard |
 | `xl` | Only the landing page |
 
 Buttons in one row are one size.
@@ -169,26 +203,31 @@ Buttons in one row are one size.
 **The explorer** (`explorer.tsx`, `explorer-pane.tsx`, `explorer-list.tsx`)
 
 - `ExplorerShell`: the dashboard's shell, shadcn's `sidebar-07` on our
-  parts: a side bar the window's height in a `Resizable` panel (the width
-  is the person's and is remembered; Ctrl or ⌘ B, or the header row's
-  first button, shuts and opens it) beside the pane. Side bar header:
+  parts, **two fixed panes**: from `lg` (1024px) a side bar the window's
+  height at one fixed width (17rem, `w-68`), always there (no collapse
+  button, no shortcut, no resize handle), beside the pane. Side bar header:
   `LibrarySwitcher` (the cat mark, the library's name, its plan and your
   role; its menu lists every library, then New library). Content: the
   tree. Footer: `AccountMenu` (avatar, name, email; its menu opens beside
-  it: Settings, Team, Billing, Account, then Sign out). On a phone the
-  pane is the screen and the side bar is a `Drawer`, with Connect in it.
-  Not built: the collapse to icons and the rail.
+  it: Settings, Team, Billing, Account, then Sign out). Below `lg` the
+  pane is the screen and the side bar is a `Drawer`, with Connect in it,
+  opened by the menu button ("Side bar") at the left of the header row
+  and closed when a place is chosen.
 - `PaneBar`: the pane's one header row (shadcn's `SidebarInset` header):
-  the side bar's button, a short rule, the breadcrumb, then the place's
-  own `sm` actions, the search, Add and Connect. A phone keeps the
-  button, the place's name alone, a search button and Add; the place's
-  actions go on one line under the row. One rule everywhere: a place's
-  actions sit left of the search from `md` up, under the row below it.
-  The pane's content is the page's `<main>` landmark.
+  [breadcrumb … the place's own actions | search | Add | Connect]. The
+  breadcrumb starts at the pane's content edge (below `lg` after the
+  menu button and a short rule). The search, Add and Connect sit at the
+  same x, width and height on every Library screen (a browser test
+  checks it). Every control in the row is `sm` (32px). Settings' row is
+  the breadcrumb alone. A phone keeps the menu button, the place's name
+  alone, a search button and Add; the place's actions go on one line
+  under the row. One rule everywhere: a place's actions sit left of the
+  search from `md` up, under the row below it. The pane's content is the
+  page's `<main>` landmark.
 - **Header-row actions**: a page's actions are `outline`, `sm`, an icon
   and a word, in one order: the page's own (the destructive one last
   among them), then Copy link, then the fixed trio (search, Add,
-  Connect), then the facts toggle. "Request a change" has its icon too.
+  Connect). "Request a change" has its icon too.
 - **The search field** is one UI SDK button (`CommandField` in
   `ui/command.tsx`) at every width: a field from `md`, the magnifier on a
   phone, so the agent bridge lists "Search, or ask Libro" once. ⌘K /
@@ -197,11 +236,20 @@ Buttons in one row are one size.
   folders and Files its kinds, with files under them; Needs you opened
   lists its items directly (one flat list, as an editor's Source
   Control, read when it opens, one call), a request of several being the
-  one folder there, holding its changed files; History has nothing under
-  it (it is one timeline). A click anywhere on a folder's row toggles it:
+  one folder there, holding its changed files. All four roots open one
+  level: Needs you to its items, Concepts to folders and files, Files to
+  kinds, History to days. History's days are those of the timeline's
+  first page, dates only ("Dec 2", with the year when not this year),
+  each a leaf with a calendar icon and its count of changes at the
+  right, at most 14, then "Older" (on down the timeline). A day opens the
+  timeline narrowed to it (`?day=`) and is marked; a version's address
+  reveals and marks its day; History itself is the whole timeline. The
+  days are read when the root first opens, or learned from the History
+  screen's own read. A click anywhere on a folder's row toggles it:
   closed, it opens and shows in the pane; open, it closes and the pane
-  stays. A folder's children are read once, the first time it opens, the
-  first 20 files with a "Show all N" row.
+  stays. Its chevron alone opens it in place, the pane unchanged (the
+  tree reads what's inside, once). A folder's children are read once,
+  the first time it opens, the first 20 files with a "Show all N" row.
   **The tree starts closed.** With nothing remembered every folder is
   closed, the four roots too: four rows, with their counts (the green
   count on Needs you, a green dot on Concepts when something waits
@@ -213,8 +261,8 @@ Buttons in one row are one size.
   directly in it with its own folders closed, and closing a folder
   forgets everything open under it. What the person opened is kept in
   `sessionStorage` by library (`librocat:tree3:<library>`, no server
-  call); a Needs you kept open shows closed after a reload until pressed,
-  since its items are read when it opens. Choosing a root or a file
+  call); a Needs you or History kept open shows closed after a reload
+  until pressed, since what's under it is read when it opens. Choosing a root or a file
   closes a phone's drawer.
 - **The green dot** is the one mark, with one meaning, as an editor marks
   an uncommitted file: something here waits in Needs you. A file carries
@@ -231,8 +279,8 @@ Buttons in one row are one size.
   it, with one quiet arrow for the order in force; `GridRow` is 40px
   (44px on a phone), or 56px with a second line; `GridName` is the row's
   link (the whole row is its target; a row decided in place has no
-  link), with a folder's muted line (cut to the name column), the dot
-  and at most one badge; `GridActions` is the last column, a row's
+  link), with a folder's muted line (cut to the name column), the dot,
+  at most one badge, and a file's `gist` on the same line (Needs you); `GridActions` is the last column, a row's
   decision, and on a phone the row's second line. A folder's row has
   real columns under their headings, the same template as the files
   beside it: **Items** (how many it holds, a `count` cell) and the date
@@ -247,7 +295,8 @@ Buttons in one row are one size.
 - `ShortList`: the same rows in a Settings section (Members with their
   pictures, Invites waiting, Agents), ten a page.
 - `ExplorerList`: a `Grid` from rows, folders first, in `Paged`.
-- `Paged`: numbered pages under a list, fitted to the window (below).
+- `Paged`: numbered pages under a list, fitted to the window (below). A
+  new order starts on page 1.
 - `Details` (`ui/collapsible.tsx`): a file's one quiet disclosure, closed
   until asked for.
 - `Capped`: a short list that isn't paged; "Show all N" brings the rest.
@@ -259,9 +308,9 @@ Buttons in one row are one size.
 
 **Rows in sections** (`ui/item.tsx`)
 
-- `Item variant="flush"`: a row in a section (Settings, a member, an
-  agent), with `ItemActions wrap` for its buttons, under its text on a
-  phone.
+- `Item variant="flush"`: a hairline row with `ItemActions wrap` for its
+  buttons, under its text on a phone. Settings' rows are Fields
+  (`SettingRow`), not Items.
 
 **Sections** (`section.tsx`)
 
@@ -269,18 +318,18 @@ Buttons in one row are one size.
   (or one link) on the left; on the right a one-line `note`, an `action`
   beside it, then the controls. One column on a phone. Connect's page
   and the public pages use it.
-- `SettingsSection`: a part of a Settings page, its heading over what it
-  holds (at most one muted line under the heading; the part's own button
-  at the heading's right), a hairline above each but the first.
-- `SettingRows` / `SettingRow`: **the setting row**, one anatomy for
-  every setting: its name (`ItemTitle`, the weight and size of a list
-  row's name), one muted line under it (`ItemDescription`, a list row's
-  gray line), its control at the row's right edge (a switch, one `sm`
-  button, a field of a fixed width), a hairline between rows. On a phone
-  a control that doesn't fit beside the words goes under them. Buttons
-  are `outline`; `destructive` only for what can't be undone (Empty,
-  Delete). A setting never appears as a bare control, or as a line of
-  words with no name.
+- **Settings follows shadcn's Field anatomy** (`section.tsx` on
+  `ui/field.tsx`). `SettingsSection` is a `FieldSet`: its legend is the
+  section's heading (`type-heading`), then at most one muted line (the
+  part's own button at its right); a hairline between sections.
+- `SettingRows` / `SettingRow`: a section's rows are a `FieldGroup`,
+  evenly spaced, no hairline between them. A switch or an action is a
+  horizontal `Field`: its name and one muted line at the left, the
+  control at the block's right edge, stacking under them when narrow. A
+  text field is stacked (`SettingRow stacked`): the name above, the
+  field, the muted line under it. Buttons are `outline`; `destructive`
+  only for what can't be undone (Empty, Delete). A setting never appears
+  as a bare control, or as a line of words with no name.
 - `Sections`: sections under hairlines. `ruled` when they follow a body
   that isn't a section.
 - `Facts` / `Fact`: named values (a concept's folder, a link to it, and
@@ -312,8 +361,8 @@ across the window. The signed-out pages and the landing keep their own
 header with the logo.
 
 ```
-side bar (Resizable)    | pane
-  [cat] Acme engineering|  [=] | Concepts › deploys     actions  [Search, or ask Libro]  + Add  Connect
+side bar (17rem, fixed) | pane
+  [cat] Acme engineering|  Concepts › deploys     actions  [Search, or ask Libro]  + Add  Connect
         Team · Admin    |  Grid: folders, then files       as many as fit the window
   Needs you          10 |  "Connected to" under the list
   Concepts          120 |  Paged                           page numbers on the window's last line
@@ -333,29 +382,31 @@ icon column: library, users, credit card, user; the same selected look),
 "Back to library" the same row with its arrow over a hairline. The
 header row is the breadcrumb alone ("Settings › Team", no search, Add or
 Connect), and the page has no title or tabs of its own: it starts with
-the section's parts, each a heading over its setting rows
-(`SettingsSection`, `SettingRow`). Connect's page and New library sit in
-the pane under a header row that names them.
+the section's parts, each a legend over its fields (`SettingsSection`,
+`SettingRow`). Connect's page and New library sit in the pane under a
+header row that names them.
 
-**A work page** (a change request, every Settings section, New
-library) is not prose and not a list, and fills the pane exactly as a
-list does: the same left and right padding (`px-4`), no width of its
-own. Headings, hairlines, setting rows and tables run from one content
-edge to the other, so a control's right edge is a list row's and
-Connect's. Inside it, words keep a measure and stay left: a description
-or a note at `max-w-measure` (72ch), a diff or a proposed text at
-`max-w-diff` (100ch); the control sits at the row's right edge. The one
-deliberate exception is a document (a concept, a kept file), centred at
-the reading measure.
+**Two page widths.** Lists (Needs you, a folder, Files, History, a
+search) fill the pane. A document and every Settings page (and New
+library) share the one centred block (`page-block`, 61rem), so a concept
+and a Settings page have the same left and right edges; at 1280 wide the
+block fills the pane inside its normal padding. Settings' tables
+(members, invites, agents) span the block.
+
+**A work page** (a change request, a merge) is not prose and not a
+list, and fills the pane exactly as a list does: the same left and right
+padding (`px-4`), no width of its own. Inside it, words keep a measure
+and stay left: a description or a note at `max-w-measure` (72ch), a diff
+or a proposed text at `max-w-diff` (100ch).
 
 It takes the window's whole width and height; the pane scrolls, the tree
 scrolls, the page doesn't. One scroll container each (the pane under
-its fixed header row, the tree, a document's facts side bar), all with the one
+its fixed header row, the tree), both with the one
 quiet scrollbar (`scroll-quiet` in globals.css, as shadcn's ScrollArea
 looks: 8px, a thumb in the border colour, no track, no arrows, its room
 always kept): the container takes `pr-2` against `pl-4`, so content sits
 16px in on both sides, open or folded, and ends under Connect's right
-edge. The side bar folded shut takes no room and shows nothing. The dashboard opens on Needs you when
+edge. The dashboard opens on Needs you when
 something waits for the person, else on Concepts.
 
 Every place has one address, built by one function
@@ -371,7 +422,7 @@ any of them:
 | A folder as one page | `/dashboard/folders/<path>?view=read` |
 | Needs you, one kind, an item on its row, an item with a page | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>`, `?item=<id>`, `/needs/approve/<request>` and `/needs/merges/<id>` (`/needs/<group>` redirects to `?kind=<group>`) |
 | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (`/files/all/<id>` when the kind isn't known; `?open=<id>` goes there) |
-| History, a day, one change of it | `/dashboard/history`, `?day=<YYYY-MM-DD>` (the old `/history/<day>` redirects there), `/history/<day>/<revision>/<concept id>` |
+| History, a day, one change of it | `/dashboard/history`, `?day=<YYYY-MM-DD>` (the old `/history/<day>` redirects there), `/history/<day>/<revision>/<concept id>` (its day marked in the tree) |
 | One change of a request of several | `/dashboard/needs/approve/<request>#<change>` (its section of the request's page) |
 | A search, with Libro's answer | `/dashboard/search?q=`, `&ask=1` |
 
@@ -404,7 +455,7 @@ pane, the tree, the concept page's line and Convex). A change request (a
 diff), a merge (two concepts and the draft) and a replacement open
 alone. Every other kind (a tag pair, a see-also link, a review date, a
 move, retiring) has no page: its row carries its name, its one sentence
-as the second line, the concept to check in Where, Since, and in Decide
+on its one line after the name, the concept to check in Where, Since, and in Decide
 its primary button with its other answer beside it. Its name links to
 the concept it is about. In the tree it is still a file under Needs you;
 choosing it opens the list with that row brought out (`?item=<id>`: its
@@ -412,17 +463,19 @@ page shows, the row shaded). Its old `/needs/<group>/<id>` address
 redirects there. "Approve N sure …" and "Approve N new concepts" stay in
 the header row.
 
-**Tree | document | facts; folders list; only change requests and
-merges are other pages.** The tree is the list: choosing a file in it
+**Tree | document; folders list; only change requests and merges are
+other pages.** The tree is the list: choosing a file in it
 (or a row of a folder's list, a search result, a link, `show`) shows
 only that file in the pane, at its own address. Nothing opens over or
 beside a list. A folder shows its list (rows with columns, the gist,
 Connected to, List | Read); only a folder's row ends in a chevron.
 
-*The document* (`Pane file facts`, shadcn's `sidebar-15`, a left and a
-right side bar): the header row (breadcrumb up its folders, then its
-actions: Request a change, Copy link; a kept file's Delete), and under
-it a centred reading column (`max-w-2xl`, 72 characters or so): the
+*The document* (`Pane file facts`): the header row (breadcrumb up its
+folders, then its actions: Request a change, Copy link; a kept file's
+Delete), and under it one centred block (`page-block`): from `xl`
+(1280px) the text at its measure (42rem) and, right beside it with a
+gap, the facts column (16rem); below `xl` a centred reading column
+(`max-w-2xl`) with the facts under the text. The text column holds the
 title in the book face, the description as the gist line under it
 (`FileHead gist`), one quiet line (changed, by), at most one notice,
 then the text.
@@ -437,21 +490,19 @@ and no dot. No warning triangle. A body over the soft limit (2,000 characters,
 to split it." and scrolls with the pane. In a tight header row the
 title gives way before the folders above it: the page shows it anyway.
 
-*The facts* (`facts-side.tsx`, `Facts stacked`): the right side bar,
-18rem, the pane's height under the header row, a hairline on its left,
-its own quiet scroll. A fact with several values is a list
+*The facts* (`facts-side.tsx`, `Facts stacked`) are part of the
+document, never a pane: from `xl` a column beside the text, as a docs
+site sets "On this page", with no border and no scroll of its own,
+`sticky` so it stays in view down a long document; below `xl` and on a
+phone a "Details" section under the text. No toggle, nothing
+remembered. A fact with several values is a list
 (`FactList`): one item a row, cut with its whole text as the tooltip,
 the first five then "Show all N". A concept's: Folder, Tags, Links to,
 Linked from, Versions, then Review by and Sources only when it has them.
 A version's row reads "Nov 20 · Priya, Claude Code" (the date first, the
 shown version in medium weight, ", imported" when it was; its whole
-sentence is the tooltip). A kept file's: Kind, Size, From, Added, By.
-The header row's last button, after a divider, mirrors the left side
-bar's (PanelRight, ghost; "Show details" / "Hide details") and hides
-and shows it, remembered in this browser. Below `xl` it is closed and the button
-opens it as a `Drawer` from the right; on a phone it is a "Details" part
-under the text. With both side bars open the reading column sits
-centred between them.
+sentence is the tooltip). A kept file's: Kind, Size, From, Added, By. A
+kept file and an old version sit the same way.
 
 *A kept file* is the same view, and none of its text shows in librocat:
 the reading column holds its title (the browser tab's title too), its
@@ -462,7 +513,7 @@ cite it as a short list (or "No concept cites this yet. …"). No meta
 line: its kind, size and date are in the facts.
 
 *History*: a change opens the concept's document as that version left
-it (History › title, History marked in the tree), what it changed over the text, and in the
+it (History › title, its day marked in the tree), what it changed over the text, and in the
 facts that version (which, when, who), "Current version", and the
 versions to step through.
 
@@ -557,9 +608,11 @@ in the column heading.
   when, and its one decision as an outline `sm` button in the last
   column (Approve, Merge, Replace, Retire, Link, Move, "Set Mar 2,
   2027"). **Row decisions:** a single other answer (Reject, Dismiss,
-  Retire…) is a quiet ghost button beside the primary, in a fixed slot so
-  the Decide column lines up down the list; a `⋯` menu only when it would
-  hold two or more. The row opens the item only when there's something
+  Retire…) is a quiet ghost button beside the primary, in a fixed 5rem
+  slot; a `⋯` menu, in the same slot, only when it would hold two or
+  more. Every row keeps that slot and a chevron's room, so the Decide
+  buttons line up down the column. Every row is one line (40px), its
+  sentence muted after the name and chips. The row opens the item only when there's something
   to read before deciding (above); on a phone the decision is the row's
   second line.
 - **Change requests read like an editor's source control.** In the
@@ -610,8 +663,8 @@ in the column heading.
 
 **History** is one timeline, newest first, under date headings, paged;
 its columns are Change (the title and a kind badge), Time and By, and
-each change opens the concept at that version. `?day=` starts it at
-that day ("History › Dec 1").
+each change opens the concept at that version. `?day=` narrows it to
+that day ("History › Dec 1"), as a day chosen in the tree does.
 
 **Dates, one rule everywhere**: a time for today ("2:14 pm"), otherwise
 the date ("Dec 1", with the year before this year). Never "Today" or
@@ -632,13 +685,15 @@ agent does next).
 **Settings page**:
 
 ```
-PageHeader title="Settings" nav={<SettingsNav/>}
-Notices
-Sections
-  Section title note action        a switch or one sm outline button
-  Section title > SaveField
-  Section title > ItemGroup of flush rows: ItemTitle, one ItemDescription, ItemActions
-  Section title="Danger zone"      outline buttons; red only in the confirmation
+PaneBar crumbs="Settings › Team" bare       the breadcrumb alone
+page-block                                  the document's edges
+  Notices
+  SettingsSection (FieldSet): legend, one muted line, its action
+    SettingRows (FieldGroup)
+      SettingRow                            name + one line | control at the right
+      SettingRow stacked                    name, field, one line under it
+    a ShortList                             spans the block
+  SettingsSection title="Danger zone"       outline buttons; red only in the confirmation
 ```
 
 **Auth panel** (`auth-panel.tsx`): `AuthFrame` (the cat's head at 56px,
@@ -662,7 +717,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | `button` | `hit-area`; `quiet` variant; `link` is always underlined | 44px touch; text links look one way |
 | `tabs`, `toggle-group` | `line` and `pill` looks only; `ToggleGroup` is the pill | Two tab looks for the whole app |
 | `item` | `flush`, `line`, `row` variants with hairlines and 44px rows; `ItemEntry`, `ItemMeta`, `ItemGroupLabel`; `ItemActions wrap` a column of one width from `sm`; no `outline`/`muted` | Sections' rows are hairline rows |
-| `tree`, `resizable`, `drawer`, `breadcrumb`, `grid` | Ours, with no shadcn recipe to match for `grid`: hairlines, `bg-muted` for the place that's open, 28px tree rows (44px to touch) | The explorer |
+| `tree`, `drawer`, `breadcrumb`, `grid` | Ours, with no shadcn recipe to match for `grid`: hairlines, `bg-muted` for the place that's open, 36px tree rows (44px to touch); the drawer opens from the left only | The explorer |
 | `collapsible` | `Details`: a quiet 44px trigger with a chevron | A file's one disclosure |
 | `dialog` | `max-w-lg`, roomier padding, scrolls inside the viewport, title in `type-subtitle`, no footer bar | It holds the Connect panel |
 | `progress` | 6px track in `bg-input` | An empty meter still shows its track |
