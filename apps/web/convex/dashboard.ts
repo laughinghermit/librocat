@@ -27,6 +27,7 @@ import { openShelf } from "./libro";
 import { roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
+import { notesForAgent, notesOut, openNotes } from "./notes";
 import { nameOf, peopleOf } from "./people";
 import { questionsSince, summarize } from "./reference";
 import { routeOf } from "./routing";
@@ -244,6 +245,10 @@ export async function libroCounts(
     for_agents: work.count,
     for_person: open.filter((p) => routeOf(p) === "person").length,
     done_this_week: done.length,
+    // People's notes for agents, in their words (notes.ts): each is one of `for_agents`.
+    ...(work.notes.length > 0
+      ? { notes: notesForAgent(await notesOut(ctx, ws._id, work.notes)) }
+      : {}),
   };
 }
 
@@ -263,11 +268,19 @@ export async function agentWork(
   const { gaps } = await questionsOf(ctx, ws, now);
   const files = await waitingOf(ctx, ws, now);
   const returned = userId ? await returnedTo(ctx, ws._id, userId) : 0;
+  // People's notes for agents ("Request a change", notes.ts), at most NOTES_OPEN.
+  const notes = await openNotes(ctx, ws._id);
   return {
     gaps,
     files,
     returned,
-    count: open.filter((p) => p.route === "agent").length + gaps.length + files.length + returned,
+    notes,
+    count:
+      open.filter((p) => p.route === "agent").length +
+      gaps.length +
+      files.length +
+      returned +
+      notes.length,
   };
 }
 type Counts = Awaited<ReturnType<typeof model.statusOf>>;

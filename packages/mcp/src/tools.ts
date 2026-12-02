@@ -75,6 +75,8 @@ export interface ConceptPatch {
 export interface HeldAs {
   request?: { title: string; message?: string };
   request_id?: string;
+  /** The person's note (`review_shelf`'s `notes`) this write answers: it closes, linked to it. */
+  for_note?: string;
 }
 
 /** What `get_concept` adds to a concept: its revisions, or one revision in place of it. */
@@ -338,6 +340,7 @@ const heldArgs = {
     .string()
     .optional()
     .describe("If held: add to your open request, or send a sent-back one again"),
+  for_note: z.string().optional().describe("The id of the person's note this write answers"),
 };
 
 /**
@@ -590,7 +593,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         ...heldArgs,
       }),
     },
-    async ({ concepts, request, request_id, ...single }, ctx) => {
+    async ({ concepts, request, request_id, for_note, ...single }, ctx) => {
+      const note = for_note ? { for_note } : {};
       if (concepts) {
         const b = be(ctx);
         const results = [];
@@ -602,7 +606,7 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         for (const [i, c] of concepts.entries()) {
           try {
             const duplicates = i < BATCH_DUPLICATE_LOOKUPS;
-            const result = await b.ingestText({ ...c, ...held }, { duplicates });
+            const result = await b.ingestText({ ...c, ...held, ...note }, { duplicates });
             const joined = (result as { request_id?: unknown } | null)?.request_id;
             if (typeof joined === "string" && held.request) held = { request_id: joined };
             results.push({ ok: true, result });
@@ -619,6 +623,7 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
           type: single.type as string,
           ...(request ? { request } : {}),
           ...(request_id ? { request_id } : {}),
+          ...note,
         }),
       );
     },
@@ -671,12 +676,13 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "for approval (`proposed: true`; `request`/`request_id` as on `ingest`).",
       inputSchema: z.object({ id: z.string(), ...heldArgs }),
     },
-    ({ id, request, request_id }, ctx) =>
+    ({ id, request, request_id, for_note }, ctx) =>
       run(() =>
-        request || request_id
+        request || request_id || for_note
           ? be(ctx).deleteConcept(id, {
               ...(request ? { request } : {}),
               ...(request_id ? { request_id } : {}),
+              ...(for_note ? { for_note } : {}),
             })
           : be(ctx).deleteConcept(id),
       ),
@@ -851,7 +857,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "`subject`. `shelve`: move `subject` onto shelf `target`. Also `deprecate`, `synonym` " +
         "(tags), and `add`, `edit`, `delete`: agents' writes waiting for approval (`changes`: " +
         "how many in one request). `sure`: Libro is sure. With no `kind`, `missing`: questions " +
-        "nothing answered this week and files no concept cites yet, for you to fill. " +
+        "nothing answered this week and files no concept cites yet, for you to fill; `notes`: " +
+        "what a person asked to change, to write with `for_note`. " +
         "`your_requests`: your own held writes and their `state`; `changes_requested` (fix as " +
         "the `note` says) and `out_of_date` (redo from the current text) are yours to send " +
         "again with `request_id`.",

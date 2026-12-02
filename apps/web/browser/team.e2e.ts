@@ -11,7 +11,8 @@ test("a second person joins a Team library through its invite link", async ({
 }) => {
   await signIn(browser, "team-owner", "team");
   await app.open("/dashboard/settings/team");
-  await expect(screen.getByRole("heading", "Settings")).toBeVisible();
+  // The header row names the section; the page has no title or tabs of its own.
+  await expect(screen.getByRole("heading", "Team", { level: 1 })).toBeVisible();
   await expect(screen.getByRole("link", "Team")).toHaveAttribute("aria-current", "page");
   await screen.getByRole("button", "Copy invite link").tap();
   await expect(screen.getByText(/\/invite\//).first()).toBeVisible({ timeout: 15_000 });

@@ -59,7 +59,10 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
   const downloads = page.downloads ?? {};
   const dir = dirOf(concept.id);
   // What waits for a person on it: what its green dot in the tree and the lists stands for.
-  const waiting = page.proposals.filter((p) => p.route === "person");
+  // A waiting edit has its own line over this (Current | Proposed, on the page).
+  const waiting = page.proposals.filter(
+    (p) => p.route === "person" && p.kind !== "edit" && p.kind !== "delete",
+  );
   return (
     <div className="flex flex-col gap-6 pb-6">
       {waiting.length > 0 && (

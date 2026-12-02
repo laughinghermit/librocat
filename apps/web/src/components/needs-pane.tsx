@@ -6,6 +6,7 @@ import {
   decideProposal,
   dismissGap,
 } from "@/app/dashboard/libro/actions";
+import { dismissNote } from "@/app/dashboard/note-actions";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
@@ -18,11 +19,12 @@ import { RequestView } from "@/components/request-view";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { GridLink } from "@/components/ui/grid";
+import { ChangeLetter, GridLink } from "@/components/ui/grid";
 import { Input } from "@/components/ui/input";
 import { agentMark } from "@/lib/agent-policy";
 import {
   AGENT_GROUP,
+  changeMark,
   counted,
   fileHref,
   folderHref,
@@ -37,7 +39,7 @@ import {
 import { ago } from "@/lib/groups";
 import { conceptHref, getNeeds, getTree, type Need } from "@/lib/librocat";
 import { needHasPage } from "@/lib/location-url";
-import { isChange, itemHref, nameOf } from "@/lib/need-words";
+import { isChange, itemHref, nameOf, noteHref } from "@/lib/need-words";
 import { SURE_NOUNS, sureGroups, workedBy } from "@/lib/review-groups";
 import { needKids } from "@/lib/tree-nodes";
 import { formatDate } from "@/lib/utils";
@@ -76,6 +78,16 @@ function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...
   };
   if (isChange(p)) {
     const id = "request" in p && p.request ? p.request : p.id;
+    // Your own request: yours to withdraw, another's to approve.
+    if ("yours" in p && p.yours) {
+      return [
+        {
+          label: "Withdraw",
+          run: decideChange.bind(null, id, "withdraw", false),
+          control: "change.withdraw",
+        },
+      ];
+    }
     return [
       {
         label: "Approve",
@@ -123,12 +135,17 @@ function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...
 export async function NeedsPane({
   slug,
   item,
+  change,
+  show,
   focus,
   libro,
   landing = false,
 }: {
   slug?: string;
   item?: string;
+  /** One change of a request of several (`/approve/<request>/<change>`), and how its text shows. */
+  change?: string;
+  show?: string;
   /** A row to bring out (`?item=`): an item decided on its row, named by an address. */
   focus?: string;
   libro?: string;
@@ -142,6 +159,8 @@ export async function NeedsPane({
     return (
       <RequestView
         id={item}
+        change={change}
+        show={show}
         libro={libro}
         crumbs={[top, { label: "Approve changes", href: needsHref("approve") }]}
       />
@@ -198,21 +217,34 @@ export async function NeedsPane({
     // With something to read (a diff, a draft) it opens alone; else the row is all of it:
     // its one sentence under its name, the concept to check in Where, its decision at the end.
     const paged = needHasPage(p.kind);
+    const several = isChange(p) && "changes" in p && (p.changes ?? 1) > 1;
+    const letter = changeMark(p.kind);
     return {
       key: p.id,
       href: paged ? itemHref(p) : "",
       id: p.id,
-      icon: isChange(p) ? "change" : "concept",
+      // A request of several is a folder of its changed files.
+      icon: several ? "folder" : isChange(p) ? "change" : "concept",
       name: nameOf(p, data.titles),
-      ...(paged ? {} : { line: p.reason }),
-      badge:
-        p.sure && SURE_NOUNS[p.kind] ? (
-          <Badge variant="outline">Libro is sure</Badge>
-        ) : worked ? (
-          <Badge variant="outline">
-            {worked.at === undefined ? worked.text : `${worked.text} ${ago(worked.at)}`}
-          </Badge>
-        ) : undefined,
+      // A change an agent wrote for a person's note says whose, and their words.
+      ...("note" in p && p.note
+        ? { line: `${p.note.by} asked: ${p.note.text}` }
+        : paged
+          ? {}
+          : { line: p.reason }),
+      badge: isChange(p) ? (
+        <>
+          {!several && letter && <ChangeLetter mark={letter} />}
+          {"out_of_date" in p && p.out_of_date && <Badge variant="outline">Out of date</Badge>}
+          {"yours" in p && p.yours && <Badge variant="outline">Yours</Badge>}
+        </>
+      ) : p.sure && SURE_NOUNS[p.kind] ? (
+        <Badge variant="outline">Libro is sure</Badge>
+      ) : worked ? (
+        <Badge variant="outline">
+          {worked.at === undefined ? worked.text : `${worked.text} ${ago(worked.at)}`}
+        </Badge>
+      ) : undefined,
       cells: [
         paged ? (
           p.dir ? (
@@ -233,8 +265,11 @@ export async function NeedsPane({
         <Stamp key="at" at={p.created_at} />,
         who,
       ],
+      // A request is its asker's to withdraw, whoever may approve here.
       actions:
-        decides && p.route === "person" ? <NeedActions primary={primary} more={more} /> : undefined,
+        (decides || ("yours" in p && p.yours)) && p.route === "person" ? (
+          <NeedActions primary={primary} more={more} />
+        ) : undefined,
     };
   };
 
@@ -267,6 +302,33 @@ export async function NeedsPane({
           ),
           cells: ["", <Stamp key="at" at={g.at} />, ""],
           actions: dismissRow("question", g.key),
+        }),
+      ),
+      // A person's note for agents ("Request a change"): their words, and what it's on.
+      ...(waiting.asks ?? []).map(
+        (n): ListRow => ({
+          key: `note:${n.id}`,
+          href: "",
+          id: n.id,
+          icon: "change",
+          name: n.text,
+          line: `${n.by} asked for a change to ${n.target.title}.`,
+          cells: [
+            <GridLink key="on" href={noteHref(n.target)}>
+              {n.target.title}
+            </GridLink>,
+            <Stamp key="at" at={n.at} />,
+            "",
+          ],
+          actions: reader ? undefined : (
+            <NeedActions
+              primary={{
+                label: "Dismiss",
+                run: dismissNote.bind(null, n.id),
+                control: "needs.dismiss",
+              }}
+            />
+          ),
         }),
       ),
       ...waiting.files.map(

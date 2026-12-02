@@ -67,8 +67,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="flex min-h-dvh flex-col md:h-dvh">
       <ExplorerShell
         switcher={<LibrarySwitcher libraries={libraryItems(libraries)} selfHost={selfHost} />}
-        account={<AccountMenu email={me?.email ?? ""} name={me?.name ?? ""} />}
+        account={<AccountMenu email={me?.email ?? ""} name={me?.name ?? ""} image={me?.picture} />}
         banners={banners}
+        selfHost={selfHost}
         roots={{
           needs: tree.needs.count,
           concepts: tree.concepts.total,

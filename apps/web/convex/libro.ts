@@ -2078,7 +2078,7 @@ export const runNow = mutation({
 export async function openShelf(
   ctx: QueryCtx,
   workspaceId: Id<"workspaces">,
-  opts: { all?: boolean } = {},
+  opts: { all?: boolean; viewer?: string | null } = {},
 ) {
   // The oldest OPEN_COUNTED: a shelf longer than that is worked from its
   // oldest. Change requests are read on their own, so none is hidden past it.
@@ -2088,14 +2088,21 @@ export async function openShelf(
   );
   // A request of several is one item: its first change, its title, and how
   // many changes it holds (the request's page decides them together).
-  const batches = new Map<string, { title: string; rows: Doc<"proposals">[] }>();
+  const batches = new Map<
+    string,
+    { title: string; rows: Doc<"proposals">[]; asker: string | null }
+  >();
   for (const r of changes) {
     if (!r.batch) continue;
     const had = batches.get(r.batch);
     if (had) had.rows.push(r);
     else {
       const b = await ctx.db.get(r.batch);
-      batches.set(r.batch, { title: b?.title ?? r.reason, rows: [r] });
+      batches.set(r.batch, {
+        title: b?.title ?? r.reason,
+        rows: [r],
+        asker: b?.userId ?? r.userId ?? null,
+      });
     }
   }
   const rows = [
@@ -2136,6 +2143,21 @@ export async function openShelf(
             title: group?.title ?? r.reason,
             changes: group?.rows.length ?? 1,
             subjects: group ? group.rows.map((x) => x.subject) : [r.subject],
+            // Each change it holds, as the explorer's tree lists them: its id, what
+            // it does (add, edit, delete) to which concept, and a new concept's title.
+            parts: (group ? group.rows : [r]).map((x) => ({
+              id: x._id as string,
+              kind: x.kind,
+              subject: x.subject,
+              title:
+                typeof (x.change as { title?: unknown } | undefined)?.title === "string"
+                  ? (x.change as { title: string }).title
+                  : null,
+            })),
+            // Whether `opts.viewer` asked for it (theirs to withdraw, not to approve).
+            ...(opts.viewer
+              ? { yours: ((r.batch ? group?.asker : r.userId) ?? null) === opts.viewer }
+              : {}),
             out_of_date: group
               ? group.rows.some((x) => x.state === "out_of_date")
               : r.state === "out_of_date",

@@ -3,8 +3,8 @@ import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
 import { LocalMoment } from "@/components/local-date";
 import { Badge } from "@/components/ui/badge";
-import { counted, dayLabel, folderLabel, historyHref, todayFor } from "@/lib/explorer";
-import { conceptHref, getHistory, type HistoryRows } from "@/lib/librocat";
+import { changeHref, counted, dayLabel, folderLabel, historyHref, todayFor } from "@/lib/explorer";
+import { getHistory, type HistoryRows } from "@/lib/librocat";
 import { historyKids } from "@/lib/tree-nodes";
 
 type Row = HistoryRows["rows"][number];
@@ -58,7 +58,7 @@ export async function HistoryPane({
   if (day) {
     rows = data.rows.map((r) => ({
       key: r.key,
-      href: r.id ? `${conceptHref(r.id)}?rev=${r.revision}` : base,
+      href: r.id ? changeHref(dayAt(r.at, tz), r.revision, r.id, tz) : base,
       id: r.id ?? r.cid,
       icon: "revision",
       name: r.title,

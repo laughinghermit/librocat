@@ -35,18 +35,28 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
   await app.open("/dashboard");
   await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 1 item")).toBeVisible();
-  const row = screen.getByRole("link", /^New concept: /);
+  // Needs you lists its groups; the request is in Approve changes, marked as a new file.
+  await screen.getByRole("link", "Approve changes, folder, 1 item").first().tap();
+  await expect(browser).toHaveURL(/\/dashboard\/needs\/approve$/, { timeout: 20_000 });
+  const row = screen.getByRole("link", /^New concept: /).first();
   await expect(row).toBeVisible({ timeout: 20_000 });
-  // Its row opens the request alone, with what it adds, under the way back.
+  await expect(
+    browser.locator('[data-slot="grid-row"] [role="img"][aria-label="new"]'),
+  ).toHaveCount(1);
+  // Its row opens the request alone, under the way back: a new concept opens to its text as proposed.
   await row.tap();
   await expect(browser).toHaveURL(/\/dashboard\/needs\/approve\//, { timeout: 20_000 });
+  await expect(screen.getByText("No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("link", "Changes").tap();
   await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("link", "Approve changes")).toHaveAttribute(
-    "href",
-    "/dashboard/needs/approve",
-  );
-  // Send back asks for its note; Approve needs none.
-  await expect(screen.getByRole("button", "Send back")).toBeVisible();
+  await expect(
+    screen.getByRole("navigation", "Breadcrumb").getByRole("link", "Approve changes"),
+  ).toHaveAttribute("href", "/dashboard/needs/approve");
+  // The note's field isn't on screen until Send back or Reject is chosen; Approve needs none.
+  await expect(screen.getByRole("textbox")).toBeHidden();
+  await screen.getByRole("button", "Send back").tap();
+  await expect(screen.getByLabel(/^What should change\?/)).toBeVisible();
+  await screen.getByRole("button", "Cancel").tap();
   await screen.getByRole("button", "Approve").tap();
   await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
   // Nothing waits now: the Library opens on Concepts, the concept in its folder.

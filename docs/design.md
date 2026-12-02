@@ -265,8 +265,14 @@ side bar (Resizable)    | pane
       email             |
 ```
 
-Settings, Connect's page and New library sit in the same pane, under a
-header row that names them, in one `frame` column.
+**Settings** (shadcn's settings layouts: a nav at the left, the section
+at the right) takes the same shell: the side bar's tree gives way to
+"Back to library" and Settings' sections (Library, Team, Billing,
+Account) as plain rows, the header row is the breadcrumb alone
+("Settings › Team", no search, Add or Connect), and the page has no title
+or tabs of its own: it starts with the section's parts, in two columns
+(`Section`), in one `frame` column. Connect's page and New library sit in
+the pane under a header row that names them.
 
 It takes the window's whole width and height; the pane scrolls, the tree
 scrolls, the page doesn't. The dashboard opens on Needs you when
@@ -284,7 +290,8 @@ any of them:
 | A concept, one of its versions | `/dashboard/concepts/<id>`, `?rev=` |
 | Needs you, a group, an item with a page, an item on its row | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>`, `/needs/<group>?item=<id>` |
 | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` |
-| History, a day | `/dashboard/history`, `/history/<YYYY-MM-DD>` |
+| History, a day, one change of it | `/dashboard/history`, `/history/<YYYY-MM-DD>`, `/history/<day>/<revision>/<concept id>` |
+| One change of a request of several | `/dashboard/needs/approve/<request>/<change>` |
 | A search, with Libro's answer | `/dashboard/search?q=`, `&ask=1` |
 
 A list's order and page ride in the query (`?sort=name`, `?page=2`).
@@ -377,12 +384,34 @@ what it holds; its items are file rows under them.
   behind `⋯` (its other answers, such as Reject or Dismiss). The row opens
   the item only when there's something to read before deciding (above);
   on a phone the decision is the row's second line.
-- A change request opens alone: who asked and why, a note field, then
-  the buttons its reader may press, side by side: "Approve 3 changes"
-  (filled), Send back (the note is required), Reject; Withdraw for the
-  one who asked; Revert once it's approved. Under them each change,
-  before and after: a body as a word diff, fields as `before → after`.
-  A reader who can't decide sees who can, in one line.
+- **Change requests read like an editor's source control.** Under
+  Approve changes a request of several is a folder named by its title,
+  holding one file per change; a request of one is a single file. Each
+  changed file carries a quiet gray letter at its right: **M** edited,
+  **A** new, **D** retired (`ChangeLetter`, read aloud as the word). The
+  request's page: title, how it stands (and "Yours"), who asked and when,
+  its message, its changed files as rows (name, letter, Where), and the
+  decision bar. A changed file's page shows that file alone (its fields
+  from → to, then Proposed | Changes: the text as it would read, or the
+  word diff; a new concept opens on Proposed) over the same decision bar.
+- **The decision bar** (`DecisionBar`) is the same everywhere a request
+  can be decided: "Approve 3 changes" (filled), Send back, Reject;
+  Withdraw for the one who asked. The note's field appears only once Send
+  back (required) or Reject (optional) is chosen. Who can't decide sees
+  one line instead: "Admins approve changes here." or "You asked for this
+  one." A request of one can be approved from its row; Revert once
+  approved.
+- **From the concept itself**: a concept with a waiting edit says "A
+  change is waiting" with Current | Proposed; Proposed shows the proposed
+  text (or its changes) and the decision bar. A concept that exists only
+  as a request lists in its folder in the Concepts tree, marked **A**,
+  and opens to what's proposed.
+- **Request a change** (`RequestChange`, in a concept's and a folder's
+  header row, Editors and Admins): a small dialog, one field, "What
+  should change?", and Send. No editor and nothing to copy: the note
+  waits under Waiting for your agent with the dot on its target, the next
+  agent connected writes the change, and it comes back under Approve
+  changes saying who asked and what for.
 - **Approve all** for what Libro is sure of: an open group's breadcrumb
   line holds one outline `sm` button for each kind with two or more sure
   items, named for what it takes ("Approve 3 sure review dates").

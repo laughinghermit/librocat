@@ -160,6 +160,9 @@ dashboard. A held write returns `proposed: true`, its `request_id`, a
   again with `request_id`), or `out_of_date` (the concept changed: read it
   again and redo your change with `request_id`). `decide` with `withdraw`
   takes back a request of yours.
+- A write that answers a person's note (`review_shelf`'s `notes`, from
+  "Request a change") passes the note's `id` as `for_note`, held or not:
+  the note closes, linked to your request (knowledge-review, Pass 0).
 - `set_term` is refused while approvals are on: `propose` a `synonym`
   instead. Kept sources (`add_source`) and `files_changed` are not held.
 - Any `update`: pass `base`, the `updated_at` you read with `get_concept`;

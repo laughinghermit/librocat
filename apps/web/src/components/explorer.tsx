@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   CircleHelp,
   Clock,
   FileText,
@@ -41,7 +42,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { NeedsDot } from "@/components/ui/grid";
+import { ChangeLetter, NeedsDot } from "@/components/ui/grid";
 import { NavLink } from "@/components/ui/nav-link";
 import {
   createResizableController,
@@ -61,9 +62,11 @@ import {
 import { agentMark } from "@/lib/agent-policy";
 import {
   counted,
+  dirOf,
   hrefOf,
   type Location,
   needsMark,
+  partHref,
   placeOf,
   type TreeChildren,
   type TreeNode,
@@ -71,6 +74,7 @@ import {
 } from "@/lib/explorer";
 import { LIBRARY } from "@/lib/hrefs";
 import { readReturn } from "@/lib/return-to";
+import { settingsNav } from "@/lib/site";
 
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
 export type TreeRoots = {
@@ -80,7 +84,12 @@ export type TreeRoots = {
   /** What's under Needs you, Concepts and Files (lib/tree-nodes.ts); History's days are read when it opens. */
   kids: Record<string, TreeChildren>;
   /** What waits for the person: the concepts it names, and how many items beneath each folder. */
-  marks: { concepts: string[]; folders: [string, number][] };
+  marks: {
+    concepts: string[];
+    folders: [string, number][];
+    /** Concepts that exist only as a waiting change request. */
+    adds?: { id: string; title: string; request: string; change: string }[];
+  };
   /** Whether what waits is the viewer's to decide: the count is green then. */
   decides: boolean;
   /** A Reader adds nothing; links are saved on a paid plan. */
@@ -141,8 +150,11 @@ export function ExplorerShell({
   switcher,
   account,
   banners,
+  selfHost = false,
   children,
 }: {
+  /** Self-hosted: no Billing. */
+  selfHost?: boolean;
   roots: TreeRoots;
   /** Which library this is (library-switcher.tsx), the side bar's header. */
   switcher: ReactNode;
@@ -214,6 +226,8 @@ export function ExplorerShell({
   );
   // The explorer's places bring their own header row and fill the pane; any other page is one framed column under a row of its own.
   const explorer = pathname === LIBRARY || placeOf(pathname) !== null;
+  // In Settings the side bar's tree gives way to Settings' own sections.
+  const settings = settingsNav.find((t) => t.href === pathname) ?? null;
   return (
     <ExplorerContext value={value}>
       <AttachProvider>
@@ -234,7 +248,11 @@ export function ExplorerShell({
             <div className="flex h-full flex-col">
               <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
               <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                <ExplorerTree />
+                {settings ? (
+                  <SettingsSide current={settings} selfHost={selfHost} />
+                ) : (
+                  <ExplorerTree />
+                )}
               </div>
               <div className="shrink-0 border-t p-2">{account}</div>
             </div>
@@ -246,7 +264,12 @@ export function ExplorerShell({
               children
             ) : (
               <>
-                <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
+                {settings ? (
+                  // Settings: where this is, and nothing else. The section's name is the screen's heading.
+                  <PaneBar crumbs={[{ label: "Settings" }, { label: settings.label }]} bare />
+                ) : (
+                  <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
+                )}
                 <div className="min-h-0 flex-1 md:overflow-y-auto">
                   <div className="frame pb-16">{children}</div>
                 </div>
@@ -262,16 +285,54 @@ export function ExplorerShell({
             </DrawerDescription>
             <div className="shrink-0 border-b pb-2">{switcher}</div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <ExplorerTree />
+              {settings ? (
+                <SettingsSide current={settings} selfHost={selfHost} />
+              ) : (
+                <ExplorerTree />
+              )}
             </div>
             <div className="flex shrink-0 flex-col gap-2 border-t pt-2">
-              <ConnectButton remote={roots.remote} quiet wide />
+              {!settings && <ConnectButton remote={roots.remote} quiet wide />}
               {account}
             </div>
           </DrawerContent>
         </Drawer>
       </AttachProvider>
     </ExplorerContext>
+  );
+}
+
+/**
+ * Settings' sections in the side bar, where the tree was (shadcn's settings
+ * layouts: a nav at the left, the section at the right): the way back to
+ * the Library, then Library, Team, Billing and Account.
+ */
+function SettingsSide({ current, selfHost }: { current: { href: string }; selfHost: boolean }) {
+  const links = selfHost ? settingsNav.filter((t) => t.href !== "/dashboard/billing") : settingsNav;
+  const row =
+    "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium max-md:h-11";
+  return (
+    <div className="flex flex-col gap-2">
+      <NavLink href={LIBRARY} prefetch={false} className={`${row} text-muted-foreground`}>
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Back to library
+        <LinkPending />
+      </NavLink>
+      <nav aria-label="Settings" className="flex flex-col gap-0.5">
+        {links.map((t) => (
+          <NavLink
+            key={t.href}
+            href={t.href}
+            prefetch={false}
+            aria-current={t.href === current.href ? "page" : undefined}
+            className={row}
+          >
+            {t.label}
+            <LinkPending />
+          </NavLink>
+        ))}
+      </nav>
+    </div>
   );
 }
 
@@ -296,8 +357,11 @@ export function PaneBar({
   crumbs,
   actions,
   file = false,
+  bare = false,
 }: {
   crumbs: Crumb[];
+  /** Settings: the breadcrumb alone, without the Library's search, Add and Connect. */
+  bare?: boolean;
   /** The place's actions: `sm` buttons, `outline` but for one filled. */
   actions?: ReactNode;
   /** A file (or a page with its own title) is open: the breadcrumb's last word isn't the screen's heading. */
@@ -314,9 +378,12 @@ export function PaneBar({
             {crumbs.map((c, i) => (
               <Fragment key={`${c.label}:${c.href ?? ""}`}>
                 {i > 0 && <BreadcrumbSeparator />}
-                <BreadcrumbItem parent={Boolean(c.href)}>
+                <BreadcrumbItem parent={i < crumbs.length - 1}>
                   {c.href ? (
                     <CrumbLink href={c.href}>{c.label}</CrumbLink>
+                  ) : i < crumbs.length - 1 ? (
+                    // A step that isn't a place of its own ("Settings"): words only.
+                    <span>{c.label}</span>
                   ) : (
                     <BreadcrumbPage heading={!file}>{c.label}</BreadcrumbPage>
                   )}
@@ -330,11 +397,15 @@ export function PaneBar({
             {actions}
           </div>
         )}
-        <HeaderSearch />
-        {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
-        <div className="flex max-md:hidden">
-          <ConnectButton remote={roots.remote} quiet />
-        </div>
+        {!bare && (
+          <>
+            <HeaderSearch />
+            {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
+            <div className="flex max-md:hidden">
+              <ConnectButton remote={roots.remote} quiet />
+            </div>
+          </>
+        )}
       </div>
       {actions && (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-b px-4 py-2 empty:hidden md:hidden">
@@ -476,7 +547,9 @@ function ExplorerTree() {
     fresh,
     setExpanded,
   } = useExplorer();
-  const expanded = open ?? [];
+  // Open in the tree: what the person left open, of the folders it has read. One
+  // remembered from before but not read since shows closed, and reads when pressed.
+  const expanded = (open ?? []).filter((v) => known[v]);
   const pathname = usePathname();
   const place = (here && here.pathname === pathname ? here : null) ?? placeOf(pathname);
   // A file the tree doesn't list (past its folder's first files, or a folder not read) marks its folder.
@@ -561,9 +634,26 @@ function ExplorerTree() {
   const inside = (parent: string): ReactNode => {
     const kids = known[parent];
     if (!kids) return null;
+    // A concept that exists only as a waiting request shows in its folder, marked new.
+    const added = (roots.marks.adds ?? [])
+      .filter((a) => {
+        const dir = dirOf(a.id);
+        return (dir ? `concepts/${dir}` : "concepts") === parent;
+      })
+      .map(
+        (a): TreeNode => ({
+          value: `added:${a.change}`,
+          href: partHref(a.request, a.change),
+          name: a.title,
+          label: `${a.title}, new, waiting for approval`,
+          kind: "file",
+          icon: "concept",
+          mark: "A",
+        }),
+      );
     return (
       <>
-        {kids.nodes.map((n) => {
+        {[...kids.nodes, ...added].map((n) => {
           const mark = needsMark(needsOf(n), n.kind === "folder");
           if (n.kind === "file") {
             return (
@@ -576,7 +666,8 @@ function ExplorerTree() {
                   <TreeItemSpacer />
                   {FILE_ICONS[n.icon ?? "concept"]}
                   <span className="truncate">{n.name}</span>
-                  {mark && <NeedsDot label={mark} className="ml-auto" />}
+                  {n.mark && <ChangeLetter mark={n.mark} className="ml-auto" />}
+                  {mark && <NeedsDot label={mark} className={n.mark ? undefined : "ml-auto"} />}
                   <LinkPending />
                 </TreeItemLabel>
               </TreeItem>

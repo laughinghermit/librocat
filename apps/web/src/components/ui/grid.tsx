@@ -338,5 +338,24 @@ function GridLink({ className, ...props }: React.ComponentProps<typeof NavLink>)
   )
 }
 
-export { Grid, GridActions, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
+/**
+ * What a waiting change does to its file, as an editor marks it: M edited,
+ * A new, D retired. Quiet gray, read aloud as the word.
+ */
+function ChangeLetter({ mark, className }: { mark: "M" | "A" | "D"; className?: string }) {
+  const word = { M: "edited", A: "new", D: "retired" }[mark]
+  return (
+    <span
+      role="img"
+      aria-label={word}
+      title={word}
+      className={cn("shrink-0 font-mono text-xs text-muted-foreground", className)}
+    >
+      {mark}
+    </span>
+  )
+}
+
+export {
+  ChangeLetter, Grid, GridActions, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
 export type { GridCellKind, RowTarget }

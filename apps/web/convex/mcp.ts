@@ -55,6 +55,7 @@ import {
 } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
+import { answerNote, notesForAgent, notesOut, noteToAnswer, openNotes } from "./notes";
 import {
   type Asker,
   foldQuestion,
@@ -700,21 +701,25 @@ export const ingest = mutation({
     request: v.optional(v.object({ title: v.string(), message: v.optional(v.string()) })),
     /** Held for approval: add to (or send again) one of the agent's own open requests. */
     request_id: v.optional(v.string()),
+    /** The person's note (notes.ts) this write answers: it closes, linked to the write. */
+    for_note: v.optional(v.string()),
   },
-  handler: async (ctx, { library: slug, duplicates, request, request_id, ...args }) =>
-    await asWriter(ctx, slug, async (c, ws, writer) => {
-      // "Approve changes" on: the write waits for approval (convex/changes.ts).
-      if (ws.approvals) {
-        return await requestChange(
-          c,
-          ws,
-          writer,
-          { kind: "add", change: args },
-          { duplicates: duplicates ?? true, held: heldOf(request, request_id) },
-        );
-      }
-      return await model.ingest(c, ws, args, writer, { duplicates: duplicates ?? true });
-    }),
+  handler: async (ctx, { library: slug, duplicates, request, request_id, for_note, ...args }) =>
+    await asWriter(ctx, slug, async (c, ws, writer) =>
+      answering(c, ws, for_note, writer, async () => {
+        // "Approve changes" on: the write waits for approval (convex/changes.ts).
+        if (ws.approvals) {
+          return await requestChange(
+            c,
+            ws,
+            writer,
+            { kind: "add", change: args },
+            { duplicates: duplicates ?? true, held: heldOf(request, request_id) },
+          );
+        }
+        return await model.ingest(c, ws, args, writer, { duplicates: duplicates ?? true });
+      }),
+    ),
 });
 
 export const update = mutation({
@@ -744,37 +749,64 @@ export const update = mutation({
     request: v.optional(v.object({ title: v.string(), message: v.optional(v.string()) })),
     /** Held for approval: add to (or send again) one of the agent's own open requests. */
     request_id: v.optional(v.string()),
+    /** The person's note (notes.ts) this write answers: it closes, linked to the write. */
+    for_note: v.optional(v.string()),
   },
-  handler: async (ctx, { library: slug, id, new_id, base, request, request_id, ...args }) =>
-    await asWriter(ctx, slug, async (c, ws, writer) => {
-      if (base !== undefined) {
-        const row = await model.getByCid(c, ws._id, id);
-        if (row && movedOn(base, row.updatedAt)) {
-          return {
-            conflict: true,
-            id: row.cid,
-            updated_at: row.updatedAt ?? null,
-            note: BASE_CONFLICT,
-          };
+  handler: async (
+    ctx,
+    { library: slug, id, new_id, base, request, request_id, for_note, ...args },
+  ) =>
+    await asWriter(ctx, slug, async (c, ws, writer) =>
+      answering(c, ws, for_note, writer, async () => {
+        if (base !== undefined) {
+          const row = await model.getByCid(c, ws._id, id);
+          if (row && movedOn(base, row.updatedAt)) {
+            return {
+              conflict: true,
+              id: row.cid,
+              updated_at: row.updatedAt ?? null,
+              note: BASE_CONFLICT,
+            };
+          }
         }
-      }
-      if (ws.approvals) {
-        const move = new_id !== undefined && new_id !== id ? { new_id } : {};
-        return await requestChange(
-          c,
-          ws,
-          writer,
-          { kind: "edit", id, change: { ...args, ...move } },
-          { held: heldOf(request, request_id) },
-        );
-      }
-      if (new_id === undefined || new_id === id) return await model.update(c, ws, id, args, writer);
-      // The move first, then the fields at the new id, in one transaction.
-      const moved = await model.rename(c, ws, id, new_id, writer);
-      if (Object.keys(args).length === 0) return moved;
-      return { ...moved, ...(await model.update(c, ws, moved.id, args, writer)) };
-    }),
+        if (ws.approvals) {
+          const move = new_id !== undefined && new_id !== id ? { new_id } : {};
+          return await requestChange(
+            c,
+            ws,
+            writer,
+            { kind: "edit", id, change: { ...args, ...move } },
+            { held: heldOf(request, request_id) },
+          );
+        }
+        if (new_id === undefined || new_id === id)
+          return await model.update(c, ws, id, args, writer);
+        // The move first, then the fields at the new id, in one transaction.
+        const moved = await model.rename(c, ws, id, new_id, writer);
+        if (Object.keys(args).length === 0) return moved;
+        return { ...moved, ...(await model.update(c, ws, moved.id, args, writer)) };
+      }),
+    ),
 });
+
+/**
+ * A write that answers a person's note (`for_note`, notes.ts): the note is
+ * checked before the write and closed after it, linked to what it wrote. A
+ * write that comes back with a conflict (nothing written) leaves it open.
+ */
+async function answering<T>(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  forNote: string | undefined,
+  writer: model.Writer,
+  write: () => Promise<T>,
+): Promise<T> {
+  if (forNote === undefined) return await write();
+  const note = await noteToAnswer(ctx, ws, forNote);
+  const out = await write();
+  if ((out as { conflict?: unknown } | null)?.conflict === true) return out;
+  return { ...out, ...(await answerNote(ctx, note, out, writer)) };
+}
 
 /** How a held write is grouped, from a writing tool's arguments (convex/changes.ts). */
 function heldOf(
@@ -838,21 +870,25 @@ export const remove = mutation({
     request: v.optional(v.object({ title: v.string(), message: v.optional(v.string()) })),
     /** Held for approval: add to (or send again) one of the agent's own open requests. */
     request_id: v.optional(v.string()),
+    /** The person's note (notes.ts) this write answers: it closes, linked to the write. */
+    for_note: v.optional(v.string()),
   },
-  handler: async (ctx, { library: slug, id, request, request_id }) =>
+  handler: async (ctx, { library: slug, id, request, request_id, for_note }) =>
     await asWriter(ctx, slug, async (c, ws, writer) => {
       // `source:<id>` deletes a kept source copy (convex/sources.ts): never held.
       if (id.trim().startsWith("source:")) return await sources.removeSource(c, ws, id.trim());
-      if (ws.approvals) {
-        return await requestChange(
-          c,
-          ws,
-          writer,
-          { kind: "delete", id },
-          { held: heldOf(request, request_id) },
-        );
-      }
-      return await model.deleteConcept(c, ws, id);
+      return await answering(c, ws, for_note, writer, async () => {
+        if (ws.approvals) {
+          return await requestChange(
+            c,
+            ws,
+            writer,
+            { kind: "delete", id },
+            { held: heldOf(request, request_id) },
+          );
+        }
+        return await model.deleteConcept(c, ws, id);
+      });
     }),
 });
 
@@ -1085,10 +1121,13 @@ export const shelf = mutation({
         const now = Date.now();
         const { gaps } = await questionsOf(c, ws, now);
         const files = await waitingOf(c, ws, now);
+        const notes = await openNotes(c, ws._id);
         return {
           total: rows.length,
           proposals,
           weeding,
+          // People's notes for agents, in their words (notes.ts): write the change with `for_note`.
+          ...(notes.length > 0 ? { notes: notesForAgent(await notesOut(c, ws._id, notes)) } : {}),
           // What the library lacks, for an agent to fill (route `agent`).
           missing: {
             questions: gaps.map((g) => ({

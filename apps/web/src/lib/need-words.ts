@@ -49,3 +49,9 @@ export function nameOf(p: Need, titles: Record<string, string>): string {
   }
   return `${NEED_KIND[p.kind]}: ${titles[p.subject] ?? p.subject}`;
 }
+
+/** Where a person's note for agents points: its concept, or its folder. */
+export const noteHref = (target: { id?: string; dir?: string }) =>
+  target.id
+    ? hrefOf({ root: "concepts", file: target.id })
+    : hrefOf({ root: "concepts", folder: target.dir });

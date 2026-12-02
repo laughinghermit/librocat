@@ -408,7 +408,10 @@ export function connectedOf(open: string, rows: FolderLink[], max = CONNECTED_MA
     const fromIn = beneath(open, r.from);
     const toIn = beneath(open, r.to);
     if (fromIn === toIn) continue;
-    const other = shownFrom(open, fromIn ? r.to : r.from);
+    const end = fromIn ? r.to : r.from;
+    // A folder above the open one holds it: it isn't somewhere else to go.
+    if (beneath(end, open)) continue;
+    const other = shownFrom(open, end);
     by.set(other, (by.get(other) ?? 0) + r.count);
   }
   return [...by.entries()]

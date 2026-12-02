@@ -203,18 +203,25 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
   await expect(screen.getByRole("link", "notes, folder, 1 concept").first()).toBeVisible();
 });
 
-test("Settings sits in the same shell: the side bar's tree leads back to the Library", {
+test("Settings takes the side bar: its sections where the tree was, and the way back", {
   session: "library",
 }, async ({ app, screen, browser }) => {
-  await app.open("/dashboard/settings");
-  await expect(screen.getByRole("heading", "Settings", { level: 1 })).toBeVisible({
-    timeout: 20_000,
-  });
-  // No bar across the window, and no wordmark: the side bar runs the window's height.
-  await expect(screen.getByRole("link", "librocat, home")).toBeHidden();
-  await expect(screen.getByLabel("Search this library").first()).toBeVisible();
-  await screen.getByRole("link", /^Concepts, \d+ concepts?$/).tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+  await app.open("/dashboard/settings/team");
+  // The header row is "Settings › Team" and nothing else: no search, Add or Connect.
+  await expect(screen.getByRole("heading", "Team", { level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Settings")).toBeHidden();
+  await expect(screen.getByLabel("Search this library")).toBeHidden();
+  await expect(screen.getByRole("button", "Connect")).toBeHidden();
+  // The side bar lists Settings' sections in place of the tree.
+  await expect(screen.getByRole("tree", "Library")).toBeHidden();
+  const nav = screen.getByRole("navigation", "Settings");
+  await expect(nav.getByRole("link", "Team")).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", "Account").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/account$/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Account", { level: 1 })).toBeVisible();
+  await screen.getByRole("link", "Back to library").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/(concepts|needs)$/, { timeout: 20_000 });
+  await expect(screen.getByRole("tree", "Library")).toBeVisible();
 });
 
 test("a folder in the tree opens and closes on a click, and one closed stays closed", {

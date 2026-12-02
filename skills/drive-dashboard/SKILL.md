@@ -45,7 +45,8 @@ snapshot says which, before you try.
   groups, Concepts and its folders, Files and its kinds, History and its
   days, and the files under each), the side bar's button, the account's
   menu and Settings' tabs
-  (Library, Team, Billing, Account); open a folder, a concept, a file, a
+  (Library, Team, Billing, Account, listed in the side bar while in
+  Settings, under `"Back to library"`); open a folder, a concept, a file, a
   change request, a Needs you item or a day of History, and come back by
   the breadcrumb; a column heading that sorts the list (Name, Changed);
   pages; a row's menu (Open, Copy link, Copy id); Concepts' List and Map;
@@ -108,8 +109,14 @@ Anything else on the page is refused too. A refused step comes back with
    items, each with its one decision as a button on its row
    (`"Approve"`, `"Merge"`, `"Retire"`) and the rest under `"More"`.
    Only a change request, a merge and a replacement open on a page of
-   their own (each change, before and after, with the buttons the user
-   may press); any other item is its row, at
+   their own. A change request of several is a folder of its changed
+   files, each marked `"edited"`, `"new"` or `"retired"`; its page and
+   each file's page end with the same buttons (`"Approve 3 changes"`,
+   `"Send back"`, `"Reject"`; the note's field appears once Send back or
+   Reject is pressed). A concept with a waiting edit offers `"Current"`
+   and `"Proposed"`. `"Request a change"` on a concept or a folder leaves
+   the user's sentence for agents (it asks the user first); as an agent,
+   write the change yourself with librocat's tools instead. any other item is its row, at
    `/dashboard/needs/<group>?item=<id>`.
    Work what waits for an agent with `review_shelf`, not the page. The
    map (`"Map"` on Concepts) shows the top folders as links, each named

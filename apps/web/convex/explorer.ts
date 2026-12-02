@@ -45,6 +45,7 @@ import { openShelf } from "./libro";
 import { roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
+import { notesByRequest, notesOut, withNoteMarks } from "./notes";
 import { nameOf, peopleOf } from "./people";
 import type { Group } from "./routing";
 import { shelvesOf } from "./shelves";
@@ -159,17 +160,39 @@ export const tree = mutation({
         const kinds = await model.topCounts(c, ws._id, "source_kind", 50);
         const unfiled = Math.max(0, total - filed);
         const person = shelf.filter((p) => p.route === "person");
+        const work = await agentWork(c, ws, shelf, who.me);
         return {
           needs: {
-            count: needs.total,
+            // What waits for the person: every item, a tag pair (on no concept) too.
+            count: person.length,
             // Its folders, as the tree lists them: each group's count, and what waits for an agent.
             groups: GROUPS.map((g) => ({
               ...g,
               count: person.filter((p) => p.group === g.group).length,
             })),
-            agent: (await agentWork(c, ws, shelf, who.me)).count,
-            // The dots: the concepts something waits on, and how many items beneath each folder.
-            marks: { concepts: [...needs.concepts], folders: [...needs.folders.entries()] },
+            agent: work.count,
+            // The dots: the concepts something waits on, and how many items beneath each
+            // folder; a person's note for agents (notes.ts) marks its concept and folders too.
+            marks: {
+              ...withNoteMarks(
+                { concepts: [...needs.concepts], folders: [...needs.folders.entries()] },
+                work.notes,
+              ),
+              // Concepts that exist only as a waiting change request: the tree lists
+              // each in its folder, marked new, and opens it to what's proposed.
+              adds: shelf.flatMap((p) =>
+                "parts" in p && p.parts
+                  ? p.parts
+                      .filter((x) => x.kind === "add")
+                      .map((x) => ({
+                        id: x.subject,
+                        title: x.title ?? x.subject,
+                        request: p.request as string,
+                        change: x.id,
+                      }))
+                  : [],
+              ),
+            },
           },
           concepts: {
             total,
@@ -448,12 +471,21 @@ export const needs = mutation({
     const who = await viewer(ctx, ws);
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
-        const shelf = await openShelf(c, ws._id, { all: true });
+        const shelf = await openShelf(c, ws._id, { all: true, viewer: who.me });
         const person = shelf.filter((p) => p.route === "person");
         const work = await agentWork(c, ws, shelf, who.me);
+        // A change request an agent wrote for a person's note carries it (notes.ts).
+        const answers = await notesByRequest(c, ws._id);
         const items = shelf
           .filter((p) => !group || p.group === group)
-          .map((p) => ({ ...p, dir: p.kind === "synonym" ? null : dirOf(p.subject) }));
+          .map((p) => {
+            const note = "request" in p && p.request ? answers.get(p.request) : undefined;
+            return {
+              ...p,
+              dir: p.kind === "synonym" ? null : dirOf(p.subject),
+              ...(note ? { note: { id: note.id, text: note.text, by: note.by, at: note.at } } : {}),
+            };
+          });
         return {
           groups: GROUPS.map((g) => ({
             ...g,
@@ -465,9 +497,20 @@ export const needs = mutation({
             questions: work.gaps,
             files: work.files,
             returned: work.returned,
+            // People's notes for agents ("Request a change"), oldest first.
+            asks: await notesOut(c, ws._id, work.notes),
           },
           items,
-          titles: await model.titlesOf(c, ws._id, items.flatMap(conceptsNamed), new Map()),
+          titles: await model.titlesOf(
+            c,
+            ws._id,
+            // Every concept a request of several touches, for its files in the tree.
+            items.flatMap((p) => [
+              ...conceptsNamed(p),
+              ...(("subjects" in p ? p.subjects : undefined) ?? []),
+            ]),
+            new Map(),
+          ),
           decides: who.decides,
           approvals: ws.approvals === true,
         };

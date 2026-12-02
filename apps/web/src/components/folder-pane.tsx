@@ -5,6 +5,7 @@ import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
 import { FolderMapPane } from "@/components/folder-map-pane";
 import { Stamp } from "@/components/local-date";
+import { RequestChange } from "@/components/request-change";
 import { TabLink } from "@/components/tab-link";
 import { Badge } from "@/components/ui/badge";
 import { GridLink } from "@/components/ui/grid";
@@ -133,10 +134,20 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
       </Pane>
     );
   }
+  // Editors and Admins may leave a note for agents on a folder.
+  const role = (await getTree()).data?.role;
   const name = sortOf("name", order);
   const changed = sortOf("changed", order);
   return (
-    <Pane crumbs={crumbs} actions={views} here={here}>
+    <Pane
+      crumbs={crumbs}
+      actions={
+        path
+          ? role !== undefined && role !== "reader" && <RequestChange target={{ dir: path }} />
+          : views
+      }
+      here={here}
+    >
       <ExplorerList
         head={[
           { label: "Name", sort: { href: withOrder(base, name.next), direction: name.direction } },
