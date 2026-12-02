@@ -383,7 +383,10 @@ decision when a change waits, and Copy link and Request a change. The
 gray gist line gives way to the body. Several rows may be open; Escape
 closes the last; the address names the last one opened (`?open=<id>`),
 so Back closes it and a concept's own address lands on its row. Space
-opens the focused row; nothing is modal. One read a row, when it opens
+opens the focused row; nothing is modal. The tree selects an open
+row's file and goes back to the folder when it closes. A Needs-you item
+decided on its row is the same row state (`?item=`): brought out on the
+same faint surface, with its decision at the row's end. One read a row, when it opens
 (never on hover), kept for the session. A body over the soft limit
 (2,000 characters, `CONCEPT_SOFT_LIMIT`) scrolls inside the row and
 says "Long concept: N characters. Ask your agent to split it." A kept
@@ -392,8 +395,8 @@ what cites it) with "Open file". The same list serves folders, search
 results and Files.
 
 A folder also **reads as one page**: List | Read in the header row
-(`?view=read`; List is the default, the last choice is kept per library
-in sessionStorage). Read is the folder's name and scope note, a contents
+(`?view=read`; List is always where a folder opens, and nothing is
+remembered). Read is the folder's name and scope note, a contents
 list, each of its own concepts as a section, and its sub-folders as
 links at the end; 20 concepts a page, "Next" going on; it prints as the
 document alone.

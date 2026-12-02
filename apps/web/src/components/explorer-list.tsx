@@ -12,6 +12,7 @@ import {
 import { useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { openRow } from "@/app/dashboard/open-actions";
+import { useSetHere } from "@/components/explorer";
 import { Paged } from "@/components/paged";
 import {
   Grid,
@@ -64,7 +65,7 @@ export type ListRow = {
    * with Ctrl or ⌘, follows `href` to its page). `open`: the list's address with this row
    * open (`?open=`), which the address takes while it is.
    */
-  expands?: { open: string; file?: boolean };
+  expands?: { open: string; file?: boolean; spot?: { value: string; parent?: string } };
   /** In the `actions` column: the row's buttons (a row with none shows its cell there). */
   actions?: ReactNode;
 };
@@ -134,7 +135,16 @@ export function ExplorerList({
       }
       render={(from, to) => (
         <>
-          <ListRows head={head} rows={rows} from={from} to={to} focus={focus} opened={opened} />
+          {/* A list's open rows are its own: another folder starts with none. */}
+          <ListRows
+            key={base}
+            head={head}
+            rows={rows}
+            from={from}
+            to={to}
+            focus={focus}
+            opened={opened}
+          />
           {to >= rows.length && under}
         </>
       )}
@@ -245,14 +255,15 @@ export function ListRows({
                       e.preventDefault();
                       // The second press of a double one goes to its page: leave the row as it is.
                       if (e.detail > 1) return;
-                      toggle(r.key, r.id, r.expands?.open ?? "", r.expands?.file);
+                      toggle(r.key, r.id, r.expands?.open ?? "", r.expands?.file, r.expands?.spot);
                     }
                   : undefined
               }
               onOpen={r.expands ? () => router.push(r.href) : undefined}
               onSpace={
                 r.expands
-                  ? () => toggle(r.key, r.id, r.expands?.open ?? "", r.expands?.file)
+                  ? () =>
+                      toggle(r.key, r.id, r.expands?.open ?? "", r.expands?.file, r.expands?.spot)
                   : undefined
               }
             >
@@ -296,6 +307,7 @@ function useOpenRows(opened: Opened | undefined) {
   const [shown, setShown] = useState<Record<string, ReactNode>>(
     opened ? { [opened.key]: opened.content } : {},
   );
+  const setHere = useSetHere();
   const last = useRef<string | null>(opened?.key ?? null);
   // The address changed (a link here): its row is the open one.
   const was = useRef(opened?.key);
@@ -322,26 +334,40 @@ function useOpenRows(opened: Opened | undefined) {
         return kept.length > 0 ? Object.fromEntries(kept) : again ? { [id]: again } : {};
       });
       last.current = id;
+      if (id === null) setHere(null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  const close = useCallback((key: string) => {
-    setShown((s) => {
-      const { [key]: _, ...rest } = s;
-      return rest;
-    });
-    if (last.current === key) {
-      last.current = null;
-      // The address stops naming it: in place, nothing is read again.
-      window.history.replaceState(null, "", openHref(window.location.href, null));
-    }
-  }, []);
+  }, [setHere]);
+  const close = useCallback(
+    (key: string) => {
+      setShown((s) => {
+        const { [key]: _, ...rest } = s;
+        return rest;
+      });
+      if (last.current === key) {
+        last.current = null;
+        // The address stops naming it: in place, nothing is read again.
+        window.history.replaceState(null, "", openHref(window.location.href, null));
+        // The tree's selection goes back to the folder.
+        setHere(null);
+      }
+    },
+    [setHere],
+  );
   const toggle = useCallback(
-    (key: string, id: string, href: string, file = false) => {
+    (
+      key: string,
+      id: string,
+      href: string,
+      file = false,
+      spot?: { value: string; parent?: string },
+    ) => {
       if (key in shown) return close(key);
       last.current = key;
       if (href) window.history.pushState(null, "", href);
+      // The tree's selection follows: the open row's file, in its folder.
+      if (spot) setHere({ pathname: window.location.pathname, ...spot });
       const kept = read.get(id);
       if (kept) return setShown((s) => ({ ...s, [key]: kept }));
       setShown((s) => ({ ...s, [key]: <Spinner /> }));
@@ -356,7 +382,7 @@ function useOpenRows(opened: Opened | undefined) {
         },
       );
     },
-    [shown, close],
+    [shown, close, setHere],
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

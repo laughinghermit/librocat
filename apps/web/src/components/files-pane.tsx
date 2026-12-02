@@ -100,7 +100,11 @@ export async function FilesPane({
         cells: [String(k.count), "", "", ""],
       }));
   const files: ListRow[] = (root ? [] : data.files).map((f) => ({
-    expands: { open: openHref(base, f.id), file: true },
+    expands: {
+      open: openHref(base, f.id),
+      file: true,
+      spot: { value: `file:${f.id}`, parent: `files/${f.kind}` },
+    },
     key: f.id,
     href: fileHref(f.id, f.kind),
     id: f.id,
@@ -117,7 +121,18 @@ export async function FilesPane({
   }));
   const rows = [...folders, ...files];
   return (
-    <Pane crumbs={crumbs} here={kind && !params.after ? { kids: fileKids(kind, data) } : undefined}>
+    <Pane
+      crumbs={crumbs}
+      here={
+        kind
+          ? {
+              // A row open by the address is the tree's selected file.
+              ...(params.open ? { value: `file:${params.open}`, parent: `files/${kind}` } : {}),
+              ...(params.after ? {} : { kids: fileKids(kind, data) }),
+            }
+          : undefined
+      }
+    >
       <DoneToast messages={DONE} />
       {/* A file just attached is still being read: the list fills in when it's done. */}
       <RefreshWhile

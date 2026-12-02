@@ -51,15 +51,18 @@ const SHOTS: {
   until?: string;
   /** `from` and `until` name rows of a list, not sections: from the one's top to the other's bottom. */
   rows?: boolean;
+  /** `until` is that text's own element, not its row or section: the picture ends under it. */
+  cut?: boolean;
 }[] = [
-  // Change agents, keep your memory: Concepts, the library's folders and the
-  // files beside them, as an explorer lists them.
+  // Change agents, keep your memory: a folder as an explorer lists it, its folders
+  // then its concepts, one of them open in its row, down to the table in its text.
   {
     name: "library",
-    path: "/dashboard/concepts",
+    path: "/dashboard/folders/deploys?sort=name&open=deploys%2Fcanary",
     from: "Name",
-    until: "Start here: how this library is organized",
+    until: "Any crash loop",
     rows: true,
+    cut: true,
   },
   // Your whole team, in sync: the people in Settings › Team, the demo's four.
   {
@@ -134,11 +137,17 @@ function runDev<T>(cwd: string, fn: string, args: Record<string, unknown>): T {
  * one that shows `until`, as wide as the page's main column; either end, the
  * main column's own when absent.
  */
-async function part(page: Page, from?: string, until?: string, rows = false): Promise<Box> {
+async function part(
+  page: Page,
+  from?: string,
+  until?: string,
+  rows = false,
+  cut = false,
+): Promise<Box> {
   // The one on screen: a phone keeps the tree, which may say it too, in a closed drawer.
   if (until) await page.getByText(until).locator("visible=true").first().waitFor();
   const box = await page.evaluate(
-    ([top, bottom, byRow]) => {
+    ([top, bottom, byRow, cutAt]) => {
       const main = document.querySelector("main") ?? document.body;
       // A text exactly `needle`, else the first that holds it.
       const find = (needle: string) => {
@@ -154,13 +163,14 @@ async function part(page: Page, from?: string, until?: string, rows = false): Pr
         return null;
       };
       // The section around each: the nearest <section>, else the element.
-      const around = (needle: string | undefined) => {
+      const around = (needle: string | undefined, alone = false) => {
         if (!needle) return main;
         const el = find(needle);
+        if (alone) return el;
         return (byRow ? el?.closest('[role="row"]') : el?.closest("section")) ?? el;
       };
       const a = around(top);
-      const b = around(bottom);
+      const b = around(bottom, cutAt);
       if (!a || !b) return null;
       // The main column's content, inside the frame's gutter, and a little air.
       const r = main.getBoundingClientRect();
@@ -188,7 +198,7 @@ async function part(page: Page, from?: string, until?: string, rows = false): Pr
           y,
       };
     },
-    [from, until, rows] as const,
+    [from, until, rows, cut] as const,
   );
   if (!box) throw new Error(`nothing on ${page.url()} shows "${from}" and "${until}"`);
   return box;
@@ -255,7 +265,7 @@ try {
     }
     const png = await page.screenshot({
       fullPage: true,
-      clip: await part(page, shot.from, shot.until, shot.rows),
+      clip: await part(page, shot.from, shot.until, shot.rows, shot.cut),
       animations: "disabled",
       caret: "hide",
     });

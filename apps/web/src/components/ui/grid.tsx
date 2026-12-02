@@ -220,7 +220,7 @@ function GridRow({
         ROW,
         "data-open:border-b-0 data-open:before:bg-muted/40",
         // The highlight alone runs past the content's edges, behind the row.
-        "relative isolate border-b outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 hover:before:bg-muted/40 has-[a:focus-visible]:before:bg-muted/40 data-focused:before:bg-accent",
+        "relative isolate border-b outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 hover:before:bg-muted/40 has-[a:focus-visible]:before:bg-muted/40 data-focused:before:bg-muted/40",
         tall ? "h-14" : "h-10 max-md:h-11",
         decides && "max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-2",
         className

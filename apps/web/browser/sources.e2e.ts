@@ -73,9 +73,14 @@ test("Files is a folder of kinds: a kind lists its files, and one opens alone un
   await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/./, { timeout: 20_000 });
   await expect(screen.getByRole("tab", "Preview")).toBeVisible({ timeout: 30_000 });
   // No concept cites it yet, and an agent is connected (it seeded the
-  // library): its Details say it waits for the agent, with no prompt to carry.
-  await screen.getByRole("button", "Details").tap();
-  await expect(screen.getByText(/^No concept yet\. It's waiting for your agent/)).toBeVisible();
+  // library): its facts, beside the text on a wide screen, say it waits for the
+  // agent, with no prompt to carry.
+  await browser.setViewport({ width: 1440, height: 900 });
+  await expect(
+    screen
+      .getByRole("complementary", "Details")
+      .getByText(/^No concept yet\. It's waiting for your agent/),
+  ).toBeVisible();
   await expect(screen.getByRole("button", "Copy prompt")).toBeHidden();
   // The breadcrumb leads back to its kind.
   await screen.getByRole("navigation", "Breadcrumb").getByRole("link", "PDFs").tap();

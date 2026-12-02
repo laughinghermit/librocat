@@ -14,7 +14,8 @@ change a tool argument. A patch version never does.
   (`?open=<id>`). A kept file's row opens a preview with "Open file",
   and its page shows its facts beside the text on a wide screen.
 - A folder reads as one page: List | Read on every Concepts folder
-  (`?view=read`), with a contents list, and printable.
+  (`?view=read`), with a contents list, and printable. List is always
+  the default.
 - Rows carry their gist: a concept's description, a kept file's origin.
 - Concepts have a soft length limit of 2,000 characters. Nothing is
   refused: `ingest` and `update` return a `note` over it, the dashboard

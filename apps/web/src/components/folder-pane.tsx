@@ -130,7 +130,10 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
       ]
     : data.files;
   const files: ListRow[] = listed.map((c) => ({
-    expands: { open: openHref(at, c.id) },
+    expands: {
+      open: openHref(at, c.id),
+      spot: { value: `concept:${c.id}`, parent: path ? `concepts/${path}` : "concepts" },
+    },
     key: c.id,
     href: conceptHref(c.id),
     id: c.id,
@@ -166,12 +169,10 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
       actions={
         <>
           <FolderView
-            library={data.library}
             name={data.name || "Concepts"}
-            list={`${base}?view=list`}
+            list={base}
             read={`${base}?view=read`}
             view="list"
-            chosen={params.view === "list"}
           />
           {path && role !== undefined && role !== "reader" && (
             <RequestChange target={{ dir: path }} />

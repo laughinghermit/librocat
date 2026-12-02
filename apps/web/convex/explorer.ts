@@ -328,8 +328,6 @@ export const folder = mutation({
           about:
             path && ws.foldersBuilt ? ((await folderOf(c, ws._id, path))?.about ?? null) : null,
           capped: kids.capped,
-          // The library, for what the dashboard remembers a library at a time (the view chosen).
-          library: ws._id,
           files: rows.map((d, i) => ({
             ...(bodies ? { body: bodies[i]?.body ?? "" } : {}),
             id: d.cid,
