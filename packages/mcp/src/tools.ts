@@ -198,10 +198,11 @@ export interface Backend {
   findingAid(opts: { dir?: string }): Maybe<unknown>;
   /**
    * The library's shelves (`list` with `format: "shelves"`), most recently
-   * changed first: `{ shelves: [{ shelf, count, updated_at }], total }`;
-   * `shelf: ""` holds the ids with no shelf.
+   * changed first: `{ shelves: [{ shelf, count, total, updated_at }], total }`;
+   * `shelf: ""` holds the ids with no shelf. With `dir`, the folders inside
+   * that folder: `count` directly in each, `total` beneath it.
    */
-  shelves(): Maybe<unknown>;
+  shelves(opts?: { dir?: string }): Maybe<unknown>;
   status(): Maybe<unknown>;
   /** Keep a source's text, so it can be quoted exactly later. */
   addSource(source: SourceWrite): Maybe<unknown>;
@@ -446,7 +447,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "whole library with `cursor`: null, then each page's `cursor` until it's null. " +
         "`format: \"shelves\"` returns the library's shelves instead (an id's part before its " +
         "first '/'), each with its concept count, most recently changed first: look here " +
-        'before filing a new concept. `format: "markdown"` returns the finding aids: a ' +
+        "before filing a new concept; with `dir`, the folders inside that folder. " +
+        '`format: "markdown"` returns the finding aids: a ' +
         "Markdown shelf list per directory.",
       inputSchema: z.object({
         type: z.string().optional(),
@@ -458,7 +460,10 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         offset: z.number().int().min(0).default(0).describe("Through the first 500"),
         cursor: z.string().nullable().optional(),
         format: z.enum(["json", "markdown", "shelves"]).default("json"),
-        dir: z.string().optional().describe("markdown: only this directory and below"),
+        dir: z
+          .string()
+          .optional()
+          .describe("markdown: only this directory and below; shelves: the folders inside it"),
       }),
     },
     ({ type, tag, status, shelf, author, limit, offset, cursor, format, dir }, ctx) =>
@@ -466,7 +471,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         format === "markdown"
           ? be(ctx).findingAid({ dir })
           : format === "shelves"
-            ? be(ctx).shelves()
+            ? dir
+              ? be(ctx).shelves({ dir })
+              : be(ctx).shelves()
             : be(ctx).list({
                 type,
                 tag,

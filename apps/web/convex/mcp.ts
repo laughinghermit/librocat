@@ -33,6 +33,7 @@ import {
 import { libroCounts, questionsOf, waitingOf } from "./dashboard";
 import { surfaced } from "./errors";
 import * as files from "./files";
+import { childFolders } from "./folders";
 import { creditsForAgent, teamForAgent, teamOf } from "./home";
 import { decideProposal, openShelf, proposeOnShelf } from "./libro";
 import { limitCalls, monthlyLeft } from "./limits";
@@ -462,16 +463,39 @@ export const listPage = mutation({
 
 /**
  * `list` with `format: "shelves"`: the library's shelves, most recently
- * changed first, each with how many concepts it holds (shelves.ts). `""`
- * is the concepts with no shelf. Reads the shelf rows, never the concepts.
+ * changed first, each with how many concepts it holds (shelves.ts; `total`
+ * the same). `""` is the concepts with no shelf. With `dir`, the folders
+ * inside that folder instead, by name (folders.ts): `count` directly in
+ * each, `total` beneath it at any depth. Reads the shelf or folder rows,
+ * never the concepts.
  */
 export const shelves = mutation({
-  args: { library },
-  handler: async (ctx, { library: slug }) =>
+  args: { library, dir: v.optional(v.string()) },
+  handler: async (ctx, { library: slug, dir }) =>
     await asReader(ctx, slug, async (c, ws) => {
+      const inside = dir?.trim().replace(/^\/+|\/+$/g, "");
+      if (inside) {
+        const { folders, capped } = await childFolders(c, ws._id, inside);
+        return {
+          dir: inside,
+          shelves: folders.map((f) => ({
+            shelf: f.path,
+            count: f.count,
+            total: f.total,
+            updated_at: f.updatedAt,
+          })),
+          total: folders.length,
+          ...(capped ? { more: true } : {}),
+        };
+      }
       const { shelves, total, more } = await shelvesOf(c, ws._id);
       return {
-        shelves: shelves.map((s) => ({ shelf: s.shelf, count: s.count, updated_at: s.updatedAt })),
+        shelves: shelves.map((s) => ({
+          shelf: s.shelf,
+          count: s.count,
+          total: s.count,
+          updated_at: s.updatedAt,
+        })),
         total,
         ...(more ? { more: true } : {}),
       };

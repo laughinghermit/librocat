@@ -81,7 +81,8 @@ export function convexBackend(token: string, library?: string): Backend {
     thesaurus: () => fetchMutation(api.mcp.thesaurus, { ...lib }, auth),
     setTerm: (tag, term) => fetchMutation(api.mcp.setTerm, { ...lib, tag, term }, auth),
     findingAid: ({ dir }) => fetchMutation(api.mcp.findingAid, { ...lib, dir }, auth),
-    shelves: () => fetchMutation(api.mcp.shelves, { ...lib }, auth),
+    shelves: (o) =>
+      fetchMutation(api.mcp.shelves, { ...lib, ...(o?.dir ? { dir: o.dir } : {}) }, auth),
     status: () => fetchMutation(api.mcp.status, { ...lib }, auth),
     // A file goes in two steps (an upload URL, then the storageId); text in hand is kept
     // as it is; a URL alone is fetched by librocat (the reading list).
