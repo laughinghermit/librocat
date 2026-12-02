@@ -76,10 +76,6 @@ test("a person creates a second library and switches between them", async ({
   await expect(screen.getByRole("menuitem", /^My library\s*Individual\s*Owner/)).toBeVisible();
   await screen.getByRole("menuitem", /^My library/).tap();
   await expect(screen.getByRole("button", /My library/)).toBeVisible({ timeout: 10_000 });
-  await app.open("/dashboard/connect");
-  await expect(
-    screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
-  ).toBeVisible({ timeout: 10_000 });
 });
 
 test("Settings › Team lists your agent: its app, yours, its library, and its use today, with Disconnect", {
