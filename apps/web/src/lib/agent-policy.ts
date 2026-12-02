@@ -38,7 +38,8 @@ export const CONTROLS = {
   "nav.reload": { tier: "free" }, // the dashboard error's "Try again"
   "list.more": { tier: "free" }, // "Show all N" under a short list
   "library.switch": { tier: "free" }, // the library selector
-  "library.search": { tier: "free" },
+  "library.search": { tier: "free" }, // the header's Search field, and a phone's search button
+  "library.mode": { tier: "free" }, // Ask Libro, beside the field: changes nothing until Enter (library.ask)
   "library.tree": { tier: "free" }, // the explorer's tree: opening a branch, a narrow window's menu button
   "library.sort": { tier: "free" }, // a column's name: the list's order
   "library.row-menu": { tier: "free" }, // a row's menu: Open, Copy link, Copy id, a folder's Request a change
@@ -47,7 +48,6 @@ export const CONTROLS = {
   "account.menu": { tier: "free" }, // the top bar's account menu (its Sign out asks)
   "connect.open": { tier: "free" }, // Connect an agent (every trigger, one dialog), its agents' tabs
   "copy.prompt": { tier: "free" }, // Copy prompt, a command to copy
-  "copy.link": { tier: "free" }, // the palette's Copy link to this page
   "change.request": { tier: "free" }, // opens Request a change (its Send asks: change.ask)
   "file.download": { tier: "free" }, // a file's own download, and "Open in browser"
   "form.field": { tier: "free" }, // typing in a form's field saves nothing; its button asks

@@ -17,8 +17,9 @@ you don't write anything, for memory and context management. You browse
 folders and files, review change requests, and add files.** Explorer =
 Concepts and Files (tree | document, its facts beside the text). Source Control = Needs you
 (change requests with M/A/D marks and side-by-side diffs, decisions on a
-row). Timeline = History. Command Palette = "Search, or ask Libro"
-(Ctrl/⌘ K). New file = Add (a kept file or a web page; concepts come from
+row). Timeline = History. Search = the header's field, with Ask Libro
+beside it, a librarian at the desk (Ctrl/⌘ K focuses it); no command
+palette. New file = Add (a kept file or a web page; concepts come from
 agents or "Request a change"). Simplified means no tabs or split
 editors, no status bar, no activity bar, no settings JSON, no terminal:
 one tree and one document: two panes. Between an IDE-familiar
@@ -122,10 +123,10 @@ it or quieten it.
     pane.** Nothing opens or closes but folders and a narrow window's
     menu: no collapse button, no resize handle, no facts toggle.
 15. **The header row holds only global things and is pixel-identical on
-    every Library screen: [breadcrumb] … [search, centred] … [+ Add]. No
-    page actions in it.** An action sits on what it acts on (a
-    document's title line, a file's buttons, a row's menu, a list's
-    heading) or in the palette; Connect shows in the row only until an
+    every Library screen: [breadcrumb] … [search field + Ask Libro
+    button, centred as one unit] … [+ Add]. No page actions in it.** An
+    action sits on what it acts on (a document's title line, a file's
+    buttons, a row's menu, a list's heading); Connect shows in the row only until an
     agent has connected. A dialog several triggers open is one dialog
     with UI SDK's dialog controller (`library-dialogs.tsx`), not one
     copy a trigger. The green dot belongs to the tree; panes say what
@@ -136,7 +137,8 @@ it or quieten it.
 | What | Class or token | Use |
 | --- | --- | --- |
 | Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | The public header, footer and sections, Connect's page. The explorer takes the window's whole width instead |
-| Page block | `page-block` (61rem, centred) | A document (its text at 42rem, a 3rem gap, its facts at 16rem) and every Settings page: the same left and right edges. Lists fill the pane instead |
+| Page block | `page-block` (61rem, centred) | A document (its text at 42rem, a 3rem gap, its facts at 16rem) and every Settings page: the same left and right edges |
+| List block | `list-block` (72rem, centred) | Every list (Needs you, a folder, Files, History, search): column heads, hairlines and the pager span the block. Two widths, both centred: lists 72rem, documents and Settings 61rem; nothing spans a wide window. The header row alone is the pane's width, so it is the same on every screen |
 | Reading width | `max-w-reading` (40rem) | Prose: an opened concept's text, legal pages, a section's note |
 | Form width | `max-w-form` (22rem) | The auth column, a single-field form (`SaveField`) |
 | Between sections | `gap-section`, `py-section`, `pt-section` (2rem) | Under a header, between sections, between a body and its sections |
@@ -229,35 +231,36 @@ Buttons in one row are one size.
   of the header row and closed when a place is chosen.
 - `PaneBar`: the pane's one header row (shadcn's `SidebarInset` header,
   VS Code's command center). **The header row holds only global things
-  and is pixel-identical on every Library screen: [breadcrumb] … [search,
-  centred] … [+ Add]. No page actions in it.** It is a grid of three
+  and is pixel-identical on every Library screen: [breadcrumb] … [search
+  field + Ask Libro button, centred as one unit] … [+ Add]. No page
+  actions in it.** It is a grid of three
   (`grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`): the breadcrumb's cell (after the menu
   button and a short rule below `lg`) gives way and truncates, the
-  search sits centred at one width, and the right cell holds Add, the
+  field and Ask Libro sit centred as one unit at one width, and the right cell holds Add, the
   last thing on every screen (a Reader has none). The one exception:
   while no agent has ever connected to this library, a green (default)
   "Connect" sits just left of Add; once one has, nothing. Every control
-  in the row is `sm` (32px); a browser test checks the search's and
-  Add's x and width are the same on a list, a document, a file, Needs
+  in the row is `sm` (32px); a browser test checks the field's, Ask
+  Libro's and Add's x and width, and the pair centred within 1px, are
+  the same on a list, a document, a file, Needs
   you and History. Settings' row is the breadcrumb alone. A phone keeps,
-  in order, the menu button, the place's name, a search button and Add.
+  in order, the menu button, the place's name, a search button and Add;
+  the search button opens the field and Ask Libro (its sparkle alone,
+  named all the same) across the whole row, with a Close button.
   The pane's content is the page's `<main>` landmark.
 - **Where a page's actions live instead**, each on the thing it acts on:
   a document's "Request a change" at the right end of its title's line
   (outline, icon and word); a kept file's buttons under its title (Open
   in browser, Download, then Delete, last and quiet); a folder's Request
-  a change in its row's right-click menu and the palette. Connect an agent (one
+  a change in its row's right-click menu. Connect an agent (one
   dialog, `library-dialogs.tsx`) opens from the library's menu, the
-  account's menu, the palette, Settings › Team's Agents and an empty
-  library's own button. Copy link is a row's right-click menu and the
-  palette's "Copy link to this page".
-- **The search field** is one UI SDK button (`CommandField` in
-  `ui/command.tsx`) at every width: a field from `md`, the magnifier on a
-  phone, so the agent bridge lists "Search, or ask Libro" once. ⌘K /
-  Ctrl K opens the palette on Settings too, where no field shows. Its
-  "Go to" group ends with what's done from anywhere: Connect an agent,
-  Copy link to this page, and on a folder Request a change to this
-  folder.
+  account's menu, Settings › Team's Agents, an empty library's own
+  button, and the header's Connect while no agent has connected. Copy
+  link is a row's right-click menu.
+- **The search** (`header-search.tsx`, `ui/search-bar.tsx`): a field
+  labelled "Search" (UI SDK's Autocomplete) and, right beside it, the
+  "Ask Libro" toggle (`ui/toggle.tsx`), the field's height. ⌘K / Ctrl K
+  focuses the field; Settings has no field and no shortcut.
 - `ExplorerTree` (`ui/tree.tsx`): an IDE's file tree. Concepts has its
   folders and Files its kinds, with files under them. **Concepts' top
   level shows only folders, always:** concepts whose id has no folder are
@@ -415,7 +418,7 @@ header with the logo.
 
 ```
 side bar (17rem, fixed) | pane
-  [cat] Acme engineering|  Concepts › deploys        [Search, or ask Libro]        + Add
+  [cat] Acme engineering|  Concepts › deploys      [Search    ⌘K][✦ Ask Libro]      + Add
         Team · Admin    |  Grid: folders, then files       as many as fit the window
   Needs you          10 |  "Connected to" under the list
   Concepts          120 |  Paged                           page numbers on the window's last line
@@ -528,7 +531,7 @@ only that file in the pane, at its own address. Nothing opens over or
 beside a list. A folder is its list (header row, column heads, rows:
 the gist, Needs you, Connected to), nothing else; a concept is read on
 its own page. A folder's Request
-a change is in its row's right-click menu and the palette.
+a change is in its row's right-click menu.
 
 *The document* (`Pane file facts`): the header row (the breadcrumb up
 its folders, the search, Add), and under it one centred block (`page-block`): from `xl`
@@ -557,13 +560,20 @@ document, never a pane: from `xl` a column beside the text, as a docs
 site sets "On this page", with no border and no scroll of its own,
 `sticky` so it stays in view down a long document; below `xl` and on a
 phone a "Details" section under the text. No toggle, nothing
-remembered. A fact with several values is a list
-(`FactList`): one item a row, cut with its whole text as the tooltip,
-the first five then "Show all N". A concept's: Folder, Tags, Links to,
-Linked from, Versions, then Review by and Sources only when it has them.
-A version's row reads "Nov 20 · Priya, Claude Code" (the date first, the
-shown version in medium weight, ", imported" when it was; its whole
-sentence is the tooltip). A kept file's: Kind, Size, From, Added, By. A
+remembered. Read at a glance, as a sidebar group is: each part a small
+medium-weight label (20px above, 6px under) over its values, in one
+order, a part with nothing left out: **Tags** (quiet chips in a row),
+Review by (when set), **Sources** (paperclip and the file's title),
+**Related** (one list of the concepts it links to and is linked from,
+each once: a file icon and its title in the text's colour, green and
+underlined only under the pointer or focus), **Versions** (one line,
+"2 versions, last changed Nov 30, 2026 by Maya", that opens the list
+under it; each row its date and time, the shown one in medium weight;
+one version is its own line). No Folder: the breadcrumb says it. A list
+shows five then "Show all N" (`FactList`, `FactRow`). The document's
+one action ("Request a change") is the first thing in the column, a
+hairline under it; below `xl` it has a line of its own under the meta
+line. A kept file's: Kind, Size, From, Added, By. A
 kept file and an old version sit the same way.
 
 *A kept file* is the same view, and none of its text shows in librocat:
@@ -623,26 +633,26 @@ There is no map of folders (removed 2026-12-02): what a folder is
 connected to is the last line of its own list ("Connected to"), which is
 the graph in the explorer. `?view=map` goes to the list.
 
-**Search and Ask Libro share one way in**: the header row's field (a
-button on a phone), or ⌘K / Ctrl K, opens a command dialog
-(`ui/command.tsx`, UI SDK's Command in shadcn's look; near the top of
-the window, across the top of a phone). With nothing typed it lists
-four questions ready to ask ("Where is…" only starts the sentence) and
-the places to go. Typed words always get two rows, "Search for …"
-(free) and "Ask Libro …" ("1 credit" at its right); the first row is
-highlighted and is what Enter runs, and it is Ask when the words read as
-a question (a "?" at the end, or a question's first word:
-`lib/ask-entry.ts`), so nothing is guessed out of sight. ⌘/Ctrl Enter
-asks either way. Under them, folders whose names match, from the tree
-the page already holds. Typing calls nothing; choosing a row does, and
-the row turns while the dialog waits for the page. A word search fills
-the pane with file rows, each with its folder in Where (one call, no
-credit), and offers "Ask Libro this" above them. An asked question's
-breadcrumb is "Ask Libro › the question"; asked where something is,
+**Search, and Ask Libro beside it: a librarian at the desk.** The
+header row's field searches by word: placeholder "Search", the ⌘K /
+Ctrl K keys at its right end; Enter opens the results in the pane (one
+call, no credit). Nothing is listed or called while typing, and
+pressing the field opens nothing. "Ask Libro", right beside it, is a
+toggle (a sparkle and its words): pressed, it fills green, the field's
+ring turns green, its placeholder is "Ask Libro about this library",
+"1 credit" replaces the keys, and Enter asks Libro. The empty field
+then offers four ready questions in a small list under it ("Where is…"
+only starts the sentence); choosing one asks it. The mode is never
+guessed from the words, and goes back to Search after asking and on any
+move, so nobody spends a credit by accident. Escape clears the field,
+then leaves it. A word search fills the pane with file rows, each with
+its folder in Where, under the heading "Search", and offers "Ask Libro
+this" above them; an asked question's heading is "Libro's answer"; asked
+where something is,
 Libro takes the person there and a toast says so ("Libro: Rolling back
 a bad release is in deploys/runbooks"). The answer is the one calm block of the
 screen, set apart on the quiet surface (`bg-muted/40`, `rounded-lg`, no
-border) under a small muted "Libro's answer": the concept's title
+border) under the question in small muted words: the concept's title
 (`type-entry`, it opens the concept), the passage quoted behind a
 hairline, then one muted line, "Libro is 91% sure", with the next
 likeliest as quiet links. Asked about the library itself, Libro answers
@@ -715,7 +725,7 @@ column heading.
   as a request lists in its folder in the Concepts tree, marked **A**,
   and opens to what's proposed.
 - **Request a change** (`RequestChangeDialog`, one for the dashboard:
-  a concept's title line, a folder's row menu and the palette open it,
+  a concept's title line and a folder's row menu open it,
   Editors and Admins): a small dialog, one field, "What
   should change?", and Send. No editor and nothing to copy: the note
   waits under Waiting for your agent (no dot: it's the agent's), the next
@@ -789,6 +799,8 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | `item` | `flush`, `line`, `row` variants with hairlines and 44px rows; `ItemEntry`, `ItemMeta`, `ItemGroupLabel`; `ItemActions wrap` a column of one width from `sm`; no `outline`/`muted` | Sections' rows are hairline rows |
 | `tree`, `drawer`, `breadcrumb`, `grid` | Ours, with no shadcn recipe to match for `grid`: hairlines, `bg-muted` for the place that's open, 36px tree rows (44px to touch); the drawer opens from the left only | The explorer |
 | `collapsible` | `Details`: a quiet 44px trigger with a chevron | A file's one disclosure |
+| `toggle` | An outline button that fills green while pressed | Ask Libro, beside the search |
+| `search-bar` | Ours: the header's field (UI SDK's Autocomplete), Ask Libro beside it, the ready questions under it; across the row on a phone | The header's search |
 | `dialog` | `max-w-lg`, roomier padding, scrolls inside the viewport, title in `type-subtitle`, no footer bar | It holds the Connect panel |
 | `progress` | 6px track in `bg-input` | An empty meter still shows its track |
 | `field` | `FieldGroup` gap is `gap-inner` | One inner spacing |
@@ -817,7 +829,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A fixed number of rows a page in the explorer | `Paged` |
 | A root with its own way to group, open or go back | Folder rows, one flat list, and the breadcrumb |
 | "Copy prompt" on a row an agent will pick up, or a second button in an empty state | The one "waiting for your agent" line; an empty state's one action |
-| Asking Libro without showing it will (a hidden guess, a call while typing) | The dialog's highlighted first row: what Enter runs, and its price |
+| Asking Libro without showing it will (a hidden guess, a call while typing) | Ask Libro pressed by the person: the green field, its "1 credit", then back to Search |
 | Approve-all buttons over the list, or any page action in the header row | A decision on each row; each action on what it acts on |
 | `rounded-*`, a colour, `text-xl`, a custom gap on a page | The wrapper's variant, a token, a `type-*` class |
 | A new wrapper look from memory | shadcn/ui's recipe, then list any difference above |

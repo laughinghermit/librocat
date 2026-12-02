@@ -60,4 +60,28 @@ function Details({ children, label = "Details" }: { children: React.ReactNode; l
   )
 }
 
-export { Details }
+/**
+ * One line that opens a list under it (a concept's versions, in its
+ * facts): the line says the sum, the list is there once asked for. Opening
+ * reads nothing.
+ */
+function Reveal({ summary, children }: { summary: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <CollapsiblePrimitive data-control="library.row">
+      <CollapsibleTriggerPrimitive
+        data-control="library.row"
+        onPointerDown={quietFocus()}
+        className="group/reveal flex w-full items-start gap-1.5 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-data-open/reveal:rotate-90 motion-reduce:transition-none"
+        />
+        <span className="min-w-0">{summary}</span>
+      </CollapsibleTriggerPrimitive>
+      <CollapsiblePanelPrimitive className="pt-2 pl-5.5">{children}</CollapsiblePanelPrimitive>
+    </CollapsiblePrimitive>
+  )
+}
+
+export { Details, Reveal }

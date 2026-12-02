@@ -16,7 +16,7 @@ type Dialogs = {
   /** Connect an agent: its triggers take it, and code opens it (`connect.open()`). */
   connect: ConnectController;
   request: RequestController;
-  /** Request a change on a concept or a folder, from code (a menu, the palette). */
+  /** Request a change on a concept or a folder, from code (a row's menu). */
   requestChange: (target: ChangeTarget) => void;
   /** Says which concept or folder a trigger's Request a change is about, as it opens. */
   setTarget: (target: ChangeTarget) => void;
@@ -28,7 +28,7 @@ const DialogsContext = createContext<Dialogs | null>(null);
  * The dashboard's shared dialogs, one of each for every trigger (UI SDK's
  * dialog controller): Connect an agent (connect-panel.tsx) and Request a
  * change (request-change.tsx). A trigger anywhere under the shell opens
- * the same one; a menu item or the command palette opens it from code.
+ * the same one; a menu item opens it from code.
  */
 export function LibraryDialogs({ remote, children }: { remote: string; children: ReactNode }) {
   const [connect] = useState(() => createDialogController<unknown, unknown>());

@@ -51,9 +51,11 @@ snapshot says which, before you try.
   the breadcrumb; a column heading that sorts the list (Name, Changed);
   pages; a row's menu (Open, Copy link, Copy id; on a folder's row also
   Request a change, which opens its dialog);
-  a file's Details; the search field; switch library; open Connect
-  (`"Connect an agent"` in the library's menu, the account's menu, the
-  search dialog and Settings › Team; `"Connect"` in the top row only
+  a file's Details; the `"Search"` field and the `"Ask Libro"` toggle
+  beside it (pressing it changes nothing until Enter); switch library;
+  open Connect
+  (`"Connect an agent"` in the library's menu, the account's menu and
+  Settings › Team; `"Connect"` in the top row only
   while no agent has connected; a panel: pick the agent's tab, copy its
   one command); type in a form's field; the Reload a page
   offers when librocat has a new version.
@@ -82,8 +84,8 @@ Anything else on the page is refused too. A refused step comes back with
 ## How to work
 
 1. `snapshot` once, then plan every step of the task in one `act`: steps
-   name controls by their label (`"Search, or ask Libro"`, `"Files, 12
-   files"`), or by `ref` when two share words.
+   name controls by their label (`"Search"`, `"Files, 12 files"`), or by
+   `ref` when two share words.
 2. The Library is a file explorer, as in a code editor. The side bar on
    the left holds the library's name, a tree and the user's account. The
    tree starts closed: four roots, each a link whose label carries its
@@ -120,16 +122,17 @@ Anything else on the page is refused too. A refused step comes back with
    page. Every place has an address you can read
    from the page (`/dashboard/folders/deploys/runbooks`; a concept's
    address is `/dashboard/concepts/<id>`).
-3. To find something, press `"Search, or ask Libro"`, fill the dialog's
-   field, and press `"Search for <words>"`: the pane lists the concepts
-   whose words match, each with its folder. It costs nothing. The
-   dialog's `"Go to <place>"` rows open a root or a folder; after them,
-   `"Connect an agent"`, `"Copy link to this page"`, and on a folder
-   `"Request a change to this folder"`. Its
-   `"Ask Libro: <question>"` rows spend a credit and ask the user
-   first, so ask Libro with librocat's `ask` tool instead. A
-   list is ordered by pressing `"Name"` or `"Changed"` at its head;
-   there is no filter.
+3. To find something, use librocat's `search` tool, then `show` with
+   `query` to put the same results on the user's screen. On the page,
+   the header's `"Search"` field searches by word when the person
+   presses Enter (free); with `"Ask Libro"` pressed first, Enter asks
+   Libro instead (one credit, so the field then asks the user first),
+   and the empty field offers ready questions (`"What needs me?"`). You
+   can set the field's text (`setValue`), but Enter is the person's key:
+   ask Libro with librocat's `ask` tool rather than on the page. There is
+   no command palette: the tree opens places, a row's menu copies a link
+   and, on a folder, requests a change. A list is ordered by pressing
+   `"Name"` or `"Changed"` at its head; there is no filter.
 4. Needs you is one list of what the user decides: change requests,
    merges, Confirm, Retire. In the tree it opens to its kinds
    (`"Change requests"`, `"Merges"`, `"Confirm"`, `"Retire"`, `"Waiting
@@ -151,7 +154,7 @@ Anything else on the page is refused too. A refused step comes back with
    Send back or Reject is pressed; `"Proposed"` on an edit shows its
    text whole). A concept with a waiting edit offers `"Current"`
    and `"Proposed"`. `"Request a change"` on a concept (its title's line)
-   or a folder (its row's menu, or the search dialog) leaves
+   or a folder (its row's menu) leaves
    the user's sentence for agents (it asks the user first); as an agent,
    write the change yourself with librocat's tools instead. Any other
    item is its row, at `/dashboard/needs?item=<id>`.

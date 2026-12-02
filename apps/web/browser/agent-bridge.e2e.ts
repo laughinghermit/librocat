@@ -78,7 +78,9 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
     expect(labels, `the ${root} root`).toContain(root);
   }
   expect(labels).toContain("ops, folder, 1 concept");
-  expect(page.find((c) => c.label === "Search, or ask Libro")).toBeDefined();
+  // The header's search: the field and Ask Libro beside it (pressing it changes nothing).
+  expect(page.find((c) => c.label === "Search")).toBeDefined();
+  expect(page.find((c) => c.label === "Ask Libro")?.confirm).toBeUndefined();
   // Reading and moving around ask nothing; what changes something says so before the agent tries.
   expect(page.find((c) => c.label === "ops, folder, 1 concept")?.confirm).toBeUndefined();
 

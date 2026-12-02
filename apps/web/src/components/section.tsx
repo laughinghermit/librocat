@@ -8,6 +8,7 @@ import {
   FieldSet,
   FieldTitle,
 } from "@/components/ui/field";
+import { NavLink } from "@/components/ui/nav-link";
 
 /**
  * One part of a Settings page, in two columns: its name (and at most one
@@ -190,7 +191,8 @@ export function Facts({
   stacked?: boolean;
 }) {
   return stacked ? (
-    <dl className="flex flex-col text-sm [&>dd]:pb-4 [&>dd:last-child]:pb-0 [&>dt]:pb-1 [&>dt]:text-xs">
+    // Each name is a small heading over its values: 20px above it, 6px under it.
+    <dl className="flex flex-col text-sm [&>dd]:pb-5 [&>dd:last-child]:pb-0 [&>dt]:pb-1.5 [&>dt]:text-xs [&>dt]:font-medium">
       {children}
     </dl>
   ) : (
@@ -211,6 +213,34 @@ export function FactList({ children }: { children: React.ReactNode }) {
         {children}
       </Capped>
     </ul>
+  );
+}
+
+/**
+ * A fact's value that is a thing to open (a related concept, a source
+ * file): its icon and its title on one line, in the text's own colour as
+ * the tree's rows are; green and underlined under the pointer or focus.
+ */
+export function FactRow({
+  href,
+  title,
+  icon,
+}: {
+  href: string;
+  title: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <li title={title} className="min-w-0">
+      <NavLink
+        href={href}
+        prefetch={false}
+        className="flex min-w-0 items-center gap-2 rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:text-primary focus-visible:underline [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+      >
+        {icon}
+        <span className="truncate">{title}</span>
+      </NavLink>
+    </li>
   );
 }
 

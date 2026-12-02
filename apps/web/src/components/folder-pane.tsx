@@ -56,8 +56,7 @@ const READER_PROMPT = "Search librocat for how we deploy.";
  * or as a column's name orders them; what it is connected to on the last
  * line. A folder is its list: a concept is read on its own page. What
  * waits for the person is said in words in the Needs you column. A
- * folder's Request a change is in its right-click menu and the command
- * palette. One counted call (convex/explorer.ts folder).
+ * folder's Request a change is in its right-click menu. One counted call (convex/explorer.ts folder).
  */
 export async function FolderPane({ path, params }: { path: string; params: FolderParams }) {
   // Concepts' root lists folders only, Unfiled last; Unfiled lists the concepts in no folder.

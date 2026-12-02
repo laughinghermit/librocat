@@ -83,7 +83,7 @@ test("on a phone, the explorer fits the screen: the pane alone, the tree in a dr
     ]) {
       await app.open(path);
       // A phone's header row: the side bar's button, the place's name, a search button, Add.
-      await expect(screen.getByRole("button", "Search, or ask Libro").first()).toBeVisible();
+      await expect(screen.getByRole("button", "Search").first()).toBeVisible();
       expect(await browser.evaluate(noSideScroll), `${path} at ${width}`).toBe(true);
     }
   }
@@ -96,6 +96,18 @@ test("on a phone, the explorer fits the screen: the pane alone, the tree in a dr
   // Choosing a place closes it.
   await expect(screen.getByRole("link", /^Needs you, \d+ items?$/)).toBeHidden();
   expect(await browser.evaluate(noSideScroll)).toBe(true);
+  // The search button opens the field across the header row, Ask Libro beside it; Close puts it away.
+  await screen.getByRole("button", "Search").tap();
+  const field = browser.locator('[data-slot="pane-bar"] input[aria-label="Search"]');
+  await expect(field).toBeFocused();
+  await expect(screen.getByRole("button", "Ask Libro")).toBeVisible();
+  expect(await browser.evaluate(noSideScroll)).toBe(true);
+  await screen.getByRole("button", "Close search").tap();
+  await expect(field).toBeHidden();
+  await screen.getByRole("button", "Search").tap();
+  await field.fill("deploy");
+  await browser.keyboard.press("Enter");
+  await expect(browser).toHaveURL(/\/dashboard\/search\?q=deploy$/, { timeout: 20_000 });
 });
 
 test("on a phone, Connect's tabs and copy blocks fit", { session: "library" }, async ({

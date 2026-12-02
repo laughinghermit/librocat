@@ -241,12 +241,13 @@ person makes (access, billing, approvals).
   (the library selector with librocat's mark at its top, the tree, the
   account and Settings at its foot), and the pane beside it has one
   header row, the same on every screen and holding only what's global:
-  the breadcrumb, the search field centred, and a quiet **Add** (Attach
+  the breadcrumb, the search field with **Ask Libro** beside it, centred
+  as one unit, and a quiet **Add** (Attach
   files, Save a link) last; no page's actions. **Connect** (a panel over
   the page: pick Claude Code, Codex, Grok Build, GitHub Copilot or any
   other agent that uses MCP, and copy its one command or config;
   nothing is remembered) opens from the library's menu, the account's
-  menu, the search dialog, Settings › Team's Agents and an empty
+  menu, Settings › Team's Agents and an empty
   library's button; the header row shows it, green, only until an agent
   has connected (`explorer.tree`'s `agentConnected`). The tree has four
   roots: **Needs you** (its count is what the person decides; opened,
@@ -340,7 +341,7 @@ person makes (access, billing, approvals).
   or count, each row's only action a Dismiss; nobody is asked to copy a prompt to an agent that is
   connected. While none is, a line under the list says so and offers one
   prompt to copy. **Request a change**: on a concept's title line, a
-  folder's row menu, or the search dialog (one dialog for all), an
+  folder's row menu (one dialog for both), an
   Editor or Admin writes one sentence of what should change
   (`notes.ask`, at most 500 characters, no secrets, counted as a write;
   a Reader can't). The note waits in Waiting for your agent
@@ -370,15 +371,17 @@ person makes (access, billing, approvals).
   note is required), Reject, Withdraw, Revert. A concept with a waiting
   edit shows it too (Current | Proposed), and one that exists only as a
   request lists in the Concepts tree (`explorer.tree`'s `needs.marks.adds`).
-- **Search, and Ask Libro.** The header row's field (Ctrl or ⌘ K) opens a
-  command dialog (`header-search.tsx`): typed words get "Search for …"
+- **Search, and Ask Libro.** The header row's field, "Search" (Ctrl or
+  ⌘ K focuses it; `header-search.tsx`), searches by word on Enter
   (`dashboard.library` with `query`: one call, no credit; the results
-  fill the pane, each with its folder) and "Ask Libro …"
-  (`dashboard.ask`, one credit; its answer comes with the word matches,
-  so it is one request). Enter runs the first row, which is Ask when the
-  words read as a question (`lib/ask-entry.ts`); nothing is called while
-  typing, and matching folders come from the tree already in the page.
-  Asked where something is (`kind: "place"`), the page goes there and
+  fill the pane under the heading "Search", each with its folder).
+  Nothing is called while typing. The "Ask Libro" toggle beside it makes
+  the next Enter a question (`dashboard.ask`, one credit; its answer comes
+  with the word matches, so it is one request, under the heading
+  "Libro's answer"); the empty field then offers the ready questions
+  (`lib/ask-entry.ts`). The mode is the person's to press, never guessed
+  from the words, and goes back to Search after asking and on any move.
+  There is no command palette (removed 2026-12-02). Asked where something is (`kind: "place"`), the page goes there and
   says so in a toast: the
   concept's title (it opens the concept), the passage quoted, "Libro is
   91% sure", and the next likeliest as quiet links, over the other
