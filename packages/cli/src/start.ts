@@ -55,6 +55,7 @@ const MIGRATIONS = [
   "indexSourceTitles",
   "backfillShelves",
   "countSourceKinds",
+  "backfillFolders",
 ];
 
 const readJson = <T>(file: string): T | undefined => {

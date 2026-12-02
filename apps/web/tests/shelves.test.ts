@@ -14,15 +14,20 @@ import { moveShelves, shelfMoves, shelvesOf, tallyShelves, writeShelves } from "
 
 type Row = { _id: string; workspaceId: string; shelf: string; count: number; updatedAt: number };
 
-/** Just enough of ctx.db for the shelves rows: equality lookups, order by updatedAt. */
+/**
+ * Just enough of ctx.db for the shelves rows: equality lookups, order by
+ * updatedAt. The folders moveShelves also moves (folders.test.ts) are left
+ * out: their table reads empty here, and writes to it go nowhere.
+ */
 function fakeCtx() {
   const rows = new Map<string, Row>();
   let next = 0;
-  const query = () => {
+  const query = (table: string) => {
     const eqs: [string, unknown][] = [];
     let index = "";
     let desc = false;
     const list = () => {
+      if (table !== "shelves") return [];
       const out = [...rows.values()].filter((r) =>
         eqs.every(([k, v]) => (r as Record<string, unknown>)[k] === v),
       );
@@ -56,9 +61,9 @@ function fakeCtx() {
   };
   const db = {
     query,
-    insert: async (_t: string, doc: Omit<Row, "_id">) => {
+    insert: async (table: string, doc: Omit<Row, "_id">) => {
       const _id = `r${next++}`;
-      rows.set(_id, { _id, ...doc });
+      if (table === "shelves") rows.set(_id, { _id, ...doc });
       return _id;
     },
     patch: async (id: string, patch: Partial<Row>) => {

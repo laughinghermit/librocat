@@ -21,6 +21,7 @@ import { type AskResult, prepareAsk, runAsk } from "./ask";
 import { returnedTo } from "./changes";
 import { surfaced } from "./errors";
 import { linker } from "./files";
+import { dirOf } from "./folders";
 import { pinnedNeedsOf } from "./home";
 import { openShelf } from "./libro";
 import { roleIn } from "./membership";
@@ -42,7 +43,11 @@ const WAITING_SCAN = 50;
 const WEEK_FRESH = 60 * 60_000;
 
 /** The concepts a review item names: a tag pair names none, and only some kinds have a second. */
-function conceptsNamed(p: { kind: string; subject: string; target: string | null }): string[] {
+export function conceptsNamed(p: {
+  kind: string;
+  subject: string;
+  target: string | null;
+}): string[] {
   if (p.kind === "synonym") return [];
   const second = p.target && ["merge", "supersede", "deprecate"].includes(p.kind);
   return second && p.target ? [p.subject, p.target] : [p.subject];
@@ -230,20 +235,39 @@ export async function libroCounts(
 ) {
   const open = shelf ?? (await openShelf(ctx, ws._id, { all: true }));
   const now = Date.now();
-  const { gaps } = await questionsOf(ctx, ws, now);
-  const files = await waitingOf(ctx, ws, now);
+  const work = await agentWork(ctx, ws, open, userId, now);
   const done = await ctx.db
     .query("proposals")
     .withIndex("by_workspace_done", (q) => q.eq("workspaceId", ws._id).gte("doneAt", now - 7 * DAY))
     .take(model.OPEN_COUNTED);
   return {
-    for_agents:
-      open.filter((p) => p.route === "agent").length +
-      gaps.length +
-      files.length +
-      (userId ? await returnedTo(ctx, ws._id, userId) : 0),
+    for_agents: work.count,
     for_person: open.filter((p) => routeOf(p) === "person").length,
     done_this_week: done.length,
+  };
+}
+
+/**
+ * What waits for an agent (libroCounts' `for_agents`, the explorer's Needs
+ * you): the open shelf's items for one, this week's questions with no
+ * answer, the files no concept cites, and the caller's own requests back
+ * with their agent; each listed, and how many in all.
+ */
+export async function agentWork(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  open: Shelf,
+  userId: string | undefined,
+  now = Date.now(),
+) {
+  const { gaps } = await questionsOf(ctx, ws, now);
+  const files = await waitingOf(ctx, ws, now);
+  const returned = userId ? await returnedTo(ctx, ws._id, userId) : 0;
+  return {
+    gaps,
+    files,
+    returned,
+    count: open.filter((p) => p.route === "agent").length + gaps.length + files.length + returned,
   };
 }
 type Counts = Awaited<ReturnType<typeof model.statusOf>>;
@@ -394,9 +418,14 @@ export const library = mutation({
           ...page,
           // The thesaurus is librocat's own (Libro keeps it): not a row of the list.
           // Each row says who wrote it ("Maya, Claude Code"), never its author keys.
+          // Its folder too ("" at the root), for the explorer's search (folders.ts).
           concepts: page.concepts
             .filter((c) => c.id !== THESAURUS_ID)
-            .map(({ authors, ...c }) => ({ ...c, by: authors ? who(authors) : null })),
+            .map(({ authors, ...c }) => ({
+              ...c,
+              dir: dirOf(c.id),
+              by: authors ? who(authors) : null,
+            })),
           // An empty library's first step: connect an agent, until one is.
           // With every kind (`kinds`), always: Needs you says whether an
           // agent is there to pick up what waits for one.
@@ -640,6 +669,26 @@ export const askPrepare = internalMutation({
  */
 export const ask = action({
   args: { question: v.string(), shelf: v.optional(v.string()) },
-  handler: async (ctx, args): Promise<AskResult> =>
-    await runAsk(ctx, await ctx.runMutation(internal.dashboard.askPrepare, args)),
+  handler: async (ctx, args): Promise<WithDirs<AskResult>> =>
+    withDirs(await runAsk(ctx, await ctx.runMutation(internal.dashboard.askPrepare, args))),
 });
+
+type Dir<T> = T & { dir: string };
+type WithDirs<R extends AskResult> = Omit<R, "answer" | "maybe" | "runners_up" | "results"> & {
+  answer: Dir<NonNullable<R["answer"]>> | null;
+  maybe: Dir<R["maybe"][number]>[];
+  runners_up: Dir<R["runners_up"][number]>[];
+  results: Dir<R["results"][number]>[];
+};
+
+/** An answer's concepts each with its folder ("" at the root), for the explorer to show where it sits. Pure. */
+export function withDirs(r: AskResult): WithDirs<AskResult> {
+  const d = <T extends { id: string }>(x: T): Dir<T> => ({ ...x, dir: dirOf(x.id) });
+  return {
+    ...r,
+    answer: r.answer ? d(r.answer) : null,
+    maybe: r.maybe.map(d),
+    runners_up: r.runners_up.map(d),
+    results: r.results.map(d),
+  };
+}

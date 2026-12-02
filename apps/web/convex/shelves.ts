@@ -16,6 +16,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { moveFolders } from "./folders";
 
 /** The most shelves one read returns (newest first), and the most it counts for `total`. */
 export const SHELVES_MAX = 200;
@@ -47,7 +48,7 @@ const rowOf = (ctx: QueryCtx, ws: Id<"workspaces">, shelf: string) =>
 /**
  * Move the shelves for one concept's change (`shelfMoves`), at `at`: each
  * shelf it touched counts it in or out and changed then. A shelf left
- * with none goes.
+ * with none goes. The folders at every depth move with them (folders.ts).
  */
 export async function moveShelves(
   ctx: MutationCtx,
@@ -65,6 +66,7 @@ export async function moveShelves(
     else if (count > 0)
       await ctx.db.insert("shelves", { workspaceId: ws, shelf, count, updatedAt: at });
   }
+  await moveFolders(ctx, ws, before, after, at);
 }
 
 /** A shelf as the Library and MCP `list` show it. */

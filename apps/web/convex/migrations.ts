@@ -10,6 +10,7 @@
  *   pnpm exec convex run migrations:indexSourceTitles    (and --prod)
  *   pnpm exec convex run migrations:backfillShelves      (and --prod)
  *   pnpm exec convex run migrations:countSourceKinds     (and --prod)
+ *   pnpm exec convex run migrations:backfillFolders      (and --prod)
  *
  * ./librocat runs them after every deploy (packages/cli/src/start.ts).
  */
@@ -127,7 +128,8 @@ export const indexCatalog = internalMutation({
         .withIndex("by_cid", (q) => q.eq("workspaceId", d.workspaceId).eq("cid", d.cid))
         .first();
       if (!filedAlready) {
-        await reindexConcept(ctx, d.workspaceId, null, d);
+        // Its folder pairs are counted by backfillFolders, not here.
+        await reindexConcept(ctx, d.workspaceId, null, d, { folderLinks: false });
         filed += 1;
       }
     }
@@ -385,5 +387,41 @@ export const countSourceKindsOf = internalMutation({
       await ctx.db.patch(workspaceId, { sourceKindsCounted: true });
     }
     return { counted: page.page.length, more: !page.isDone };
+  },
+});
+
+/**
+ * The folders at every depth (folders.ts) for every library: each library
+ * not yet `foldersBuilt` is built (`rebuildFolders`, scheduled one a
+ * library): its concepts given their `dir`, its folders and folder links
+ * counted; an empty one is only marked. `force: true` builds every library
+ * again. 50 libraries a run, each run scheduling the next. Safe to run
+ * again. Until a library is built, the explorer reads its folders from the
+ * concepts' ids (explorer.ts), so nothing is missing meanwhile.
+ */
+export const backfillFolders = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())), force: v.optional(v.boolean()) },
+  handler: async (ctx, { cursor, force }) => {
+    const page = await ctx.db
+      .query("workspaces")
+      .paginate({ cursor: cursor ?? null, numItems: 50 });
+    let scheduled = 0;
+    for (const ws of page.page) {
+      if (ws.foldersBuilt && !force) continue;
+      if (ws.conceptCount === 0 && !force) {
+        await ctx.db.patch(ws._id, { foldersBuilt: true });
+        continue;
+      }
+      await ctx.scheduler.runAfter(0, internal.folders.rebuildFolders, { workspaceId: ws._id });
+      scheduled += 1;
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.backfillFolders, {
+        cursor: page.continueCursor,
+        force,
+      });
+    }
+    console.log(JSON.stringify({ backfillFolders: { scheduled, more: !page.isDone } }));
+    return { scheduled, more: !page.isDone };
   },
 });

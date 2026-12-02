@@ -87,6 +87,11 @@ export default defineSchema({
     // Its sources counted by kind (facetCounts `source_kind`) by
     // migrations.ts countSourceKinds; a library made since counts as it goes.
     sourceKindsCounted: v.optional(v.boolean()),
+    // Its folders (`folders`, `folderLinks`) and each concept's `dir` were
+    // built from its concepts (folders.ts rebuildFolders, migrations.ts
+    // backfillFolders); a library made since keeps them as it goes. Until
+    // then the explorer reads its folders from the concepts' ids instead.
+    foldersBuilt: v.optional(v.boolean()),
   })
     .index("by_owner", ["ownerId"])
     .index("by_covered", ["coveredBy"])
@@ -237,8 +242,15 @@ export default defineSchema({
     // weighs a match here twice one in the body (model.ts search). On this
     // small row, so ranking the catalog never reads bodies.
     catalogStem: v.optional(v.string()),
+    // The folder it sits in: its id's part before the last `/` ("" for an
+    // id with none; folders.ts dirOf). Set by every write and rename, and by
+    // folders.ts rebuildFolders on a concept from before; the thesaurus has none.
+    dir: v.optional(v.string()),
   })
     .index("by_workspace_cid", ["workspaceId", "cid"])
+    // A folder's own concepts, newest or oldest first, or by id (the explorer, folders.ts).
+    .index("by_workspace_dir_updated", ["workspaceId", "dir", "updatedAt"])
+    .index("by_workspace_dir_cid", ["workspaceId", "dir", "cid"])
     // What changed lately (duplicate screening, the capped review passes).
     .index("by_workspace_updated", ["workspaceId", "updatedAt"])
     // What waits for Libro, library by library (indexation.ts resumeWaiting).
@@ -337,6 +349,8 @@ export default defineSchema({
     .index("by_storage", ["storageId"])
     // The newest first (get_source's list).
     .index("by_workspace_updated", ["workspaceId", "updatedAt"])
+    // One kind's, newest first (the explorer's Files, folders.ts filesOf).
+    .index("by_workspace_kind_updated", ["workspaceId", "kind", "updatedAt"])
     .searchIndex("search_title", {
       searchField: "titleStem",
       filterFields: ["workspaceId"],
@@ -654,6 +668,42 @@ export default defineSchema({
   })
     .index("by_workspace_shelf", ["workspaceId", "shelf"])
     .index("by_workspace_updated", ["workspaceId", "updatedAt"]),
+
+  // The library's folders at every depth (docs/okf.md, "Shelves"): a folder
+  // is a concept id's part before a `/` (`deploys/runbooks/rollback` is in
+  // `deploys/runbooks`, inside `deploys`). `count` is the concepts directly
+  // in it, `total` those beneath it at any depth, `updatedAt` when one of
+  // them last changed; `parent` the folder it's in ("" at the top). Derived,
+  // kept in step with `shelves` (folders.ts moveFolders) and rebuildable
+  // (folders.ts rebuildFolders): a folder goes when nothing is beneath it.
+  // The ids with no `/` sit at the root, in no folder.
+  folders: defineTable({
+    workspaceId: v.id("workspaces"),
+    path: v.string(),
+    parent: v.string(),
+    count: v.number(),
+    total: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace_path", ["workspaceId", "path"])
+    .index("by_workspace_parent_path", ["workspaceId", "parent", "path"]),
+
+  // Folders as nodes of the knowledge graph: how many concepts in folder
+  // `from` link to, or name as related (see also), a concept in folder `to`,
+  // each concept and target counted once (folders.ts folderEdges). Counted
+  // at each concept's own folder; a reader rolls them up to the folders
+  // above. Concepts at the root, and pairs within one folder, count
+  // nowhere. Derived from the concepts' links and `related`, kept in step
+  // by every change to a concept (model.ts reindexConcept), rebuildable
+  // (folders.ts rebuildFolders).
+  folderLinks: defineTable({
+    workspaceId: v.id("workspaces"),
+    from: v.string(),
+    to: v.string(),
+    count: v.number(),
+  })
+    .index("by_workspace_from_to", ["workspaceId", "from", "to"])
+    .index("by_workspace_to", ["workspaceId", "to"]),
 
   // Retired accession numbers (Dana, ch. XIX): the ids of deleted concepts,
   // and of renamed ones (`movedTo`), so a new concept never takes one by
