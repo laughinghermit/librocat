@@ -2,7 +2,7 @@
 import "@/components/in-place-views";
 import { AlertTriangle, Info } from "lucide-react";
 import { redirect } from "next/navigation";
-import { AskProvider, LibroAnswer } from "@/components/ask-libro";
+import { AskedRows, AskProvider, LibroAnswer, UnlessAsked } from "@/components/ask-libro";
 import { AttachProvider, DropZone } from "@/components/attach-files";
 import { LogoMark } from "@/components/brand";
 import { ConceptList } from "@/components/concept-list";
@@ -431,13 +431,20 @@ export async function LibraryScreen({
                           shelved={views !== null}
                         />
                         {views ? (
-                          <CatalogViews view={views} sort={rest.sort} />
+                          <UnlessAsked>
+                            <CatalogViews view={views} sort={rest.sort} />
+                          </UnlessAsked>
                         ) : (
-                          shelf && !q && <ShelfCrumb shelf={shelf} />
+                          shelf &&
+                          !q && (
+                            <UnlessAsked>
+                              <ShelfCrumb shelf={shelf} />
+                            </UnlessAsked>
+                          )
                         )}
                         <LibroAnswer />
                       </div>
-                      {concepts}
+                      <AskedRows>{concepts}</AskedRows>
                     </AskProvider>
                   </ListSearch>
                 </LibraryPanel>

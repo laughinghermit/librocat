@@ -213,7 +213,7 @@ test("the list fits the window at two heights, pages in place, and its order is 
   await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
 });
 
-test("a question in the search is asked of Libro: its answer over the word results", async ({
+test("a question in the search is asked of Libro: its answer over the other word matches", async ({
   app,
   screen,
   browser,
@@ -227,6 +227,13 @@ test("a question in the search is asked of Libro: its answer over the word resul
       title: "Rotating keys (jev)",
       description: "How to rotate the signing key.",
       body: "Create a new signing key, deploy it, then retire the old signing key.",
+    },
+    {
+      type: "Note",
+      id: "ops/key-storage",
+      title: "Signing key storage",
+      description: "Where the signing key is kept.",
+      body: "The signing key is kept in the vault.",
     },
     { type: "Note", id: "welcome", title: "Welcome" },
   ]);
@@ -247,6 +254,9 @@ test("a question in the search is asked of Libro: its answer over the word resul
   await expect(answer).toContainText("Rotating keys (jev)");
   await expect(answer).toContainText("retire the old signing key");
   await expect(screen.getByText(/Libro is \d+% sure/)).toBeVisible();
-  // The word results stay under it.
-  await expect(screen.getByRole("button", /^Rotating keys/)).toBeVisible();
+  // The address takes the question, and the other word matches list under the
+  // answer: the concept that answers is in it, not a row again.
+  await expect(browser).toHaveURL(/q=How/);
+  await expect(screen.getByRole("button", /^Signing key storage/)).toBeVisible();
+  await expect(screen.getByRole("button", /^Rotating keys/)).toBeHidden();
 });

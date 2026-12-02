@@ -6,12 +6,11 @@ import type { ReactNode } from "react";
 import { Stamp } from "@/components/library-list";
 import { LinkPending } from "@/components/link-pending";
 import { Paged } from "@/components/paged";
-import { Badge } from "@/components/ui/badge";
 import { Item, ItemEntry, ItemEntryTitle, ItemMeta } from "@/components/ui/item";
 import { NavLink } from "@/components/ui/nav-link";
 import { agentMark, type ControlId } from "@/lib/agent-policy";
 import { withGroup } from "@/lib/groups";
-import { quiet } from "@/lib/utils";
+import { cn, quiet } from "@/lib/utils";
 
 /**
  * One group of a Library tab, as its row says it: a shelf, a kind of file,
@@ -120,15 +119,16 @@ export function GroupList({
                 <LinkPending />
               </Item>
               {needy && (
-                <span className="flex w-12 shrink-0 justify-end">
+                <span className="flex w-24 shrink-0 justify-end text-sm">
                   {g.needs && (
                     <NavLink
                       href={g.needs.href}
                       prefetch={false}
                       aria-label={`${g.needs.count} in ${g.label} ${g.needs.count === 1 ? "needs" : "need"} you`}
-                      className="relative hit-area inline-flex"
+                      className={cn(quiet, "relative hit-area whitespace-nowrap hover:underline")}
                     >
-                      <Badge variant="outline">{g.needs.count.toLocaleString("en-US")}</Badge>
+                      {g.needs.count.toLocaleString("en-US")}{" "}
+                      {g.needs.count === 1 ? "needs" : "need"} you
                     </NavLink>
                   )}
                 </span>

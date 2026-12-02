@@ -193,22 +193,31 @@ export type Library = FunctionReturnType<typeof api.dashboard.library>;
 /** What Libro answered (convex/ask.ts), as the Library's answer block shows it. */
 export type Asked = Pick<
   FunctionReturnType<typeof api.dashboard.ask>,
-  "question" | "answer" | "maybe" | "runners_up" | "gap" | "fallback"
+  "question" | "answer" | "maybe" | "runners_up" | "results" | "gap" | "fallback"
 >;
 
 /**
  * Ask Libro (the Library's search, when it reads as a question): one
- * counted call and, when Libro reads, one credit. Null when it failed.
+ * counted call and, when Libro reads, one credit; it brings the word
+ * matches too, so the screen makes no second call. Null when it failed.
  */
 export async function askLibro(question: string, shelf?: string): Promise<Asked | null> {
   if (!CONVEX_URL) return null;
   try {
-    const { answer, maybe, runners_up, gap, fallback, ...rest } = await fetchAction(
+    const r = await fetchAction(
       api.dashboard.ask,
       { question, ...(shelf ? { shelf } : {}) },
       { token: await getToken() },
     );
-    return { question: rest.question, answer, maybe, runners_up, gap, fallback };
+    return {
+      question: r.question,
+      answer: r.answer,
+      maybe: r.maybe,
+      runners_up: r.runners_up,
+      results: r.results,
+      gap: r.gap,
+      fallback: r.fallback,
+    };
   } catch {
     return null;
   }

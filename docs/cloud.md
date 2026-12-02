@@ -250,11 +250,13 @@ only a person makes (access, billing, approvals).
   page. A shorter list, a search or a filter shows the rows themselves.
   Concepts' shelves are read by the server, so they show whenever there
   is more than one.
-- **Ask Libro, in Concepts' search.** One field: Enter searches by words
-  and, when the text reads as a question (it ends with "?", starts with a
-  question word, or has four words or more: `src/lib/asking.ts`), also
-  asks Libro (`dashboard.ask`, one credit; never on a keystroke). The
-  answer shows over the word results: the concept's title (it opens the
+- **Ask Libro, in Concepts' search.** One field: Enter searches by words,
+  or, when the text reads as a question (it ends with "?", starts with a
+  question word, or has four words or more: `src/lib/asking.ts`), asks
+  Libro instead (`dashboard.ask`, one credit; never on a keystroke): one
+  request, since its answer comes with the word matches, which list
+  under it without the concept that answers. A refresh shows the word
+  search. The answer shows over them, set apart: the concept's title (it opens the
   concept), the passage quoted, "Libro is 91% sure", and the next
   likeliest as quiet links. No answer says so, and that it's noted for an
   agent to fill; with no credit left or Libro unreachable, one quiet line

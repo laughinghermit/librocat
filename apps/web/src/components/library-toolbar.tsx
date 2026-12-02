@@ -97,8 +97,8 @@ export function useSelection() {
  * screen at once, asking nothing; Enter searches the whole library, or the
  * shelf that's open (one request and one counted call), the list staying
  * on screen until the results arrive. What reads as a question
- * (lib/asking.ts) is also asked of Libro, whose answer shows over the
- * results (ask-libro.tsx): one field, no switch. The Filter holds the Type (Notes,
+ * (lib/asking.ts) is asked of Libro instead, whose answer shows over the
+ * word matches the same call brings (ask-libro.tsx): one field, no switch. The Filter holds the Type (Notes,
  * Decisions: the server filters by one type, so both are all), the Subject
  * (the library's most used tags; one), Who wrote it (one), the Date and
  * the order, each a request. A search inside a shelf says so on a chip
@@ -131,8 +131,9 @@ export function ConceptsToolbar({
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new search only
   useEffect(() => setTyped(q), [q]);
 
-  /** The list with `changes` made, from its first page, with no concept open. */
-  const go = (changes: Partial<Record<Key, string | undefined>> & { date?: DatePick | null }) => {
+  type Changes = Partial<Record<Key, string | undefined>> & { date?: DatePick | null };
+  /** The list's address with `changes` made, from its first page, with no concept open. */
+  const hrefOf = (changes: Changes) => {
     const next = new URLSearchParams();
     for (const key of KEYS) {
       const value = key in changes ? changes[key] : current(key);
@@ -149,8 +150,9 @@ export function ConceptsToolbar({
     }
     // Commas plain, as every tab's address has them (`kind=note,decision`).
     const query = [next.toString().replace(/%2C/g, ","), when].filter(Boolean).join("&");
-    start(() => router.push(`${CONCEPTS}${query ? `?${query}` : ""}`, { scroll: false }));
+    return `${CONCEPTS}${query ? `?${query}` : ""}`;
   };
+  const go = (changes: Changes) => start(() => router.push(hrefOf(changes), { scroll: false }));
 
   const kinds = conceptKinds(params);
   const tag = current("tag");
@@ -180,11 +182,15 @@ export function ConceptsToolbar({
           onChange={setTyped}
           onEnter={() => {
             const text = typed.trim();
-            if (text !== q) go({ q: text || undefined });
-            // A question goes to Libro too (a credit): on Enter only, and once.
-            if (isQuestion(text) && asking.answered?.question !== text) {
-              asking.run(text, shelf);
+            // A question goes to Libro (a credit), on Enter only: its one
+            // call brings the word matches too, so no search runs beside it.
+            if (isQuestion(text)) {
+              if (text !== q || asking.answered?.question !== text) {
+                asking.run(text, shelf, hrefOf({ q: text }));
+              }
+              return;
             }
+            if (text !== q) go({ q: text || undefined });
           }}
           onClear={() => q && go({ q: undefined })}
           placeholder="Search or ask Libro"

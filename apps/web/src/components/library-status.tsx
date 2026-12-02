@@ -28,8 +28,9 @@ const READER_PROMPT = "Search librocat for how we deploy.";
  * once there is a concept. A Reader's agents search instead. `page`: it is
  * the whole screen (no tabs yet), so it's the page's empty state
  * (ui/empty.tsx); inside the Concepts tab it's a list's quiet lines. The
- * sentence is copied with one press only while no agent is connected
- * (`connected` false): a connected agent saves as it works, unasked.
+ * sentence, and its one-press copy, show only while no agent is connected
+ * (`connected` false): a connected agent saves as it works, unasked, and
+ * the screen says so in a line.
  */
 export function FirstConcept({
   reader = false,
@@ -41,6 +42,22 @@ export function FirstConcept({
   connected?: boolean;
 }) {
   const prompt = reader ? READER_PROMPT : FIRST_PROMPT;
+  // An agent is connected: what it does unasked, in a sentence; nothing to copy.
+  if (connected) {
+    const line = reader
+      ? "Concepts show here once an agent saves them."
+      : "Your agent saves what's worth keeping as it works. To start now, tell it what to save.";
+    return page ? (
+      <Empty size="page">
+        <EmptyHeader>
+          <EmptyTitle>Nothing here yet</EmptyTitle>
+          <EmptyDescription>{line}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    ) : (
+      <p className="text-sm text-muted-foreground">Nothing here yet. {line}</p>
+    );
+  }
   if (page) {
     return (
       <Empty size="page">
@@ -52,7 +69,7 @@ export function FirstConcept({
         </EmptyHeader>
         <EmptyContent>
           <p>“{prompt}”</p>
-          {!connected && <CopyButton value={prompt} text="Copy prompt" size="default" />}
+          <CopyButton value={prompt} text="Copy prompt" size="default" />
         </EmptyContent>
       </Empty>
     );
@@ -65,7 +82,7 @@ export function FirstConcept({
           : "Nothing here yet. Tell your agent to save something:"}
       </p>
       <p className="text-sm">“{prompt}”</p>
-      {!connected && <CopyButton value={prompt} text="Copy prompt" />}
+      <CopyButton value={prompt} text="Copy prompt" />
     </div>
   );
 }

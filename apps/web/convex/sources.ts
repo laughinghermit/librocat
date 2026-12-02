@@ -851,6 +851,17 @@ export const read = mutation({
         ...(libro ? { libro } : {}),
         previewable: previewable(out),
         cited_concepts: out.cited_by ? await citedConcepts(c, ws._id, out.cited_by) : undefined,
+        // No concept cites it yet: whether an agent is there to draw them, or
+        // the page says what to tell one. One read, and only then.
+        ...(out.cited_by?.length === 0
+          ? {
+              agent_connected:
+                (await c.db
+                  .query("agents")
+                  .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+                  .first()) !== null,
+            }
+          : {}),
       };
       return link.capped() ? { ...titled, file_transfer: transferUsed(ws) } : titled;
     });
