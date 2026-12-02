@@ -255,6 +255,31 @@ describe("a preview first, then the change on confirm", () => {
     expect(ws.approvals).toBe(true);
   });
 
+  test("set_editor_approvals: an agent turns it off, after a preview, but never on", async () => {
+    const { ctx, ws } = library();
+    expect(() => requestOf({ action: "set_editor_approvals", on: true })).toThrow(
+      "Letting Editors approve changes is done by an Admin in the dashboard: Settings › Library.",
+    );
+    const off = requestOf({ action: "set_editor_approvals", on: false });
+    expect(await manageIn(ctx, ws, "ada", off, true)).toEqual({
+      unchanged: true,
+      note: "Editors already don't approve changes here.",
+    });
+    ws.editorApprovals = true;
+    expect(await manageIn(ctx, ws, "ada", off, false)).toMatchObject({
+      preview: expect.stringMatching(/^Stop the Editors of "Acme" approving change requests/),
+    });
+    expect(ws.editorApprovals).toBe(true);
+    expect(await manageIn(ctx, ws, "ada", off, true)).toEqual({
+      done: true,
+      editor_approvals: false,
+    });
+    expect(ws.editorApprovals).toBe(false);
+    await expect(manageIn(ctx, ws, "di", off, true)).rejects.toThrow(
+      /Only an admin of this library can let Editors approve changes, or stop them/,
+    );
+  });
+
   test("an invite previews the email to a third party and the seat; confirmed, it's saved and sent", async () => {
     const { ctx, ws, tables, scheduled } = library({ seats: 5 });
     const call = requestOf({ action: "invite", email: " Maya@Example.com ", role: "reader" });
