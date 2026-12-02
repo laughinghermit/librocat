@@ -63,6 +63,7 @@ export const CONTROLS = {
   "change.withdraw": { tier: "ask", does: "Withdraw this change request" },
   "change.send-back": { tier: "ask", does: "Send this change request back to its agent" },
   "change.revert": { tier: "ask", does: "Revert this approved change" },
+  "change.ask": { tier: "ask", does: "Leave this note for your agents to change it" },
   "library.ask": { tier: "ask", does: "Ask Libro this question (one credit)" },
   "library.editor-approvals": {
     tier: "ask",
@@ -78,6 +79,8 @@ export const CONTROLS = {
   "team.invite": { tier: "ask", does: "Make a new invite link" },
   "team.role": { tier: "ask", does: "Change a member's role" },
   "account.name": { tier: "ask", does: "Change your name" },
+  "account.picture": { tier: "ask", does: "Change your picture" },
+  "account.picture-remove": { tier: "ask", does: "Remove your picture" },
   "account.report-email": {
     tier: "ask",
     does: "Turn Libro's review by email on or off",

@@ -102,6 +102,25 @@ export const fileHref = (id: string, kind = "all", part?: number) =>
 /** History's address, a day's; `tz` is the viewer's minutes behind UTC (Date#getTimezoneOffset). */
 export const historyHref = (day?: string, tz?: number) => hrefOf({ root: "history", day, tz });
 
+/** One change of a day of History: the concept `id` as its version `revision` left it. */
+export const changeHref = (day: string, revision: number | string, id: string, tz?: number) =>
+  hrefOf({ root: "history", day, tz, change: `${revision}/${id}` });
+
+/** One change of a change request, alone; a request of one is its own page. */
+export const partHref = (request: string, change: string) =>
+  hrefOf({
+    root: "needs",
+    group: "approve",
+    item: request,
+    change: change === request ? undefined : change,
+  });
+
+/** What a change does to its file, as an editor marks it: M edited, A new, D retired. */
+export type ChangeMark = "M" | "A" | "D";
+export const changeMark = (kind: string): ChangeMark | undefined =>
+  kind === "edit" ? "M" : kind === "add" ? "A" : kind === "delete" ? "D" : undefined;
+export const MARK_WORD: Record<ChangeMark, string> = { M: "edited", A: "new", D: "retired" };
+
 /** A search's address; `ask`: with Libro's answer over what it found (one credit). */
 export const searchHref = (q: string, ask = false) => hrefOf({ root: "search", q, ask });
 
@@ -155,6 +174,10 @@ export function placeOf(pathname: string): Place | null {
     if (!slug) return { root: "needs", value: "needs" };
     // A row-only item (`?item=`) is its group's address: the screen says which row (Here).
     if (!item) return { root: "needs", value: `needs/${slug}` };
+    // One change of a request of several: a file in the request's folder.
+    if (path[2]) {
+      return { root: "needs", value: `part:${path[2]}`, parent: `needs/${slug}/${item}` };
+    }
     return { root: "needs", value: `need:${item}`, parent: `needs/${slug}` };
   }
   if (first === "files") {
@@ -165,6 +188,14 @@ export function placeOf(pathname: string): Place | null {
       : { root: "files", value: kind };
   }
   if (first === "history") {
+    // One change of a day: `/history/<day>/<revision>/<concept id>`.
+    if (path[0] && path.length > 2) {
+      return {
+        root: "history",
+        value: `change:${path.slice(1).join("/")}`,
+        parent: `history/${path[0]}`,
+      };
+    }
     return { root: "history", value: path[0] ? `history/${path[0]}` : "history" };
   }
   if (first === "search") return { root: "search", value: "" };
@@ -190,6 +221,8 @@ export type TreeNode = {
   icon?: "concept" | "file" | "change" | "question" | "revision";
   /** A folder with something inside: it opens. */
   branch?: boolean;
+  /** A change waiting for approval: what it does to the file. */
+  mark?: ChangeMark;
   /** What waits for the person here: on a file, 1; on a folder, how many inside. */
   needs?: number;
 };

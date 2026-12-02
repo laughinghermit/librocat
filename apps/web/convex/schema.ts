@@ -557,6 +557,29 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_workspace", ["workspaceId"]),
 
+  // A person's note for agents (convex/notes.ts, "Request a change"): one
+  // sentence about what should change in a concept (`cid`) or a folder
+  // (`dir`), left on the dashboard by an Editor or Admin (`userId`). Open,
+  // it waits for an agent (Needs you, Waiting for your agent; MCP `status`
+  // and `review_shelf`); `done` once an agent wrote the change for it (its
+  // change request, `request`, when the library approves changes, else the
+  // concept it wrote, `concept`), by `doneClient` at `doneAt`; `dismissed`
+  // when its asker or an Admin (`closedBy`) took it back. Kept with the
+  // library, deleted with it.
+  changeNotes: defineTable({
+    workspaceId: v.id("workspaces"),
+    text: v.string(),
+    userId: v.string(),
+    cid: v.optional(v.string()),
+    dir: v.optional(v.string()),
+    status: v.union(v.literal("open"), v.literal("done"), v.literal("dismissed")),
+    request: v.optional(v.string()),
+    concept: v.optional(v.string()),
+    doneClient: v.optional(v.string()),
+    doneAt: v.optional(v.number()),
+    closedBy: v.optional(v.string()),
+  }).index("by_workspace_status", ["workspaceId", "status"]),
+
   // The ready-reference file (convex/reference.ts): the questions agents ask
   // the library (MCP `search` queries) and the concept that answered each, so
   // a repeated question gets its answer first, and a question that found
@@ -627,6 +650,15 @@ export default defineSchema({
   })
     .index("by_user_workspace", ["userId", "workspaceId"])
     .index("by_workspace", ["workspaceId"]),
+
+  // A person's own picture (convex/avatars.ts): one each, a WebP or JPEG of
+  // 100 KB at most in file storage, counted against no library. `updatedAt`
+  // versions its address. Goes with the person (account.ts removeIdentity).
+  avatars: defineTable({
+    userId: v.string(),
+    storageId: v.id("_storage"),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
 
   // What Home's "Needs your review" was told to stop showing
   // (convex/dashboard.ts): a question no search answered, by its key, or a

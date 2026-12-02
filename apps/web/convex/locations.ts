@@ -26,12 +26,18 @@ export const locationV = v.union(
     group: v.optional(needSlugV),
     item: v.optional(v.string()),
     row: v.optional(v.boolean()),
+    change: v.optional(v.string()),
   }),
   v.object({
     root: v.literal("files"),
     kind: v.optional(v.string()),
     file: v.optional(v.string()),
   }),
-  v.object({ root: v.literal("history"), day: v.optional(v.string()), tz: v.optional(v.number()) }),
+  v.object({
+    root: v.literal("history"),
+    day: v.optional(v.string()),
+    tz: v.optional(v.number()),
+    change: v.optional(v.string()),
+  }),
   v.object({ root: v.literal("search"), q: v.string(), ask: v.optional(v.boolean()) }),
 );

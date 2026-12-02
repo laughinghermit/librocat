@@ -37,9 +37,11 @@ export const needHasPage = (kind: string): boolean =>
 export type Location =
   | { root: "concepts"; folder?: string; file?: string; map?: boolean }
   // `row`: the item has no page (needHasPage): its address is its group's, with its row brought out.
-  | { root: "needs"; group?: NeedSlug; item?: string; row?: boolean }
+  // `change`: one change of a request of several, alone (its diff).
+  | { root: "needs"; group?: NeedSlug; item?: string; row?: boolean; change?: string }
   | { root: "files"; kind?: string; file?: string }
-  | { root: "history"; day?: string; tz?: number }
+  // `change`: one change of that day, the concept as that version left it.
+  | { root: "history"; day?: string; tz?: number; change?: string }
   | { root: "search"; q: string; ask?: boolean };
 
 const seg = (s: string) => s.split("/").map(encodeURIComponent).join("/");
@@ -55,7 +57,8 @@ export function locationHref(to: Location): string {
     case "needs": {
       const group = to.group ? `/${to.group}` : "";
       const id = to.group && to.item ? encodeURIComponent(to.item) : "";
-      return `/dashboard/needs${group}${id ? (to.row ? `?item=${id}` : `/${id}`) : ""}`;
+      const change = id && !to.row && to.change ? `/${encodeURIComponent(to.change)}` : "";
+      return `/dashboard/needs${group}${id ? (to.row ? `?item=${id}` : `/${id}${change}`) : ""}`;
     }
     case "files": {
       if (to.file) {
@@ -64,7 +67,7 @@ export function locationHref(to: Location): string {
       return `/dashboard/files${to.kind ? `/${encodeURIComponent(to.kind)}` : ""}`;
     }
     case "history":
-      return `/dashboard/history${to.day ? `/${to.day}` : ""}${to.tz ? `?tz=${to.tz}` : ""}`;
+      return `/dashboard/history${to.day ? `/${to.day}${to.change ? `/${seg(to.change)}` : ""}` : ""}${to.tz ? `?tz=${to.tz}` : ""}`;
     case "search":
       return `/dashboard/search?q=${encodeURIComponent(to.q)}${to.ask ? "&ask=1" : ""}`;
   }

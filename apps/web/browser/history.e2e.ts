@@ -91,7 +91,10 @@ test("History is a folder of days: a day lists its changes, newest first, and on
   await expect(screen.getByRole("link", "Note 01")).toBeHidden();
   // A change opens the concept at that version.
   await screen.getByRole("link", "Note 22").first().tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts\/notes\/n22\?rev=/, { timeout: 20_000 });
+  // A change has an address under its day, so the tree keeps it selected under History.
+  await expect(browser).toHaveURL(/\/dashboard\/history\/\d{4}-\d{2}-\d{2}\/\d+\/notes\/n22/, {
+    timeout: 20_000,
+  });
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,
   });

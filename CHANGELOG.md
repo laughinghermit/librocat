@@ -7,6 +7,14 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Your own picture: upload or remove it in Settings › Account. It shows
+  beside your name in the side bar and on Settings › Team, only to people
+  who share a library with you; your initials show without one.
+- Request a change: on the dashboard, an Editor or Admin leaves one
+  sentence on a concept or a folder for agents. It waits under Needs you's
+  Waiting for your agent; agents get it as `review_shelf`'s `notes` and
+  `status`'s `libro.notes`, and `ingest`, `update`, and `delete` take
+  `for_note` to close it with the write that answers it.
 - Ask Libro is the librarian's desk too. Asked about the library itself
   (what waits, what changed and who changed it, where something is, which
   shelf something goes on, its numbers, who wrote something), Libro answers

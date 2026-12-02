@@ -12,6 +12,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { appLabel } from "./apps";
 import { authComponent } from "./auth";
+import { pictureOf } from "./avatars";
 import { authUserId, personId } from "./identity";
 import {
   INVITES_NEED_TEAM,
@@ -94,6 +95,10 @@ export const overview = query({
         .filter((a) => a.userId === userId)
         .sort((a, b) => (b.usedAt ?? b.connectedAt) - (a.usedAt ?? a.connectedAt))
         .map((a) => ({ app: appLabel(a.name), usedAt: a.usedAt ?? null }));
+    // Each person's own picture (avatars.ts), or null for their initials.
+    const pictures = new Map(
+      await Promise.all(rows.map(async (m) => [m.userId, await pictureOf(ctx, m.userId)] as const)),
+    );
     const members = rows.map((m) => {
       const person = people.get(m.userId);
       return {
@@ -111,6 +116,7 @@ export const overview = query({
         owner: m.userId === ws.ownerId,
         // Its Team ended: only its owner uses it until it's on Team again (membership.ts).
         paused: pausedIn(ws, m.userId),
+        picture: pictures.get(m.userId) ?? null,
         // A paused person's agents don't reach it (membership.ts pausedIn).
         agents: pausedIn(ws, m.userId) ? [] : agentsOf(m.userId),
       };

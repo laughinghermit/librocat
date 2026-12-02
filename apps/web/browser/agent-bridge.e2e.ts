@@ -124,7 +124,7 @@ test("a write waits for the person's Allow, which the agent can't give, and Undo
   await withWebMCP(browser);
   await signIn(browser, "bridge-settings", "team");
   await app.open("/dashboard/settings");
-  await expect(screen.getByRole("heading", "Settings")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("navigation", "Settings")).toBeVisible({ timeout: 20_000 });
   const approvals = screen.getByRole("switch", "Approve changes");
   await expect(approvals).toHaveAttribute("aria-checked", "false");
   const turnOn = [{ ref: "Approve changes", action: "setChecked", args: [true] }];
@@ -164,7 +164,7 @@ test("deleting a library asks the person, and its own dialog stays the person's"
   await withWebMCP(browser);
   await signIn(browser, "bridge-person", "team");
   await app.open("/dashboard/settings");
-  await expect(screen.getByRole("heading", "Settings")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("navigation", "Settings")).toBeVisible({ timeout: 20_000 });
 
   const page = await snapshot(browser);
   expect(page.find((c) => c.label === "Delete library")?.confirm).toBe(

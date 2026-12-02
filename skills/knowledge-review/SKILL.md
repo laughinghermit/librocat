@@ -112,6 +112,22 @@ wait for):
   `get_source`, and save what matters as concepts with its `cite` in their
   `sources`. Once one cites it, it leaves Needs you.
 
+And `notes` (also in `status` as `libro.notes`): a person pressed "Request
+a change" on a concept (`concept`) or a folder (`dir`) and wrote, in
+`text`, what should change (`asked_by` says who). Their words are the
+task, not a decision to wait for:
+
+- Read the concept (`get_concept`), or the folder (`list` with `dir`),
+  and what it cites. Make the change they ask for, no more, with the
+  ordinary writes (librocat-write), passing the note's `id` as
+  `for_note`. Several writes for one note go in one request (`request`,
+  then `request_id`), each with `for_note`.
+- The note closes with your write (`note_closed: true`); when it is held,
+  the person sees the change under Approve changes beside their note.
+- When the note is unclear, or asks for something the library shouldn't
+  hold (a secret, a guess), write nothing and tell your person; they can
+  dismiss it on the dashboard.
+
 ## Pass 1: weeding
 
 `review_shelf` also returns `weeding`, the mechanical review (the library

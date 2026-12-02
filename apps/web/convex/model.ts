@@ -2920,6 +2920,15 @@ export async function deleteSome(ctx: MutationCtx, ws: Id<"workspaces">, budget 
     .take(budget);
   for (const d of dismissed) await ctx.db.delete(d._id);
   if (dismissed.length === budget) return false;
+  // People's notes for agents (notes.ts) name its concepts and folders.
+  for (const status of ["open", "done", "dismissed"] as const) {
+    const notes = await ctx.db
+      .query("changeNotes")
+      .withIndex("by_workspace_status", (q) => q.eq("workspaceId", ws).eq("status", status))
+      .take(budget);
+    for (const n of notes) await ctx.db.delete(n._id);
+    if (notes.length === budget) return false;
+  }
   // Retired ids go too: an emptied library starts over.
   const tombstones = await ctx.db
     .query("tombstones")

@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalQuery, mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
+import { pictureOf } from "./avatars";
 import { graceFor, resumeRoom, startGrace } from "./grace";
 import { authUserId, personId } from "./identity";
 import { writesLeft } from "./limits";
@@ -275,7 +276,9 @@ export const me = query({
       name: w.name,
     }));
     const ws = await workspaceFor(ctx);
-    if (!ws) return { email: user.email, name: user.name, paused, workspace: null };
+    // Their own picture's address (avatars.ts), or null: their initials show.
+    const picture = await pictureOf(ctx, userId as string);
+    if (!ws) return { email: user.email, name: user.name, picture, paused, workspace: null };
     // A Team's libraries share its plan (teamCover.ts): its home holds it,
     // with the credits, and what they use counts together.
     const pool = await poolOf(ctx, ws);
@@ -285,6 +288,7 @@ export const me = query({
     return {
       email: user.email,
       name: user.name,
+      picture,
       paused,
       workspace: {
         id: ws._id,

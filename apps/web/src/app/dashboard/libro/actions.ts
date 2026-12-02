@@ -94,7 +94,8 @@ export async function approveAll(ids: string[], sure = false): Promise<void> {
 export async function decideChange(
   id: string,
   decision: "approve" | "reject" | "send_back" | "withdraw",
-  stay: boolean,
+  /** Made on a page: `true` lands on the request's, an address on that one. */
+  stay: boolean | string,
   form?: FormData,
 ): Promise<void> {
   const said = form?.get("note");
@@ -117,7 +118,11 @@ export async function decideChange(
   }
   if (failed) redirect(withLibro(page, failed));
   refresh();
-  if (stay) redirect(page);
+  if (stay) {
+    // Back where it was decided, saying so: the address differs, so the page is read again.
+    const to = typeof stay === "string" && stay.startsWith("/dashboard/") ? stay : page;
+    redirect(`${to}${to.includes("?") ? "&" : "?"}done=${decision}`);
+  }
 }
 
 /** Put an approved change back as it was (convex/changes.ts revert): from the request's page. */

@@ -14,6 +14,7 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation } from "./_generated/server";
+import { removePicture } from "./avatars";
 import { personId } from "./identity";
 import * as model from "./model";
 
@@ -182,6 +183,8 @@ export async function removeIdentity(ctx: MutationCtx, userId: string) {
     .withIndex("by_owner", (q) => q.eq("ownerId", userId))
     .collect();
   for (const g of graces) await ctx.db.delete(g._id);
+  // Their own picture (avatars.ts): its file and its row.
+  await removePicture(ctx, userId);
 }
 
 async function deleteAll(

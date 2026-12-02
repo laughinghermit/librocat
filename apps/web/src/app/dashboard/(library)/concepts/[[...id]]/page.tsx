@@ -5,9 +5,12 @@ import { CopyButton } from "@/components/copy-button";
 import { ErrorAlert } from "@/components/error-alert";
 import { type Crumb, FileHead, Pane } from "@/components/explorer-pane";
 import { FolderPane, type FolderParams, STATUS_LABEL } from "@/components/folder-pane";
+import { RequestChange } from "@/components/request-change";
+import { ProposedChange } from "@/components/request-view";
+import { TabLink } from "@/components/tab-link";
 import { Badge } from "@/components/ui/badge";
 import { ancestors, CONCEPTS, dirOf, folderHref, legacyHref, nameOf } from "@/lib/explorer";
-import { conceptHref } from "@/lib/librocat";
+import { conceptHref, getTree } from "@/lib/librocat";
 import { siteOrigin } from "@/lib/site-origin";
 
 type Props = {
@@ -42,7 +45,16 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
   const { data, error } = await conceptPage(id, sp.rev);
   if (!error && !data?.concept) notFound();
   const concept = data?.concept ?? null;
+  // Editors and Admins may leave a note for agents; a Reader reads.
+  const role = (await getTree()).data?.role;
+  const canAsk = role !== undefined && role !== "reader";
   const dir = dirOf(id);
+  // A change request waiting on it: the page can show the concept as proposed, and decide it.
+  const waits = data?.proposals.find(
+    (p) => p.route === "person" && (p.kind === "edit" || p.kind === "delete"),
+  );
+  const change = waits && "request" in waits && waits.request ? waits.request : null;
+  const proposed = change !== null && sp.view === "proposed" && !sp.rev;
   const crumbs: Crumb[] = [
     { label: "Concepts", href: CONCEPTS },
     ...[...ancestors(dir), ...(dir ? [dir] : [])].map((p) => ({
@@ -56,11 +68,14 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
       file
       crumbs={crumbs}
       actions={
-        <CopyButton
-          value={`${await siteOrigin()}${conceptHref(id)}`}
-          text="Copy link"
-          label="Link copied"
-        />
+        <>
+          {canAsk && concept && <RequestChange target={{ id }} />}
+          <CopyButton
+            value={`${await siteOrigin()}${conceptHref(id)}`}
+            text="Copy link"
+            label="Link copied"
+          />
+        </>
       }
     >
       {!data || !concept ? (
@@ -78,7 +93,41 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
             }
             meta={<ConceptMeta concept={concept} />}
           />
-          <ConceptView id={id} page={data} />
+          {change && (
+            <div className="flex flex-wrap items-center gap-3 pb-4 text-sm">
+              <span>A change is waiting.</span>
+              <nav aria-label="Version" className="flex gap-1">
+                <TabLink
+                  href={conceptHref(id)}
+                  current={!proposed}
+                  variant="pill"
+                  size="sm"
+                  control="library.view"
+                >
+                  Current
+                </TabLink>
+                <TabLink
+                  href={`${conceptHref(id)}?view=proposed`}
+                  current={proposed}
+                  variant="pill"
+                  size="sm"
+                  control="library.view"
+                >
+                  Proposed
+                </TabLink>
+              </nav>
+            </div>
+          )}
+          {change && proposed ? (
+            <ProposedChange
+              id={id}
+              request={change}
+              show={sp.show}
+              back={`${conceptHref(id)}?view=proposed`}
+            />
+          ) : (
+            <ConceptView id={id} page={data} />
+          )}
         </>
       )}
     </Pane>

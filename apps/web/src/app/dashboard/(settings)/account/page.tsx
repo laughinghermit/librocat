@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { DeleteAccountControl } from "@/components/delete-account-control";
 import { NameForm } from "@/components/name-form";
+import { ProfilePicture } from "@/components/profile-picture";
 import { ReportEmailSwitch } from "@/components/report-email-switch";
 import { Notices, Section, Sections } from "@/components/section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -62,6 +63,11 @@ export default async function AccountPage({
         {me && (
           <Section title="Name" description={`You sign in with ${me.email}.`}>
             <NameForm name={me.name} />
+          </Section>
+        )}
+        {me && (
+          <Section title="Picture" description="Your teammates see it beside your name.">
+            <ProfilePicture email={me.email} name={me.name} picture={me.picture ?? null} />
           </Section>
         )}
         {me?.workspace && (

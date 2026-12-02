@@ -7,6 +7,8 @@
  */
 import {
   AGENT_GROUP,
+  changeHref,
+  changeMark,
   conceptLabel,
   dayLabel,
   fileHref,
@@ -14,9 +16,11 @@ import {
   folderHref,
   folderLabel,
   historyHref,
+  MARK_WORD,
   NEED_GROUPS,
   needSlug,
   needsHref,
+  partHref,
   searchHref,
   TREE_FILES,
   type TreeChildren,
@@ -25,7 +29,7 @@ import {
 } from "./explorer";
 import { conceptHref } from "./hrefs";
 import type { Files, HistoryRows, Needs } from "./librocat";
-import { itemHref, itemId, nameOf } from "./need-words";
+import { itemHref, itemId, nameOf, noteHref } from "./need-words";
 
 type Kids = Record<string, TreeChildren>;
 
@@ -109,13 +113,28 @@ export function needGroups(
 export function needKids(data: Needs, all: boolean): Kids {
   const item = (p: Needs["items"][number]): TreeNode => {
     const name = nameOf(p, data.titles);
+    const parts = "parts" in p && p.parts ? p.parts : [];
+    const change = p.kind === "add" || p.kind === "edit" || p.kind === "delete";
+    // A request of several is a folder of its changes; of one, the changed file itself.
+    if (change && parts.length > 1) {
+      return {
+        value: `needs/approve/${itemId(p)}`,
+        href: itemHref(p),
+        name: "title" in p && p.title ? p.title : name,
+        label: folderLabel("title" in p && p.title ? p.title : name, parts.length, "change"),
+        kind: "folder",
+        branch: true,
+      };
+    }
+    const mark = change ? changeMark(p.kind) : undefined;
     return {
       value: `need:${itemId(p)}`,
       href: itemHref(p),
       name,
-      label: `${name}, item`,
+      label: mark ? `${name}, ${MARK_WORD[mark]}` : `${name}, item`,
       kind: "file",
-      icon: p.kind === "add" || p.kind === "edit" || p.kind === "delete" ? "change" : "concept",
+      icon: change ? "change" : "concept",
+      ...(mark ? { mark } : {}),
     };
   };
   const out: Kids = {};
@@ -123,6 +142,26 @@ export function needKids(data: Needs, all: boolean): Kids {
     const items = data.items.filter((p) => p.route === "person" && p.group === g.group);
     if (!all && items.length === 0) continue;
     out[`needs/${g.slug}`] = capped([], items.map(item), needsHref(g.slug), items.length);
+    // Each request of several: its changed files.
+    for (const p of items) {
+      const parts = "parts" in p && p.parts ? p.parts : [];
+      if (parts.length < 2) continue;
+      out[`needs/approve/${itemId(p)}`] = {
+        nodes: parts.map((x): TreeNode => {
+          const name = data.titles[x.subject] ?? x.title ?? x.subject;
+          const mark = changeMark(x.kind);
+          return {
+            value: `part:${x.id}`,
+            href: partHref(itemId(p), x.id),
+            name,
+            label: mark ? `${name}, ${MARK_WORD[mark]}` : name,
+            kind: "file",
+            icon: "change",
+            ...(mark ? { mark } : {}),
+          };
+        }),
+      };
+    }
   }
   const w = data.waiting_for_agent;
   const waiting: TreeNode[] = [
@@ -134,6 +173,16 @@ export function needKids(data: Needs, all: boolean): Kids {
         label: `${q.text}, question`,
         kind: "file",
         icon: "question",
+      }),
+    ),
+    ...(w.asks ?? []).map(
+      (n): TreeNode => ({
+        value: `note:${n.id}`,
+        href: noteHref(n.target),
+        name: n.text,
+        label: `${n.text}, note for agents`,
+        kind: "file",
+        icon: "change",
       }),
     ),
     ...w.files.map(
@@ -193,8 +242,8 @@ export function fileKids(kind: string, data: Files): Kids {
 export function historyKids(data: HistoryRows, tz: number, day?: string): Kids {
   const today = todayFor(tz);
   const change = (r: HistoryRows["rows"][number]): TreeNode => ({
-    value: `change:${r.key}`,
-    href: r.id ? `${conceptHref(r.id)}?rev=${r.revision}` : historyHref(day, tz),
+    value: r.id ? `change:${r.revision}/${r.id}` : `change:${r.key}`,
+    href: r.id ? changeHref(todayFor(tz, r.at), r.revision, r.id, tz) : historyHref(day, tz),
     name: r.title,
     label: `${r.title}, change`,
     kind: "file",

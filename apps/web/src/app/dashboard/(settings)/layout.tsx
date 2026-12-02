@@ -1,17 +1,16 @@
-import { PageBody, PageHeader } from "@/components/page-header";
-import { SettingsNav } from "@/components/settings-nav";
-import { selfHost } from "@/lib/self-host";
+import { PageBody } from "@/components/page-header";
 
-// Settings' four tabs (Library, Team, Billing, Account) share this frame:
-// its title and tabs stay put, and only the tab's content changes. Their
-// addresses are as before (the group adds no segment): /dashboard/billing
-// is Checkout's return URL, and emails link /dashboard/account. The tab's
-// notices, then its two-column sections (section.tsx), at the page's width.
+// Settings' four sections (Library, Team, Billing, Account) share this
+// frame. Their nav is the side bar's (explorer.tsx SettingsSide) and the
+// pane's header row names the section ("Settings › Team"), so the page has
+// no title or tabs of its own: it starts with the section's own parts, in
+// two columns (section.tsx), at the page's width. Their addresses are as
+// before (the group adds no segment): /dashboard/billing is Checkout's
+// return URL, and emails link /dashboard/account.
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      <PageHeader title="Settings" nav={<SettingsNav selfHost={selfHost} />} />
+    <div className="pt-section">
       <PageBody>{children}</PageBody>
-    </>
+    </div>
   );
 }

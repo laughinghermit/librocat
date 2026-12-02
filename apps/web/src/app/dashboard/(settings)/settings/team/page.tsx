@@ -12,7 +12,7 @@ import {
   RevokeEmailInvite,
   RoleMenu,
 } from "@/components/team-controls";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   Item,
@@ -202,6 +202,7 @@ export default async function TeamPage({
                     <Item key={m.userId} variant="flush" size="sm">
                       <ItemMedia>
                         <Avatar>
+                          {m.picture && <AvatarImage src={m.picture} alt="" />}
                           <AvatarFallback>{(called[0] ?? "?").toUpperCase()}</AvatarFallback>
                         </Avatar>
                       </ItemMedia>

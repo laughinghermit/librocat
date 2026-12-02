@@ -35,7 +35,7 @@ function AvatarImage({ className, ...props }: React.ComponentProps<typeof Avatar
   return (
     <AvatarImagePrimitive
       className={cn(
-        "aspect-square size-full rounded-full object-cover",
+        "aspect-square size-full rounded-full object-cover group-data-[shape=square]/avatar:rounded-lg",
         className
       )}
       {...props}

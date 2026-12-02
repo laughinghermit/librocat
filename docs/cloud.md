@@ -312,14 +312,30 @@ person makes (access, billing, approvals).
   **Waiting for your agent** ("Claude Code is on it", each with a
   Dismiss); nobody is asked to copy a prompt to an agent that is
   connected. While none is, the group says so and offers one prompt to
-  copy. An item opens on a page of its own only when there's something
+  copy. **Request a change**: on a concept's or a folder's page an
+  Editor or Admin writes one sentence of what should change
+  (`notes.ask`, at most 500 characters, no secrets, counted as a write;
+  a Reader can't). The note waits in Waiting for your agent
+  (`explorer.needs`' `waiting_for_agent.asks`, in its count and
+  `status`'s `libro.for_agents`) and marks its concept in the tree. The
+  next connected agent gets it, with the person's words, from
+  `review_shelf`'s `notes` (and `status`'s `libro.notes`), writes the
+  change with the ordinary write tools and `for_note`, and the note
+  closes: a held change shows under Approve changes with the note it
+  answers (`items[].note`). Its asker or an Admin can dismiss it
+  (`notes.dismiss`). A library holds at most 50 open notes; notes are
+  kept with the library (`changeNotes`) and deleted with it. An item opens on a page of its own only when there's something
   to read before deciding (a change request, a merge, a replacement:
   `src/lib/location-url.ts` `needHasPage`, which Convex imports too);
   every other kind is decided on its row, and its old page address
-  redirects to the row. A change request's page shows who asked and why, each change
-  before and after, and the buttons its reader may press (`can_*` from
-  `changes.request`): Approve, Send back (a note is required), Reject,
-  Withdraw, Revert.
+  redirects to the row. A change request of several is a folder of its changed files
+  (`/needs/approve/<request>/<change>` is one of them, alone), each marked
+  M, A or D (`openShelf`'s `parts`); its page and each file's show who
+  asked and why, the change as proposed or as a diff, and the buttons the
+  reader may press (`can_*` from `changes.request`): Approve, Send back (a
+  note is required), Reject, Withdraw, Revert. A concept with a waiting
+  edit shows it too (Current | Proposed), and one that exists only as a
+  request lists in the Concepts tree (`explorer.tree`'s `needs.marks.adds`).
 - **Search, and Ask Libro.** The header row's field runs a word search on
   Enter (`dashboard.library` with `query`: one call, no credit), and the
   results fill the pane, each with its folder. Ctrl or ⌘ K focuses it;
@@ -361,6 +377,22 @@ person makes (access, billing, approvals).
   agent with Disconnect for yours), Billing, Account. `/dashboard/team`
   redirects to Settings › Team; `/dashboard/connect` is the connect panel
   as a page, where a new library lands.
+- **Your picture** (Settings › Account, Picture): Upload and Remove. The
+  browser takes a PNG, JPEG, or WebP of 1 MB at most, crops its centred
+  square, and scales it to 256×256 as WebP (JPEG where it can't), ~20–40
+  KB. Convex keeps it in file storage (`convex/avatars.ts`, table
+  `avatars`: the person, the file, when it changed), one per person, and
+  refuses anything over 100 KB or not WebP or JPEG; it counts against no
+  library. Replacing or removing it deletes the old file, and it goes with
+  the account. Our own table, not Better Auth's `user.image`, which a
+  person can set to any string from the browser. It is served by the site,
+  `GET /api/picture/<userId>?v=<changed>`, only to the person and the
+  people who share a library with them (a Convex action checks the
+  session; no storage URL leaves Convex); `workspaces.me` and
+  `team.overview` carry the address, so it costs no extra call, and the
+  browser keeps it a week, until `?v` changes. Initials stay the fallback
+  (the side bar's row and its menu, Settings › Team). Five changes a
+  minute; an agent's token can't change it.
 - No dashboard page has a `loading.tsx`: a click keeps the screen until
   the next is ready, the clicked link showing a thin bar, so nothing
   flashes grey. Coming back to the tab re-reads the screen in place, at

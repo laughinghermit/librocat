@@ -218,8 +218,9 @@ describe("the tree's folders and files", () => {
     expect(day?.name).toMatch(/^Dec 2/);
     expect(day?.name).not.toMatch(/Today|Yesterday/);
     expect(kids["history/2026-12-02"]?.nodes[0]).toMatchObject({
-      value: "change:r1",
-      href: "/dashboard/concepts/api/keys?rev=3",
+      // A change's address is under its day, so the tree keeps it selected under History.
+      value: "change:3/api/keys",
+      href: "/dashboard/history/2026-12-02/3/api/keys",
       label: "API keys, change",
     });
   });
@@ -332,5 +333,117 @@ describe("which Needs you items open on a page of their own", () => {
     expect(itemHref({ kind: "merge", group: "check_merge", id: "p4" })).toBe(
       "/dashboard/needs/merges/p4",
     );
+  });
+});
+
+describe("change requests in the tree, as an editor's source control", () => {
+  test("a change's letter: M edited, A new, D retired", async () => {
+    const { changeMark, MARK_WORD } = await import("../src/lib/explorer");
+    expect(["edit", "add", "delete", "merge"].map(changeMark)).toEqual(["M", "A", "D", undefined]);
+    expect(MARK_WORD).toEqual({ M: "edited", A: "new", D: "retired" });
+  });
+
+  test("a request of several is a folder of its changed files; of one, a file", async () => {
+    const { needKids } = await import("../src/lib/tree-nodes");
+    const base = { route: "person", group: "approve_change", sure: false, target: null };
+    const data = {
+      groups: [],
+      items: [
+        {
+          ...base,
+          id: "p1",
+          kind: "edit",
+          subject: "api/keys",
+          request: "b1",
+          title: "Move retries",
+          changes: 2,
+          parts: [
+            { id: "p1", kind: "edit", subject: "api/keys", title: null },
+            { id: "p2", kind: "add", subject: "api/queue", title: "The job queue" },
+          ],
+        },
+        {
+          ...base,
+          id: "p3",
+          kind: "delete",
+          subject: "api/old",
+          request: "p3",
+          title: "Retire it",
+          changes: 1,
+          parts: [{ id: "p3", kind: "delete", subject: "api/old", title: null }],
+        },
+      ],
+      titles: { "api/keys": "API keys", "api/old": "Old keys" },
+      waiting_for_agent: {
+        count: 1,
+        questions: [],
+        files: [],
+        returned: 0,
+        asks: [
+          {
+            id: "n1",
+            text: "Add a runbook",
+            by: "Maya",
+            at: 1,
+            target: { dir: "deploys", title: "deploys" },
+          },
+        ],
+      },
+    } as never;
+    const kids = needKids(data, true);
+    const [several, one] = kids["needs/approve"]?.nodes ?? [];
+    expect(several).toMatchObject({
+      value: "needs/approve/b1",
+      kind: "folder",
+      branch: true,
+      href: "/dashboard/needs/approve/b1",
+      label: "Move retries, folder, 2 changes",
+    });
+    expect(one).toMatchObject({
+      value: "need:p3",
+      kind: "file",
+      mark: "D",
+      href: "/dashboard/needs/approve/p3",
+    });
+    expect(one?.label).toMatch(/, retired$/);
+    expect(kids["needs/approve/b1"]?.nodes).toMatchObject([
+      { value: "part:p1", name: "API keys", mark: "M", href: "/dashboard/needs/approve/b1/p1" },
+      { value: "part:p2", name: "The job queue", mark: "A", label: "The job queue, new" },
+    ]);
+    // A person's note for agents is a file under Waiting for your agent, leading to what it's on.
+    expect(kids["needs/agent"]?.nodes[0]).toMatchObject({
+      value: "note:n1",
+      href: "/dashboard/folders/deploys",
+      label: "Add a runbook, note for agents",
+    });
+  });
+
+  test("one change of a request, and one change of a day, each have an address the tree finds", async () => {
+    const { placeOf, partHref, changeHref } = await import("../src/lib/explorer");
+    expect(partHref("b1", "p2")).toBe("/dashboard/needs/approve/b1/p2");
+    expect(partHref("p3", "p3")).toBe("/dashboard/needs/approve/p3");
+    expect(placeOf("/dashboard/needs/approve/b1/p2")).toEqual({
+      root: "needs",
+      value: "part:p2",
+      parent: "needs/approve/b1",
+    });
+    expect(changeHref("2026-12-02", 3, "api/keys")).toBe(
+      "/dashboard/history/2026-12-02/3/api/keys",
+    );
+    expect(placeOf("/dashboard/history/2026-12-02/3/api/keys")).toEqual({
+      root: "history",
+      value: "change:3/api/keys",
+      parent: "history/2026-12-02",
+    });
+  });
+
+  test("a folder isn't connected to the folders above it", async () => {
+    const { connectedOf } = await import("../convex/folders");
+    const rows = [
+      { from: "deploys/runbooks", to: "deploys", count: 4 },
+      { from: "deploys/runbooks", to: "oncall", count: 2 },
+      { from: "deploys/runbooks/db", to: "deploys/runbooks", count: 9 },
+    ] as never;
+    expect(connectedOf("deploys/runbooks", rows).map((c) => c.path)).toEqual(["oncall"]);
   });
 });
