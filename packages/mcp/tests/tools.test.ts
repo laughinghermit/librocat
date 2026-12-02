@@ -210,3 +210,45 @@ test("a held batch of ingest is one request: the first opens it, the rest join b
   ]);
   await client.close();
 });
+
+test("a failure carries isError and the same error text; a held write doesn't", async () => {
+  const backend = {
+    getConcept: () => null,
+    status: () => {
+      throw new Error("not signed in");
+    },
+    addSource: () => ({ error: "pictures and text only" }),
+    ingestText: () => ({ id: "a", proposed: true, url: "https://x/a" }),
+    search: () => [],
+  } as unknown as Backend;
+  const server = new McpServer({ name: "librocat", version: "0.0.0" });
+  registerTools(server, backend);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(clientSide);
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const res = await client.callTool({ name, arguments: args });
+    const text = (res.content as { text: string }[])[0]?.text ?? "null";
+    return { isError: res.isError ?? false, result: JSON.parse(text) };
+  };
+  expect(await call("status", {})).toEqual({
+    isError: true,
+    result: { error: "not signed in" },
+  });
+  expect(await call("get_concept", { id: "x" })).toEqual({
+    isError: true,
+    result: { error: "concept not found: x" },
+  });
+  expect(await call("get_concept", {})).toMatchObject({ isError: true });
+  expect(await call("ingest", { body: "b" })).toMatchObject({ isError: true });
+  expect(await call("add_source", { file: { name: "a.mp4", type: "video/mp4", size: 1 } })).toEqual(
+    { isError: true, result: { error: "pictures and text only" } },
+  );
+  expect(await call("ingest", { type: "Note", id: "a" })).toMatchObject({
+    isError: false,
+    result: { proposed: true },
+  });
+  expect(await call("search", { query: "nothing" })).toEqual({ isError: false, result: [] });
+  await client.close();
+});

@@ -163,7 +163,7 @@ export interface ManageCall {
  * What a library provides to the tools: the web app implements it over
  * Convex (apps/web/src/lib/mcp-backend.ts). A method returns a
  * JSON-serializable value, or throws an Error whose message becomes the
- * `{"error": ...}` tool result.
+ * `{"error": ...}` tool result, marked `isError`.
  */
 export interface Backend {
   search(query: string, filters: ConceptFilters & { sources?: boolean }): Maybe<unknown>;
@@ -262,13 +262,32 @@ function json(value: unknown) {
 }
 
 /**
- * Run a tool body; a thrown Error becomes an `{"error": ...}` result. A
- * result with an `image` ({data, mimeType}, from a kept source) also comes
- * back as an image, which an agent that reads images sees.
+ * A failed call: the same `{"error": ...}` text a client already parses, and
+ * `isError: true`, so the host and the model know the call failed (MCP's
+ * tool-error result).
+ */
+function failure(message: string) {
+  return { ...json({ error: message }), isError: true as const };
+}
+
+/** A backend's refusal returned rather than thrown (add_source's file check). */
+function refusal(out: unknown): string | undefined {
+  const error = (out as { error?: unknown } | null)?.error;
+  return out && typeof out === "object" && !Array.isArray(out) && typeof error === "string"
+    ? error
+    : undefined;
+}
+
+/**
+ * Run a tool body; a thrown Error, or a result whose `error` is a string,
+ * becomes a failure. A result with an `image` ({data, mimeType}, from a kept
+ * source) also comes back as an image, which an agent that reads images sees.
  */
 async function run(body: () => Maybe<unknown>) {
   try {
     const out = await body();
+    const refused = refusal(out);
+    if (refused !== undefined) return failure(refused);
     const image = (out as { image?: { data?: unknown; mimeType?: unknown } } | null)?.image;
     if (image && typeof image.data === "string" && typeof image.mimeType === "string") {
       const { image: _, ...rest } = out as Record<string, unknown>;
@@ -281,7 +300,7 @@ async function run(body: () => Maybe<unknown>) {
     }
     return json(out);
   } catch (exc) {
-    return json({ error: exc instanceof Error ? exc.message : String(exc) });
+    return failure(exc instanceof Error ? exc.message : String(exc));
   }
 }
 
@@ -572,14 +591,12 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       ...TOOLS.ingest,
       description:
         "Write an OKF concept and index it; returns its id. An existing `id` is overwritten " +
-        "in full (`update` changes some fields). A new concept may come back with " +
-        "`possible_duplicates`, concepts that share its words: if one is the same subject, " +
-        "`update` it and `delete` the new one, or `propose` a merge. `concepts` writes up to " +
-        `100, with a result per item (the first ${BATCH_DUPLICATE_LOOKUPS} get duplicates). ` +
-        "A body over 2,000 characters still writes and comes back with a `note` to split it. " +
-        "May be held for approval: `proposed: true` and a `url` mean it waits, unsearchable; " +
-        "tell the person. Related writes go in one request: `request` on the first, then its " +
-        "`request_id`.",
+        "in full (`update` changes some fields). `concepts` writes up to 100, with a result " +
+        "per item. A new concept may come back with `possible_duplicates` (in a batch, the " +
+        `first ${BATCH_DUPLICATE_LOOKUPS}), and a body over 2,000 characters with a \`note\`; ` +
+        "the librocat-write skill says what to do with each. `proposed: true` and a `url` " +
+        "mean it waits for a person's approval, unsearchable: tell the person. `request` on " +
+        "the first of related writes, then its `request_id`, makes them one request.",
       inputSchema: conceptWrite.extend({
         type: z
           .string()
@@ -617,7 +634,7 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         }
         return json({ written: results.filter((r) => r.ok).length, results });
       }
-      if (!single.type) return json({ error: "`type` is required (or pass `concepts`)" });
+      if (!single.type) return failure("`type` is required (or pass `concepts`)");
       return run(() =>
         be(ctx).ingestText({
           ...single,
@@ -846,23 +863,14 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
     {
       ...TOOLS.review_shelf,
       description:
-        "Libro's shelf, oldest first, and `weeding`: deprecated, broken links, orphans, blank " +
-        "records, past review dates, not retrieved in `days`. Each item has a `route`: " +
-        "`agent` (needs writing or checking: work it without being asked, leaving the result " +
-        "for the person) or `person` (ready for the person to decide; never `decide` it " +
-        'without their yes). `route: "agent"` lists only yours, and `take: true` claims them ' +
-        "for an hour so another agent doesn't. `supersede`: `target` replaces `subject` (if " +
-        "`subject` says more, `propose` a merge). `merge`: `draft` is `target` after it; " +
-        "`support`, Libro's confidence it adds nothing. `stale`: check it, then `verify` or " +
-        "fix it. `date`: `target` is a review date. `related`: `target` as a see-also of " +
-        "`subject`. `shelve`: move `subject` onto shelf `target`. Also `deprecate`, `synonym` " +
-        "(tags), and `add`, `edit`, `delete`: agents' writes waiting for approval (`changes`: " +
-        "how many in one request). `sure`: Libro is sure. With no `kind`, `missing`: questions " +
-        "nothing answered this week and files no concept cites yet, for you to fill; `notes`: " +
-        "what a person asked to change, to write with `for_note`. " +
-        "`your_requests`: your own held writes and their `state`; `changes_requested` (fix as " +
-        "the `note` says) and `out_of_date` (redo from the current text) are yours to send " +
-        "again with `request_id`.",
+        "Libro's review shelf, oldest first: proposals, and agents' writes waiting for " +
+        "approval (`add`, `edit`, `delete`), filtered by `kind`. Each item has a `route`: " +
+        "`agent` (yours to write or check; what you leave waits for the person) or `person` " +
+        '(never `decide` it without their explicit yes). `route: "agent"` lists only yours; ' +
+        "`take: true` claims them for an hour. Also `weeding` (deprecated, broken links, " +
+        "orphans, blank records, past review dates, not retrieved in `days`), `your_requests` " +
+        "(your held writes and their `state`), and with no `kind`, `missing` and a person's " +
+        "`notes`. How to work each: the knowledge-review skill.",
       inputSchema: z.object({
         kind: z
           .enum([
@@ -897,10 +905,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
     {
       ...TOOLS.propose,
       description:
-        "File a proposal for the person to decide. A duplicate: read both, then `merge` with " +
-        "a `draft` of `target` after it, every fact and link from both and nothing invented " +
-        "(Libro scores it). Or `supersede`, `deprecate`, `synonym` (tags). Nothing changes " +
-        "until `decide`.",
+        "File a proposal for a person to decide: `merge` (with a `draft` of `target` after " +
+        "it, which Libro scores), `supersede`, `deprecate`, or `synonym` (tags). Nothing " +
+        "changes until it's decided. Drafting a merge: the knowledge-review skill.",
       inputSchema: z.object({
         kind: z.enum(["merge", "supersede", "deprecate", "synonym"]),
         subject: z.string().describe("The concept, or tag, that goes"),
@@ -950,18 +957,15 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
     {
       ...TOOLS.manage_library,
       description:
-        "An admin's changes to this library, as the person: `rename` it (`name`), " +
-        "`set_approvals` (`on: true`: agents' writes wait for approval; turning it off is " +
-        "an admin's, on the dashboard), `set_editor_approvals` (`on: false`: only admins " +
-        "approve; letting Editors approve is on the dashboard), `invite` someone by " +
-        "`email` (`role` editor or reader; librocat emails them a link), `revoke_invite` " +
-        "(the `email` of an invite waiting), or `set_role` of a " +
-        "`person` in it (email or name; admin, editor, reader). Only when the person asks. " +
-        "Call first without `confirm`: nothing changes, and `preview` says exactly what " +
-        "will. Show the person that preview, word for word. Send `confirm: true`, with the " +
-        "same arguments, only after the person has seen the preview and said yes. Anyone " +
-        "else is refused, with " +
-        "whom to ask. Removing people, billing, and deleting stay on the dashboard.",
+        "An admin's changes to this library, as the person, only when they ask: `rename` " +
+        "(`name`), `set_approvals` (`on: true`: agents' writes wait for approval), " +
+        "`set_editor_approvals` (`on: false`: only admins approve), `invite` by `email` " +
+        "(`role` editor or reader; librocat emails them a link), `revoke_invite` (`email`), " +
+        "`set_role` of a `person` (email or name). Without `confirm` nothing changes and it " +
+        "returns a `preview`: show it to the person, then send `confirm: true` with the same " +
+        "arguments only on their yes. Others are refused, with whom to ask. Turning approvals " +
+        "off, letting Editors approve, removing people, billing, and deleting are on the " +
+        "dashboard.",
       inputSchema: z.object({
         action: z.enum([
           "rename",
