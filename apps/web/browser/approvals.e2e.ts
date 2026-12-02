@@ -59,7 +59,9 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
   await expect(screen.getByLabel(/^What should change\?/)).toBeVisible();
   await screen.getByRole("button", "Cancel").tap();
   await screen.getByRole("button", "Approve").tap();
-  await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText("Approved", { exact: true }).first()).toBeVisible({
+    timeout: 20_000,
+  });
   // Nothing waits now: the same address shows Concepts, the concept in its folder.
   await app.open("/dashboard");
   await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });

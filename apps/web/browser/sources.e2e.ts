@@ -32,7 +32,8 @@ test("a library attaches a PDF and opens it in the browser; a recording is refus
   // The picker's input is hidden behind Add › Attach files.
   await expect(browser.locator('input[type="file"]')).toHaveCount(1);
   await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/one-page.pdf"]);
-  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/[^/?]+/, { timeout: 30_000 });
+  // A file just attached opens at the address that doesn't name its kind yet.
+  await expect(browser).toHaveURL(/\/dashboard\/files\/all\/[^/?]+/, { timeout: 30_000 });
   // No preview of it: its page hands it to the browser, by a file link shown inline.
   await expect(screen.getByRole("link", "Open in browser")).toHaveAttribute(
     "href",
@@ -78,6 +79,8 @@ test("Files is a folder of kinds: a kind lists its files, and one opens alone in
     .first()
     .tap();
   await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/[^/?]+/, { timeout: 20_000 });
+  // A file's id is its name and a few letters: the address has it.
+  const id = new URL(await browser.evaluate(() => window.location.href)).pathname.split("/").pop();
   // No concept cites it yet, and an agent is connected (it seeded the
   // library): its page says it waits for the agent, with no prompt to carry.
   await expect(
@@ -91,10 +94,10 @@ test("Files is a folder of kinds: a kind lists its files, and one opens alone in
   await screen.getByRole("link", "PDFs").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/files\/pdf$/, { timeout: 20_000 });
   // An address that doesn't know its kind shows the file all the same; one from the panel's time goes to it.
-  await app.open("/dashboard/files/all/one-page");
+  await app.open(`/dashboard/files/all/${id}`);
   await expect(screen.getByRole("link", "Open in browser")).toBeVisible({ timeout: 20_000 });
-  await app.open("/dashboard/files/pdf?open=one-page");
-  await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/one-page$/, { timeout: 20_000 });
+  await app.open(`/dashboard/files/pdf?open=${id}`);
+  await expect(browser).toHaveURL(new RegExp(`/dashboard/files/pdf/${id}$`), { timeout: 20_000 });
   // Addresses from before the explorer still land.
   await app.open("/dashboard?tab=files");
   await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });

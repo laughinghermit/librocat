@@ -118,10 +118,18 @@ export function Paged({
     ? pageStarts(room, length, tall)
     : Array.from({ length: Math.max(1, Math.ceil(length / size)) }, (_, i) => i * size);
   const count = starts.length;
-  const [asked, setAsked] = useState(() => {
-    const named = Number(params.get(param)) - offset;
-    return start ?? (Number.isInteger(named) && named > 0 ? named : 1);
-  });
+  const named = () => {
+    const n = Number(params.get(param)) - offset;
+    return start ?? (Number.isInteger(n) && n > 0 ? n : 1);
+  };
+  const [asked, setAsked] = useState(named);
+  // Another list in this place (a new order, another kind): its own page, the first
+  // unless the address names one.
+  const [of, setOf] = useState(base);
+  if (of !== base) {
+    setOf(base);
+    setAsked(named());
+  }
   useEffect(() => {
     if (start !== undefined) setAsked(start);
   }, [start]);

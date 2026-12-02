@@ -706,7 +706,12 @@ function ExplorerTree() {
       return;
     }
     if (known[item]) setExpanded((was) => openFolder(was, item));
-    else setWanted(item);
+    else {
+      setWanted(item);
+      // Its chevron keeps the screen (the link isn't followed), so no page brings what's
+      // inside: the tree reads it, once.
+      if (e.defaultPrevented) void load(item).catch(() => setWanted(null));
+    }
   };
   const close = () => setDrawer(false);
   // The open file, chosen again: it stays as it is, and nothing is read.

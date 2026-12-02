@@ -6,7 +6,7 @@ import { SaveField } from "@/components/save-field";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
 
-/** Your name, as your teammates see it on Connect's agents and on Team. */
+/** Your name, as your teammates see it on Team, by its people and its agents. */
 export function NameForm({ name }: { name: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
