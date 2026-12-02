@@ -15,16 +15,16 @@ import { Fact, Facts } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { ChangeLetter, GridLink } from "@/components/ui/grid";
+import { GridLink } from "@/components/ui/grid";
 import { Input } from "@/components/ui/input";
 import { agentMark } from "@/lib/agent-policy";
 import {
   AGENT_GROUP,
-  changeMark,
   fileHref,
   folderHref,
   NEED_GROUPS,
   NEEDS,
+  needKindValue,
   needSlug,
   needsHref,
   searchHref,
@@ -32,9 +32,18 @@ import {
 import { ago } from "@/lib/groups";
 import { conceptHref, getNeeds, getTree, type Need } from "@/lib/librocat";
 import { needHasPage } from "@/lib/location-url";
-import { isChange, itemHref, nameOf, noteHref } from "@/lib/need-words";
+import {
+  ADMIN_DECIDES,
+  AGENT_WORDS,
+  decisionOf,
+  isChange,
+  itemHref,
+  itemId,
+  nameOf,
+  noteHref,
+  whatOf,
+} from "@/lib/need-words";
 import { SURE_NOUNS, workedBy } from "@/lib/review-groups";
-import { needKids } from "@/lib/tree-nodes";
 import { formatDate } from "@/lib/utils";
 
 /** Approve, named for what it does, so a glance says what a press changes. */
@@ -121,12 +130,15 @@ function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...
 
 /**
  * Needs you, one flat list as an IDE's source control shows its changes
- * (docs/design.md, "Needs you"): change requests first, then merges, what
- * to confirm, what to retire, and what waits for an agent, each row with
- * its kind in a quiet column and its decision in the last. `slug`
- * (`?kind=`) narrows it to one kind; a request or a merge opens alone
- * (`item`), to read before deciding. One counted call
- * (convex/explorer.ts needs); a change request's page is a query of its own.
+ * (docs/design.md, "Needs you"): what the person decides, change requests
+ * first, then merges, what to confirm, what to retire. Each row says each
+ * thing once: its concept (Name), the ask (What), its folder, since when,
+ * and its decision. `slug` (`?kind=`) narrows it to one kind, the tree's
+ * row for it: a person's kind lists all of it, with who decides where one
+ * can't; `agent` lists what waits for an agent, to dismiss only. A request
+ * or a merge opens alone (`item`), to read before deciding. One counted
+ * call (convex/explorer.ts needs); a change request's page is a query of
+ * its own.
  */
 export async function NeedsPane({
   slug,
@@ -162,6 +174,7 @@ export async function NeedsPane({
     );
   }
   const reader = tree?.role === "reader";
+  // What needs the person is what they decide (lib/explorer.ts decidesHere).
   const decides = data.decides && !reader;
   const failed = libro && FAILED[libro] && (
     <Alert variant="destructive" className="mt-2">
@@ -180,7 +193,6 @@ export async function NeedsPane({
         file={!!p}
         wide={!!p}
         crumbs={[...crumbs, { label: p ? nameOf(p, data.titles) : "Decided" }]}
-        here={{ kids: needKids(data) }}
       >
         {failed}
         {p ? (
@@ -193,52 +205,61 @@ export async function NeedsPane({
   }
 
   const here = needsHref(named?.slug);
-  // No answer of this person's: said where the first button would start, cut with its tooltip.
-  const who = reader ? "" : <span title="An Admin approves this">An Admin approves this</span>;
+  const agentList = named === AGENT_GROUP;
+  const viewer = { decides, reader, agentList };
+  // The ask in a few words, and why in its tooltip: Libro's reason, or the note it answers.
+  const what = (text: string, why?: string | null) => (
+    <span key="what" title={why || undefined}>
+      {text}
+    </span>
+  );
+  const since = (at: number) => <Stamp key="at" at={at} />;
+  const dismissing = (run: NeedAction["run"]) => (
+    <NeedActions more={[{ label: "Dismiss", run, control: "needs.dismiss" }]} />
+  );
   const itemRow = (p: Need): ListRow => {
     const [primary, ...more] = actionsOf(p, here, null);
-    const worked = workedBy(p);
-    // With something to read (a diff, a draft) it opens alone; else the row is all of it:
-    // its one sentence beside its name (every row is one line), its folder, its decision at the end.
+    // With something to read (a diff, a draft) it opens alone; else the row is all of it.
     const paged = needHasPage(p.kind);
-    const several = isChange(p) && "changes" in p && (p.changes ?? 1) > 1;
-    const letter = changeMark(p.kind);
+    // Its decision (lib/need-words.ts decisionOf): the person's own, a Dismiss in the agent's
+    // list, or who decides it, said only to a member who can't.
+    const shown = decisionOf(p, viewer);
     const decide =
-      (decides || ("yours" in p && p.yours)) && p.route === "person" ? (
+      shown === "decide" ? (
         <NeedActions primary={primary} more={more} />
+      ) : shown === "dismiss" ? (
+        dismissing(decideProposal.bind(null, p.id, "dismiss", here, null))
       ) : undefined;
+    const who =
+      shown === "who" ? (
+        <span key="who" title={ADMIN_DECIDES}>
+          {ADMIN_DECIDES}
+        </span>
+      ) : (
+        ""
+      );
+    // One quiet chip at most: what matters before deciding.
+    const chip =
+      "out_of_date" in p && p.out_of_date
+        ? "Out of date"
+        : "yours" in p && p.yours
+          ? "Yours"
+          : p.sure && SURE_NOUNS[p.kind]
+            ? "Libro is sure"
+            : null;
     return {
       key: p.id,
       // With a page, the row opens it. A row-only item opens the concept it's about, to check
-      // before deciding (its own address is its group's with the row brought out, `?item=`:
-      // the tree's); a tag pair is about no one concept.
+      // before deciding (its own address is its group's with the row brought out, `?item=`);
+      // a tag pair is about no one concept.
       href: paged || p.kind === "synonym" ? itemHref(p) : conceptHref(p.subject),
       id: p.id,
-      // A request of several is a folder of its changed files.
-      icon: several ? "folder" : isChange(p) ? "change" : "concept",
+      icon: isChange(p) ? "change" : "concept",
       name: nameOf(p, data.titles),
-      // A change an agent wrote for a person's note says whose, and their words.
-      ...("note" in p && p.note
-        ? { gist: `${p.note.by} asked: ${p.note.text}` }
-        : paged
-          ? {}
-          : { gist: p.reason }),
-      badge: isChange(p) ? (
-        <>
-          {!several && letter && <ChangeLetter mark={letter} />}
-          {"out_of_date" in p && p.out_of_date && <Badge variant="outline">Out of date</Badge>}
-          {"yours" in p && p.yours && <Badge variant="outline">Yours</Badge>}
-        </>
-      ) : p.sure && SURE_NOUNS[p.kind] ? (
-        <Badge variant="outline">Libro is sure</Badge>
-      ) : worked ? (
-        <Badge variant="outline">
-          {worked.at === undefined ? worked.text : `${worked.text} ${ago(worked.at)}`}
-        </Badge>
-      ) : undefined,
+      badge: chip ? <Badge variant="outline">{chip}</Badge> : undefined,
       cells: [
-        NEED_GROUPS.find((g) => g.group === p.group)?.kind ?? "",
-        // Where: the folder, of every kind. The row's name already says which concept.
+        what(whatOf(p), "note" in p && p.note ? `${p.note.by} asked: ${p.note.text}` : p.reason),
+        // Where: the folder. The row's name already says which concept.
         p.kind !== "synonym" && p.dir ? (
           <GridLink key="dir" href={folderHref(p.dir)}>
             {p.dir}
@@ -246,10 +267,9 @@ export async function NeedsPane({
         ) : (
           ""
         ),
-        <Stamp key="at" at={p.created_at} />,
+        since(p.created_at),
         who,
       ],
-      // A request is its asker's to withdraw, whoever may approve here.
       actions: decide,
     };
   };
@@ -259,19 +279,7 @@ export async function NeedsPane({
     data.items.filter((p) => p.route === "person" && p.group === g.group),
   );
   const waiting = data.waiting_for_agent;
-  const dismissRow = (kind: "question" | "source", key: string) =>
-    reader ? undefined : (
-      <NeedActions
-        more={[
-          {
-            label: "Dismiss",
-            run: dismissGap.bind(null, kind, key),
-            control: "needs.dismiss",
-          },
-        ]}
-      />
-    );
-  // What an agent writes or checks first, the next time it works: last, and said so in Kind.
+  // What an agent writes or checks first, the next time it works: its own kind, to dismiss.
   const forAgent: ListRow[] = [
     ...waiting.questions.map(
       (g): ListRow => ({
@@ -280,13 +288,13 @@ export async function NeedsPane({
         id: g.text,
         icon: "question",
         name: g.text,
-        badge: (
-          <Badge variant="outline">
-            {g.count > 1 ? `Asked ${g.count} times` : "No answer yet"}
-          </Badge>
-        ),
-        cells: [AGENT_GROUP.kind, "", <Stamp key="at" at={g.at} />, ""],
-        actions: dismissRow("question", g.key),
+        cells: [
+          what(AGENT_WORDS.question, g.count > 1 ? `Asked ${g.count} times` : null),
+          "",
+          since(g.at),
+          "",
+        ],
+        actions: reader ? undefined : dismissing(dismissGap.bind(null, "question", g.key)),
       }),
     ),
     // A person's note for agents ("Request a change"): their words, and what it's on.
@@ -297,26 +305,15 @@ export async function NeedsPane({
         id: n.id,
         icon: "change",
         name: n.text,
-        gist: `${n.by} asked for a change to ${n.target.title}.`,
         cells: [
-          AGENT_GROUP.kind,
+          what(AGENT_WORDS.note, `${n.by} asked for a change to ${n.target.title}`),
           <GridLink key="on" href={noteHref(n.target)}>
             {n.target.title}
           </GridLink>,
-          <Stamp key="at" at={n.at} />,
+          since(n.at),
           "",
         ],
-        actions: reader ? undefined : (
-          <NeedActions
-            more={[
-              {
-                label: "Dismiss",
-                run: dismissNote.bind(null, n.id),
-                control: "needs.dismiss",
-              },
-            ]}
-          />
-        ),
+        actions: reader ? undefined : dismissing(dismissNote.bind(null, n.id)),
       }),
     ),
     ...waiting.files.map(
@@ -326,55 +323,58 @@ export async function NeedsPane({
         id: w.id,
         icon: "file",
         name: w.title,
-        badge: <Badge variant="outline">No concept cites it yet</Badge>,
-        cells: [AGENT_GROUP.kind, "", <Stamp key="at" at={w.at} />, ""],
-        actions: dismissRow("source", w.id),
+        cells: [what(AGENT_WORDS.file), "", since(w.at), ""],
+        actions: reader ? undefined : dismissing(dismissGap.bind(null, "source", w.id)),
       }),
     ),
-    ...data.items
-      .filter((p) => p.route === "agent")
-      .map(itemRow)
-      .map((r) => ({ ...r, cells: [AGENT_GROUP.kind, ...r.cells.slice(1)] })),
+    ...data.items.filter((p) => p.route === "agent").map(itemRow),
   ];
-  // One kind alone (`?kind=`), or all of it.
+  // One kind alone (`?kind=`): all of it. Else what the person decides, every kind.
   const of = NEED_GROUPS.find((g) => g.slug === slug);
-  const shown = of ? person.filter((p) => p.group === of.group) : person;
-  const rows: ListRow[] =
-    named === AGENT_GROUP ? forAgent : [...shown.map(itemRow), ...(named ? [] : forAgent)];
+  const rows: ListRow[] = agentList
+    ? forAgent
+    : of
+      ? person.filter((p) => p.group === of.group).map(itemRow)
+      : person.filter((p) => decisionOf(p, viewer) === "decide").map(itemRow);
 
-  // Something waits for an agent and none is connected: what to tell one, under the list.
-  const prompt = forAgent.length > 0 && !tree?.agentConnected && !reader && (
+  // Something waits for an agent and none is connected: what to tell one, under its list.
+  const prompt = agentList && forAgent.length > 0 && !tree?.agentConnected && !reader && (
     <p className="flex flex-wrap items-center gap-2 py-3 pl-7.5 text-sm text-muted-foreground">
       No agent is connected yet. Tell yours: “{WAITING_PROMPT}”
       <CopyButton value={WAITING_PROMPT} text="Copy prompt" />
     </p>
   );
+  // The tree marks the kind shown: the narrowed one, or the kind of the row brought out.
+  const brought = focus ? data.items.find((p) => itemId(p) === focus || p.id === focus) : undefined;
+  const kind = named?.slug ?? (brought ? needSlug(brought.group) : undefined);
   return (
     <Pane
       crumbs={crumbs}
-      here={{
-        ...(focus && rows.some((r) => r.key === focus)
-          ? { value: `need:${focus}`, parent: "needs" }
-          : landing || slug
+      here={
+        kind
+          ? { value: needKindValue(kind), parent: "needs" }
+          : landing || focus
             ? { value: "needs" }
-            : {}),
-        kids: needKids(data),
-      }}
+            : undefined
+      }
     >
       {failed}
       {rows.length === 0 ? (
         <PaneLine>
           {named
             ? "Nothing of this kind waits."
-            : "Nothing needs you. Agents and Libro prepare; you decide what they bring here."}
+            : forAgent.length > 0
+              ? "Nothing needs you. What's left is your agent's: it's under Waiting for your agent."
+              : "Nothing needs you. Agents and Libro prepare; you decide what they bring here."}
         </PaneLine>
       ) : (
         <ExplorerList
           head={[
             { label: "Name" },
-            { label: "Kind", kind: "where" },
-            { label: "Where", kind: "where" },
-            { label: "Since", kind: "date" },
+            // The ask stays as long as the name and the decision do, a phone too.
+            { label: "What", kind: "what", phone: true },
+            { label: "Where", kind: "where", narrow: "xl" },
+            { label: "Since", kind: "date", narrow: "lg" },
             { label: "Decide", kind: "decide" },
           ]}
           rows={rows}
@@ -386,6 +386,9 @@ export async function NeedsPane({
     </Pane>
   );
 }
+
+/** Words as a sentence: "Possible duplicate." ("Still true?" is one already). */
+const sentence = (w: string) => (/[.?]$/.test(w) ? w : `${w}.`);
 
 /** Tomorrow as YYYY-MM-DD (UTC): the earliest review date a person can pick. */
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -477,7 +480,7 @@ function NeedItem({
           }
           meta={
             <>
-              {p.reason}
+              {sentence(whatOf(p))} {p.reason}
               {worked && ` ${worked.text}${worked.at === undefined ? "" : ` ${ago(worked.at)}`}.`}
             </>
           }

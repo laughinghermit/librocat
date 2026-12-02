@@ -23,7 +23,9 @@
    ScrollArea looks: thin, a thumb in the border colour that darkens under the
    pointer, no track and no arrows, its room kept whether it shows or not, so
    nothing shifts. 8px wide: a container that scrolls takes `pr-2` where its
-   other edge has `pl-4`, so both content edges sit 16px in. */
+   other edge has `pl-4`, so both content edges sit 16px in. A popup that may
+   scroll (the palette's list, a menu, a dialog, the drawer) takes the same
+   bar without the kept room (`[scrollbar-gutter:auto]`): never the native one. */
 @utility scroll-quiet {
   scrollbar-gutter: stable;
 

@@ -249,20 +249,28 @@ person makes (access, billing, approvals).
   menu, the search dialog, Settings › Team's Agents and an empty
   library's button; the header row shows it, green, only until an agent
   has connected (`explorer.tree`'s `agentConnected`). The tree has four
-  roots: **Needs you** (its count is what waits for the person to
-  decide; opened, its items in one list, a request of several a folder
-  of its changed files), **Concepts** (its folders to any depth, then
+  roots: **Needs you** (its count is what the person decides; opened,
+  its kinds, Change requests, Merges, Confirm, Retire and Waiting for
+  your agent, only those with something in them, from `explorer.tree`'s
+  `needs.groups` and `needs.agent`: the tree shows groups, the pane
+  shows items), **Concepts** (its folders to any depth, then
   the concepts), **Files** (its kinds, then the files) and **History**
   (the days of the timeline's first page, "Dec 2, 2026", at most 14, then "Older"; a day narrows the timeline to it,
   `?day=`). The tree starts closed, four rows, no counts; a
   folder opens and closes on a click, one level at a time (its chevron
   opens it in the tree alone), and landing on a deep address opens just the folders
   above it. What's open is kept in the browser tab (`sessionStorage`,
-  by library), with no call. In the tree, a green dot marks a file with something in Needs you and every
-  folder above it (`explorer.tree`'s `needs.marks`); a list says it in
-  words in its Needs you column ("3 waiting" on a folder, "A move" on a
-  concept, a link to the item: `explorer.folder`'s `waits` on each
-  concept). The side bar and
+  by library), with no call. In the tree, a green dot marks a file with something that needs the person and every
+  folder above it (`explorer.tree`'s `needs.marks`), and each kind of
+  Needs you they decide; a list says it in words in its Needs you column
+  ("3 waiting" on a folder, "Move" on a concept, a link to the item:
+  `explorer.folder`'s `waits` on each concept). **What needs the person
+  is what they decide** (`lib/explorer.ts` `decidesHere`): an Admin,
+  an Editor unless the library asks an Admin to approve (or lets Editors
+  approve), never a Reader. Someone who decides nothing sees no dot, no
+  count and no "N waiting"; what waits for an agent never has a dot (a
+  person's note for agents no longer marks its target, since
+  2026-12-02). The side bar and
   the pane are two fixed panes across the whole window (the side bar
   17rem, nothing to resize or hide); below 1024px the pane alone, with
   the side bar in a drawer the header row's menu button opens. Settings
@@ -283,8 +291,8 @@ person makes (access, billing, approvals).
   the first time its branch is opened (`explorer.children`, a server
   action; History's days are `explorer.history`'s first page, or come
   with the History screen's own read) and are kept; nothing loads on hover. `/dashboard` shows
-  Needs you in place while something waits for the person (never for a
-  Reader), else Concepts. Addresses from before the explorer (`?tab=`,
+  Needs you in place while something waits for the person to decide
+  (never for a Reader, nor an Editor who doesn't approve), else Concepts. Addresses from before the explorer (`?tab=`,
   `?shelf=`, `/dashboard/review`, `/dashboard/libro/<id>`,
   `/dashboard/sources/<id>`) redirect (`src/lib/explorer.ts`
   `legacyHref`); the old filter keys are dropped.
@@ -315,18 +323,21 @@ person makes (access, billing, approvals).
   a time for today, otherwise the date, never "Today" or "Yesterday".
 - **Needs you: agents and Libro prepare, a person approves.** Each item
   says who works it (`route`, `convex/routing.ts`). What is ready for the
-  person (`route: "person"`) is one flat list, ordered by what they are
-  asked to do (change requests, merges, Confirm, Retire), with a Kind
-  column (`?kind=` narrows it to one), each item a row with its one
-  decision in the last column and its other answer beside it (`⋯` only
-  for two or more); a row Libro is sure of carries a "Libro is sure"
-  badge. There is no bulk approval (removed 2026-12-02; `libro.approveAll`
-  is kept for tabs opened before then). A row names its concept's folder and, when
-  an agent prepared it, which. What an agent does first (`route:
+  person (`route: "person"`) and theirs to decide is one flat list,
+  ordered by what they are asked to do (change requests, merges,
+  Confirm, Retire); `?kind=` narrows it to one kind, all of it, with
+  "An Admin approves this" for a member who can't decide. Each row says
+  each thing once: Name (the concept's own title), What (the ask in a
+  few words, from one table, `NEED_WORDS` in `lib/need-words.ts`, which
+  a folder's Needs you column and a concept's notice read too), Where,
+  Since, and its one decision with its other answer beside it (`⋯` only
+  for two or more); at most one chip, "Out of date", "Yours" or "Libro
+  is sure". There is no bulk approval (removed 2026-12-02; `libro.approveAll`
+  is kept for tabs opened before then). What an agent does first (`route:
   "agent"`: a question with no answer, a file no concept cites, a concept
-  past its review date, a pair to draft a merge for) ends the list as
-  **Waiting for your agent** ("Claude Code is on it", each with a
-  Dismiss); nobody is asked to copy a prompt to an agent that is
+  past its review date, a pair to draft a merge for) is its own kind,
+  **Waiting for your agent** (`?kind=agent`), not in the person's list
+  or count, each row's only action a Dismiss; nobody is asked to copy a prompt to an agent that is
   connected. While none is, a line under the list says so and offers one
   prompt to copy. **Request a change**: on a concept's title line, a
   folder's row menu, or the search dialog (one dialog for all), an
@@ -334,7 +345,7 @@ person makes (access, billing, approvals).
   (`notes.ask`, at most 500 characters, no secrets, counted as a write;
   a Reader can't). The note waits in Waiting for your agent
   (`explorer.needs`' `waiting_for_agent.asks`, in its count and
-  `status`'s `libro.for_agents`) and marks its concept in the tree. The
+  `status`'s `libro.for_agents`). The
   next connected agent gets it, with the person's words, from
   `review_shelf`'s `notes` (and `status`'s `libro.notes`), writes the
   change with the ordinary write tools and `for_note`, and the note
@@ -968,8 +979,8 @@ NDA, personal vs employer), never to get a per-project view.
 ## The explorer: folders and files
 
 The dashboard's Library reads like a file explorer: a search bar, and four
-roots. **Needs you** (what waits for the person, in one list by kind, and
-what waits for an agent), **Concepts** (folders and files), **Files** (the kept files,
+roots. **Needs you** (what the person decides, in one list, its kinds in
+the tree, and what waits for an agent as a kind of its own), **Concepts** (folders and files), **Files** (the kept files,
 by kind), and **History** (one timeline). A folder is a concept id's part before a `/`, at
 any depth; a file is a concept, and opening it shows its content
 (`dashboard.concept`). Concepts at the root are files in no folder.

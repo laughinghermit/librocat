@@ -13,11 +13,12 @@ import { UpgradeButton } from "@/components/plan-cards";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { ShownPickup } from "@/components/shown-pickup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { decidesHere, needsYou } from "@/lib/explorer";
 import { getLibraries, getMe, getTree, libraryItems, type Me, mcpUrl } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 import { indexOveragePrice, usd } from "@/lib/site";
-import { folderKids, kindNodes } from "@/lib/tree-nodes";
+import { folderKids, kindNodes, needKinds } from "@/lib/tree-nodes";
 import { formatBytes } from "@/lib/utils";
 
 // A person's own library: never in a search engine.
@@ -71,16 +72,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
         banners={banners}
         selfHost={selfHost}
         roots={{
-          needs: tree.needs.count,
-          waiting: tree.needs.agent,
+          // What needs the person is what they decide (lib/explorer.ts needsYou): its count, its
+          // dots. What waits for an agent is a kind of its own under Needs you, with no dot.
+          needs: needsYou(tree),
           concepts: tree.concepts.total,
           files: tree.files.total,
           kids: {
             ...folderKids("", tree.concepts.folders, tree.concepts.files, tree.concepts.unfiled),
             files: { nodes: kindNodes(tree.files.kinds) },
+            needs: needKinds(tree.needs.groups, tree.needs.agent, decidesHere(tree)),
           },
-          marks: tree.needs.marks,
-          decides: tree.decides && tree.role !== "reader",
+          marks: decidesHere(tree)
+            ? tree.needs.marks
+            : { concepts: [], folders: [], adds: tree.needs.marks.adds },
+          decides: decidesHere(tree),
           reader: tree.role === "reader",
           canSaveLinks: tree.canSaveLinks,
           remote,

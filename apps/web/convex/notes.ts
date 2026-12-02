@@ -20,7 +20,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { surfaced } from "./errors";
-import { ancestorsOf, dirOf, folderName, folderOf } from "./folders";
+import { folderName, folderOf } from "./folders";
 import { LIBRARY_PAUSED, READ_ONLY, type Role, roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
@@ -83,25 +83,6 @@ export async function openNotes(ctx: QueryCtx, ws: Id<"workspaces">) {
     .query("changeNotes")
     .withIndex("by_workspace_status", (q) => q.eq("workspaceId", ws).eq("status", "open"))
     .take(NOTES_OPEN);
-}
-
-/**
- * The tree's marks with the notes' targets added (explorer.ts tree): each
- * note's concept, and one more beneath every folder above it (a folder's
- * note counts in that folder and those above). Pure.
- */
-export function withNoteMarks(
-  marks: { concepts: string[]; folders: [string, number][] },
-  notes: { cid?: string; dir?: string }[],
-) {
-  const concepts = new Set(marks.concepts);
-  const folders = new Map(marks.folders);
-  for (const n of notes) {
-    if (n.cid) concepts.add(n.cid);
-    const path = n.cid !== undefined ? dirOf(n.cid) : (n.dir ?? "");
-    for (const p of ancestorsOf(path)) folders.set(p, (folders.get(p) ?? 0) + 1);
-  }
-  return { concepts: [...concepts], folders: [...folders.entries()] };
 }
 
 /** Notes as the dashboard and agents read them: who asked (by name), and their target's title. */

@@ -22,7 +22,6 @@ import {
   GridHead,
   GridName,
   type GridNarrow,
-  GridOpens,
   GridRow,
 } from "@/components/ui/grid";
 
@@ -188,8 +187,6 @@ export function ListRows({
         (r) => ((c.kind === "actions" || c.kind === "decide") && r.actions) || !blank(r.cells[c.i]),
       ),
     );
-  // A folder's row ends in a chevron: it goes there. The others keep the room.
-  const opens = rows.some((r) => r.icon === "folder");
   const dialogs = useLibraryDialogs();
   return (
     <Grid onRequest={dialogs ? (dir) => dialogs.requestChange({ dir }) : undefined}>
@@ -208,7 +205,6 @@ export function ListRows({
             {c.label}
           </GridColumn>
         ))}
-        {opens && <GridOpens />}
       </GridHead>
       {rows.slice(from, to).map((r) =>
         r.heading ? (
@@ -252,7 +248,6 @@ export function ListRows({
                 </GridCell>
               ),
             )}
-            {opens && <GridOpens shown={r.icon === "folder"} />}
           </GridRow>
         ),
       )}

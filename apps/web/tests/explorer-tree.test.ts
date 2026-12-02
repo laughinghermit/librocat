@@ -8,12 +8,14 @@ import {
   askHref,
   conceptCrumbs,
   conceptLabel,
+  decidesHere,
   fileHref,
   folderHref,
   historyHref,
   hrefOf,
   needsHref,
   needsMark,
+  needsYou,
   placeOf,
   searchHref,
   TREE_FILES,
@@ -22,10 +24,27 @@ import {
   wayTo,
 } from "../src/lib/explorer";
 import { locationHref } from "../src/lib/location-url";
-import { itemHref, waitsWord } from "../src/lib/need-words";
+import {
+  ADMIN_DECIDES,
+  AGENT_WORDS,
+  decisionOf,
+  itemHref,
+  NEED_WORDS,
+  nameOf,
+  waitsLine,
+  waitsWord,
+  whatOf,
+} from "../src/lib/need-words";
 import { mayAsk, SHOWN_APART, shownKey, shownWords } from "../src/lib/shown";
 import { codingAgents, connectChoices } from "../src/lib/site";
-import { fileKids, folderKids, historyKids, kindNodes, needKids } from "../src/lib/tree-nodes";
+import {
+  fileKids,
+  folderKids,
+  historyKids,
+  kindNodes,
+  needKids,
+  needKinds,
+} from "../src/lib/tree-nodes";
 
 describe("one URL builder", () => {
   test("the explorer's hrefOf is location-url's locationHref", () => {
@@ -166,57 +185,58 @@ describe("the tree's folders and files", () => {
     ]);
   });
 
-  test("Needs you is one flat list: each item a file, a request by its request, what waits for an agent last", () => {
-    const item = (over: Record<string, unknown>) =>
-      ({
-        id: "p1",
-        kind: "date",
-        subject: "billing/trial",
-        target: null,
-        route: "person",
-        group: "confirm",
-        ...over,
-      }) as never;
-    const data = {
-      items: [
-        item({}),
-        item({ id: "p2", kind: "edit", group: "approve_change", request: "r9", title: "Fix it" }),
-        item({ id: "p3", kind: "gap", route: "agent" }),
-      ],
-      titles: { "billing/trial": "Trials last 14 days" },
-      groups: [
-        { group: "approve_change", label: "Approve changes", count: 1 },
-        { group: "confirm", label: "Confirm", count: 1 },
-      ],
-      waiting_for_agent: {
-        count: 2,
-        questions: [{ key: "k1", text: "how do refunds work", count: 2, at: 1 }],
-        files: [],
-        returned: 0,
-      },
-    } as never;
-    const kids = needKids(data);
-    // No folders of kinds: change requests first, then what to confirm, then the agent's.
-    expect(Object.keys(kids)).toEqual(["needs"]);
-    expect(kids.needs?.nodes.map((n) => n.value)).toEqual([
-      "need:r9",
-      "need:p1",
-      "question:k1",
-      "need:p3",
+  test("Needs you in the tree is its kinds: the tree shows groups, the pane shows items", () => {
+    const groups = [
+      { group: "approve_change", label: "Change requests", count: 2 },
+      { group: "check_merge", label: "Merges", count: 0 },
+      { group: "confirm", label: "Confirm", count: 3 },
+      { group: "retire", label: "Retire", count: 0 },
+    ];
+    const { nodes, more } = needKinds(groups, 4, true);
+    // Only kinds with something in them, in the list's order; what waits for an agent last.
+    expect(nodes.map((n) => n.name)).toEqual([
+      "Change requests",
+      "Confirm",
+      "Waiting for your agent",
     ]);
-    expect(kids.needs?.nodes[1]).toEqual({
-      value: "need:p1",
-      href: "/dashboard/needs?item=p1",
-      name: "Needs a review date: Trials last 14 days",
-      label: "Needs a review date: Trials last 14 days, item",
-      kind: "file",
-      icon: "concept",
+    expect(more).toBeUndefined();
+    expect(nodes[1]).toEqual({
+      value: "needs/confirm",
+      href: "/dashboard/needs?kind=confirm",
+      name: "Confirm",
+      label: "Confirm, 3 items",
+      kind: "folder",
+      needs: 3,
     });
-    expect(kids.needs?.nodes[0]).toMatchObject({
-      value: "need:r9",
-      href: "/dashboard/needs/approve/r9",
-      icon: "change",
+    // No row opens: a kind is its list. The agent's kind never has the dot.
+    expect(nodes.some((n) => n.branch)).toBe(false);
+    expect(nodes[2]).toMatchObject({ value: "needs/agent", href: "/dashboard/needs?kind=agent" });
+    expect(nodes[2]?.needs).toBeUndefined();
+    // Someone who decides nothing sees the kinds, no dots.
+    expect(needKinds(groups, 0, false).nodes.map((n) => n.needs)).toEqual([undefined, undefined]);
+    expect(needKinds([], 0, true).nodes).toEqual([]);
+    // From Needs you's own read too, the same nodes under `needs`.
+    const kids = needKids(
+      { groups, waiting_for_agent: { count: 4, questions: [], files: [], returned: 0 } } as never,
+      true,
+    );
+    expect(Object.keys(kids)).toEqual(["needs"]);
+    expect(kids.needs).toEqual(needKinds(groups, 4, true));
+  });
+
+  test("what needs the person is what they decide", () => {
+    const t = (decides: boolean, role: string, count = 3) => ({
+      decides,
+      role,
+      needs: { count },
     });
+    expect(needsYou(t(true, "admin"))).toBe(3);
+    expect(needsYou(t(true, "editor"))).toBe(3);
+    // An Editor while the library asks an Admin to approve; a Reader, whatever the setting.
+    expect(needsYou(t(false, "editor"))).toBe(0);
+    expect(needsYou(t(true, "reader"))).toBe(0);
+    expect(decidesHere(t(true, "reader"))).toBe(false);
+    expect(decidesHere(t(true, "admin"))).toBe(true);
   });
 
   test("History opens one level: its days, each a leaf with its date, then Older", () => {
@@ -282,12 +302,86 @@ describe("the green dot, the tree's alone", () => {
     expect(needsMark(undefined, false)).toBeUndefined();
   });
 
-  test("a list says what waits in words: the concept page's own, to the item in Needs you", () => {
-    expect(waitsWord("shelve")).toBe("A move");
-    expect(waitsWord("merge")).toBe("A possible duplicate");
-    expect(waitsWord("date")).toBe("A review date");
-    expect(waitsWord("something-new")).toBe("A decision");
+  test("one table says what an item asks: its row's What, a folder's column, a concept's notice", () => {
+    expect(waitsWord("shelve")).toBe("Move");
+    expect(waitsWord("merge")).toBe("Possible duplicate");
+    expect(waitsWord("date")).toBe("Review date");
+    expect(waitsWord("something-new")).toBe("Decide");
+    expect(waitsLine("merge")).toBe("Needs you: Possible duplicate");
+    expect(waitsLine("edit")).toBe("Needs you: Edit");
+    expect(Object.keys(NEED_WORDS).sort()).toEqual(
+      [
+        "add",
+        "date",
+        "delete",
+        "deprecate",
+        "edit",
+        "gap",
+        "merge",
+        "related",
+        "shelve",
+        "stale",
+        "supersede",
+        "synonym",
+      ].sort(),
+    );
+    expect(AGENT_WORDS).toEqual({
+      note: "Note for agents",
+      question: "No answer yet",
+      file: "Not cited yet",
+    });
+    const item = (over: Record<string, unknown>) =>
+      ({ id: "p1", kind: "date", subject: "billing/trial", target: null, ...over }) as never;
+    // The detail that makes the ask plain, and nothing said twice.
+    expect(whatOf(item({ target: "2027-03-02" }))).toBe("Review by Mar 2, 2027");
+    expect(whatOf(item({ kind: "shelve", target: "product" }))).toBe("Move to product");
+    expect(whatOf(item({ kind: "edit", changes: 3 }))).toBe("3 changes");
+    expect(whatOf(item({ kind: "edit", changes: 1 }))).toBe("Edit");
+    expect(whatOf(item({ kind: "synonym", subject: "k8s", target: "kubernetes" }))).toBe(
+      "Same tag?",
+    );
     expect(itemHref({ id: "p1", kind: "shelve", group: "confirm" })).toContain("/dashboard/needs");
+  });
+
+  test("who decides is said only to a member who can't: never to an Admin", () => {
+    const admin = { decides: true, reader: false };
+    const editor = { decides: false, reader: false };
+    const reader = { decides: false, reader: true };
+    const person = { route: "person", kind: "merge" };
+    const agent = { route: "agent", kind: "merge" };
+    expect(decisionOf(person, admin)).toBe("decide");
+    expect(decisionOf(person, editor)).toBe("who");
+    expect(decisionOf(person, reader)).toBeNull();
+    // Their own request is theirs to withdraw, whoever approves.
+    expect(decisionOf({ route: "person", kind: "edit", yours: true }, editor)).toBe("decide");
+    // What waits for an agent: nothing in the person's lists, a Dismiss in its own.
+    expect(decisionOf(agent, admin)).toBeNull();
+    expect(decisionOf(agent, editor)).toBeNull();
+    expect(decisionOf(agent, { ...admin, agentList: true })).toBe("dismiss");
+    expect(decisionOf(agent, { ...editor, agentList: true })).toBeNull();
+    expect(decisionOf({ route: "agent", kind: "edit" }, { ...admin, agentList: true })).toBeNull();
+    expect(ADMIN_DECIDES).toBe("An Admin approves this");
+  });
+
+  test("an item is called by its concept's own title, no prefix", () => {
+    const titles = { "billing/trial": "Trials last 14 days" };
+    const item = (over: Record<string, unknown>) =>
+      ({ id: "p1", kind: "date", subject: "billing/trial", target: null, ...over }) as never;
+    expect(nameOf(item({}), titles)).toBe("Trials last 14 days");
+    expect(nameOf(item({ kind: "synonym", subject: "k8s", target: "kubernetes" }), titles)).toBe(
+      "k8s → kubernetes",
+    );
+    // A request of several is its own title; a new concept of one, the title it would have.
+    const parts = [
+      { id: "a", kind: "edit", subject: "billing/trial", title: null },
+      { id: "b", kind: "add", subject: "api/queue", title: "The job queue" },
+    ];
+    expect(nameOf(item({ kind: "edit", title: "Move retries", parts }), titles)).toBe(
+      "Move retries",
+    );
+    expect(
+      nameOf(item({ kind: "add", subject: "api/queue", parts: [parts[1]], title: "x" }), titles),
+    ).toBe("The job queue");
   });
 });
 
@@ -401,89 +495,15 @@ describe("change requests in the tree, as an editor's source control", () => {
     expect(MARK_WORD).toEqual({ M: "edited", A: "new", D: "retired" });
   });
 
-  test("a request of several is a folder of its changed files; of one, a file", async () => {
-    const { needKids } = await import("../src/lib/tree-nodes");
-    const base = { route: "person", group: "approve_change", sure: false, target: null };
-    const data = {
-      groups: [],
-      items: [
-        {
-          ...base,
-          id: "p1",
-          kind: "edit",
-          subject: "api/keys",
-          request: "b1",
-          title: "Move retries",
-          changes: 2,
-          parts: [
-            { id: "p1", kind: "edit", subject: "api/keys", title: null },
-            { id: "p2", kind: "add", subject: "api/queue", title: "The job queue" },
-          ],
-        },
-        {
-          ...base,
-          id: "p3",
-          kind: "delete",
-          subject: "api/old",
-          request: "p3",
-          title: "Retire it",
-          changes: 1,
-          parts: [{ id: "p3", kind: "delete", subject: "api/old", title: null }],
-        },
-      ],
-      titles: { "api/keys": "API keys", "api/old": "Old keys" },
-      waiting_for_agent: {
-        count: 1,
-        questions: [],
-        files: [],
-        returned: 0,
-        asks: [
-          {
-            id: "n1",
-            text: "Add a runbook",
-            by: "Maya",
-            at: 1,
-            target: { dir: "deploys", title: "deploys" },
-          },
-        ],
-      },
-    } as never;
-    const kids = needKids(data);
-    const [several, one] = kids.needs?.nodes ?? [];
-    expect(several).toMatchObject({
-      value: "needs/b1",
-      kind: "folder",
-      branch: true,
-      href: "/dashboard/needs/approve/b1",
-      label: "Move retries, folder, 2 changes",
-    });
-    expect(one).toMatchObject({
-      value: "need:p3",
-      kind: "file",
-      mark: "D",
-      href: "/dashboard/needs/approve/p3",
-    });
-    expect(one?.label).toMatch(/, retired$/);
-    expect(kids["needs/b1"]?.nodes).toMatchObject([
-      { value: "part:p1", name: "API keys", mark: "M", href: "/dashboard/needs/approve/b1#p1" },
-      { value: "part:p2", name: "The job queue", mark: "A", label: "The job queue, new" },
-    ]);
-    // A person's note for agents is a file after the person's items, leading to what it's on.
-    expect(kids.needs?.nodes[2]).toMatchObject({
-      value: "note:n1",
-      href: "/dashboard/folders/deploys",
-      label: "Add a runbook, note for agents",
-    });
-  });
-
   test("one change of a request, and one change of a day, each have an address the tree finds", async () => {
     const { placeOf, partHref, changeHref } = await import("../src/lib/explorer");
     expect(partHref("b1", "p2")).toBe("/dashboard/needs/approve/b1#p2");
     expect(partHref("p3", "p3")).toBe("/dashboard/needs/approve/p3");
+    // One change of a request marks its kind in the tree, as its request's page does.
     expect(placeOf("/dashboard/needs/approve/b1/p2")).toEqual({
       root: "needs",
-      value: "part:p2",
-      parent: "needs/b1",
+      value: "needs/approve",
+      parent: "needs",
     });
     expect(changeHref("2026-12-02", 3, "api/keys")).toBe(
       "/dashboard/history/2026-12-02/3/api/keys",

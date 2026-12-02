@@ -130,19 +130,23 @@ Anything else on the page is refused too. A refused step comes back with
    first, so ask Libro with librocat's `ask` tool instead. A
    list is ordered by pressing `"Name"` or `"Changed"` at its head;
    there is no filter.
-4. Needs you is one list of what the user is asked to decide: change
-   requests, merges, Confirm, Retire, then what waits for an agent, with
-   a Kind column (`?kind=approve`, `merges`, `confirm`, `retire` or
-   `agent` narrows it). Each row has its one decision as a button
+4. Needs you is one list of what the user decides: change requests,
+   merges, Confirm, Retire. In the tree it opens to its kinds
+   (`"Change requests"`, `"Merges"`, `"Confirm"`, `"Retire"`, `"Waiting
+   for your agent"`, only those with something in them); a kind narrows
+   the list (`?kind=approve`, `merges`, `confirm`, `retire` or `agent`).
+   Each row says its concept's title (Name), the ask in a few words
+   (What: `"Edit"`, `"Possible duplicate"`, `"Review by Mar 2, 2027"`),
+   its folder, since when, and its one decision as a button
    (`"Approve"`, `"Merge"`, `"Retire"`), then its other answer as a
    button beside it, or `"More"` when there are two or more. A row's
    `"Dismiss"` shares its words with the row's own link, so press a
    decision by its `ref` from the snapshot, not by the bare label.
-   Only a change request, a merge and a replacement open on a page of
-   their own. A change request of several is a folder of its changed
-   files, each marked `"edited"`, `"new"` or `"retired"`; the request is
-   one page with a section per change (a changed file in the tree goes
-   to its section) and one set of buttons at its top (`"Approve 3
+   What waits for an agent is only under `?kind=agent`, each row with
+   just `"Dismiss"`. Only a change request, a merge and a replacement
+   open on a page of their own. A change request is
+   one page with a section per change, each marked `"edited"`, `"new"`
+   or `"retired"`, and one set of buttons at its top (`"Approve 3
    changes"`, `"Send back"`, `"Reject"`; the note's field appears once
    Send back or Reject is pressed; `"Proposed"` on an edit shows its
    text whole). A concept with a waiting edit offers `"Current"`

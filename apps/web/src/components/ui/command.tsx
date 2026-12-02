@@ -56,7 +56,7 @@ function CommandDialog({
   return (
     <DialogPrimitive {...props}>
       <DialogBackdropPrimitive className="fixed inset-0 isolate z-50 bg-black/10 transition-opacity duration-100 supports-backdrop-filter:backdrop-blur-xs data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
-      <DialogContentPrimitive className="fixed inset-x-0 top-[12vh] z-50 mx-auto mt-0 mb-auto flex max-h-[min(32rem,calc(100dvh-14vh))] w-[calc(100%-2rem)] max-w-xl flex-col overflow-hidden rounded-xl bg-popover p-0 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 backdrop:bg-transparent data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none max-sm:top-0 max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-t-none">
+      <DialogContentPrimitive className="fixed inset-x-0 top-[12vh] z-50 mx-auto mt-0 mb-auto flex max-h-[min(40rem,calc(100dvh-14vh))] w-[calc(100%-2rem)] max-w-xl flex-col overflow-hidden rounded-xl bg-popover p-0 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 backdrop:bg-transparent data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none max-sm:top-0 max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-t-none">
         <DialogTitlePrimitive className="sr-only">{title}</DialogTitlePrimitive>
         <DialogDescriptionPrimitive className="sr-only">{description}</DialogDescriptionPrimitive>
         {children}
@@ -89,7 +89,7 @@ function CommandInput({
 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandListPrimitive>) {
   return (
     <CommandListPrimitive
-      className={cn("min-h-0 flex-1 scroll-py-1 overflow-y-auto p-1 outline-none", className)}
+      className={cn("scroll-quiet min-h-0 flex-1 [scrollbar-gutter:auto] scroll-py-1 overflow-y-auto p-1 outline-none", className)}
       {...props}
     />
   )

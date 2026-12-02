@@ -10,6 +10,7 @@ import { GridLink, GridWaits } from "@/components/ui/grid";
 import {
   CONCEPTS,
   counted,
+  decidesHere,
   folderHref,
   folderLabel,
   orderOf,
@@ -87,8 +88,11 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
       ];
   const sorted = withOrder(base, order);
   // Editors and Admins may leave a note for agents on a folder (its right-click menu).
-  const role = (await getTree()).data?.role;
+  const tree = (await getTree()).data;
+  const role = tree?.role;
   const asks = role !== undefined && role !== "reader";
+  // What waits is said only to who decides it (lib/explorer.ts decidesHere): it needs no one else.
+  const decides = tree ? decidesHere(tree) : false;
   // The tree lists a folder's newest files: this call read them when it's in that order, from the top.
   const kids =
     order === "newest" && !params.after
@@ -108,7 +112,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
           line: f.line,
           ...(asks ? { request: f.path } : {}),
           cells: [
-            f.needs > 0 ? (
+            decides && f.needs > 0 ? (
               <GridWaits key="waits" href={folderHref(f.path)}>
                 {f.needs.toLocaleString("en-US")} waiting
               </GridWaits>
@@ -133,7 +137,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
     ) : undefined,
     cells: [
       // What waits on it, in the words of its own page's notice, to that item in Needs you.
-      c.waits ? (
+      decides && c.waits ? (
         <GridWaits key="waits" href={itemHref(c.waits)}>
           {waitsWord(c.waits.kind)}
         </GridWaits>
@@ -161,7 +165,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
             label: folderLabel(UNFILED_NAME, loose),
             line: UNFILED_LINE,
             cells: [
-              waiting > 0 ? (
+              decides && waiting > 0 ? (
                 <GridWaits key="waits" href={UNFILED_HREF}>
                   {waiting.toLocaleString("en-US")} waiting
                 </GridWaits>

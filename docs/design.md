@@ -63,7 +63,7 @@ it or quieten it.
    and pages, never a longer screen.
 4. **Two row heights, everywhere.** A folder's row is two lines (its name,
    then one muted line that says what's in it, cut with an ellipsis; its
-   count and date in their columns, a chevron at its end); a file's row is one line (its name, at most one badge, then
+   count and date in their columns); a file's row is one line (its name, at most one badge, then
    its columns). Concepts' folders and Files' kinds are folder rows; the
    rest lives where the row opens. Needs you and History are one list each,
    with no folders. Needs you's rows stay one line: an item's one sentence
@@ -265,12 +265,17 @@ Buttons in one row are one size.
   yet."), last, shown only while one exists; it behaves as any folder
   (address `/dashboard/concepts?unfiled=1`, tree value `concepts:unfiled`,
   neither of which a real folder can have; breadcrumb "Concepts › Unfiled
-  › title"; Folder fact "Unfiled"). A display rule only: no id changes; Needs you opened
-  lists its items directly (one flat list, as an editor's Source
-  Control, read when it opens, one call), a request of several being the
-  one folder there, holding its changed files. All four roots open one
-  level: Needs you to its items, Concepts to folders and files, Files to
-  kinds, History to days. History's days are those of the timeline's
+  › title"; Folder fact "Unfiled"). A display rule only: no id changes.
+  **The tree shows groups, the pane shows items**, for all four roots:
+  Needs you opens one level to its kinds ("Change requests", "Merges",
+  "Confirm", "Retire", "Waiting for your agent"), only those with
+  something in them, from counts the tree's own call already read (no
+  read of its own). A kind is a leaf: choosing it narrows the list
+  (`?kind=approve|merges|confirm|retire|agent`); Needs you itself shows
+  everything that needs the person. Items are never tree rows: a row
+  brought out (`?item=`), a request's page or a merge's marks its kind.
+  All four roots open one level: Needs you to its kinds, Concepts to
+  folders and files, Files to kinds, History to days. History's days are those of the timeline's
   first page, dates only ("Dec 2, 2026"),
   each a leaf with a calendar icon, at most 14, then "Older" (on down the timeline). A day opens the
   timeline narrowed to it (`?day=`) and is marked; a version's address
@@ -284,8 +289,8 @@ Buttons in one row are one size.
   **The tree starts closed.** With nothing remembered every folder is
   closed, the four roots too: four rows. **The tree shows no counts**, as
   an editor's doesn't: a row's right end holds only the green dot or a
-  change's letter (the dot on Needs you while something waits, on
-  Concepts when something waits inside). How many is in a row's name for
+  change's letter (the dot on Needs you while something needs the person,
+  on each kind they decide, on Concepts when something waits inside). How many is in a row's name for
   a screen reader and the bridge ("Needs you, 11 items"), and in the
   lists' Items column. A root's own screen, and `/dashboard`, marks its row without
   opening it; folders open only when the person clicks. The one
@@ -299,21 +304,28 @@ Buttons in one row are one size.
   until pressed, since what's under it is read when it opens. Choosing a root or a file
   closes a phone's drawer.
 - **The green dot** is the one mark, with one meaning, as an editor marks
-  an uncommitted file: something here waits in Needs you. **The dot
+  an uncommitted file: something here needs the person. **What needs the
+  person is what they decide** (`decidesHere`, `needsYou` in
+  `lib/explorer.ts`): an item theirs to approve, or their own request to
+  withdraw; an Editor while the library asks an Admin to approve, and a
+  Reader, have none. What waits for an agent never does: it has its own
+  kind, with no dot. The dot, the root's count ("Needs you, 2 items"), a
+  folder's "N waiting", and `/dashboard` opening on Needs you all follow
+  this one rule. **The dot
   belongs to the tree; panes say what waits in words.** In the tree a
   file carries it at its row's end, and so does every folder above it.
   It reads "Needs you", or on a folder "Needs you: 3 waiting inside",
   and goes when the item is decided. In a list, the **Needs you** column
   (between Name and Items) says it in green words, no chip, no icon: a
-  folder's "3 waiting", a concept's "A move" (the words of the notice on
-  its own page, `WAITS` in `lib/need-words.ts`), a link to the folder or
-  to the item in Needs you. A column no row on the page fills is left
+  folder's "3 waiting", a concept's "Move" (its What in Needs you, from
+  the one table, `NEED_WORDS` in `lib/need-words.ts`), a link to the
+  folder or to the item in Needs you. A column no row on the page fills is left
   out, and it gives way after By as the pane narrows. A concept's open
-  page says "Needs you: …" with a link to the item.
+  page says "Needs you: …" in the same words, with a link to the item.
 - `Pane`: `PaneBar`, then the place. `FileHead`: an opened file's title
   (`type-title`), one badge, one meta line.
 - `Grid` (`ui/grid.tsx`): the one list, flex rows of fixed-width cells
-  by kind (`where`, `wide`, `size`, `date`, `who`, `actions`), so a
+  by kind (`where`, `what`, `wide`, `size`, `date`, `who`, `actions`), so a
   heading sits over its cells in every list. A column no row fills is
   left out. `GridColumn` is a heading, and a link when the list sorts by
   it, with one quiet arrow for the order in force; `GridRow` is 40px
@@ -324,8 +336,9 @@ Buttons in one row are one size.
   decision, and on a phone the row's second line. A folder's row has
   real columns under their headings, the same template as the files
   beside it: **Items** (how many it holds, a `count` cell) and the date
-  that is true of the place (Concepts: **Changed**), and ends in one quiet chevron (`GridOpens`), the
-  files' rows keeping its room. A `wide` cell takes the room the name
+  that is true of the place (Concepts: **Changed**). No row ends in a chevron: the whole row is
+  the link, its icon says what it is, and the last column ends at the
+  pane's content edge, under Add. A `wide` cell takes the room the name
   leaves and runs to two lines before it is cut: nothing is truncated
   while there is room. A phone keeps the name and one column. Rows,
   hairlines and heading cells sit on the pane's content edges (the
@@ -514,7 +527,7 @@ other pages.** The tree is the list: choosing a file in it
 only that file in the pane, at its own address. Nothing opens over or
 beside a list. A folder is its list (header row, column heads, rows:
 the gist, Needs you, Connected to), nothing else; a concept is read on
-its own page. Only a folder's row ends in a chevron. A folder's Request
+its own page. A folder's Request
 a change is in its row's right-click menu and the palette.
 
 *The document* (`Pane file facts`): the header row (the breadcrumb up
@@ -530,8 +543,9 @@ one notice, then the text.
 
 **One notice pattern on a document** (`FileNotice`): a quiet row under
 the meta line, a green dot when it waits for the person, one sentence,
-and its action or switch at the right. "Needs you: a possible
-duplicate." with Review; "A change is waiting." with Current | Proposed
+and its action or switch at the right. "Needs you: Possible duplicate"
+with Review; "Needs you: Edit" with Current | Proposed (the words of
+Needs you's What, `NEED_WORDS`)
 (Proposed shows its decision); "Version N, from …" with Current version,
 and no dot. No warning triangle. A body over the soft limit (2,000 characters,
 `CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask your agent
@@ -640,33 +654,44 @@ credit left, unreachable) the word matches stand under one quiet line; no
 credits links to Billing.
 
 **Needs you: agents and Libro prepare, a person approves.** It is one
-flat list, as an editor's Source Control: change requests, merges,
-Confirm, Retire, then what waits for an agent. Its columns are Name,
-Kind (Change request, Merge, Confirm, Retire, Waiting for your agent),
-Where (the folder), Since and Decide. `?kind=` narrows it to one kind
-(the breadcrumb "Needs you › Approve changes"); there is no Kind filter
-in the column heading.
+flat list, as an editor's Source Control, of what the person decides:
+change requests, merges, Confirm, Retire. Its columns are Name, What,
+Where (the folder), Since and Decide. `?kind=` narrows it to one kind,
+the tree's row for it (the breadcrumb "Needs you › Change requests"): a
+person's kind lists all of it, with "An Admin approves this" in Decide
+for a member who can't decide (never to one who can, never to a
+Reader); `?kind=agent` lists what waits for an agent, each row's only
+action a Dismiss in the second slot. There is no Kind filter in the
+column heading.
 
-- An item's row: its name, "Libro is sure" or the agent that prepared it
-  as its one badge, its kind, the folder it's about in Where, since
-  when, and its one decision as an outline `sm` button in the last
-  column (Approve, Merge, Replace, Retire, Link, Move, "Set Mar 2,
-  2027"). **Row decisions:** a single other answer (Reject, Dismiss,
-  Retire…) is a quiet ghost button beside the primary, in a fixed 5rem
-  slot; a `⋯` menu, in the same slot, only when it would hold two or
-  more. Every row keeps that slot and a chevron's room, so the Decide
-  buttons line up down the column. Every row is one line (40px), its
-  sentence muted after the name and chips. The row opens the item only when there's something
-  to read before deciding (above); on a phone the decision is the row's
-  second line.
-- **Change requests read like an editor's source control.** In the
-  tree a request of several is a folder named by its title, holding one
-  file per change; a request of one is a single file. Each changed file
-  carries a letter in a fixed-width slot at its right: **M** edited
-  (amber, `text-warning`), **A** new (green), **D** retired (red)
-  (`ChangeLetter`, read aloud as the word). In the tree the letter, or
-  else the green dot, sits in one right-aligned slot, as an editor's git
-  decorations. The
+- **Each row says each thing once.** Name is the concept's own title
+  (a question's, a file's), no prefix; a request of several changes is
+  its own title; a tag pair is its two tags ("k8s → kubernetes"). What
+  says the ask in two or three words, from one table (`NEED_WORDS`):
+  "Edit", "New concept", "Delete", "3 changes", "Possible duplicate",
+  "Same tag?", "See also", "Move to product", "Review by Mar 2, 2027",
+  "Still true?", "Replace", "Retire", "Missed a question"; for an
+  agent's, "Note for agents", "No answer yet", "Not cited yet". Its
+  tooltip holds the reason. At most one quiet chip: "Out of date",
+  "Yours" or "Libro is sure". No sentence after the name, no letter.
+- **Row decisions:** the one decision is an outline `sm` button in the
+  last column (Approve, Merge, Replace, Retire, Link, Move, Set date). A
+  single other answer (Reject, Dismiss, Retire…) is a quiet ghost button
+  beside the primary, in a fixed 5rem slot; a `⋯` menu, in the same
+  slot, only when it would hold two or more. Every row keeps that slot,
+  so the Decide buttons line up down the column. Every row is one line
+  (40px; 44px on a phone). The row opens the item only when there's
+  something to read before deciding (above); on a phone the decision is
+  the row's second line.
+- **As the pane narrows** Where gives way below 1280px, Since below
+  1024px; a phone keeps Name, What (narrower) and Decide. What stays as
+  long as the name and the decision.
+- **Change requests read like an editor's source control.** On the
+  request's page each changed file carries a letter in a fixed-width
+  slot: **M** edited (amber, `text-warning`), **A** new (green), **D**
+  retired (red) (`ChangeLetter`, read aloud as the word); in the
+  Concepts tree a concept that exists only as a request carries **A**,
+  in the one right-aligned slot where the green dot would sit. The
   request is **one page**, a work page, like a pull request's "Files
   changed": its title on one line (`type-subtitle`: a work item, not a
   document), how it stands (and "Yours"), who asked and when, its
@@ -674,9 +699,9 @@ in the column heading.
   from `lg` up, kept at the top of the pane while the page scrolls; then
   every change in order, each a section headed by its letter, its file's
   name and its folder, over its block (see "A work page opens alone"). No sentence repeats what the letter says, and
-  no change has a page of its own: choosing a changed file in the tree
-  goes to its section (`#<change id>`), marked for a moment, the file
-  selected in the tree (`RequestFocus`).
+  no change has a page of its own: its address goes to its section
+  (`#<change id>`), marked for a moment (`RequestFocus`), and the tree
+  marks Change requests.
 - **The decision bar** (`DecisionBar`) is the same everywhere a request
   can be decided: "Approve 3 changes" (filled), Send back, Reject;
   Withdraw for the one who asked. The note's field appears only once Send
@@ -684,8 +709,8 @@ in the column heading.
   one line instead: "Admins approve changes here." or "You asked for this
   one." A request of one can be approved from its row; Revert once
   approved.
-- **From the concept itself**: a concept with a waiting edit says "A
-  change is waiting." (the notice above) with Current | Proposed; Proposed shows the proposed text (its changes a press away)
+- **From the concept itself**: a concept with a waiting edit says
+  "Needs you: Edit" (the notice above) with Current | Proposed; Proposed shows the proposed text (its changes a press away)
   and the decision bar. A concept that exists only
   as a request lists in its folder in the Concepts tree, marked **A**,
   and opens to what's proposed.
@@ -693,13 +718,13 @@ in the column heading.
   a concept's title line, a folder's row menu and the palette open it,
   Editors and Admins): a small dialog, one field, "What
   should change?", and Send. No editor and nothing to copy: the note
-  waits under Waiting for your agent with the dot on its target, the next
+  waits under Waiting for your agent (no dot: it's the agent's), the next
   agent connected writes the change, and it comes back as a change
   request saying who asked and what for.
-- **Waiting for your agent** lists what an agent writes or checks first,
-  each row saying which agent is on it and holding a Dismiss. With no
-  agent connected one line under the list says so and holds the one
-  Copy prompt.
+- **Waiting for your agent** (`?kind=agent`) lists what an agent writes
+  or checks first, each row holding only a Dismiss. It isn't in the
+  person's list, their count or their dot. With no agent connected one
+  line under it says so and holds the one Copy prompt.
 - Who may approve is Settings' to say: "Approve changes", and under it
   "Editors can approve too".
 

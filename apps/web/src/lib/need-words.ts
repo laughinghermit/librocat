@@ -1,48 +1,56 @@
 /**
- * What a Needs you item is called and where it opens: for its row in the
- * pane and its row in the tree alike. Pure.
+ * What a Needs you item is called, what it asks, and where it opens. Pure.
  */
 import { counted, hrefOf, needSlug } from "./explorer";
 import type { Need } from "./librocat";
 import { needHasPage } from "./location-url";
+import { formatDate } from "./utils";
 
-/** What waits on a concept, as its page's one line names it. */
-export const WAITS: Record<string, string> = {
-  date: "a review date",
-  stale: "a check: it's past its review date",
-  synonym: "a tag pair",
-  merge: "a possible duplicate",
-  supersede: "a replacement",
-  deprecate: "retiring",
-  gap: "an unanswered question",
-  add: "a new concept",
-  edit: "an edit",
-  delete: "a deletion",
-  related: "a see-also link",
-  shelve: "a move",
-};
-
-/** What waits on a concept, as a list's Needs you cell says it: "A move". */
-export const waitsWord = (kind: string) => {
-  const w = WAITS[kind] ?? "a decision";
-  return w.charAt(0).toUpperCase() + w.slice(1);
-};
-
-/** Each kind of item in a person's words. */
-export const NEED_KIND: Record<Need["kind"], string> = {
-  date: "Needs a review date",
-  stale: "Past its review date",
-  synonym: "Two names for one tag",
+/**
+ * What a Needs you item asks, in two or three words: one table for every
+ * place that says it. A list row's What, a folder list's Needs you column,
+ * and a concept page's notice ("Needs you: Possible duplicate") all read it.
+ */
+export const NEED_WORDS: Record<Need["kind"], string> = {
+  date: "Review date",
+  stale: "Still true?",
+  synonym: "Same tag?",
   merge: "Possible duplicate",
-  supersede: "Replaced by a newer concept",
-  deprecate: "Ready to retire",
-  gap: "Couldn't answer a question",
+  supersede: "Replace",
+  deprecate: "Retire",
+  gap: "Missed a question",
   add: "New concept",
   edit: "Edit",
-  delete: "Deletion",
+  delete: "Delete",
   related: "See also",
-  shelve: "Move to a folder",
+  shelve: "Move",
 };
+
+/** What waits for an agent, in the same few words: a person's note, a question, a file. */
+export const AGENT_WORDS = {
+  note: "Note for agents",
+  question: "No answer yet",
+  file: "Not cited yet",
+} as const;
+
+/** A kind's word, for a place that knows only the kind (a folder list, a concept's notice). */
+export const waitsWord = (kind: string) => NEED_WORDS[kind as Need["kind"]] ?? "Decide";
+
+/** The notice on a concept something waits on: "Needs you: Edit". */
+export const waitsLine = (kind: string) => `Needs you: ${waitsWord(kind)}`;
+
+/**
+ * An item's What, as its row says it: its kind's word, with the one
+ * detail that makes the ask plain ("Review by Mar 2, 2027", "Move to
+ * product", "3 changes").
+ */
+export function whatOf(p: Need): string {
+  const changes = "changes" in p ? (p.changes ?? 1) : 1;
+  if (isChange(p) && changes > 1) return counted(changes, "change");
+  if (p.kind === "date" && p.target) return `Review by ${formatDate(p.target)}`;
+  if (p.kind === "shelve" && p.target) return `Move to ${p.target}`;
+  return waitsWord(p.kind);
+}
 
 export const isChange = (p: { kind: string }) =>
   p.kind === "add" || p.kind === "edit" || p.kind === "delete";
@@ -63,13 +71,37 @@ export const itemHref = (p: { kind: string; group: string; id: string; request?:
     row: !needHasPage(p.kind),
   });
 
-/** What an item is called in a list: a request's title, else its kind and its concept. */
+/**
+ * What an item is called: its concept's own title, with no prefix (its
+ * What says the ask). A request of several changes is its own title; a
+ * tag pair is its two tags.
+ */
 export function nameOf(p: Need, titles: Record<string, string>): string {
-  if (p.kind === "synonym") return `${NEED_KIND.synonym}: ${p.subject} → ${p.target}`;
-  if (isChange(p) && "title" in p && p.title && "changes" in p && (p.changes ?? 1) > 1) {
-    return `${p.title} (${counted(p.changes ?? 1, "change")})`;
+  if (p.kind === "synonym") return `${p.subject} → ${p.target}`;
+  const parts = "parts" in p && p.parts ? p.parts : [];
+  if (isChange(p) && parts.length > 1 && "title" in p && p.title) return p.title;
+  return titles[p.subject] ?? parts[0]?.title ?? p.subject;
+}
+
+/** Said in an item's Decide cell to a member who can't decide it. */
+export const ADMIN_DECIDES = "An Admin approves this";
+
+/**
+ * What an item's Decide cell holds for the person looking: `decide`, their
+ * decision (theirs to approve, or their own request to withdraw);
+ * `dismiss`, in the agent's own list (`agentList`), for who decides;
+ * `who`, ADMIN_DECIDES, only to a member (not a Reader) who can't decide
+ * a person's item; else nothing. Never `who` to someone who decides.
+ */
+export function decisionOf(
+  p: { route: string; kind: string; yours?: boolean },
+  viewer: { decides: boolean; reader: boolean; agentList?: boolean },
+): "decide" | "dismiss" | "who" | null {
+  if (p.route === "agent") {
+    return viewer.agentList && viewer.decides && !isChange(p) ? "dismiss" : null;
   }
-  return `${NEED_KIND[p.kind]}: ${titles[p.subject] ?? p.subject}`;
+  if (viewer.decides || p.yours === true) return "decide";
+  return viewer.reader ? null : "who";
 }
 
 /** Where a person's note for agents points: its concept, or its folder. */

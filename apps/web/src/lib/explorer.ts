@@ -89,29 +89,25 @@ export const NEED_GROUPS = [
   {
     group: "approve_change",
     slug: "approve",
-    label: "Approve changes",
-    kind: "Change request",
+    label: "Change requests",
     line: "Changes waiting for someone who can approve them",
   },
   {
     group: "check_merge",
     slug: "merges",
-    label: "Check merges",
-    kind: "Merge",
+    label: "Merges",
     line: "Two concepts that say the same thing, with one text drafted from both",
   },
   {
     group: "confirm",
     slug: "confirm",
     label: "Confirm",
-    kind: "Confirm",
     line: "What Libro found: review dates, see-also links, tags, where a concept belongs",
   },
   {
     group: "retire",
     slug: "retire",
     label: "Retire",
-    kind: "Retire",
     line: "Concepts that look replaced or no longer true",
   },
 ] as const;
@@ -121,9 +117,27 @@ export type NeedGroup = (typeof NEED_GROUPS)[number]["group"];
 export const AGENT_GROUP = {
   slug: "agent",
   label: "Waiting for your agent",
-  kind: "Waiting for your agent",
   line: "What an agent writes or checks first, the next time it works",
 } as const;
+
+/**
+ * Whether the person decides what waits here: an Admin, an Editor while
+ * the library doesn't ask for approval (or lets Editors approve); never a
+ * Reader. What needs the person is what they decide, and nothing else.
+ */
+export const decidesHere = (t: { decides: boolean; role: string | null }) =>
+  t.decides && t.role !== "reader";
+
+/**
+ * How many items need the person: what they decide (convex/explorer.ts
+ * tree's `needs.count`, the person's items), none when they decide none.
+ * The root's dot and count, the landing, and the list all say this one.
+ */
+export const needsYou = (t: { decides: boolean; role: string | null; needs: { count: number } }) =>
+  decidesHere(t) ? t.needs.count : 0;
+
+/** A kind of Needs you as the tree lists it, under Needs you: `needs/confirm`. */
+export const needKindValue = (slug: string) => `needs/${slug}`;
 
 export const needSlug = (group: string): NeedSlug =>
   NEED_GROUPS.find((g) => g.group === group)?.slug ?? "confirm";
@@ -176,9 +190,9 @@ export type Root = "needs" | "concepts" | "files" | "history" | "search";
 
 /**
  * A place in the explorer: its root, and the tree's value for it. A folder
- * is `concepts/api/auth`, `needs/<request>`, `files/pdf`;
- * a file is `concept:<id>`, `need:<id>`, `file:<id>`, with the folder it's
- * listed under as `parent`.
+ * is `concepts/api/auth`, `files/pdf`, a kind of Needs you `needs/confirm`;
+ * a file is `concept:<id>`, `file:<id>`, with the folder it's listed under
+ * as `parent`.
  */
 export type Place = { root: Root; value: string; parent?: string };
 
@@ -211,13 +225,10 @@ export function placeOf(pathname: string): Place | null {
   if (first === "folders") return { root: "concepts", value: ["concepts", ...path].join("/") };
   if (first === "needs") {
     const [slug, item] = path;
-    // The one list; a row brought out (`?item=`) is the screen's to say (Here).
+    // The one list; its kind (`?kind=`) and a row brought out (`?item=`) are the screen's to
+    // say (Here). An item's own page, or one change of a request, marks its kind.
     if (!slug || !item) return { root: "needs", value: "needs" };
-    // One change of a request of several: a file in the request's folder.
-    if (path[2]) {
-      return { root: "needs", value: `part:${path[2]}`, parent: `needs/${item}` };
-    }
-    return { root: "needs", value: `need:${item}`, parent: "needs" };
+    return { root: "needs", value: needKindValue(slug), parent: "needs" };
   }
   if (first === "files") {
     const [slug, file] = path;

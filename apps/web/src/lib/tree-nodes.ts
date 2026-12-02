@@ -6,19 +6,18 @@
  * TREE_FILES files a folder: the rest are in the folder's pane. Pure.
  */
 import {
-  changeMark,
+  AGENT_GROUP,
   conceptLabel,
+  counted,
   dayLabel,
   fileHref,
   filesHref,
   folderHref,
   folderLabel,
   historyHref,
-  MARK_WORD,
   NEED_GROUPS,
-  NEEDS,
-  partHref,
-  searchHref,
+  needKindValue,
+  needsHref,
   TREE_DAYS,
   TREE_FILES,
   type TreeChildren,
@@ -30,7 +29,6 @@ import {
 } from "./explorer";
 import { conceptHref } from "./hrefs";
 import type { Files, HistoryRows, Needs } from "./librocat";
-import { itemHref, itemId, nameOf, noteHref } from "./need-words";
 
 type Kids = Record<string, TreeChildren>;
 
@@ -108,104 +106,41 @@ export function folderKids(
   };
 }
 
+/** A kind of Needs you in the tree: a folder that opens its list (`?kind=`), no count on the row. */
+const kindNode = (slug: string, name: string, count: number, dot: boolean): TreeNode => ({
+  value: needKindValue(slug),
+  href: needsHref(slug),
+  name,
+  label: `${name}, ${counted(count, "item")}`,
+  kind: "folder",
+  ...(dot ? { needs: count } : {}),
+});
+
 /**
- * Needs you, one flat list as an IDE's source control shows its changes:
- * each item a file, in the list's order (change requests, merges, what to
- * confirm, what to retire, then what waits for an agent). A request of
- * several changes is the one folder: its changed files, each with its letter.
+ * Needs you's kinds, as the tree lists them: the tree shows groups, the
+ * pane shows items. Each kind with something in it, in the list's order
+ * (change requests, merges, what to confirm, what to retire), then what
+ * waits for an agent; a green dot on a kind the person decides (`decides`),
+ * never on an agent's. From counts a call already read (convex/explorer.ts
+ * tree, needs): `groups`, each kind's; `agent`, what waits for an agent.
  */
-export function needKids(data: Needs): Kids {
-  const item = (p: Needs["items"][number]): TreeNode => {
-    const name = nameOf(p, data.titles);
-    const parts = "parts" in p && p.parts ? p.parts : [];
-    const change = p.kind === "add" || p.kind === "edit" || p.kind === "delete";
-    // A request of several is a folder of its changes; of one, the changed file itself.
-    if (change && parts.length > 1) {
-      return {
-        value: `needs/${itemId(p)}`,
-        href: itemHref(p),
-        name: "title" in p && p.title ? p.title : name,
-        label: folderLabel("title" in p && p.title ? p.title : name, parts.length, "change"),
-        kind: "folder",
-        branch: true,
-      };
-    }
-    const mark = change ? changeMark(p.kind) : undefined;
-    return {
-      value: `need:${itemId(p)}`,
-      href: itemHref(p),
-      name,
-      label: mark ? `${name}, ${MARK_WORD[mark]}` : `${name}, item`,
-      kind: "file",
-      icon: change ? "change" : "concept",
-      ...(mark ? { mark } : {}),
-    };
-  };
-  const out: Kids = {};
-  const person = NEED_GROUPS.flatMap((g) =>
-    data.items.filter((p) => p.route === "person" && p.group === g.group),
-  );
-  // Each request of several: its changed files.
-  for (const p of person) {
-    const parts = "parts" in p && p.parts ? p.parts : [];
-    if (parts.length < 2) continue;
-    out[`needs/${itemId(p)}`] = {
-      nodes: parts.map((x): TreeNode => {
-        const name = data.titles[x.subject] ?? x.title ?? x.subject;
-        const mark = changeMark(x.kind);
-        return {
-          value: `part:${x.id}`,
-          href: partHref(itemId(p), x.id),
-          name,
-          label: mark ? `${name}, ${MARK_WORD[mark]}` : name,
-          kind: "file",
-          icon: "change",
-          ...(mark ? { mark } : {}),
-        };
-      }),
-    };
-  }
-  const w = data.waiting_for_agent;
-  const waiting: TreeNode[] = [
-    ...w.questions.map(
-      (q): TreeNode => ({
-        value: `question:${q.key}`,
-        href: searchHref(q.text),
-        name: q.text,
-        label: `${q.text}, question`,
-        kind: "file",
-        icon: "question",
-      }),
-    ),
-    ...(w.asks ?? []).map(
-      (n): TreeNode => ({
-        value: `note:${n.id}`,
-        href: noteHref(n.target),
-        name: n.text,
-        label: `${n.text}, note for agents`,
-        kind: "file",
-        icon: "change",
-      }),
-    ),
-    ...w.files.map(
-      (f): TreeNode => ({
-        value: `waiting:${f.id}`,
-        href: fileHref(f.id),
-        name: f.title,
-        label: `${f.title}, file`,
-        kind: "file",
-        icon: "file",
-      }),
-    ),
-    ...data.items.filter((p) => p.route === "agent").map(item),
-  ];
-  const all = [...person.map(item), ...waiting];
-  // The request folders come first within the list's order, as they are: no re-sorting.
-  out.needs = capped([], all, NEEDS, all.length);
-  // `capped` counts files: a request of several is a folder, listed all the same.
-  out.needs.nodes = all.slice(0, TREE_FILES);
-  return out;
+export function needKinds(
+  groups: { group: string; count: number }[],
+  agent: number,
+  decides: boolean,
+): TreeChildren {
+  const nodes = NEED_GROUPS.flatMap((g) => {
+    const n = groups.find((x) => x.group === g.group)?.count ?? 0;
+    return n > 0 ? [kindNode(g.slug, g.label, n, decides)] : [];
+  });
+  if (agent > 0) nodes.push(kindNode(AGENT_GROUP.slug, AGENT_GROUP.label, agent, false));
+  return { nodes };
 }
+
+/** Needs you's kinds from its own read (convex/explorer.ts needs). */
+export const needKids = (data: Needs, decides: boolean): Kids => ({
+  needs: needKinds(data.groups, data.waiting_for_agent.count, decides),
+});
 
 /** Files' folders: the kinds the library has. */
 export const kindNodes = (kinds: { kind: string; label: string; count: number }[]): TreeNode[] =>
