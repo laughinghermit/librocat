@@ -70,7 +70,12 @@ export async function HistoryPane({
     }));
   } else {
     rows = data.days.map((d) => {
-      const people = new Set(data.rows.filter((r) => dayAt(r.at, tz) === d.day).map(whoOf));
+      // Whose changes: the people by name (Libro, or "An agent" with nobody behind it), two at most.
+      const people = new Set(
+        data.rows
+          .filter((r) => dayAt(r.at, tz) === d.day)
+          .map((r) => (r.libro ? "Libro" : r.person || "An agent")),
+      );
       const label = dayLabel(d.day, today);
       return {
         key: d.day,
@@ -81,7 +86,7 @@ export async function HistoryPane({
         label: folderLabel(label, d.count, "change"),
         cells: [
           String(d.count),
-          people.size <= 2 ? [...people].join(" · ") : counted(people.size, "person", "people"),
+          people.size <= 2 ? [...people].join(", ") : counted(people.size, "person", "people"),
         ],
       };
     });

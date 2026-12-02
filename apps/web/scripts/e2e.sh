@@ -351,8 +351,9 @@ if wanted mcp; then
   token=$(node_modules/.bin/convex run dev:issueTestAccessToken '{"plan":"individual"}' 2>>"$logs/cli.log" |
     node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).token')
 fi
-# The browser suite, the longest, runs through both waves: no test of it
-# depends on whether concepts are cataloged.
+# The browser suite, the longest, starts first and ends the first wave: it
+# asks Libro and runs Libro's review (concepts.e2e.ts, home.e2e.ts), which
+# need the gateway key the second wave takes away.
 suite browser
 # The longest first, so the last to start are short.
 suite limits LIBROCAT_FAKE_GATEWAY=1
@@ -362,7 +363,7 @@ suite libro LIBROCAT_FAKE_GATEWAY=1
 suite account LIBROCAT_MCP_URL="$mcp"
 suite reference LIBROCAT_FAKE_GATEWAY=1
 suite probe LIBROCAT_FAKE_GATEWAY=1
-finish browser
+finish
 
 # The dashboard suites expect no cataloging, so the gateway key goes first.
 convex env remove AI_GATEWAY_API_KEY

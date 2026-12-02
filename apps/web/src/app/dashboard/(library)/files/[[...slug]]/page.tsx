@@ -1,9 +1,8 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { FileView } from "@/components/file-view";
+import { FileView, filePage } from "@/components/file-view";
 import { FilesPane } from "@/components/files-pane";
 import { fileHref } from "@/lib/explorer";
-
-export const metadata = { title: "Files | librocat" };
 
 type Props = {
   params: Promise<{ slug?: string[] }>;
@@ -15,6 +14,14 @@ type Props = {
     error?: string;
   }>;
 };
+
+/** A file's own name in the tab, as a concept's is (the page's one read, shared). */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const [, id] = ((await params).slug ?? []).map(decodeURIComponent);
+  if (!id) return { title: "Files | librocat" };
+  const { data } = await filePage(id);
+  return { title: `${data?.title || "File"} | librocat` };
+}
 
 /**
  * Files (`/dashboard/files`), one kind (`/pdf`), or a kept file, the

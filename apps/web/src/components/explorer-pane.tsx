@@ -45,7 +45,8 @@ export function Pane({
   children: ReactNode;
 }) {
   const content = (
-    <div className="scroll-quiet flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto md:pr-2">
+    // The page's main landmark: what the header row is about.
+    <main className="scroll-quiet flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto md:pr-2">
       {file && wide ? (
         <div className="flex w-full flex-col">{children}</div>
       ) : file ? (
@@ -54,7 +55,7 @@ export function Pane({
       ) : (
         children
       )}
-    </div>
+    </main>
   );
   return (
     <>

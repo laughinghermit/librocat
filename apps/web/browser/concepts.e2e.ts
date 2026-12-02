@@ -47,7 +47,7 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
       (r) => `${r.getAttribute("data-fit-row")}:${Math.round(r.getBoundingClientRect().height)}`,
     ),
   );
-  expect(heights).toEqual(["tall:56", "tall:56", "row:44"]);
+  expect(heights).toEqual(["tall:56", "tall:56", "row:40"]);
   // The tree opens a branch without leaving the place: its folders load then.
   await expect(screen.getByRole("link", "runbooks, folder, 1 concept")).toBeHidden();
   await browser.locator('[role="tree"] a[href="/dashboard/folders/deploys"] > :first-child').tap();

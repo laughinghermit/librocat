@@ -13,10 +13,10 @@ import {
 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandDialog,
+  CommandField,
   CommandGroup,
   CommandGroupLabel,
   CommandHint,
@@ -56,7 +56,10 @@ const ROOT_ICON: Record<string, ReactNode> = {
  */
 export function HeaderSearch({
   known,
+  quiet = false,
 }: {
+  /** No field in the row (Settings): the dialog alone, opened by its shortcut. */
+  quiet?: boolean;
   /** What the tree has read: each folder's children, by its value. */
   known: Record<string, TreeChildren>;
 }) {
@@ -136,32 +139,18 @@ export function HeaderSearch({
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={WHAT}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => show(true)}
-        className="flex h-8 w-48 min-w-0 items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 text-sm text-muted-foreground outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 max-md:hidden lg:w-64 2xl:w-80"
-        {...agentMark("library.search")}
-      >
-        <Search aria-hidden="true" className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-left">{shown || WHAT}</span>
-        <Kbd keys="mod+k" />
-      </button>
-      <div className="flex md:hidden">
-        <Button
-          variant="ghost"
-          size="icon"
+      {!quiet && (
+        <CommandField
           aria-label={WHAT}
           aria-haspopup="dialog"
           aria-expanded={open}
-          {...agentMark("library.search")}
+          hint={<Kbd keys="mod+k" />}
           onClick={() => show(true)}
+          {...agentMark("library.search")}
         >
-          <Search />
-        </Button>
-      </div>
+          {shown || WHAT}
+        </CommandField>
+      )}
       <CommandDialog
         open={open}
         onOpenChange={(next: boolean) => {

@@ -46,6 +46,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { appLabel } from "./apps";
 import { surfaced } from "./errors";
 import { scheduleFileCatalog } from "./fileCatalog";
 import { type Link, linker, transferUsed } from "./files";
@@ -54,6 +55,7 @@ import { type Change, changeSummary, WATCH_JUDGED, type WatchConcept } from "./l
 import { limitCalls, takeTransfer, transferLeft } from "./limits";
 import { metered } from "./metered";
 import * as model from "./model";
+import { nameOf, peopleOf } from "./people";
 import { requireWorkspace, requireWritableWorkspace } from "./workspaces";
 
 export const KINDS = [
@@ -847,8 +849,12 @@ export const read = mutation({
           : undefined;
       // The page names the concepts drawn from it, each with its description,
       // and says whether it shows the file as it is (its Preview tab).
+      // Who added it, as a list's By says it: "Maya, Claude Code".
+      const adder = src.userId ? nameOf((await peopleOf(c, [src.userId])).get(src.userId)) : null;
+      const addedBy = [adder, src.client ? appLabel(src.client) : null].filter(Boolean).join(", ");
       const titled = {
         ...out,
+        ...(addedBy ? { added_by: addedBy } : {}),
         ...(libro ? { libro } : {}),
         // Its text in a browser tab, as plain text ("Open in browser"), when it has some.
         ...(part === undefined && textUrl ? { text_url: textUrl } : {}),

@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { closeFolder, openFolder, revealWay, settleOpen } from "../src/lib/tree-open";
+import {
+  closeFolder,
+  OPEN_STORE,
+  openFolder,
+  rememberedOpen,
+  revealWay,
+  settleOpen,
+} from "../src/lib/tree-open";
 
 describe("the tree's open folders", () => {
   test("opening a folder opens it alone", () => {
@@ -27,6 +34,23 @@ describe("the tree's open folders", () => {
       "concepts/deploys",
     ]);
     expect(revealWay(["concepts"], ["concepts"])).toEqual(["concepts"]);
+  });
+
+  test("with nothing remembered every folder is closed, the roots too", () => {
+    expect(rememberedOpen(null)).toEqual([]);
+    expect(rememberedOpen("concepts")).toEqual([]);
+    // What the person left open comes back, held to the rule.
+    expect(rememberedOpen(["concepts", "concepts/api", 7, "files/pdf"])).toEqual([
+      "concepts",
+      "concepts/api",
+    ]);
+    // A deep address opens the folders above it and nothing else.
+    expect(revealWay(rememberedOpen(null), ["concepts", "concepts/deploys"])).toEqual([
+      "concepts",
+      "concepts/deploys",
+    ]);
+    // A newer key than the one roots opened themselves under: that state can't come back.
+    expect(OPEN_STORE).toBe("librocat:tree3");
   });
 
   test("the tree's own toggles keep the rule", () => {

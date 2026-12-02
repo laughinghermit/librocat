@@ -31,9 +31,12 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
       body: "No deploys on Fridays.",
     },
   ]);
-  // It waits for an admin: the Library opens on Needs you, its count in the tree.
+  // It waits for an admin: the dashboard's own address shows Needs you, its count in the tree.
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+  await expect(
+    screen.getByRole("navigation", "Breadcrumb").getByText("Needs you", { exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 1 item")).toBeVisible();
   // Needs you lists its groups; the request is in Approve changes, marked as a new file.
   await screen.getByRole("link", "Approve changes, folder, 1 item").first().tap();
@@ -59,9 +62,12 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
   await screen.getByRole("button", "Cancel").tap();
   await screen.getByRole("button", "Approve").tap();
   await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
-  // Nothing waits now: the Library opens on Concepts, the concept in its folder.
+  // Nothing waits now: the same address shows Concepts, the concept in its folder.
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(screen.getByRole("link", "Needs you, 0 items")).toBeVisible();
   await app.open("/dashboard/folders/ops");
   await expect(screen.getByRole("link", "Deploy freeze")).toBeVisible({ timeout: 20_000 });

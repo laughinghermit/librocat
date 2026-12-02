@@ -63,7 +63,7 @@ export function LocalMoment({ at }: { at: number }) {
 
 /**
  * A row's day in the explorer's Changed column, where the viewer is:
- * "2:14 pm" today, "Yesterday", then "Nov 28" ("Oct 22, 2025" before this
+ * "2:14 pm" today, else "Nov 28" ("Oct 22, 2025" before this
  * year).
  */
 export function Stamp({ at }: { at: number }) {

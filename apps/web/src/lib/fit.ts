@@ -5,7 +5,11 @@
  * (docs/design.md, "The list fits the window").
  */
 
-/** A file's row and a folder's (two lines), in px: the grid's two heights (ui/grid.tsx). */
+/**
+ * A file's row and a folder's (two lines), in px: the grid's two heights
+ * (ui/grid.tsx). A file's row is 44 on a phone and 40 past it: the taller
+ * one is counted, so a page never holds a row too many.
+ */
 export const ROW = 44;
 export const TALL = 56;
 

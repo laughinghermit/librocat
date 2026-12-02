@@ -16,9 +16,12 @@ test("a new library is one step: Connect an agent, in a panel that Escape closes
   browser,
 }) => {
   await signIn(browser, "home-fresh", "free");
+  // The dashboard's own address shows the Library in place: no redirect to pay for.
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
-  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible();
+  await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
   // Nothing in it yet: one sentence, what to tell an agent, and the way to connect one.
   await expect(screen.getByText(/^Nothing here yet\. Connect an agent/)).toBeVisible();
   await expect(screen.getByRole("link", "Concepts, 0 concepts")).toBeVisible();
@@ -150,9 +153,9 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
   // A question with no answer is an agent's to fill, not the person's to decide.
   await askUnanswered(who, "zebra crossing rules");
   await reviewNow(who, "date", 2);
-  // Two review dates wait for the person: the Library opens on them, the count theirs alone.
+  // Two review dates wait for the person: the dashboard's address shows them, the count theirs alone.
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 2 items")).toBeVisible();
   // Needs you lists its groups, as folders; the items are inside them.
   await expect(screen.getByRole("link", "Confirm, folder, 2 items").first()).toBeVisible();
@@ -172,10 +175,14 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
     },
   );
   // A review date has nothing to read before deciding: it has no page. Its row carries
-  // its one sentence, the concept to check, and its decision.
+  // its one sentence, which opens the concept to check, its folder, and its decision.
   await app.open("/dashboard/needs/confirm");
-  await expect(screen.getByText("Needs a review date: Launch")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("link", "Needs a review date: Launch")).toBeHidden();
+  await expect(screen.getByText("Needs a review date: Launch").first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    browser.locator('[data-slot="grid-row"] a[href="/dashboard/folders/plans"]'),
+  ).toHaveCount(1);
   await expect(screen.getByText("Libro is sure").first()).toBeVisible();
   await expect(screen.getByRole("button", /^Set /).first()).toBeVisible();
   await expect(
@@ -220,7 +227,7 @@ test("Settings takes the side bar: its sections where the tree was, and the way 
   await expect(browser).toHaveURL(/\/dashboard\/account$/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "Account", { level: 1 })).toBeVisible();
   await screen.getByRole("link", "Back to library").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/(concepts|needs)$/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(screen.getByRole("tree", "Library")).toBeVisible();
 });
 

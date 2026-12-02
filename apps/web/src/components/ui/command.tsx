@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Button as ButtonPrimitive } from "@ui-sdk/react/button"
 import {
   Command as CommandPrimitive,
   CommandEmpty as CommandEmptyPrimitive,
@@ -146,6 +147,38 @@ function CommandHint({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
+/**
+ * The field in a header row that opens the dialog (shadcn's docs search):
+ * a button that looks like a field, its words and shortcut inside; on a
+ * phone, the magnifier alone. One UI SDK Button at every width, so the
+ * agent bridge lists it once, by its name.
+ */
+function CommandField({
+  className,
+  children,
+  hint,
+  ...props
+}: Omit<React.ComponentProps<typeof ButtonPrimitive>, "children"> & {
+  children?: React.ReactNode
+  /** Its shortcut, at the right. */
+  hint?: React.ReactNode
+}) {
+  return (
+    <ButtonPrimitive
+      data-slot="command-field"
+      className={cn(
+        "flex size-8 min-w-0 shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent bg-transparent text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 max-md:text-foreground md:w-48 md:justify-start md:border-input md:px-2.5 md:hover:bg-muted/40 lg:w-64 2xl:w-80",
+        className
+      )}
+      {...props}
+    >
+      <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate text-left max-md:hidden">{children}</span>
+      {hint && <span className="flex max-md:hidden">{hint}</span>}
+    </ButtonPrimitive>
+  )
+}
+
 function CommandSeparator({
   className,
   ...props
@@ -157,6 +190,7 @@ export {
   Command,
   CommandDialog,
   CommandEmpty,
+  CommandField,
   CommandGroup,
   CommandGroupLabel,
   CommandHint,

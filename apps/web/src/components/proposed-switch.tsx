@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState, useTransition } from "react";
 import { openProposed } from "@/app/dashboard/open-actions";
+import { FileNotice } from "@/components/file-notice";
 import { Button } from "@/components/ui/button";
 import { GridLink } from "@/components/ui/grid";
 import { Spinner } from "@/components/ui/spinner";
@@ -38,29 +39,32 @@ export function ProposedSwitch({
   };
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
+      <FileNotice
+        action={
+          <>
+            <Button
+              variant={view === "current" ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={view === "current"}
+              onClick={() => setView("current")}
+              {...agentMark("library.view")}
+            >
+              Current
+            </Button>
+            <Button
+              variant={view === "proposed" ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={view === "proposed"}
+              onClick={show}
+              {...agentMark("library.view")}
+            >
+              Proposed
+            </Button>
+          </>
+        }
+      >
         <GridLink href={part}>A change is waiting.</GridLink>
-        <div className="flex gap-1">
-          <Button
-            variant={view === "current" ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={view === "current"}
-            onClick={() => setView("current")}
-            {...agentMark("library.view")}
-          >
-            Current
-          </Button>
-          <Button
-            variant={view === "proposed" ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={view === "proposed"}
-            onClick={show}
-            {...agentMark("library.view")}
-          >
-            Proposed
-          </Button>
-        </div>
-      </div>
+      </FileNotice>
       {view === "current" ? children : pending || proposed === null ? <Spinner /> : proposed}
     </div>
   );

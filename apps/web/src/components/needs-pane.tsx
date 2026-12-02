@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CheckCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import {
   approveAll,
@@ -219,8 +219,10 @@ export async function NeedsPane({
       ) : undefined;
     return {
       key: p.id,
-      // A row-only item's address is its group's, with its row brought out (`?item=`).
-      href: itemHref(p),
+      // With a page, the row opens it. A row-only item opens the concept it's about, to check
+      // before deciding (its own address is its group's with the row brought out, `?item=`:
+      // the tree's); a tag pair is about no one concept.
+      href: paged || p.kind === "synonym" ? itemHref(p) : conceptHref(p.subject),
       id: p.id,
       // A request of several is a folder of its changed files.
       icon: several ? "folder" : isChange(p) ? "change" : "concept",
@@ -245,21 +247,13 @@ export async function NeedsPane({
         </Badge>
       ) : undefined,
       cells: [
-        paged ? (
-          p.dir ? (
-            <GridLink key="dir" href={folderHref(p.dir)}>
-              {p.dir}
-            </GridLink>
-          ) : (
-            ""
-          )
-        ) : p.kind === "synonym" ? (
-          ""
-        ) : (
-          // The concept it's about, to check before deciding.
-          <GridLink key="concept" href={conceptHref(p.subject)}>
-            {data.titles[p.subject] ?? p.subject}
+        // Where: the folder, in every group. The row's name already says which concept.
+        p.kind !== "synonym" && p.dir ? (
+          <GridLink key="dir" href={folderHref(p.dir)}>
+            {p.dir}
           </GridLink>
+        ) : (
+          ""
         ),
         <Stamp key="at" at={p.created_at} />,
         who,
@@ -403,14 +397,14 @@ export async function NeedsPane({
           )}
         >
           <SubmitButton size="sm" variant="outline" {...agentMark("needs.bulk")}>
-            Approve {adds.length} new concepts
+            <CheckCheck /> Approve {adds.length} new concepts
           </SubmitButton>
         </form>
       )}
       {sureGroups(inGroup).map((g) => (
         <form key={g.kind} action={approveAll.bind(null, g.ids, true)}>
           <SubmitButton size="sm" variant="outline" {...agentMark("needs.bulk")}>
-            Approve {g.ids.length} sure {g.noun}
+            <CheckCheck /> Approve {g.ids.length} sure {g.noun}
           </SubmitButton>
         </form>
       ))}
