@@ -128,7 +128,7 @@ Type, one class per level, never `text-2xl` and the like on a page:
 | Entry | `type-entry` (Literata 16px) | A title inside a block (Libro's answer, `ItemEntryTitle`); an explorer row's name is `text-sm` |
 | Lede | `type-lede` (18px, muted) | Under a public page's title |
 | Body, secondary | `text-sm`, `text-sm text-muted-foreground` | Rows, forms, notes |
-| Mono | `font-mono` | Only what a person copies: a command, a path, an id, a diff |
+| Mono | `font-mono` | Only what a person copies: a command, a path, an id, code in a diff |
 
 ## Components
 
@@ -413,18 +413,32 @@ list, each of its own concepts as a section, and its sub-folders as
 links at the end; 20 concepts a page, "Next" going on; it prints as the
 document alone.
 
-**A work page opens alone.** A change request and a merge fill the pane
-under the header row, in one centred column (`max-w-2xl`, about 72
-characters; a diff may run wider). Prose is the page's own text, with no
-card around it:
+**A work page opens alone, and uses the width.** A change request and a
+merge fill the pane under the header row (`Pane file wide`): a diff is
+the one content that needs the room.
 
 ```
-Pane crumbs = the way back ("Concepts › deploys › Release process")   actions: its decision
-  FileHead title, one badge, one meta line ("Updated Dec 1, 2026 by Maya with Claude Code.")
+Pane crumbs = the way back ("Needs you › Approve changes › Rolling back")
+  title, one badge, who asked, its message          Approve · Send back · Reject   (right, from lg; sticky)
   Notices
-  the body (prose), or a Card (a document, a preview)
-  Details                              closed: folder, type, tags, links, sources, versions
+  per change: M/A/D, the file's name, its folder
+    one block, two equal columns from xl          Current | Proposed
 ```
+
+Each change is one bordered block the content's whole width
+(`ChangeBlock`), two equal columns from `xl` up, as a pull request's
+split view: an edit's fields as rows (label, current, proposed), then
+its text side by side (`DiffSplit`), a changed line opposite its
+replacement, a faint tint where one side has nothing, the words that
+changed a shade stronger, unchanged runs folded into "N unchanged
+lines" across both columns (a press shows them). A new concept is its
+text at the reading measure and, beside it, what it will be filed as; a
+retirement, the text that goes and "Will be retired" with the reason; a
+merge, the merged text and what it's drawn from with Libro's check.
+Below `xl` the block is one column and the diff is the unified one
+(`DiffLines`). A diff is set in the page's face, not monospace; only a
+line inside a fenced block keeps the fixed-width one. Long lines wrap
+in their column: no sideways scroll.
 
 The breadcrumb's folder goes back to the list on the page the person
 left (`return-to.ts`).
@@ -483,13 +497,10 @@ what it holds; its items are file rows under them.
   request is **one page**, a work page, like a pull request's "Files
   changed": its title on one line (`type-subtitle`: a work item, not a
   document), how it stands (and "Yours"), who asked and when, its
-  message; the decision bar once, kept at the top of the pane while the
-  page scrolls; then every change in order, each a section headed by its
-  letter, its file's name and its folder. A new concept shows as it will
-  read (type, description and tags on one quiet line, then its text); an
-  edit shows only the fields it changes, before → after, and its text as
-  a diff with one small "Proposed" button to read it whole; a deletion
-  is one line and a link. No sentence repeats what the letter says, and
+  message; the decision bar once, at the right end of the title's line
+  from `lg` up, kept at the top of the pane while the page scrolls; then
+  every change in order, each a section headed by its letter, its file's
+  name and its folder, over its block (see "A work page opens alone"). No sentence repeats what the letter says, and
   no change has a page of its own: choosing a changed file in the tree
   goes to its section (`#<change id>`), marked for a moment, the file
   selected in the tree (`RequestFocus`).
