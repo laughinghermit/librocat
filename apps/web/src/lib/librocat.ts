@@ -149,9 +149,9 @@ async function paintArgs() {
   }
   const at = URL.parse(head.get(PATH_HEADER) ?? "", "http://x");
   const place = at ? placeOf(at.pathname, at.searchParams) : null;
-  // History's address carries the viewer's zone (`?tz=`, left out at 0), as its pane reads it.
-  const zoned =
-    place?.root === "history" && (at?.searchParams.has("from") || at?.searchParams.has("tz"));
+  // History's address carries the viewer's zone (`?tz=`, left out at 0), as its pages read it:
+  // any History address, so a span or a change paints its way open and its row marked.
+  const zoned = place?.root === "history";
   return {
     ...(Object.keys(open).length > 0 ? { open } : {}),
     ...(place ? { way: wayAbove(place) } : {}),

@@ -26,6 +26,7 @@ const FREE = [
   "library.mode",
   "library.tree",
   "library.sort",
+  "nav.path",
   "library.row-menu",
   "library.row",
   "library.view",

@@ -256,8 +256,9 @@ Buttons in one row are one size.
   field + Ask Libro button, centred as one unit] … [+ Add]. No page
   actions in it.** It is a grid of three
   (`grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`): the breadcrumb's cell (after the menu
-  button and a short rule below `lg`) gives way and truncates, the
-  field and Ask Libro sit centred as one unit at one width, and the right cell holds Add, the
+  button and a short rule below `lg`) has the row up to the search, the
+  field and Ask Libro sit centred as one unit (the field 14rem from `md`,
+  16rem from 1280, 24rem from 1440, so the breadcrumb gains room first), and the right cell holds Add, the
   last thing on every screen (a Reader has none). The one exception:
   while no agent has ever connected to this library, a green (default)
   "Connect" sits just left of Add; once one has, nothing. Every control
@@ -383,15 +384,20 @@ Buttons in one row are one size.
 - `Pane`: `PaneBar`, then the place. `FileHead`: an opened file's title
   (`type-title`), one badge, one meta line.
 - `Grid` (`ui/grid.tsx`): the one list, flex rows of fixed-width cells
-  by kind (`where`, `what`, `wide`, `size`, `date`, `who`, `actions`), so a
-  heading sits over its cells in every list. The name is the one
-  flexible column, taking all the width the others leave; every other
-  column is as wide as its widest content, capped (a date 6rem, What
-  10rem, Where 9rem, By 10rem), so a wide pane gives the name the room.
-  As the list narrows (a container query on the list, not the window),
-  By goes first (under 56rem), then Where (48rem), then the date (42rem).
-  A chip beside a name is cut before the name's first 12 characters, and
-  a cut name says all of itself in its tooltip. A column no row fills is
+  by kind (`path`, `where`, `what`, `change`, `wide`, `size`, `date`,
+  `who`, `actions`), so a heading sits over its cells in every list. The
+  name is the one flexible column, taking all the width the others
+  leave; every other column is as wide as its widest content, capped (a
+  date 6rem, What 15rem, a change's chip 7rem, Where 9rem, By 10rem), so
+  a wide pane gives the name the room (about 22rem in Needs you at
+  1280). As the list narrows (a container query on the list, not the
+  window), a folder's path (Needs you's Where) goes first (under 72rem),
+  then By (56rem), then the other Where columns (48rem), then the date
+  (42rem). A chip is whole or absent, never cut: Needs you's one chip
+  ("Out of date", "Libro is sure") leads its What cell before the short
+  ask, History's ("Updated", "Created", "Deleted since") is its What
+  cell alone, and a status chip beside a name goes when the list is
+  under 42rem. A cut name says all of itself in its tooltip. A column no row fills is
   left out. `GridColumn` is a heading, and a link when the list sorts by
   it, with one quiet arrow for the order in force; `GridRow` is 40px
   (44px on a phone), or 56px with a second line; `GridName` is the row's
@@ -559,7 +565,7 @@ columns are its root's:
 | Concepts | Name · Changed · By |
 | Files | Name · Size · Added · By |
 | Needs you | Name · Kind · Where · Since · Decide |
-| History | Change · Time · By |
+| History | Change · What · Time · By |
 | Search | Name · Where |
 
 Name and Changed sort (a press on the heading; again to turn it round).
@@ -619,8 +625,12 @@ Needs you's What, `NEED_WORDS`)
 and no dot. No warning triangle. A body over the soft limit (2,000 characters,
 `CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask your agent
 to split it." and scrolls with the pane. In a tight header row the
-folders above the title give way first (cut, then to an ellipsis), and
-the title is cut last: the breadcrumb has the row up to the search.
+steps are whole or folded, never cut (shadcn's Collapsed breadcrumb): a
+way of three or more steps keeps its first step and the title and folds
+the middle into "…", a menu of the folded steps ("More of the path"),
+while the breadcrumb is under 30rem (a container query, so the server
+paints the same), and always from five steps. The title is cut only as
+a last resort, its whole text in its tooltip.
 
 *The facts* (`facts-side.tsx`, `Facts stacked`) are part of the
 document, never a pane: from `xl` a column beside the text, as a docs
@@ -732,7 +742,7 @@ credits links to Billing.
 
 **Needs you: agents and Libro prepare, a person approves.** It is one
 flat list, as an editor's Source Control, of what the person decides:
-change requests, merges, Confirm, Retire. Its columns are Name, What,
+change requests, merges, Confirm, Retire. Its columns are Name, What (its chip first),
 Where (the folder), Since and Decide. `?kind=` narrows it to one kind,
 the tree's row for it (the breadcrumb "Needs you › Change requests"): a
 person's kind lists all of it, with "An Admin approves this" in Decide

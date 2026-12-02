@@ -208,9 +208,11 @@ export async function NeedsPane({
   const agentList = named === AGENT_GROUP;
   const viewer = { decides, reader, agentList };
   // The ask in a few words, and why in its tooltip: Libro's reason, or the note it answers.
-  const what = (text: string, why?: string | null) => (
-    <span key="what" title={why || undefined}>
-      {text}
+  // A chip ("Out of date", "Libro is sure") leads it, whole; the words after it are cut.
+  const what = (text: string, why?: string | null, chip?: string | null) => (
+    <span key="what" title={why || undefined} className="flex min-w-0 items-center gap-2">
+      {chip && <Badge variant="outline">{chip}</Badge>}
+      <span className="truncate">{text}</span>
     </span>
   );
   const since = (at: number) => <Stamp key="at" at={at} />;
@@ -256,9 +258,12 @@ export async function NeedsPane({
       id: p.id,
       icon: isChange(p) ? "change" : "concept",
       name: nameOf(p, data.titles),
-      badge: chip ? <Badge variant="outline">{chip}</Badge> : undefined,
       cells: [
-        what(whatOf(p), "note" in p && p.note ? `${p.note.by} asked: ${p.note.text}` : p.reason),
+        what(
+          whatOf(p),
+          "note" in p && p.note ? `${p.note.by} asked: ${p.note.text}` : p.reason,
+          chip,
+        ),
         // Where: the folder. The row's name already says which concept.
         p.kind !== "synonym" && p.dir ? (
           <GridLink key="dir" href={folderHref(p.dir)}>
@@ -373,7 +378,7 @@ export async function NeedsPane({
             { label: "Name" },
             // The ask stays as long as the name and the decision do, a phone too.
             { label: "What", kind: "what", phone: true },
-            { label: "Where", kind: "where" },
+            { label: "Where", kind: "path" },
             { label: "Since", kind: "date" },
             { label: "Decide", kind: "decide" },
           ]}
