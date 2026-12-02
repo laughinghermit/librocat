@@ -240,8 +240,8 @@ person makes (access, billing, approvals).
   below). There is no bar across the window: a side bar runs its height
   (the library selector with librocat's mark at its top, the tree, the
   account and Settings at its foot), and the pane beside it has one
-  header row: the side bar's button, the breadcrumb, the place's own
-  actions, the search field, a quiet **Add** (Attach files, Save a link)
+  header row: the breadcrumb, the place's own actions, the search
+  field, a quiet **Add** (Attach files, Save a link)
   and **Connect** (a panel over the page: pick Claude Code, Codex, Grok
   Build, GitHub Copilot or any other agent that uses MCP, and copy its
   one command or config; nothing is remembered). The tree has four
@@ -249,21 +249,24 @@ person makes (access, billing, approvals).
   decide; opened, its items in one list, a request of several a folder
   of its changed files), **Concepts** (its folders to any depth, then
   the concepts), **Files** (its kinds, then the files) and **History**
-  (nothing under it: one timeline in the pane). The tree starts closed,
-  four rows with their counts; a folder opens and closes on a click, one
-  level at a time, and landing on a deep address opens just the folders
+  (the days of the timeline's first page, "Dec 2" with its count of
+  changes, at most 14, then "Older"; a day narrows the timeline to it,
+  `?day=`). The tree starts closed, four rows with their counts; a
+  folder opens and closes on a click, one level at a time (its chevron
+  opens it in the tree alone), and landing on a deep address opens just the folders
   above it. What's open is kept in the browser tab (`sessionStorage`,
   by library), with no call. A green dot marks a file with something in Needs you and every
   folder above it (`explorer.tree`'s `needs.marks`). The side bar and
-  the pane are resizable panels across the whole window; on a phone the
-  pane alone, with the side bar in a drawer. Settings sits in the same
-  shell.
+  the pane are two fixed panes across the whole window (the side bar
+  17rem, nothing to resize or hide); below 1024px the pane alone, with
+  the side bar in a drawer the header row's menu button opens. Settings
+  sits in the same shell.
 - **One address a place**, and one counted call to open it:
 
   | Place | Address | Call |
   | --- | --- | --- |
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
-  | A concept | `/dashboard/concepts/<id>`: the document alone in the pane, its facts in the right side bar (`/dashboard/folders/<dir>?open=<id>` goes there) | `dashboard.concept` |
+  | A concept | `/dashboard/concepts/<id>`: the document alone in the pane, its facts beside the text (`/dashboard/folders/<dir>?open=<id>` goes there) | `dashboard.concept` |
   | A folder read as one page | `/dashboard/folders/<path>?view=read` | `explorer.folder` with `bodies` (20 concepts a page) |
   | Needs you, one kind, an item | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>` (one kind; `/needs/<group>` redirects there), `/needs/approve/<request>` and `/needs/merges/<id>` (an item with a diff or a draft to read), `?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
   | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (the file alone in the pane; `/files/all/<id>` when its kind isn't known, and `/files/<kind>?open=<id>` goes there) | `explorer.files`; a file `sources.read` |
@@ -273,7 +276,8 @@ person makes (access, billing, approvals).
   The tree's roots (`explorer.tree`) are read once a navigation, by the
   layout, and shared with the page. A folder's children in the tree load
   the first time its branch is opened (`explorer.children`, a server
-  action) and are kept; nothing loads on hover. `/dashboard` shows
+  action; History's days are `explorer.history`'s first page, or come
+  with the History screen's own read) and are kept; nothing loads on hover. `/dashboard` shows
   Needs you in place while something waits for the person (never for a
   Reader), else Concepts. Addresses from before the explorer (`?tab=`,
   `?shelf=`, `/dashboard/review`, `/dashboard/libro/<id>`,
@@ -292,12 +296,12 @@ person makes (access, billing, approvals).
 - **A file opens alone** in the pane, never under its row: a concept, a
   kept file, a change request, a Needs you item, each under a breadcrumb
   that leads back to the folder on the page the person left, with its
-  title and its text in a centred column, and its facts in a side bar at
-  the right (a concept's folder, tags, links, versions, review date and
+  title and its text in a centred block, and its facts beside the text
+  from 1280px, under it below that (a concept's folder, tags, links, versions, review date and
   files, each list of several values a row each, the first five then
   "Show all N"; a kept file's kind, size, origin, date and who added it,
-  with what cites it in the page), which the header row's last button
-  hides. A concept's description is the line under its title. Dates are
+  with what cites it in the page): part of the document, never a pane,
+  with no toggle. A concept's description is the line under its title. Dates are
   a time for today, otherwise the date, never "Today" or "Yesterday".
 - **Needs you: agents and Libro prepare, a person approves.** Each item
   says who works it (`route`, `convex/routing.ts`). What is ready for the
@@ -444,7 +448,7 @@ without the person:
 
 - **Free**: reading and moving around. The explorer's tree (its roots,
   folders and kinds are links; opening a branch, showing the tree on a
-  phone, resizing it), a list's rows, a column heading that sorts, a row's
+  narrow window), a list's rows, a column heading that sorts, a row's
   menu (Open, Copy link, Copy id), pages, the breadcrumb, a
   file's Details, the search field, Settings' tabs, "Show all", Copy
   link, the library selector, Connect and its copy buttons, typing in a

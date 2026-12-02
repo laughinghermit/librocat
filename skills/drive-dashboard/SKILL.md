@@ -42,8 +42,8 @@ Every control is in one of two groups. A control's `confirm` in the
 snapshot says which, before you try.
 
 - **Yours to do:** read the page; the Library's tree (Needs you and its
-  items, Concepts and its folders, Files and its kinds, History, and the
-  files under each), the side bar's button, the account's
+  items, Concepts and its folders, Files and its kinds, History and its
+  days, and the files under each), the narrow window's `"Side bar"` button, the account's
   menu and Settings' tabs
   (Library, Team, Billing, Account, listed in the side bar while in
   Settings, under `"Back to library"`); open a folder, a concept, a file, a
@@ -88,7 +88,8 @@ Anything else on the page is refused too. A refused step comes back with
    (`"deploys, folder, 21 concepts"`), under Files kinds (`"PDFs, folder,
    4 files"`), under Needs you its items directly (`"Edit: Rolling back,
    edited"`, `"… , item"`, `"… , question"`; a request of several is a
-   folder of its changed files), and History has nothing under it.
+   folder of its changed files), under History its days (`"Dec 2, 3
+   changes"`, then `"Older"`; a day narrows the timeline to it).
    Pressing a closed folder opens it, one level, in the tree and the
    pane; pressing an open one closes it (or `setOpen`). Landing on a
    concept's address opens just the folders above it. A green dot labelled `"Needs you"` marks a
@@ -99,9 +100,9 @@ Anything else on the page is refused too. A refused step comes back with
    go back. Pressing a concept (its row, or its file in the tree) shows
    it alone in the pane: its title and text, `"Request a change"` and
    `"Copy link"` in the top row, and its facts (folder, tags, links,
-   versions, each a list, `"Show all N"` past five) in a side bar at the
-   right, which the top row's last button (`"Show details"` /
-   `"Hide details"`) shows and hides. A kept file opens the same way
+   versions, each a list, `"Show all N"` past five) beside the text, or
+   under it as `"Details"` on a narrow window: always on the page, with
+   no button to show them. A kept file opens the same way
    and isn't shown in the dashboard: its page has `"Open in browser"` (a
    new tab) and `"Download"`. A Needs-you item without a page is decided
    on its row, in the Needs you list. History is one timeline, newest
