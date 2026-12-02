@@ -188,7 +188,8 @@ export function ImportButton() {
         onClick={open}
         {...agentMark("data.import")}
       >
-        {busy ? <Spinner /> : <Upload />} {busy ?? "Import"}
+        {busy && <Spinner />}
+        <Upload /> {busy ?? "Import"}
       </Button>
     </>
   );

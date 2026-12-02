@@ -31,28 +31,23 @@ function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
 
 /**
  * A step. `parent`: a step back up, which a phone leaves out (it shows the
- * place alone). `titled`: the place is a document whose page shows its
- * title as the heading, so in a tight row the title gives way and the
- * folders above it stay.
+ * place alone). The breadcrumb has the row's room up to the search field:
+ * in a tight row the steps above give way first and the place (a
+ * document's title too) is cut last.
  */
 function BreadcrumbItem({
   className,
   parent = false,
-  titled = false,
   ...props
-}: React.ComponentProps<"li"> & { parent?: boolean; titled?: boolean }) {
+}: React.ComponentProps<"li"> & { parent?: boolean }) {
   return (
     <li
       className={cn(
-        // A step back up gives way first, cut with an ellipsis; the place itself keeps its start.
+        // The steps back up give way first, cut with an ellipsis; the place itself (a
+        // document's title too) is cut last, keeping at least its start.
         "inline-flex min-w-0 items-center gap-1.5",
-        titled
-          ? parent
-            ? "shrink-0 max-md:hidden"
-            : "min-w-8 shrink-[1000]"
-          : parent
-            ? "shrink-[4] max-md:hidden"
-            : "min-w-24 shrink",
+        // A step never shrinks to nothing: its start and an ellipsis stay to press.
+        parent ? "min-w-10 shrink-[1000] max-md:hidden" : "min-w-24 shrink",
         className
       )}
       {...props}

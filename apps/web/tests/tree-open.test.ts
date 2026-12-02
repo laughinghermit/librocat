@@ -1,8 +1,15 @@
 import { describe, expect, test } from "vitest";
 import {
   closeFolder,
-  OPEN_STORE,
+  decodeOpen,
+  encodeOpen,
+  OPEN_CAP,
+  OPEN_COOKIE,
+  openCookieLine,
+  openCookieName,
   openFolder,
+  PAINT_FOLDERS,
+  paintPlan,
   rememberedOpen,
   revealWay,
   settleOpen,
@@ -49,8 +56,8 @@ describe("the tree's open folders", () => {
       "concepts",
       "concepts/deploys",
     ]);
-    // A newer key than the one roots opened themselves under: that state can't come back.
-    expect(OPEN_STORE).toBe("librocat:tree3");
+    // A newer name than the one roots opened themselves under: that state can't come back.
+    expect(OPEN_COOKIE).toBe("librocat-open3");
   });
 
   test("the tree's own toggles keep the rule", () => {
@@ -61,5 +68,55 @@ describe("the tree's open folders", () => {
     // Remembered from before the rule: nothing is open under a closed folder.
     expect(settleOpen([], ["concepts/api/auth", "concepts", "files/pdf"])).toEqual(["concepts"]);
     expect(settleOpen(["needs"], ["needs", "needs/retire"])).toEqual(["needs", "needs/retire"]);
+  });
+});
+
+describe("the cookie that remembers what's open", () => {
+  test("encodes and decodes every value, whatever it holds", () => {
+    const open = ["concepts", "concepts/api", "concepts/a,b c", "year:2026", "week:2026-11-30"];
+    expect(decodeOpen(encodeOpen(open))).toEqual(open);
+    expect(encodeOpen(["concepts/a,b"])).toBe("concepts%2Fa%2Cb");
+  });
+  test("keeps the newest OPEN_CAP, the oldest dropped", () => {
+    const many = Array.from({ length: OPEN_CAP + 5 }, (_, i) => `concepts/f${i}`);
+    const back = decodeOpen(encodeOpen(many));
+    expect(back).toHaveLength(OPEN_CAP);
+    expect(back[0]).toBe("concepts/f5");
+    expect(back.at(-1)).toBe(`concepts/f${OPEN_CAP + 4}`);
+  });
+  test("a value that isn't ours reads as nothing, and the rest still comes back", () => {
+    expect(decodeOpen(undefined)).toEqual([]);
+    expect(decodeOpen("")).toEqual([]);
+    expect(decodeOpen("concepts,%E0%A4%A,needs")).toEqual(["concepts", "needs"]);
+  });
+  test("decoded, it's held to the rule: nothing open under a closed folder", () => {
+    expect(rememberedOpen(decodeOpen(encodeOpen(["concepts/api", "needs"])))).toEqual(["needs"]);
+  });
+  test("one cookie per library, for the dashboard only", () => {
+    expect(openCookieName("k123")).toBe("librocat-open3.k123");
+    expect(openCookieLine("k123", ["concepts"])).toBe(
+      "librocat-open3.k123=concepts; Path=/dashboard; Max-Age=31536000; SameSite=Lax",
+    );
+  });
+});
+
+describe("what the server paints open", () => {
+  test("the remembered opens and the way down to the address", () => {
+    const plan = paintPlan(["concepts", "concepts/api", "files"], ["concepts", "concepts/deploys"]);
+    expect(plan.open).toEqual(["concepts", "concepts/api", "files", "concepts/deploys"]);
+    // The way first, then the remembered; the roots come with the tree itself.
+    expect(plan.folders).toEqual(["deploys", "api"]);
+    expect(plan.periods).toEqual([]);
+  });
+  test("reads at most PAINT_FOLDERS folders, the way and the shallowest first", () => {
+    const deep = ["concepts", ...Array.from({ length: 20 }, (_, i) => `concepts/f${i}`)];
+    const plan = paintPlan([...deep, "concepts/f0/x"], ["concepts", "concepts/f19"]);
+    expect(plan.folders).toHaveLength(PAINT_FOLDERS);
+    expect(plan.folders[0]).toBe("f19");
+    expect(plan.folders).not.toContain("f0/x");
+  });
+  test("History's branches on the way are its periods", () => {
+    const way = ["history", "year:2026", "month:2026-11", "week:2026-11-30"];
+    expect(paintPlan([], way).periods).toEqual(way);
   });
 });

@@ -20,8 +20,8 @@
  * page `?page=`, its next read `?after=` with `?from=`.
  */
 
-import { isDay, wayToPeriod, weekOf } from "./history-periods";
-import { type Location, locationHref, type NeedSlug } from "./location-url";
+import { isDay, spanCrumbs, spanOf, wayToPeriod, weekOf } from "./history-periods";
+import { type Location, locationHref, NEED_SLUGS, type NeedSlug } from "./location-url";
 
 export type { Location, NeedSlug };
 
@@ -214,9 +214,15 @@ const decoded = (parts: string[]) =>
  * Where a pathname is in the tree: a folder is itself; a file is itself,
  * under its folder (a concept's folder, a kept file's kind, an item's
  * group). Null off the explorer (Settings), and at `/dashboard`, whose
- * screen says where it landed. Pure.
+ * screen says where it landed. `search`, the address's query, says what a
+ * pathname alone can't: Needs you's kind (`?kind=`) and History's span
+ * (`?from=&to=`), so the server marks the right row in its first paint and
+ * the screen's `Here` only confirms it. Pure.
  */
-export function placeOf(pathname: string): Place | null {
+export function placeOf(
+  pathname: string,
+  search?: { get(name: string): string | null } | null,
+): Place | null {
   const [, dash, first, ...rest] = decoded(pathname.split("/"));
   if (dash !== "dashboard") return null;
   const path = rest.filter(Boolean);
@@ -232,7 +238,12 @@ export function placeOf(pathname: string): Place | null {
     const [slug, item] = path;
     // The one list; its kind (`?kind=`) and a row brought out (`?item=`) are the screen's to
     // say (Here). An item's own page, or one change of a request, marks its kind.
-    if (!slug || !item) return { root: "needs", value: "needs" };
+    if (!slug || !item) {
+      const kind = search?.get("kind");
+      return kind && (NEED_SLUGS as readonly string[]).includes(kind)
+        ? { root: "needs", value: needKindValue(kind), parent: "needs" }
+        : { root: "needs", value: "needs" };
+    }
     return { root: "needs", value: needKindValue(slug), parent: "needs" };
   }
   if (first === "files") {
@@ -246,12 +257,27 @@ export function placeOf(pathname: string): Place | null {
     // A version's address names its day: that day is marked under its week, month and year
     // (a span's own screen, `?from=&to=`, says where it is itself).
     const [day] = path;
-    return isDay(day)
-      ? { root: "history", value: `day:${day}`, parent: `week:${weekOf(day).start}` }
-      : { root: "history", value: "history" };
+    if (isDay(day)) {
+      return { root: "history", value: `day:${day}`, parent: `week:${weekOf(day).start}` };
+    }
+    // A span, as history-pane.tsx says it to the tree: its own level, a day under its week.
+    const span = spanOf(search?.get("from") ?? undefined, search?.get("to") ?? undefined);
+    const steps = spanCrumbs(span);
+    const last = steps[steps.length - 1];
+    const above = steps[steps.length - 2];
+    if (!last?.value || last.value === "history") return { root: "history", value: "history" };
+    return last.value.startsWith("day:") && above
+      ? { root: "history", value: last.value, parent: above.value }
+      : { root: "history", value: last.value };
   }
   if (first === "search") return { root: "search", value: "" };
   return null;
+}
+
+/** The folders above a place, top first: a file's own folder and every one over it, a folder's over it. Pure. */
+export function wayAbove(place: Place | { value: string; parent?: string } | null): string[] {
+  if (!place) return [];
+  return place.parent ? wayTo(place.parent) : wayTo(place.value).slice(0, -1);
 }
 
 /** The tree values to open on the way down to a folder's value, itself last: `concepts`, `concepts/api`, `concepts/api/auth`. Pure. */

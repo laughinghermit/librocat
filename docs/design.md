@@ -346,10 +346,13 @@ Buttons in one row are one size.
   a file, a request, a folder) opens just the folders above it. One
   level opens at a time (`lib/tree-open.ts`): a folder shows what's
   directly in it with its own folders closed, and closing a folder
-  forgets everything open under it. What the person opened is kept in
-  `sessionStorage` by library (`librocat:tree3:<library>`, no server
-  call); a Needs you or History kept open shows closed after a reload
-  until pressed, since what's under it is read when it opens. Choosing a root or a file
+  forgets everything open under it. What the person opened is kept in a
+  cookie per library (`librocat-open3.<library>`, lib/tree-open.ts), so
+  the server paints the tree as it was left, with the way down to the
+  address and its row marked: nothing opens or moves after the first
+  paint. A folder past the server's 12, a kept file kind, or History away
+  from its own pages shows closed until pressed, since what's under it
+  is read when it opens. Choosing a root or a file
   closes a phone's drawer.
 - **The green dot** is the one mark, with one meaning, as an editor marks
   an uncommitted file: something here needs the person. **What needs the
@@ -374,14 +377,21 @@ Buttons in one row are one size.
   each (the server brings a folder's waiting concepts on its first page,
   `folder` `waiting`); nothing says "waiting first". The Needs you
   column shows on every page while anything in the folder waits, on
-  whichever page; it gives way after By as the pane narrows. A
+  whichever page. A
   concept's open page leads its notice with the same dot ("● A change
   is waiting · Review").
 - `Pane`: `PaneBar`, then the place. `FileHead`: an opened file's title
   (`type-title`), one badge, one meta line.
 - `Grid` (`ui/grid.tsx`): the one list, flex rows of fixed-width cells
   by kind (`where`, `what`, `wide`, `size`, `date`, `who`, `actions`), so a
-  heading sits over its cells in every list. A column no row fills is
+  heading sits over its cells in every list. The name is the one
+  flexible column, taking all the width the others leave; every other
+  column is as wide as its widest content, capped (a date 6rem, What
+  10rem, Where 9rem, By 10rem), so a wide pane gives the name the room.
+  As the list narrows (a container query on the list, not the window),
+  By goes first (under 56rem), then Where (48rem), then the date (42rem).
+  A chip beside a name is cut before the name's first 12 characters, and
+  a cut name says all of itself in its tooltip. A column no row fills is
   left out. `GridColumn` is a heading, and a link when the list sorts by
   it, with one quiet arrow for the order in force; `GridRow` is 40px
   (44px on a phone), or 56px with a second line; `GridName` is the row's
@@ -609,7 +619,8 @@ Needs you's What, `NEED_WORDS`)
 and no dot. No warning triangle. A body over the soft limit (2,000 characters,
 `CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask your agent
 to split it." and scrolls with the pane. In a tight header row the
-title gives way before the folders above it: the page shows it anyway.
+folders above the title give way first (cut, then to an ellipsis), and
+the title is cut last: the breadcrumb has the row up to the search.
 
 *The facts* (`facts-side.tsx`, `Facts stacked`) are part of the
 document, never a pane: from `xl` a column beside the text, as a docs

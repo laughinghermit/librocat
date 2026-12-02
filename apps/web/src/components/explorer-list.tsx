@@ -22,7 +22,6 @@ import {
   GridGroup,
   GridHead,
   GridName,
-  type GridNarrow,
   GridRow,
 } from "@/components/ui/grid";
 
@@ -70,8 +69,6 @@ export type ListColumn = {
   kind?: GridCellKind;
   /** A phone keeps this column too (a date always stays). */
   phone?: boolean;
-  /** Below this width the column gives way, before the phone's own cut. */
-  narrow?: GridNarrow;
   /** Shown even when no row of this page fills it (Needs you, while something on another page waits). */
   keep?: boolean;
   sort?: { href: string; direction: "ascending" | "descending" | null };
@@ -209,7 +206,6 @@ export function ListRows({
             key={c.label}
             kind={c.kind}
             phone={c.phone ?? c.kind === "date"}
-            narrow={c.narrow}
             sort={c.sort}
           >
             {c.label}
@@ -248,12 +244,7 @@ export function ListRows({
                   {r.actions}
                 </GridActions>
               ) : (
-                <GridCell
-                  key={c.label}
-                  kind={c.kind ?? "who"}
-                  phone={c.phone ?? c.kind === "date"}
-                  narrow={c.narrow}
-                >
+                <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
                   {r.cells[c.i]}
                 </GridCell>
               ),

@@ -18,7 +18,7 @@ import { getLibraries, getMe, getTree, libraryItems, type Me, mcpUrl } from "@/l
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 import { indexOveragePrice, usd } from "@/lib/site";
-import { folderKids, kindNodes, needKinds } from "@/lib/tree-nodes";
+import { folderKids, kindNodes, needKinds, periodKids } from "@/lib/tree-nodes";
 import { formatBytes } from "@/lib/utils";
 
 // A person's own library: never in a search engine.
@@ -82,7 +82,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
             ...folderKids("", tree.concepts.folders, tree.concepts.files, tree.concepts.unfiled),
             files: { nodes: kindNodes(tree.files.kinds) },
             needs: needKinds(tree.needs.groups, tree.needs.agent, decidesHere(tree)),
+            // The branches the first paint opens (convex/explorer.ts tree `opened`, `periods`).
+            ...Object.assign(
+              {},
+              ...(tree.opened ?? []).map((b) => folderKids(b.path, b.folders, b.files, b.count)),
+              ...(tree.periods ?? []).map((p) => periodKids(p.unit, p.of, p.keys, p.tz)),
+            ),
           },
+          open: tree.open ?? [],
           marks: decidesHere(tree)
             ? tree.needs.marks
             : { concepts: [], folders: [], adds: tree.needs.marks.adds },

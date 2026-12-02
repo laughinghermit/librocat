@@ -34,6 +34,16 @@ export function proxy(request: NextRequest) {
     const to = URL.parse(next, request.url);
     if (to?.origin === request.nextUrl.origin) return NextResponse.redirect(to);
   }
+  if (isProtected(path)) {
+    // The address, for the layout: the tree's first paint opens the way down to it and marks
+    // its row (lib/librocat.ts paintArgs). A layout isn't told the page's address otherwise.
+    const head = new Headers(request.headers);
+    const search = new URLSearchParams(request.nextUrl.search);
+    search.delete("_rsc");
+    const query = search.toString();
+    head.set("x-librocat-path", `${path}${query ? `?${query}` : ""}`.slice(0, 2000));
+    return NextResponse.next({ request: { headers: head } });
+  }
   return NextResponse.next();
 }
 

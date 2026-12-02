@@ -18,7 +18,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   Fragment,
@@ -75,20 +75,14 @@ import {
   type TreeNode,
   UNFILED,
   UNFILED_NAME,
+  wayAbove,
   wayTo,
 } from "@/lib/explorer";
 import { LIBRARY } from "@/lib/hrefs";
 import { dotsFrom, waitingAt } from "@/lib/needs-dots";
 import { readReturn } from "@/lib/return-to";
 import { settingsNav } from "@/lib/site";
-import {
-  closeFolder,
-  OPEN_STORE,
-  openFolder,
-  rememberedOpen,
-  revealWay,
-  settleOpen,
-} from "@/lib/tree-open";
+import { closeFolder, openCookieLine, openFolder, revealWay, settleOpen } from "@/lib/tree-open";
 import { pressOf, type RowKind } from "@/lib/tree-press";
 
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
@@ -119,6 +113,11 @@ export type TreeRoots = {
   agentConnected: boolean;
   /** The library's id: what's open in its tree is remembered by it. */
   library: string;
+  /**
+   * What the server painted open (lib/tree-open.ts paintPlan): the remembered opens and the
+   * way down to the address, their insides in `kids`.
+   */
+  open?: string[];
 };
 
 /** Where a screen says it is: the tree's value for it, and for a file the folder it's listed under and its name. */
@@ -198,37 +197,25 @@ export function ExplorerShell({
   // A phone's drawer closes once it has taken the person somewhere.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new address only
   useEffect(() => setDrawer(false), [pathname]);
-  // What's open in the tree is the person's: kept in this tab (sessionStorage, by
-  // library), so a folder they closed stays closed as they move, and across a reload.
-  // One level opens at a time (lib/tree-open.ts): a folder closed forgets what was open under it.
-  // Null until read; with nothing remembered every folder is closed, the roots too.
-  const [expanded, setOpen] = useState<string[] | null>(null);
-  const store = `${OPEN_STORE}:${roots.library}`;
-  // Read before the first paint (a layout effect), so a reload paints the tree as it was left,
-  // not closed and then open. The server can't see this tab's storage; it renders closed.
-  useLayoutEffect(() => {
-    let kept: unknown = null;
-    try {
-      kept = JSON.parse(window.sessionStorage.getItem(store) ?? "null");
-    } catch {
-      // No storage (a private window): the tree starts closed.
-    }
-    // Held to the rule: no folder open under a closed one.
-    setOpen(rememberedOpen(kept));
-  }, [store]);
+  // What's open in the tree is the person's: kept in a cookie per library (lib/tree-open.ts),
+  // so a folder they closed stays closed as they move, and across a reload. The server reads it
+  // and paints the tree open as it was left, with the way down to the address (`roots.open`):
+  // nothing opens after the first paint. One level opens at a time: a folder closed forgets
+  // what was open under it. With nothing remembered every folder is closed, the roots too.
+  const [expanded, setOpen] = useState<string[] | null>(() => roots.open ?? []);
+  const library = roots.library;
   const setExpanded = useCallback(
     (next: (was: string[]) => string[]) => {
       setOpen((was) => {
         const now = next(was ?? []);
-        try {
-          window.sessionStorage.setItem(store, JSON.stringify(now));
-        } catch {
-          // Not remembered, then.
-        }
+        // Written here, no request of its own; the next page load sends it. Built by
+        // lib/tree-open.ts (each value encoded, tested), synchronous so a reload right after sees it.
+        // biome-ignore lint/suspicious/noDocumentCookie: one small line, built and tested in one place
+        if (library) document.cookie = openCookieLine(library, now);
         return now;
       });
     },
-    [store],
+    [library],
   );
   const value = useMemo(
     () => ({
@@ -433,7 +420,7 @@ export function PaneBar({
           return (
             <Fragment key={`${c.label}:${c.href ?? ""}`}>
               {i > 0 && <BreadcrumbSeparator />}
-              <BreadcrumbItem parent={i < crumbs.length - 1} titled={file}>
+              <BreadcrumbItem parent={i < crumbs.length - 1}>
                 {c.href ? (
                   <CrumbLink href={c.href}>{c.label}</CrumbLink>
                 ) : i < crumbs.length - 1 ? (
@@ -608,8 +595,11 @@ function ExplorerTree() {
   // remembered from before but not read since shows closed, and reads when pressed.
   const expanded = (open ?? []).filter((v) => known[v]);
   const pathname = usePathname();
+  // The address's query too (Needs you's `?kind=`, History's span): the server marks the same
+  // row in its first paint, and the screen's Here only confirms it.
+  const search = useSearchParams();
   const place: Spot | null =
-    (here && here.pathname === pathname ? here : null) ?? placeOf(pathname);
+    (here && here.pathname === pathname ? here : null) ?? placeOf(pathname, search);
   // The open file is in the tree: listed under its folder, or put there by its name (one past
   // the folder's first files). Until its folder is read, the folder is marked.
   const listed = (p: Spot) =>
@@ -618,7 +608,7 @@ function ExplorerTree() {
     (known[p.parent] !== undefined && Boolean(p.name));
   const value = place ? (listed(place) ? place.value : (place.parent ?? null)) : null;
   // The folders above where the screen is: a file's own folder, and every folder over it.
-  const above = place ? (place.parent ? wayTo(place.parent) : wayTo(place.value).slice(0, -1)) : [];
+  const above = wayAbove(place);
   const [tz, setTz] = useState(0);
   useEffect(() => setTz(new Date().getTimezoneOffset()), []);
   const asked = useRef(new Map<string, Promise<void>>());

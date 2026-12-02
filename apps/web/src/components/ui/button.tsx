@@ -1,5 +1,6 @@
-import type * as React from "react";
+import * as React from "react";
 import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
+import { Spinner } from "@/components/ui/spinner";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
@@ -53,18 +54,54 @@ const buttonVariants = cva(
   },
 );
 
+type Kid = React.ReactElement<{ className?: string; "data-icon"?: string }>;
+
+const isSpinner = (k: React.ReactNode): k is Kid => React.isValidElement(k) && k.type === Spinner;
+/** An icon: a component's element (lucide's), not text or a plain element of the label. */
+const isIcon = (k: React.ReactNode): k is Kid =>
+  React.isValidElement(k) && typeof k.type !== "string" && k.type !== Spinner;
+
+/**
+ * A button never widens while it waits (docs/design.md, "Waiting"): a
+ * spinner among its children takes the place of its first icon (the icon
+ * goes, the spinner is the same 16px); with no icon it sits over the
+ * label's middle, and the label stays, invisible, keeping the width.
+ * Callers only add `{pending && <Spinner />}`.
+ */
+function waiting(children: React.ReactNode): React.ReactNode {
+  const kids = React.Children.toArray(children);
+  const spinner = kids.find(isSpinner);
+  if (!spinner) return children;
+  const rest = kids.filter((k) => k !== spinner);
+  const icon = rest.find(isIcon);
+  if (icon) {
+    return rest.map((k) =>
+      k === icon ? React.cloneElement(spinner, { "data-icon": icon.props["data-icon"] }) : k,
+    );
+  }
+  return [
+    React.cloneElement(spinner, {
+      "data-icon": undefined,
+      className: cn(spinner.props.className, "absolute inset-0 m-auto"),
+    }),
+    <span key="label" className="invisible inline-flex items-center gap-2">
+      {rest}
+    </span>,
+  ];
+}
+
 function Button({
   className,
   variant = "default",
   size = "default",
+  children,
   ...props
 }: Omit<React.ComponentProps<typeof ButtonPrimitive>, "children"> &
   VariantProps<typeof buttonVariants> & { children?: React.ReactNode }) {
   return (
-    <ButtonPrimitive
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
+    <ButtonPrimitive className={cn(buttonVariants({ variant, size, className }))} {...props}>
+      {waiting(children)}
+    </ButtonPrimitive>
   );
 }
 
