@@ -1,0 +1,536 @@
+/**
+ * The Library as a file explorer (docs/cloud.md, "The explorer"): four
+ * roots, Needs you, Concepts, Files, and History. Concepts' folders and
+ * files are the library's folders at every depth (folders.ts), each a node
+ * of the graph; a file opens as a concept (dashboard.ts concept). Search and
+ * Ask stay dashboard.ts `library` and `ask`, whose hits carry their `dir`.
+ *
+ * Each is one counted call (metered.ts), membership-checked as dashboard.ts
+ * is (a Reader reads), and one bounded read set: indexed reads sized by
+ * what they return, never a library's concepts. A library whose folders
+ * aren't built yet (workspaces.foldersBuilt, migrations.ts backfillFolders)
+ * reads a folder from its concepts' ids instead, at most
+ * folders.ts UNBUILT_SCAN of them, and the tree from its shelves.
+ */
+
+import { THESAURUS_ID } from "@librocat/core/library";
+import { ConvexError, v } from "convex/values";
+import { fileKindWords } from "../src/lib/groups";
+import type { Doc, Id } from "./_generated/dataModel";
+import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
+import { appLabel } from "./apps";
+import { agentWork, conceptsNamed } from "./dashboard";
+import { surfaced } from "./errors";
+import {
+  beneath,
+  childFolders,
+  connectedOf,
+  crumbsOf,
+  dirOf,
+  type FileOrder,
+  type Folder,
+  filesIn,
+  folderFromIds,
+  folderName,
+  folderOf,
+  linksAround,
+  MAP_SCAN,
+  mapOf,
+  needsByFolder,
+  pageSize,
+  UNBUILT_SCAN,
+} from "./folders";
+import { openShelf } from "./libro";
+import { roleIn } from "./membership";
+import { metered } from "./metered";
+import * as model from "./model";
+import { nameOf, peopleOf } from "./people";
+import type { Group } from "./routing";
+import { shelvesOf } from "./shelves";
+import { roomBytes } from "./sources";
+import { authUserId, requireWorkspace } from "./workspaces";
+
+const DAY = 86_400_000;
+
+/** A folder path as asked: no slashes at its ends; "" is the root. */
+function pathArg(path: string | undefined): string {
+  const p = (path ?? "").trim().replace(/^\/+|\/+$/g, "");
+  if (p.length > 500 || p.includes("//")) throw new ConvexError("not a folder");
+  return p;
+}
+
+const orderV = v.optional(v.union(v.literal("newest"), v.literal("oldest"), v.literal("name")));
+
+/** Who the signed-in person is here: their role, and whether they decide what waits. */
+async function viewer(ctx: QueryCtx, ws: Doc<"workspaces">) {
+  const me = await authUserId(ctx);
+  const role = me !== null ? await roleIn(ctx, ws, me) : null;
+  // While the library approves changes, only those who approve decide (libro.ts decideProposal).
+  const decides =
+    !ws.approvals || role === "admin" || (role === "editor" && ws.editorApprovals === true);
+  return { me: me ?? undefined, role, decides };
+}
+
+/**
+ * Who wrote a row, from its author keys: the last person to join its
+ * authors by name, and the last agent by its app. One read of the people
+ * the page names, however many rows.
+ */
+async function whoWrote(ctx: QueryCtx, rows: { authors: string[] }[]) {
+  const people = await peopleOf(
+    ctx,
+    rows.flatMap((r) => r.authors.filter((k) => k.startsWith("human:")).map((k) => k.slice(6))),
+  );
+  return (keys: string[]) => {
+    const human = keys.findLast((k) => k.startsWith("human:"));
+    const agent = keys.findLast((k) => !/^(human|process):/.test(k) && k !== "agent");
+    const libro = !human && !agent && keys.some((k) => k.startsWith("process:"));
+    return {
+      by: { name: human ? nameOf(people.get(human.slice(6))) : libro ? "Libro" : null },
+      client: agent ? appLabel(agent) : null,
+    };
+  };
+}
+
+/** The open shelf, every kind, and what needs the person by folder (folders.ts needsByFolder). */
+async function needsHere(ctx: MutationCtx, ws: Doc<"workspaces">) {
+  const shelf = await openShelf(ctx, ws._id, { all: true });
+  return { shelf, needs: needsByFolder(shelf) };
+}
+
+type Needs = ReturnType<typeof needsByFolder>;
+
+/** A folder as the explorer lists it: its name, counts, when it changed, and what needs the person beneath it. */
+const folderRowOf = (f: Folder, needs: Needs) => ({
+  path: f.path,
+  name: folderName(f.path),
+  count: f.count,
+  total: f.total,
+  updatedAt: f.updatedAt,
+  needs: needs.folders.get(f.path) ?? 0,
+});
+
+/** The top folders of a library not yet built, from its shelves: each shelf's concepts as its total. */
+async function topFromShelves(ctx: QueryCtx, ws: Id<"workspaces">) {
+  const { shelves, more } = await shelvesOf(ctx, ws);
+  return {
+    folders: shelves
+      .filter((s) => s.shelf !== "")
+      .map((s) => ({ path: s.shelf, count: 0, total: s.count, updatedAt: s.updatedAt }))
+      .sort((a, b) => (a.path < b.path ? -1 : 1)),
+    capped: more,
+  };
+}
+
+/**
+ * The explorer's four roots with their counts, and what the screen around
+ * them needs: the person's role, whether an agent is connected, the plan's
+ * file size and links, the library's room and counts. A few counted rows,
+ * the open shelf, and the top folders.
+ */
+export const tree = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const ws = await requireWorkspace(ctx);
+    const who = await viewer(ctx, ws);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const { shelf, needs } = await needsHere(c, ws);
+        const status = await model.statusOf(c, ws, shelf.length);
+        const total = Math.max(0, ws.conceptCount - (status.by_type.Thesaurus ?? 0));
+        const top = ws.foldersBuilt
+          ? await childFolders(c, ws._id, "")
+          : await topFromShelves(c, ws._id);
+        const filed = top.folders.reduce((n, f) => n + f.total, 0);
+        const kinds = await model.topCounts(c, ws._id, "source_kind", 50);
+        return {
+          needs: { count: needs.total },
+          concepts: {
+            total,
+            // The concepts at the root, in no folder (exact unless `capped`).
+            unfiled: Math.max(0, total - filed),
+            folders: top.folders.map((f) => folderRowOf(f, needs)),
+            capped: top.capped,
+          },
+          files: { total: ws.sourceCount ?? 0, kinds: kindsOf(kinds) },
+          history: {},
+          built: ws.foldersBuilt === true,
+          role: who.role,
+          decides: who.decides,
+          approvals: ws.approvals === true,
+          editorApprovals: ws.editorApprovals === true,
+          plan: ws.plan,
+          agentConnected:
+            (await c.db
+              .query("agents")
+              .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+              .first()) !== null,
+          status,
+          // Of the library's room: on a Team, less what its other libraries keep.
+          room: await roomBytes(c, ws),
+          maxFileBytes: model.SELF_HOST ? null : model.maxFileBytes(ws.plan),
+          canSaveLinks: model.paidFeatures(ws.plan),
+        };
+      }),
+    );
+  },
+});
+
+/** The kinds of files with their names and counts, the most first. Pure. */
+export const kindsOf = (counts: Record<string, number>) =>
+  Object.entries(counts)
+    .map(([kind, count]) => ({ kind, label: fileKindWords(kind), count }))
+    .sort((a, b) => b.count - a.count || (a.kind < b.kind ? -1 : 1));
+
+/**
+ * One folder ("" for Concepts' root): the way down to it, its folders
+ * first (all, up to folders.ts FOLDERS_MAX, by name), then a page of its
+ * own concepts (`limit`, at most 100) newest first, oldest first, or by
+ * id, the folders it's connected to (both ways, the most first), and how
+ * many concepts are beneath it. `needs`: what waits for the person beneath
+ * a folder, or on a file.
+ */
+export const folder = mutation({
+  args: {
+    path: v.string(),
+    cursor: v.optional(v.union(v.string(), v.null())),
+    order: orderV,
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const ws = await requireWorkspace(ctx);
+    const path = pathArg(args.path);
+    const order: FileOrder = args.order ?? "newest";
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const { needs } = await needsHere(c, ws);
+        const limit = pageSize(args.limit);
+        let kids: { folders: Folder[]; capped: boolean };
+        let docs: Doc<"concepts">[];
+        let cursor: string | null;
+        let connected: ReturnType<typeof connectedOf> = [];
+        let total: number;
+        let count: number;
+        if (ws.foldersBuilt) {
+          kids = await childFolders(c, ws._id, path);
+          const page = await filesIn(c, ws._id, path, { order, cursor: args.cursor, limit });
+          docs = page.docs;
+          cursor = page.cursor;
+          if (path) {
+            const row = await folderOf(c, ws._id, path);
+            total = row?.total ?? 0;
+            count = row?.count ?? 0;
+            connected = connectedOf(path, (await linksAround(c, ws._id, path)).rows);
+          } else {
+            const status = await model.topCounts(c, ws._id, "type");
+            total = Math.max(0, ws.conceptCount - (status.Thesaurus ?? 0));
+            count = Math.max(0, total - kids.folders.reduce((n, f) => n + f.total, 0));
+          }
+        } else {
+          // Not built yet: from the ids beneath it, at most UNBUILT_SCAN (by id), paged by offset.
+          const scan = await c.db
+            .query("concepts")
+            .withIndex("by_workspace_cid", (q) =>
+              path
+                ? q.eq("workspaceId", ws._id).gt("cid", `${path}/`).lt("cid", `${path}/￿`)
+                : q.eq("workspaceId", ws._id),
+            )
+            .take(UNBUILT_SCAN);
+          const read = folderFromIds(path, scan, order);
+          const from = model.parseOffsetCursor(args.cursor ?? null);
+          kids = { folders: read.folders, capped: scan.length === UNBUILT_SCAN };
+          docs = read.files.slice(from, from + limit);
+          cursor = from + limit < read.files.length ? `o:${from + limit}` : null;
+          total = scan.filter((d) => d.cid !== THESAURUS_ID && beneath(path, d.cid)).length;
+          count = read.files.length;
+        }
+        const rows = docs.filter((d) => d.cid !== THESAURUS_ID);
+        const who = await whoWrote(
+          c,
+          rows.map((d) => ({ authors: d.authors ?? [] })),
+        );
+        return {
+          path,
+          name: path ? folderName(path) : "",
+          crumbs: crumbsOf(path),
+          folders: kids.folders.map((f) => folderRowOf(f, needs)),
+          capped: kids.capped,
+          files: rows.map((d) => ({
+            id: d.cid,
+            title: d.title ?? d.cid,
+            type: d.type,
+            description: d.description ?? null,
+            status: d.status,
+            updatedAt: d.updatedAt ?? d._creationTime,
+            ...who(d.authors ?? []),
+            needs: needs.concepts.has(d.cid),
+          })),
+          connected,
+          total,
+          count,
+          needs: path ? (needs.folders.get(path) ?? 0) : needs.total,
+          cursor,
+          built: ws.foldersBuilt === true,
+        };
+      }),
+    );
+  },
+});
+
+/** The folders directly inside one, for opening a branch of the tree: as `folder` lists them. */
+export const children = mutation({
+  args: { path: v.string() },
+  handler: async (ctx, args) => {
+    const ws = await requireWorkspace(ctx);
+    const path = pathArg(args.path);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const { needs } = await needsHere(c, ws);
+        let kids: { folders: Folder[]; capped: boolean };
+        if (ws.foldersBuilt) kids = await childFolders(c, ws._id, path);
+        else if (!path) kids = await topFromShelves(c, ws._id);
+        else {
+          const scan = await c.db
+            .query("concepts")
+            .withIndex("by_workspace_cid", (q) =>
+              q.eq("workspaceId", ws._id).gt("cid", `${path}/`).lt("cid", `${path}/￿`),
+            )
+            .take(UNBUILT_SCAN);
+          kids = {
+            folders: folderFromIds(path, scan).folders,
+            capped: scan.length === UNBUILT_SCAN,
+          };
+        }
+        return {
+          path,
+          folders: kids.folders.map((f) => folderRowOf(f, needs)),
+          capped: kids.capped,
+        };
+      }),
+    );
+  },
+});
+
+/**
+ * The kept files, newest first, one kind or all (`limit`, at most 100 a
+ * page): each with who added it and how many concepts cite it (up to 100
+ * counted), and every kind with its count.
+ */
+export const files = mutation({
+  args: {
+    kind: v.optional(v.string()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const ws = await requireWorkspace(ctx);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const kind = args.kind?.trim();
+        const q = kind
+          ? c.db
+              .query("sources")
+              .withIndex("by_workspace_kind_updated", (q) =>
+                q.eq("workspaceId", ws._id).eq("kind", kind),
+              )
+          : c.db
+              .query("sources")
+              .withIndex("by_workspace_updated", (q) => q.eq("workspaceId", ws._id));
+        const page = await q
+          .order("desc")
+          .paginate({ cursor: args.cursor ?? null, numItems: pageSize(args.limit) });
+        const addedBy = (s: Doc<"sources">) => [
+          ...(s.userId ? [`human:${s.userId}`] : []),
+          ...(s.client ? [s.client] : []),
+        ];
+        const who = await whoWrote(
+          c,
+          page.page.map((s) => ({ authors: addedBy(s) })),
+        );
+        const files = [];
+        for (const s of page.page) {
+          files.push({
+            id: s.sid,
+            title: s.title,
+            kind: s.kind,
+            label: fileKindWords(s.kind),
+            bytes: s.fileBytes ?? s.bytes,
+            ...(s.mime ? { mime: s.mime } : {}),
+            status: s.status ?? "ready",
+            updatedAt: s.updatedAt,
+            ...who(addedBy(s)),
+            cited: (await model.citersOf(c, ws._id, s, 100)).length,
+          });
+        }
+        return {
+          kinds: kindsOf(await model.topCounts(c, ws._id, "source_kind", 50)),
+          files,
+          cursor: page.isDone ? null : page.continueCursor,
+        };
+      }),
+    );
+  },
+});
+
+/** What each group asks of the person, in the order Needs you shows them. */
+const GROUPS: { group: Group; label: string }[] = [
+  { group: "approve_change", label: "Approve changes" },
+  { group: "check_merge", label: "Check merges" },
+  { group: "confirm", label: "Confirm" },
+  { group: "retire", label: "Retire" },
+];
+
+/**
+ * Needs you: what waits for the person, by group (each with its count),
+ * and what waits for an agent (its count, and the questions and files
+ * among it). `items` are the open shelf's (libro.ts openShelf), every
+ * kind, each with its route, group, folder, whether Libro is sure, who
+ * did an agent's part and who took it, and for a change request its
+ * request, title, changes and whether it's out of date; one `group` only
+ * when asked. `titles`: the concepts they name.
+ */
+export const needs = mutation({
+  args: {
+    group: v.optional(
+      v.union(
+        v.literal("approve_change"),
+        v.literal("check_merge"),
+        v.literal("confirm"),
+        v.literal("retire"),
+      ),
+    ),
+  },
+  handler: async (ctx, { group }) => {
+    const ws = await requireWorkspace(ctx);
+    const who = await viewer(ctx, ws);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const shelf = await openShelf(c, ws._id, { all: true });
+        const person = shelf.filter((p) => p.route === "person");
+        const work = await agentWork(c, ws, shelf, who.me);
+        const items = shelf
+          .filter((p) => !group || p.group === group)
+          .map((p) => ({ ...p, dir: p.kind === "synonym" ? null : dirOf(p.subject) }));
+        return {
+          groups: GROUPS.map((g) => ({
+            ...g,
+            count: person.filter((p) => p.group === g.group).length,
+          })),
+          count: person.length,
+          waiting_for_agent: {
+            count: work.count,
+            questions: work.gaps,
+            files: work.files,
+            returned: work.returned,
+          },
+          items,
+          titles: await model.titlesOf(c, ws._id, items.flatMap(conceptsNamed), new Map()),
+          decides: who.decides,
+          approvals: ws.approvals === true,
+        };
+      }),
+    );
+  },
+});
+
+/** The most of a library's changes one day's History reads, from that day on. */
+export const HISTORY_DAY_SCAN = 300;
+
+/** A day ("YYYY-MM-DD") where the person is (`offset`: minutes east of UTC) as its first ms. Pure. */
+export function dayStart(day: string, offset = 0): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const at = m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : Number.NaN;
+  if (!m || !Number.isFinite(at)) throw new ConvexError(`${day} is not a day: use YYYY-MM-DD`);
+  return at - offset * 60_000;
+}
+
+/** The day ("YYYY-MM-DD") a moment falls on where the person is. Pure. */
+export const dayOf = (at: number, offset = 0) =>
+  new Date(at + offset * 60_000).toISOString().slice(0, 10);
+
+/** How many of `rows` fall on each day, the newest day first. Pure. */
+export function daysOf(rows: { at: number }[], offset = 0) {
+  const by = new Map<string, number>();
+  for (const r of rows) {
+    const d = dayOf(r.at, offset);
+    by.set(d, (by.get(d) ?? 0) + 1);
+  }
+  return [...by.entries()]
+    .map(([day, count]) => ({ day, count }))
+    .sort((a, b) => (a.day < b.day ? 1 : -1));
+}
+
+/**
+ * History: the library's changes newest first, a page at a time (as the
+ * Library's History tab reads them, model.ts libraryHistory), with the
+ * days the page holds and how many changes each (by when each was
+ * written, `at`). With `day`, that day's changes alone: read from that
+ * day on, at most HISTORY_DAY_SCAN (`capped` past it), so an imported
+ * change (written then, placed here later) shows on its own day too.
+ * `offset`: the person's minutes east of UTC, for where days begin.
+ */
+export const history = mutation({
+  args: {
+    day: v.optional(v.string()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+    offset: v.optional(v.number()),
+  },
+  handler: async (ctx, { day, cursor, offset }) => {
+    const ws = await requireWorkspace(ctx);
+    const admin = (await viewer(ctx, ws)).role === "admin";
+    const tz = Math.max(-14 * 60, Math.min(14 * 60, Math.round(offset ?? 0)));
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        if (!day) {
+          const page = await model.libraryHistory(c, ws._id, cursor ?? null, admin, "newest");
+          return { days: daysOf(page.rows, tz), rows: page.rows, cursor: page.cursor };
+        }
+        const from = dayStart(day, tz);
+        // A change written that day was placed here then or later (an import's, later).
+        const revs = await c.db
+          .query("revisions")
+          .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id).gte("_creationTime", from))
+          .take(HISTORY_DAY_SCAN);
+        const on = revs.filter((r) => {
+          const at = model.revisionAt(r);
+          return at >= from && at < from + DAY;
+        });
+        const rows = (await model.historyRows(c, on, admin)).sort((a, b) => b.at - a.at);
+        return {
+          days: [{ day, count: rows.length }],
+          rows,
+          cursor: null,
+          capped: revs.length === HISTORY_DAY_SCAN,
+        };
+      }),
+    );
+  },
+});
+
+/**
+ * The library's map: its top folders (at most folders.ts MAP_NODES, the
+ * largest) and how many links and see-alsos join each pair (at most
+ * MAP_EDGES, the most first), deeper folders rolled up to their top ones.
+ * Reads the top folders and the folder pairs (at most MAP_SCAN rows).
+ */
+export const map = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const ws = await requireWorkspace(ctx);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        if (!ws.foldersBuilt) {
+          const top = await topFromShelves(c, ws._id);
+          return { ...mapOf(top.folders, []), built: false };
+        }
+        const top = await childFolders(c, ws._id, "");
+        const rows = await c.db
+          .query("folderLinks")
+          .withIndex("by_workspace_from_to", (q) => q.eq("workspaceId", ws._id))
+          .take(MAP_SCAN);
+        const out = mapOf(top.folders, rows);
+        return { ...out, capped: out.capped || rows.length === MAP_SCAN, built: true };
+      }),
+    );
+  },
+});

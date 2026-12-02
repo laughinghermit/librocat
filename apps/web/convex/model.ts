@@ -59,7 +59,6 @@ import {
   notFoundMessage,
   renderFindingAids,
   reusedNote,
-  shelfOf,
   shelfPrefix,
   type Term,
   THESAURUS_CONCEPT,
@@ -76,6 +75,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { hasAi, modelsInUse } from "./ai";
 import { appLabel } from "./apps";
+import { deleteFolders, dirField, dirOf, moveFolderLinks } from "./folders";
 import { peopleOf } from "./people";
 import { deleteShelves, moveShelves } from "./shelves";
 import { sizeOf, takeUpTo } from "./size";
@@ -997,6 +997,8 @@ export async function reindexConcept(
   ws: Id<"workspaces">,
   before: Doc<"concepts"> | null,
   after: Doc<"concepts"> | null,
+  /** `folderLinks: false`: leave the folder pairs (a migration filing concepts already counted there). */
+  opts: { folderLinks?: boolean } = {},
 ) {
   const rows = before
     ? await ctx.db
@@ -1024,6 +1026,8 @@ export async function reindexConcept(
     if (COUNTED.has(f.kind) && !wasKeys.has(facetKey(f))) await bumpCount(ctx, ws, f, 1);
   const links = (after?.links.length ?? 0) - (filed && before ? before.links.length : 0);
   if (links !== 0) await bumpCount(ctx, ws, { kind: "links", value: "" }, links);
+  // Its folder's links to other folders (folders.ts), by its links and see-also.
+  if (opts.folderLinks !== false) await moveFolderLinks(ctx, ws, before, after);
 }
 
 /** The concepts filed under one facet, in id order (a cursor over the index). */
@@ -1876,6 +1880,8 @@ async function writeRow(
     // client).
     updatedAt: Date.now(),
     catalogStem: catalogStemOf({ title: args.title, description: args.description, tags }),
+    // Its folder, for the explorer's listing by folder (folders.ts).
+    dir: dirField(cid),
   };
   // Automatic indexation: catalog what the writer left blank. One job per
   // concept at a time — a second write while a job is in flight must not
@@ -2247,10 +2253,22 @@ export async function libraryHistory(
     })
     .order(order === "oldest" ? "asc" : "desc")
     .paginate({ cursor, numItems: LIBRARY_HISTORY_PAGE });
-  const who = await revisionPeople(ctx, page.page, admin);
+  return {
+    rows: await historyRows(ctx, page.page, admin),
+    cursor: page.isDone ? null : page.continueCursor,
+  };
+}
+
+/**
+ * Revisions as the library's History lists them (libraryHistory; the
+ * explorer's History reads its own range, explorer.ts): what this page
+ * already read, and one read a concept for its id now.
+ */
+export async function historyRows(ctx: QueryCtx, revs: Doc<"revisions">[], admin: boolean) {
+  const who = await revisionPeople(ctx, revs, admin);
   // A concept's current id, for opening it: a rename moves it, history keeps the row.
   const ids = new Map<string, string | null>();
-  for (const r of page.page) {
+  for (const r of revs) {
     if (!ids.has(r.conceptId)) ids.set(r.conceptId, (await ctx.db.get(r.conceptId))?.cid ?? null);
   }
   // A row's one line, from what this page already read (no read of its own),
@@ -2258,7 +2276,7 @@ export async function libraryHistory(
   // changed ("the body and tags", "from a to b"), told from the version
   // before when it is on the page too. Else null: the row says where the
   // concept is, and tells the rest when it opens.
-  const onPage = new Map(page.page.map((r) => [`${r.conceptId}:${r.seq}`, r]));
+  const onPage = new Map(revs.map((r) => [`${r.conceptId}:${r.seq}`, r]));
   const summaryOf = (r: Doc<"revisions">): string | null => {
     if (r.kind === "create") {
       const said = (r.frontmatter as { description?: unknown } | null)?.description;
@@ -2273,29 +2291,26 @@ export async function libraryHistory(
     // "updated it", "cataloged it": nothing a person reads changed.
     return what === phrase && !phrase.startsWith("checked") ? null : what;
   };
-  return {
-    rows: page.page.map((r) => {
-      const w = who(r);
-      return {
-        key: `${r.conceptId}:${r.seq}`,
-        summary: summaryOf(r),
-        id: ids.get(r.conceptId) ?? null,
-        cid: r.cid,
-        revision: String(r.seq),
-        title: (r.frontmatter as { title?: string } | null)?.title || r.cid,
-        kind: r.kind,
-        at: revisionAt(r),
-        // Where it sits in this library's history: when it was written here (an import's, when imported).
-        placedAt: r._creationTime,
-        importedAt: r.importedAt ?? null,
-        libro: w.libro,
-        person: w.person,
-        agent: w.agent,
-        approver: w.approver,
-      };
-    }),
-    cursor: page.isDone ? null : page.continueCursor,
-  };
+  return revs.map((r) => {
+    const w = who(r);
+    return {
+      key: `${r.conceptId}:${r.seq}`,
+      summary: summaryOf(r),
+      id: ids.get(r.conceptId) ?? null,
+      cid: r.cid,
+      revision: String(r.seq),
+      title: (r.frontmatter as { title?: string } | null)?.title || r.cid,
+      kind: r.kind,
+      at: revisionAt(r),
+      // Where it sits in this library's history: when it was written here (an import's, when imported).
+      placedAt: r._creationTime,
+      importedAt: r.importedAt ?? null,
+      libro: w.libro,
+      person: w.person,
+      agent: w.agent,
+      approver: w.approver,
+    };
+  });
 }
 
 /**
@@ -2732,7 +2747,7 @@ export async function rename(
   }
   const map = new Map([[oldId, newId]]);
   let relinked = 0;
-  // The shelves its linkers sit on changed too: each touched once.
+  // The shelves and folders its linkers sit in changed too: each folder touched once.
   const touched = new Set<string>();
   for (const src of new Set(inRows.map((r) => r.src))) {
     if (src === oldId) continue;
@@ -2749,8 +2764,8 @@ export async function rename(
     });
     await replaceLinks(ctx, ws._id, linker.cid, links);
     await reindexConcept(ctx, ws._id, linker, await ctx.db.get(linker._id));
-    if (!touched.has(shelfOf(linker.cid))) {
-      touched.add(shelfOf(linker.cid));
+    if (!touched.has(dirOf(linker.cid))) {
+      touched.add(dirOf(linker.cid));
       await moveShelves(ctx, ws._id, linker.cid, linker.cid);
     }
     relinked += res.changed;
@@ -2762,7 +2777,7 @@ export async function rename(
   const pin = new Map(row.links.map((l) => [l, l === oldId ? newId : l] as const));
   const body = retargetLinks(own?.body ?? "", oldId, pin).body;
   const links = extractLinks(body, newId);
-  await ctx.db.patch(row._id, { cid: newId, links, updatedAt: Date.now() });
+  await ctx.db.patch(row._id, { cid: newId, links, updatedAt: Date.now(), dir: dirField(newId) });
   if (own) {
     await ctx.db.patch(own._id, { cid: newId, body, ...searchFieldsOf({ ...row, body }) });
   }
@@ -2858,6 +2873,7 @@ export async function deleteSome(ctx: MutationCtx, ws: Id<"workspaces">, budget 
   for (const c of counts) await ctx.db.delete(c._id);
   if (counts.length === budget) return false;
   if (!(await deleteShelves(ctx, ws, budget))) return false;
+  if (!(await deleteFolders(ctx, ws, budget))) return false;
   const bodies = await ctx.db
     .query("bodies")
     .withIndex("by_workspace_cid", (q) => q.eq("workspaceId", ws))
@@ -2877,6 +2893,13 @@ export async function deleteSome(ctx: MutationCtx, ws: Id<"workspaces">, budget 
     .take(budget);
   for (const p of props) await ctx.db.delete(p._id);
   if (props.length === budget) return false;
+  // The grouped change requests those were part of.
+  const batches = await ctx.db
+    .query("changeRequests")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", ws))
+    .take(budget);
+  for (const b of batches) await ctx.db.delete(b._id);
+  if (batches.length === budget) return false;
   // The ready-reference file goes with the library it describes.
   const questions = await ctx.db
     .query("questions")
