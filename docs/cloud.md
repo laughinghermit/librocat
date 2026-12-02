@@ -931,9 +931,18 @@ the Convex log instead (`pnpm exec convex logs`). Never set it on prod.
 builds a throwaway stack from a git worktree of `HEAD`, or of the ref you
 pass (a pull request's branch, after `git fetch`). The stack is an anonymous
 local Convex with the settings below, the fake gateway, and `next dev`. It runs
-the six suites in the order below and the limits
-(`tests/limits.e2e.test.ts`), then stops everything and removes the
-worktree. A failing suite leaves its logs and prints where. It needs ports
+every suite in `tests/*.e2e.test.ts` and the browser suite side by side, in
+two waves (with the fake gateway's key, then without it, for the dashboard
+suites), then stops everything and removes the worktree. Name suites to run
+only those (`pnpm run e2e browser mcp`). A failing suite leaves its logs and
+prints where. GitHub runs it on every pull request (`.github/workflows/e2e.yml`);
+locally it is for debugging a failure. One run per machine: it takes a lock
+under `$XDG_RUNTIME_DIR`, refuses to start without 3 GB plus 1 GB a job of
+free memory, runs at most `E2E_JOBS` (3) test files and as many browsers at
+once, and where systemd runs user scopes, runs in one capped at
+`E2E_MEMORY_MAX` (8G), so a runaway run is killed alone. Its files (the
+worktree, the build, Convex's data, the browsers' profiles) go in
+`~/.cache/le2e` (`E2E_RUN_DIR`), not `/tmp`, which is often memory. It needs ports
 3210, 3211, and 8787 free, takes the first free of 3100, 3200, and
 3300 for the site, and sees commits only. It stops only what it started. The rest of
 this section is the same, by hand.
@@ -954,10 +963,12 @@ local deployment at it (`pnpm exec convex env set AI_GATEWAY_API_KEY test`
 and `pnpm exec convex env set LIBROCAT_AI_GATEWAY_URL
 http://127.0.0.1:8787/v1`), and run the MCP and Libro e2e
 (`tests/libro.e2e.test.ts`) with `LIBROCAT_FAKE_GATEWAY=1`. The
-Libro suite needs the Convex CLI (`dev:` fixtures) to administer
-the *same* deployment the test client connects to: already true for the
-anonymous local backend above (`http://127.0.0.1:3210`). Pointed anywhere
-else, set `LIBROCAT_E2E_CLI_CWD` to that directory. Unset the key again
+suites' `dev:` fixtures (`tests/e2e-dev.ts`) run on the deployment the
+Convex CLI in `LIBROCAT_E2E_CLI_CWD` (default `apps/web`) administers,
+which must be the *same* one the test client connects to: already true for
+the anonymous local backend above (`http://127.0.0.1:3210`), which they
+call over its HTTP API with its admin key. Pointed anywhere else, set
+`LIBROCAT_E2E_CLI_CWD` to that directory, and they go through the CLI. Unset the key again
 before the dashboard e2e, which expects no cataloging.
 
 
@@ -967,7 +978,7 @@ syncs `CONVEX_DEPLOY_KEY`), so the functions on the prod deployment
 always match the site. Every push to `main`
 deploys, and nothing else does: a pull request's branch gets no preview
 (`git.deploymentEnabled` in `apps/web/vercel.json`), since build minutes are
-most of librocat's Vercel bill and e2e runs locally (`pnpm run e2e`).
+most of librocat's Vercel bill and e2e runs on GitHub's runners (`.github/workflows/e2e.yml`).
 Until launch the project carries `LIBROCAT_COMING_SOON=1`: landing page
 only, no sign-up (`src/lib/coming-soon.ts`).
 Env: `.env.example` lists every variable, with where it is set.

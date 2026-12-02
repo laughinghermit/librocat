@@ -1,25 +1,85 @@
 #!/usr/bin/env bash
 # Every e2e suite in one pass, on a throwaway local stack: a git
 # worktree of REF (default HEAD) with its own install, an anonymous local
-# Convex backend, the fake AI Gateway (tests/fake-gateway.ts), and
-# `next dev`. The worktree leaves this checkout's apps/web/.env.local
+# Convex backend, the fake AI Gateway (tests/fake-gateway.ts), and the
+# site (`next dev`). The worktree leaves this checkout's apps/web/.env.local
 # alone. Everything stops and the worktree goes when the run ends; the logs
 # stay unless every suite passes. docs/cloud.md §Local development has the
 # same steps by hand.
+# It runs on GitHub for every pull request (.github/workflows/e2e.yml); run
+# it here to debug a failure, one suite if you can. One run per machine:
+# a second stops at once.
 #   pnpm run e2e                  # HEAD: a worktree sees commits only
 #   pnpm run e2e origin/<branch>  # a pull request's branch, after git fetch
+#   pnpm run e2e browser mcp      # only these suites (names below), of HEAD
 #   E2E_SERVE=1 pnpm run e2e      # start the stack and keep it up, for a bug
 #                                 # bash (browser/README.md); Ctrl-C stops it
+# The suites run side by side, in two waves: those that use the fake
+# gateway, then, with its key removed, those that expect no cataloging;
+# the browser suite runs through both. Each makes its own people and
+# libraries, so none waits on another.
 # The browser suite (browser/, TesterArmy's e2e) uses exact steps only, so
 # it calls no model and needs no token: it runs with --strict-cache, and an
 # agent step added to it fails instead of reaching a model. Agents are for
 # the bug bash (`e2e explore`, browser/README.md).
 # Needs ports 3210, 3211 and 8787 free, and one of 3100, 3200 or 3300 for
 # the site (3000 and 3001 are left to dev servers).
+#   E2E_JOBS=3       test files at once, and browsers at once (each about
+#                    1 GB at peak); the run refuses to start without
+#                    3 GB + 1 GB a job of free memory
+#   E2E_MEMORY_MAX=8G  the ceiling of the run's systemd scope, where there is one
+#   E2E_RUN_DIR      where the run's files go (~/.cache/le2e; never /tmp,
+#                    which is often memory)
 set -euo pipefail
 
+# The first wave runs with the fake gateway's key on the deployment; the
+# second without it. A suite is a file in apps/web/tests, or browser.
+wave1=(reference libro mcp limits limits-catalog probe account browser)
+wave2=(dashboard dashboard-teams dashboard-grace approvals compat history oauth)
 repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-ref=${1:-HEAD}
+ref=HEAD
+picked=()
+for arg in "$@"; do
+  case " ${wave1[*]} ${wave2[*]} " in
+  *" $arg "*) picked+=("$arg") ;;
+  *) if [ "$arg" != "--" ]; then ref=$arg; fi ;;
+  esac
+done
+# wanted NAME: whether this run runs suite NAME (every one when none is named).
+wanted() { [ "${#picked[@]}" -eq 0 ] || [[ " ${picked[*]} " == *" $1 "* ]]; }
+
+# One run per machine: a stack is a Convex backend, a built site and up to
+# E2E_JOBS headless browsers, and two at once have run a laptop out of
+# memory. A second run stops here; it never starts a stack beside the first.
+jobs=${E2E_JOBS:-3}
+if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+  echo "e2e: E2E_JOBS must be a whole number above 0" >&2
+  exit 2
+fi
+if [ -z "${LIBROCAT_E2E_SCOPED:-}" ]; then
+  lock="${XDG_RUNTIME_DIR:-/tmp}/librocat-e2e.lock"
+  exec 9>>"$lock"
+  if ! flock -n 9; then
+    echo "e2e: another e2e run holds the lock ($lock): wait for it to finish" >&2
+    exit 2
+  fi
+  # Memory: the stack and E2E_JOBS suites and browser workers at their peak
+  # (docs/cloud.md has the measurements), with room to spare.
+  need=$((3072 + jobs * 1024))
+  free=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null || echo "")
+  if [ -n "$free" ] && [ "$free" -lt "$need" ]; then
+    echo "e2e: ${free} MB of memory is free and E2E_JOBS=$jobs needs ${need} MB: close something, or run with a lower E2E_JOBS" >&2
+    exit 2
+  fi
+  # Where systemd runs user scopes (most Linux desktops), the whole run goes
+  # in one with a memory ceiling: a runaway run is killed alone, not the
+  # machine, and every process it started can be found and stopped.
+  if systemd-run --user --scope --quiet true >/dev/null 2>&1; then
+    export LIBROCAT_E2E_SCOPED=1
+    exec systemd-run --user --scope --quiet --unit "librocat-e2e-$$" \
+      -p MemoryMax="${E2E_MEMORY_MAX:-8G}" -p MemorySwapMax=0 bash "$0" "$@"
+  fi
+fi
 commit=$(git -C "$repo" rev-parse --verify --quiet "$ref^{commit}") || {
   echo "e2e: no commit named $ref" >&2
   exit 2
@@ -45,9 +105,33 @@ if [ -z "$site_port" ]; then
 fi
 site="http://localhost:$site_port"
 
-logs=$(mktemp -d "${TMPDIR:-/tmp}/librocat-e2e.XXXXXX")
+# The run's directory: its worktree (node_modules, the build, Convex's data),
+# logs, and the browsers' profiles. On disk, since /tmp is often memory,
+# and short: the local Convex backend makes a unix socket under TMPDIR, and
+# a socket's path can't pass 107 bytes.
+base=${E2E_RUN_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/le2e}
+mkdir -p "$base"
+if [ "$(df --output=fstype "$base" 2>/dev/null | tail -1)" = tmpfs ]; then
+  echo "e2e: $base is in memory (tmpfs); set E2E_RUN_DIR to a folder on disk" >&2
+  exit 2
+fi
+# The lock says no other run is live: what earlier runs left goes, but the
+# newest one's logs (a run that passes leaves nothing).
+# shellcheck disable=SC2012
+for old in $(ls -1dt "$base"/?????? 2>/dev/null | tail -n +2) "${TMPDIR:-/tmp}"/librocat-e2e.*; do
+  if [ -d "$old" ]; then rm -rf "$old"; fi
+done
+for old in "$base"/??????/tree; do
+  if [ -d "$old" ]; then rm -rf "$old"; fi
+done
+git -C "$repo" worktree prune
+logs=$(mktemp -d "$base/XXXXXX")
 tree="$logs/tree"
+mkdir "$logs/t"
+export TMPDIR="$logs/t"
 pids=()
+# The suites running now, NAME:PID; each leaves this list once waited for.
+running=()
 failed=1
 # PID and every process below it: what one service started, and nothing else.
 tree_of() {
@@ -64,15 +148,45 @@ tree_of() {
 }
 stop() {
   # Only what this run started: a port can change hands while it runs.
+  for entry in ${running[@]+"${running[@]}"}; do
+    # shellcheck disable=SC2046
+    kill -TERM $(tree_of "${entry#*:}") 2>/dev/null || true
+  done
   for pid in ${pids[@]+"${pids[@]}"}; do
     # shellcheck disable=SC2046
     kill -TERM $(tree_of "$pid") 2>/dev/null || true
   done
+  # In the run's own scope, anything left (a browser whose parent died) is
+  # ours too: everything in it but this shell.
+  if [ -n "$cgroup" ] && [ -r "$cgroup/cgroup.procs" ]; then
+    # Read without a subshell, which would be in the scope too.
+    local p tries=0 all=() procs=() peak=0
+    while :; do
+      mapfile -t all <"$cgroup/cgroup.procs"
+      procs=()
+      for p in "${all[@]}"; do if [ "$p" != "$$" ]; then procs+=("$p"); fi; done
+      if [ "${#procs[@]}" -eq 0 ] || [ "$tries" -ge 10 ]; then break; fi
+      sleep 0.5
+      tries=$((tries + 1))
+    done
+    for p in ${procs[@]+"${procs[@]}"}; do kill -KILL "$p" 2>/dev/null || true; done
+    read -r peak <"$cgroup/memory.peak" || true
+    peak=$((peak / 1048576))
+    if [ "$peak" -gt 0 ]; then echo "e2e: peak memory ${peak} MB (E2E_JOBS=$jobs)"; fi
+  fi
+  if [ -d "$logs" ]; then echo "e2e: the run took $(du -sm "$logs" | cut -f1) MB of disk in $base"; fi
   git -C "$repo" worktree remove --force "$tree" 2>/dev/null || true
   git -C "$repo" worktree prune
   if [ "$failed" -eq 0 ]; then rm -rf "$logs"; else echo "e2e: logs in $logs" >&2; fi
 }
+cgroup=""
+if [ -n "${LIBROCAT_E2E_SCOPED:-}" ]; then
+  cgroup="/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"
+fi
 trap stop EXIT
+# Ctrl-C and kill end the run the same way: through stop.
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
 
 # start NAME COMMAND...: run a service in the background, its output in NAME.log.
 start() {
@@ -125,9 +239,12 @@ pushed() { tail -c +"$((offset + 1))" "$logs/convex.log" | grep 'Convex function
 wait_for 120 "the Convex functions" pushed
 
 start fake-gateway node tests/fake-gateway.ts
+# The site under `next dev`: a production build here fails home.e2e.ts
+# (a concept opened in place loses a client component), and it needs Google
+# Fonts reachable; `pnpm run build` is what checks the build.
 start next node_modules/.bin/next dev -p "$site_port"
 wait_for 60 "the fake gateway" curl -s -o /dev/null http://127.0.0.1:8787/
-wait_for 180 "next dev" curl -sf -o /dev/null "$site/"
+wait_for 180 "the site" curl -sf -o /dev/null "$site/"
 # The site that answers must be this one, not an app that took the port meanwhile.
 ours() { curl -sf "$site/.well-known/oauth-protected-resource/mcp" | grep "\"$site/mcp\""; }
 if ! ours >/dev/null 2>&1; then
@@ -151,50 +268,113 @@ if [ "${E2E_SERVE:-}" = "1" ]; then
   exit 0
 fi
 status=0
-# suite NAME VAR=VALUE...: one test file in apps/web/tests; a skipped test
-# counts as a failure, since it means a variable is missing.
+# suite NAME VAR=VALUE...: start one suite in the background, its output in
+# NAME.log: a test file in apps/web/tests, or browser (browser/, the app in
+# Chromium as a person uses it).
 suite() {
-  local name=$1 dir=apps/web code=0 tests mark=ok
+  local name=$1
   shift
-  (cd "$tree/$dir" && env "$@" pnpm exec vitest run "tests/$name.e2e.test.ts") >"$logs/$name.log" 2>&1 ||
-    code=$?
-  tests=$(grep -E '^ +Tests ' "$logs/$name.log" | sed 's/^ *Tests *//' || true)
-  if [ "$code" -ne 0 ] || [ -z "$tests" ] || grep -qE 'failed|skipped' <<<"$tests"; then
-    mark=FAIL
-    status=1
-  fi
-  printf 'e2e: %-4s %-9s %s\n' "$mark" "$name" "${tests:-no result, see $name.log}"
+  wanted "$name" || return 0
+  # At most E2E_JOBS test files at once beside the browser suite.
+  local entry alive
+  while [ "$name" != browser ]; do
+    alive=0
+    for entry in ${running[@]+"${running[@]}"}; do
+      if [ "${entry%%:*}" != browser ] && kill -0 "${entry#*:}" 2>/dev/null; then alive=$((alive + 1)); fi
+    done
+    if [ "$alive" -lt "$jobs" ]; then break; fi
+    sleep 1
+  done
+  (
+    from=$SECONDS
+    cd "$tree/apps/web"
+    code=0
+    if [ "$name" = browser ]; then
+      # A file's tests run in turn on one worker, and a worker is a browser.
+      env "$@" pnpm exec e2e run --strict-cache --target desktop --exclude-tag bugbash,screens \
+        --workers "$jobs" --reporter list >"$logs/$name.log" 2>&1 ||
+        code=$?
+    else
+      env "$@" pnpm exec vitest run --reporter=verbose "tests/$name.e2e.test.ts" >"$logs/$name.log" 2>&1 ||
+        code=$?
+    fi
+    echo "$((SECONDS - from))" >"$logs/$name.seconds"
+    exit "$code"
+  ) &
+  running+=("$name:$!")
 }
-suite reference LIBROCAT_FAKE_GATEWAY=1
-suite libro LIBROCAT_FAKE_GATEWAY=1
-token=$(node_modules/.bin/convex run dev:issueTestAccessToken '{"plan":"individual"}' 2>>"$logs/cli.log" |
-  node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).token')
-suite mcp LIBROCAT_MCP_URL="$mcp" LIBROCAT_FAKE_GATEWAY=1 LIBROCAT_MCP_TOKEN="$token"
-suite limits LIBROCAT_FAKE_GATEWAY=1
-suite probe LIBROCAT_FAKE_GATEWAY=1
-suite account LIBROCAT_MCP_URL="$mcp"
-# The browser suite: the app in Chromium, as a person uses it.
-browser_suite() {
-  local code=0 tests mark=ok
-  (cd "$tree/apps/web" && pnpm exec e2e run --strict-cache --target desktop --exclude-tag bugbash,screens --reporter list) \
-    >"$logs/browser.log" 2>&1 || code=$?
-  tests=$(grep -E '^ *Tests ' "$logs/browser.log" | tail -1 | sed 's/^ *Tests *//' || true)
-  if [ "$code" -ne 0 ] || [ -z "$tests" ]; then
-    mark=FAIL
-    status=1
-  fi
-  printf 'e2e: %-4s %-9s %s\n' "$mark" browser "${tests:-no result, see browser.log}"
+# finish [NAME...]: wait for the suites started, but those named, and say how
+# each went. A skipped test in apps/web/tests counts as a failure, since it
+# means a variable is missing.
+finish() {
+  local entry name code tests mark seconds failing kept=()
+  for entry in ${running[@]+"${running[@]}"}; do
+    name=${entry%%:*}
+    if [[ " $* " == *" $name "* ]]; then
+      kept+=("$entry")
+      continue
+    fi
+    code=0
+    wait "${entry#*:}" || code=$?
+    tests=$(grep -E '^ *Tests ' "$logs/$name.log" | tail -1 | sed 's/^ *Tests *//' || true)
+    mark=ok
+    if [ "$code" -ne 0 ] || [ -z "$tests" ]; then
+      mark=FAIL
+    elif [ "$name" != browser ] && grep -qE 'failed|skipped' <<<"$tests"; then
+      mark=FAIL
+    fi
+    seconds=$(cat "$logs/$name.seconds" 2>/dev/null || echo "?")
+    printf 'e2e: %-4s %-15s %-14s %4ss\n' "$mark" "$name" "${tests:-no result, see $name.log}" "$seconds"
+    # The failing tests by name (vitest and e2e both mark them ×).
+    failing=""
+    if [ "$mark" = FAIL ]; then
+      status=1
+      failing=$(grep -E '^ *× ' "$logs/$name.log" | sed 's/^ *× *//' | sort -u | head -20 || true)
+      if [ -n "$failing" ]; then sed 's/^/e2e:        × /' <<<"$failing"; fi
+    fi
+    # On GitHub, the same in the run's summary.
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      echo "| $mark | $name | ${tests:-no result} | ${seconds}s |" >>"$GITHUB_STEP_SUMMARY"
+      if [ -n "$failing" ]; then
+        sed 's/^/| | × /; s/$/ | | |/' <<<"$failing" >>"$GITHUB_STEP_SUMMARY"
+      fi
+    fi
+  done
+  running=(${kept[@]+"${kept[@]}"})
 }
-browser_suite
 
-# The dashboard suite expects no cataloging, so the gateway key goes first.
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  printf '| | suite | tests | time |\n|---|---|---|---|\n' >>"$GITHUB_STEP_SUMMARY"
+fi
+token=""
+if wanted mcp; then
+  token=$(node_modules/.bin/convex run dev:issueTestAccessToken '{"plan":"individual"}' 2>>"$logs/cli.log" |
+    node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).token')
+fi
+# The browser suite, the longest, runs through both waves: no test of it
+# depends on whether concepts are cataloged.
+suite browser
+# The longest first, so the last to start are short.
+suite limits LIBROCAT_FAKE_GATEWAY=1
+suite limits-catalog LIBROCAT_FAKE_GATEWAY=1
+suite mcp LIBROCAT_MCP_URL="$mcp" LIBROCAT_FAKE_GATEWAY=1 LIBROCAT_MCP_TOKEN="$token"
+suite libro LIBROCAT_FAKE_GATEWAY=1
+suite account LIBROCAT_MCP_URL="$mcp"
+suite reference LIBROCAT_FAKE_GATEWAY=1
+suite probe LIBROCAT_FAKE_GATEWAY=1
+finish browser
+
+# The dashboard suites expect no cataloging, so the gateway key goes first.
 convex env remove AI_GATEWAY_API_KEY
 suite dashboard
-suite approvals
-suite compat
-suite history
+suite dashboard-teams
+suite dashboard-grace
 suite oauth LIBROCAT_MCP_URL="$mcp"
+suite approvals
+suite history
+suite compat
+finish
 
 failed=$status
-if [ "$status" -eq 0 ]; then echo "e2e: every suite passed"; fi
+if [ "$status" -eq 0 ]; then echo "e2e: every suite passed in ${SECONDS}s"; fi
 exit "$status"

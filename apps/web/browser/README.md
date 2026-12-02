@@ -9,10 +9,14 @@ what nobody wrote a test for: the bug bash below.
 
 ## Run them
 
-`pnpm run e2e` runs this suite after the others, on its throwaway stack, on
+`pnpm run e2e` runs this suite beside the others, on its throwaway stack, on
 the desktop target, with `--strict-cache`: an agent step added to a test
-fails rather than reaching a model. Phone layouts are checked by resizing
-inside desktop tests (`regressions.e2e.ts`) and by `--tag screens`.
+fails rather than reaching a model. GitHub runs it on every pull request;
+`pnpm run e2e browser` runs it alone, here. A file's tests run in turn, on
+one worker (a browser), and `E2E_JOBS` (3) workers take the files: keep a
+file to a few tests, so no one file holds up the run.
+Phone layouts are checked by resizing inside desktop tests
+(`regressions.e2e.ts`) and by `--tag screens`.
 
 To work on a test against a running stack:
 
