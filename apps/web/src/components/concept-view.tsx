@@ -184,7 +184,17 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
   return (
     <Facts stacked>
       {folder}
-      {concept.tags.length > 0 && <Fact name="Tags">{concept.tags.join(", ")}</Fact>}
+      {concept.tags.length > 0 && (
+        <Fact name="Tags">
+          <FactList>
+            {concept.tags.map((tag) => (
+              <FactItem key={tag} title={tag}>
+                {tag}
+              </FactItem>
+            ))}
+          </FactList>
+        </Fact>
+      )}
       {outbound.length > 0 && (
         <Fact name="Links to">
           <Linked
