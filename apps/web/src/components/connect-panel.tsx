@@ -46,6 +46,7 @@ export function ConnectTabs({ remote }: { remote: string }) {
   // The agent picked last time, in this browser, is the one that's open:
   // open the panel, copy, two clicks.
   const [agent, setAgent] = useState<string>(coding[0]?.agent ?? "other");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when the panel opens
   useEffect(() => {
     try {
       const last = window.localStorage.getItem(LAST_AGENT);
@@ -55,7 +56,6 @@ export function ConnectTabs({ remote }: { remote: string }) {
     } catch {
       // No storage (a private window): the first agent.
     }
-    // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when the panel opens
   }, []);
   const pick = (next: unknown) => {
     setAgent(String(next));

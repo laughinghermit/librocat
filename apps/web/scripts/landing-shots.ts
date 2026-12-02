@@ -176,14 +176,20 @@ async function part(page: Page, from?: string, until?: string): Promise<Box> {
   return box;
 }
 
-const { site, cwd } = await startStack();
-console.log(`shots: the stack is up at ${site}`);
-
 // Maya, the demo's owner, with a password, then the demo around her.
+// SHOTS_SITE and SHOTS_PASSWORD: a stack already up, the demo seeded and Maya
+// given that password; nothing is started, seeded, or stopped here.
 const email = "maya@example.com";
-const password = `shots-${randomBytes(9).toString("base64url")}`;
-runDev(cwd, "dev:createBrowserUser", { email, password, plan: "team" });
-console.log("shots: seeding the demo library", runDev(cwd, "dev:seedDemo", {}));
+let site = process.env.SHOTS_SITE ?? "";
+let password = process.env.SHOTS_PASSWORD ?? "";
+if (!site || !password) {
+  const stack = await startStack();
+  site = stack.site;
+  console.log(`shots: the stack is up at ${site}`);
+  password = `shots-${randomBytes(9).toString("base64url")}`;
+  runDev(stack.cwd, "dev:createBrowserUser", { email, password, plan: "team" });
+  console.log("shots: seeding the demo library", runDev(stack.cwd, "dev:seedDemo", {}));
+}
 
 const res = await fetch(`${site}/api/auth/sign-in/email`, {
   method: "POST",

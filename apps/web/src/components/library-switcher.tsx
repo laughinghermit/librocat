@@ -67,7 +67,9 @@ export function LibrarySwitcher({
           <Button variant="ghost" disabled={pending} aria-label={`Library: ${current.name}`} />
         }
       >
-        <span className="max-w-30 truncate font-medium sm:max-w-48">{current.name}</span>
+        <span className="max-w-24 truncate font-medium xs:max-w-30 sm:max-w-48">
+          {current.name}
+        </span>
         {!selfHost && (
           <span className="hidden font-normal text-muted-foreground sm:inline">
             {PLAN[current.plan] ?? current.plan}

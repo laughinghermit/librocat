@@ -149,6 +149,8 @@
  * 16px block names, 14px rows and secondary text.
  */
 @theme inline {
+  /* A phone narrower than most (360): the top bar gives the library's name less room. */
+  --breakpoint-xs: 23.5rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
