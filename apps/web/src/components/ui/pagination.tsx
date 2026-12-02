@@ -1,15 +1,38 @@
-import * as React from "react"
+"use client"
+
+import type * as React from "react"
 import Link from "next/link"
+import {
+  Pagination as PaginationPrimitive,
+  PaginationEllipsis as PaginationEllipsisPrimitive,
+  PaginationItem as PaginationItemPrimitive,
+  PaginationLink as PaginationLinkPrimitive,
+  PaginationList as PaginationListPrimitive,
+  PaginationNext as PaginationNextPrimitive,
+  PaginationPrevious as PaginationPreviousPrimitive,
+} from "@ui-sdk/react/pagination"
+import type { VariantProps } from "class-variance-authority"
+import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-import { Button } from "@/components/ui/button"
-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
 
-function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
+/**
+ * UI SDK's pagination, shadcn's look. Give it `getHref`: every page and
+ * step is then a Next.js link, never prefetched, and the page's link is
+ * marked `aria-current`. A change the owner keeps in place cancels it
+ * (`details.cancel()` in `onPageChange`), so the link doesn't navigate.
+ */
+function Pagination({
+  className,
+  "aria-label": label = "Pages",
+  ...props
+}: React.ComponentProps<typeof PaginationPrimitive>) {
   return (
-    <nav
-      role="navigation"
-      aria-label="pagination"
+    <PaginationPrimitive
+      aria-label={label}
+      // Turning a page only reads: the agent bridge may (lib/agent-policy.ts).
+      data-control="nav.link"
       data-slot="pagination"
       className={cn("mx-auto flex w-full justify-center", className)}
       {...props}
@@ -20,9 +43,9 @@ function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
 function PaginationContent({
   className,
   ...props
-}: React.ComponentProps<"ul">) {
+}: React.ComponentProps<typeof PaginationListPrimitive>) {
   return (
-    <ul
+    <PaginationListPrimitive
       data-slot="pagination-content"
       className={cn("flex items-center gap-0.5", className)}
       {...props}
@@ -30,45 +53,30 @@ function PaginationContent({
   )
 }
 
-function PaginationItem({ ...props }: React.ComponentProps<"li">) {
-  return <li data-slot="pagination-item" {...props} />
+function PaginationItem(props: React.ComponentProps<typeof PaginationItemPrimitive>) {
+  return <PaginationItemPrimitive data-slot="pagination-item" {...props} />
 }
 
-type PaginationLinkProps = {
-  isActive?: boolean
-  /** A page the server reads (another part of a long list): a Next.js link, never prefetched. */
-  navigate?: boolean
-} & Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<"a">
+/** A page or a step as a router link, with the `href` the root's `getHref` gave it. */
+const asLink = (props: Record<string, unknown>) => (
+  <Link {...props} href={typeof props.href === "string" ? props.href : ""} prefetch={false} />
+)
 
 function PaginationLink({
   className,
-  isActive,
-  navigate = false,
   size = "icon",
-  href = "",
   ...props
-}: PaginationLinkProps) {
-  const shared = {
-    "aria-current": isActive ? ("page" as const) : undefined,
-    "data-slot": "pagination-link",
-    "data-active": isActive,
-    ...props,
-  }
+}: Omit<React.ComponentProps<typeof PaginationLinkPrimitive>, "className"> &
+  Pick<VariantProps<typeof buttonVariants>, "size"> & { className?: string }) {
   return (
-    <Button
-      variant={isActive ? "outline" : "ghost"}
-      size={size}
-      className={cn(className)}
+    <PaginationLinkPrimitive
       // A page of the list, for the agent bridge too (lib/agent-policy.ts).
       data-control="nav.link"
-      render={
-        navigate ? (
-          <Link href={href} prefetch={false} {...shared} />
-        ) : (
-          <a href={href} {...shared} />
-        )
+      className={(state) =>
+        cn(buttonVariants({ variant: state.current ? "outline" : "ghost", size }), className)
       }
+      render={asLink}
+      {...props}
     />
   )
 }
@@ -77,17 +85,21 @@ function PaginationPrevious({
   className,
   text = "Previous",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: Omit<React.ComponentProps<typeof PaginationPreviousPrimitive>, "className" | "children"> & {
+  className?: string
+  text?: string
+}) {
   return (
-    <PaginationLink
+    <PaginationPreviousPrimitive
       aria-label="Go to previous page"
-      size="default"
-      className={cn("pl-1.5!", className)}
+      data-control="nav.link"
+      className={cn(buttonVariants({ variant: "ghost" }), "pl-1.5!", className)}
+      render={asLink}
       {...props}
     >
       <ChevronLeftIcon data-icon="inline-start" />
       <span className="hidden sm:block">{text}</span>
-    </PaginationLink>
+    </PaginationPreviousPrimitive>
   )
 }
 
@@ -95,27 +107,32 @@ function PaginationNext({
   className,
   text = "Next",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: Omit<React.ComponentProps<typeof PaginationNextPrimitive>, "className" | "children"> & {
+  className?: string
+  text?: string
+}) {
   return (
-    <PaginationLink
+    <PaginationNextPrimitive
       aria-label="Go to next page"
-      size="default"
-      className={cn("pr-1.5!", className)}
+      data-control="nav.link"
+      className={cn(buttonVariants({ variant: "ghost" }), "pr-1.5!", className)}
+      render={asLink}
       {...props}
     >
       <span className="hidden sm:block">{text}</span>
       <ChevronRightIcon data-icon="inline-end" />
-    </PaginationLink>
+    </PaginationNextPrimitive>
   )
 }
 
 function PaginationEllipsis({
   className,
   ...props
-}: React.ComponentProps<"span">) {
+}: Omit<React.ComponentProps<typeof PaginationEllipsisPrimitive>, "className" | "children"> & {
+  className?: string
+}) {
   return (
-    <span
-      aria-hidden
+    <PaginationEllipsisPrimitive
       data-slot="pagination-ellipsis"
       className={cn(
         "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
@@ -123,10 +140,8 @@ function PaginationEllipsis({
       )}
       {...props}
     >
-      <MoreHorizontalIcon
-      />
-      <span className="sr-only">More pages</span>
-    </span>
+      <MoreHorizontalIcon />
+    </PaginationEllipsisPrimitive>
   )
 }
 

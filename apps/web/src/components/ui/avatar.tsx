@@ -12,14 +12,19 @@ function Avatar({
   className,
   size = "default",
   shape = "round",
+  label,
   ...props
 }: React.ComponentProps<typeof AvatarPrimitive> & {
   size?: "default" | "sm" | "lg"
   /** `square`: a rounded square, for the account's row under the tree. */
   shape?: "round" | "square"
+  /** Whose picture it is ("Ada's picture"): its name, for a screen reader and the agent bridge. */
+  label?: string
 }) {
   return (
     <AvatarPrimitive
+      role={label ? "img" : undefined}
+      aria-label={label}
       data-size={size}
       data-shape={shape}
       className={cn(

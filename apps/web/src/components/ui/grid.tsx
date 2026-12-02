@@ -80,6 +80,8 @@ function Grid({ className, children, ...props }: React.ComponentProps<"div">) {
         }}
       >
         <MenuContentPrimitive
+          // Named for a screen reader and the agent bridge: a row's right-click menu.
+          aria-label="Row menu"
           className="z-50 min-w-40 origin-(--transform-origin) rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none"
         >
           <MenuItemPrimitive value="open" data-control="library.row-menu" className={MENU_ITEM}>

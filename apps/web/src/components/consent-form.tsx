@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { pickLibrary } from "@/app/(auth)/consent/actions";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { count } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
@@ -79,10 +80,11 @@ export function ConsentForm({
           <FieldLegend variant="label">Library</FieldLegend>
           <RadioGroup value={library} onValueChange={(v) => setLibrary(String(v))}>
             {libraries.map((l) => (
-              <Field key={l.slug} orientation="horizontal">
-                <RadioGroupItem value={l.slug} id={`library-${l.slug}`} />
-                <FieldLabel htmlFor={`library-${l.slug}`}>{l.name}</FieldLabel>
-              </Field>
+              // The legend names the group; each radio's label is the one around it.
+              <Label key={l.slug}>
+                <RadioGroupItem value={l.slug} />
+                {l.name}
+              </Label>
             ))}
           </RadioGroup>
         </FieldSet>

@@ -2,7 +2,7 @@
 
 import { Download, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { deleteIndex } from "@/app/dashboard/actions";
 import { exportParts } from "@/app/dashboard/library/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FilePicker, useFilePicker } from "@/components/ui/file-input";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
 import { count } from "@/lib/analytics";
@@ -82,7 +83,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  */
 export function ImportButton() {
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker();
   const [busy, setBusy] = useState<string | null>(null);
 
   async function bringIn(files: File[]) {
@@ -117,27 +118,21 @@ export function ImportButton() {
     }
     router.refresh();
     setBusy(null);
-    if (input.current) input.current.value = "";
   }
 
   return (
     <>
-      <input
-        ref={input}
-        type="file"
+      <FilePicker
+        controller={picker}
         accept=".zip,application/zip"
         multiple
-        className="hidden"
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          if (files.length > 0) void bringIn(files);
-        }}
+        onFiles={(files) => void bringIn(files)}
       />
       <Button
         variant="outline"
         size="sm"
         disabled={!!busy}
-        onClick={() => input.current?.click()}
+        onClick={() => picker.open()}
         {...agentMark("data.import")}
       >
         {busy ? <Spinner /> : <Upload />} {busy ?? "Import"}

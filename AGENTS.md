@@ -41,7 +41,8 @@ this file keeps what an agent tends to forget.
   new one there from UI SDK's part, after reading
   `node_modules/@ui-sdk/react/docs/llms.txt` and the component's page. Only
   those files and `src/lib/toast.ts` (`toast()`) import `@ui-sdk/*` (an
-  oxlint rule); everything else imports the wrappers. Style a part by its
+  oxlint rule); everything else imports the wrappers. Nothing is
+  hand-written where UI SDK ships the behaviour: check its parts first. Style a part by its
   state attributes, which are present or absent (`data-open:`,
   `data-selected:`), never the SDK's `web.css`. Keep their fixes, such as
   button.tsx's hover. Before writing interaction code, check UI SDK's

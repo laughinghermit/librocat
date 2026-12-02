@@ -4,10 +4,10 @@ import { acceptedExtensions, fileKind, mimeOf } from "@librocat/core/sources";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 import { finishUpload, startUpload } from "@/app/dashboard/sources/actions";
+import { FilePicker, type FilePickerController } from "@/components/ui/file-input";
 import { count, sizeBucket } from "@/lib/analytics";
 import { FILES, fileHref } from "@/lib/explorer";
 import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 
 /** What the picker offers: text and pictures, the only files librocat keeps. */
 const ACCEPT = ["text/*", "image/*", ...acceptedExtensions()].join(",");
@@ -20,7 +20,7 @@ async function holdsText(file: File): Promise<boolean> {
 type Attach = { busy: string | null; attach: (files: FileList | File[]) => Promise<void> };
 
 /**
- * Attaching documents and pictures, dropped or picked. Each goes straight to
+ * Attaching documents and pictures, picked from Add. Each goes straight to
  * Convex storage through an upload URL (never through this site), then
  * becomes a source that librocat reads (convex/attachments.ts).
  * Anything else is refused, with why, before a byte is sent: the server says
@@ -75,7 +75,7 @@ function useAttachState(): Attach {
 
 const AttachContext = createContext<Attach | null>(null);
 
-/** One upload at a time for what it wraps: the Add menu and the drop zone share it. */
+/** One upload at a time for what it wraps (the Add menu, wherever it shows). */
 export function AttachProvider({ children }: { children: React.ReactNode }) {
   return <AttachContext value={useAttachState()}>{children}</AttachContext>;
 }
@@ -87,58 +87,15 @@ export function useAttach(): Attach {
   return value;
 }
 
-/** The hidden file picker behind "Attach files": `ref.current.click()` opens it. */
+/** The picker behind "Attach files": `picker.open()` opens it. */
 export function AttachInput({
-  ref,
+  picker,
   attach,
 }: {
-  ref: React.Ref<HTMLInputElement>;
+  picker: FilePickerController;
   attach: Attach["attach"];
 }) {
   return (
-    <input
-      ref={ref}
-      type="file"
-      multiple
-      hidden
-      accept={ACCEPT}
-      aria-label="Attach files"
-      onChange={(e) => {
-        if (e.target.files?.length) void attach(e.target.files);
-        e.target.value = "";
-      }}
-    />
-  );
-}
-
-/** Files dropped anywhere on what it wraps are attached; it outlines itself while one hovers. */
-export function DropZone({
-  children,
-  disabled = false,
-}: {
-  children: React.ReactNode;
-  /** A Reader's library: files can't be dropped in. */
-  disabled?: boolean;
-}) {
-  const [over, setOver] = useState(false);
-  const { busy, attach } = useAttach();
-  if (disabled) return <>{children}</>;
-  return (
-    <section
-      aria-label="Drop files here to attach them"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        if (!busy && e.dataTransfer.files.length > 0) void attach(e.dataTransfer.files);
-      }}
-      className={cn("rounded-xl", over && "ring-2 ring-primary ring-offset-4")}
-    >
-      {children}
-    </section>
+    <FilePicker controller={picker} accept={ACCEPT} multiple onFiles={(f) => void attach(f)} />
   );
 }
