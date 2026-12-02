@@ -1,6 +1,14 @@
 "use client";
 
-import { CircleHelp, FileText, Folder, GitPullRequest, History, Paperclip } from "lucide-react";
+import {
+  Bot,
+  CircleHelp,
+  FileText,
+  Folder,
+  GitPullRequest,
+  History,
+  Paperclip,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Paged } from "@/components/paged";
 import {
@@ -11,6 +19,7 @@ import {
   GridColumn,
   GridHead,
   GridName,
+  GridOpens,
   GridRow,
 } from "@/components/ui/grid";
 
@@ -21,6 +30,7 @@ const ICONS = {
   change: <GitPullRequest />,
   question: <CircleHelp />,
   revision: <History />,
+  agent: <Bot />,
 } as const;
 
 /** A row of the explorer's list: a folder (`line` set, two lines) or a file. */
@@ -31,11 +41,12 @@ export type ListRow = {
   /** What "Copy id" copies. */
   id: string;
   icon: keyof typeof ICONS;
+  /** In the icon's place: a person's avatar (Settings › Team). */
+  media?: ReactNode;
   name: string;
   /** How the row is read aloud and by a browser agent; else its name. */
   label?: string;
-  /** A folder's count beside its name, and its one muted line: a row with a line is a folder's. */
-  count?: string;
+  /** A folder's one muted line under its name: a row with a line is a folder's. */
   line?: string;
   /** What its green dot says. */
   mark?: string;
@@ -50,6 +61,8 @@ export type ListRow = {
 export type ListColumn = {
   label: string;
   kind?: GridCellKind;
+  /** A phone keeps this column too (a date always stays). */
+  phone?: boolean;
   sort?: { href: string; direction: "ascending" | "descending" | null };
 };
 
@@ -109,6 +122,38 @@ export function ExplorerList({
   );
 }
 
+/**
+ * A short list in a section of a page (Settings › Team's members, agents
+ * and invites): the explorer's rows under their headings, `perPage` at a
+ * time, the page's number in the address as `param`.
+ */
+export function ShortList({
+  head,
+  rows,
+  base,
+  perPage,
+  param,
+  start,
+}: {
+  head: ListColumn[];
+  rows: ListRow[];
+  base: string;
+  perPage: number;
+  param?: string;
+  start?: number;
+}) {
+  return (
+    <Paged
+      total={rows.length}
+      base={base}
+      perPage={perPage}
+      param={param}
+      start={start}
+      render={(from, to) => <ListRows head={head} rows={rows} from={from} to={to} />}
+    />
+  );
+}
+
 /** The list's rows `from` to `to` under their headings: a column no row of the whole list fills is left out. */
 export function ListRows({
   head,
@@ -128,17 +173,25 @@ export function ListRows({
     .slice(1)
     .map((c, i) => ({ ...c, i }))
     .filter((c) => rows.some((r) => (c.kind === "actions" && r.actions) || !blank(r.cells[c.i])));
+  // A folder's row ends in a chevron: it opens. The others keep its room.
+  const opens = rows.some((r) => r.icon === "folder");
   return (
     <Grid>
       <GridHead>
-        <GridColumn phone sort={head[0]?.sort}>
+        <GridColumn phone sort={head[0]?.sort} media={rows.some((r) => r.media)}>
           {head[0]?.label}
         </GridColumn>
         {shown.map((c) => (
-          <GridColumn key={c.label} kind={c.kind} phone={c.kind === "date"} sort={c.sort}>
+          <GridColumn
+            key={c.label}
+            kind={c.kind}
+            phone={c.phone ?? c.kind === "date"}
+            sort={c.sort}
+          >
             {c.label}
           </GridColumn>
         ))}
+        {opens && <GridOpens />}
       </GridHead>
       {rows.slice(from, to).map((r) => (
         <GridRow
@@ -150,9 +203,8 @@ export function ListRows({
         >
           <GridName
             href={r.href || undefined}
-            icon={ICONS[r.icon]}
+            icon={r.media ?? ICONS[r.icon]}
             label={r.label}
-            count={r.count}
             line={r.line}
             mark={r.mark}
             badge={r.badge}
@@ -163,11 +215,12 @@ export function ListRows({
             c.kind === "actions" && r.actions ? (
               <GridActions key={c.label}>{r.actions}</GridActions>
             ) : (
-              <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.kind === "date"}>
+              <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
                 {r.cells[c.i]}
               </GridCell>
             ),
           )}
+          {opens && <GridOpens shown={r.icon === "folder"} />}
         </GridRow>
       ))}
     </Grid>

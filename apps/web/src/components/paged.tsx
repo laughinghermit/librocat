@@ -78,7 +78,7 @@ export function Paged({
   foot,
   moreFrom,
   start,
-  perPage = DEFAULT_ROWS,
+  perPage,
   param = "page",
   base,
   more = null,
@@ -109,12 +109,14 @@ export function Paged({
   first?: string;
 }) {
   const params = useSearchParams();
-  const fitting = Boolean(render);
+  // Rows under headings fit the window, unless the list has its own size of page (a section's short list).
+  const fitting = Boolean(render) && perPage === undefined;
+  const size = perPage ?? DEFAULT_ROWS;
   const { el: top, room } = useRoom(fitting, base);
   const length = items?.length ?? total ?? 0;
   const starts = fitting
     ? pageStarts(room, length, tall)
-    : Array.from({ length: Math.max(1, Math.ceil(length / perPage)) }, (_, i) => i * perPage);
+    : Array.from({ length: Math.max(1, Math.ceil(length / size)) }, (_, i) => i * size);
   const count = starts.length;
   const [asked, setAsked] = useState(() => {
     const named = Number(params.get(param)) - offset;

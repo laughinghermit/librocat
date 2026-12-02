@@ -274,11 +274,9 @@ export function ExplorerShell({
                   <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
                 )}
                 <div className="min-h-0 flex-1 md:overflow-y-auto">
-                  {settings ? (
-                    // A work page: on the lists' left edge, at a work page's width.
-                    <div className="px-4 pb-16">
-                      <div className="max-w-work">{children}</div>
-                    </div>
+                  {settings || pathname === "/dashboard/library/new" ? (
+                    // A work page fills the pane, as a list does: the same edges, left and right.
+                    <div className="px-4 pb-16">{children}</div>
                   ) : (
                     <div className="frame pb-16">{children}</div>
                   )}

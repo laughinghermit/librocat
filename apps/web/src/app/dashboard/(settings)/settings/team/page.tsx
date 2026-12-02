@@ -1,6 +1,6 @@
-import { Capped } from "@/components/capped";
 import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
+import { ShortList } from "@/components/explorer-list";
 import { ButtonLink } from "@/components/nav-button-link";
 import { CheckoutButton } from "@/components/plan-cards";
 import { SectionNote, Sections, SettingsSection } from "@/components/section";
@@ -14,15 +14,6 @@ import {
 } from "@/components/team-controls";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item";
 import { agentMark } from "@/lib/agent-policy";
 import { agentsOf } from "@/lib/home";
 import { getAgents, getMe, getSeatPrice, getTeam } from "@/lib/librocat";
@@ -88,60 +79,51 @@ export default async function TeamPage({
                 full
                   ? `All ${team.seats} seats are taken: a new person can't join until you add one.`
                   : shareable
-                    ? "Anyone with this link can join after they sign in."
+                    ? undefined
                     : "The Team plan covers your libraries, up to 10, for three people or more."
               }
-            >
-              <div className="flex flex-col gap-4">
-                {full &&
-                  (billedWith ? (
-                    <SectionNote>
-                      Add one in {billedWith}'s Billing: its plan covers this library.
-                    </SectionNote>
+              action={
+                full ? (
+                  billedWith ? undefined : seatPrice ? (
+                    <AddSeat
+                      seats={team.seats}
+                      price={`${usd(seatPrice.cents)} a ${seatPrice.interval}`}
+                    />
                   ) : (
-                    <div>
-                      {seatPrice ? (
-                        <AddSeat
-                          seats={team.seats}
-                          price={`${usd(seatPrice.cents)} a ${seatPrice.interval}`}
-                        />
-                      ) : (
-                        <ButtonLink
-                          href="/dashboard/billing"
-                          size="sm"
-                          variant="outline"
-                          prefetch={false}
-                        >
-                          Add a seat in Billing
-                        </ButtonLink>
-                      )}
-                    </div>
-                  ))}
-                {shareable ? (
-                  <InviteLink
-                    url={team.inviteCode ? `${origin}/invite/${team.inviteCode}` : null}
-                    role={team.inviteRole}
-                  />
+                    <ButtonLink
+                      href="/dashboard/billing"
+                      size="sm"
+                      variant="outline"
+                      prefetch={false}
+                    >
+                      Add a seat in Billing
+                    </ButtonLink>
+                  )
+                ) : shareable || selfHost ? undefined : plan === "individual" ? (
+                  <ButtonLink
+                    href="/dashboard/billing"
+                    size="sm"
+                    variant="outline"
+                    prefetch={false}
+                  >
+                    Switch to Team
+                  </ButtonLink>
                 ) : (
-                  !selfHost &&
-                  (plan === "individual" ? (
-                    <div>
-                      <ButtonLink
-                        href="/dashboard/billing"
-                        size="sm"
-                        variant="outline"
-                        prefetch={false}
-                      >
-                        Switch to Team
-                      </ButtonLink>
-                    </div>
-                  ) : (
-                    <div>
-                      <CheckoutButton plan="team" interval="annual" label="Start Team" />
-                    </div>
-                  ))
-                )}
-              </div>
+                  <CheckoutButton plan="team" interval="annual" label="Start Team" />
+                )
+              }
+            >
+              {full && billedWith && (
+                <SectionNote>
+                  Add one in {billedWith}'s Billing: its plan covers this library.
+                </SectionNote>
+              )}
+              {shareable && (
+                <InviteLink
+                  url={team.inviteCode ? `${origin}/invite/${team.inviteCode}` : null}
+                  role={team.inviteRole}
+                />
+              )}
             </SettingsSection>
           )}
 
@@ -151,30 +133,34 @@ export default async function TeamPage({
               title="Invites waiting"
               note="Each link works only for its address. A waiting invite holds a seat."
             >
-              <ItemGroup {...agentMark("team.invites")}>
-                <Capped limit={10}>
-                  {team.invites.map((i) => (
-                    <Item key={i.email} variant="flush" size="sm">
-                      <ItemMedia>
-                        <Avatar>
-                          <AvatarFallback>{(i.email[0] ?? "?").toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                      </ItemMedia>
-                      <ItemContent className="min-w-0">
-                        <ItemTitle className="max-w-full">
-                          <span className="break-all">{i.email}</span>
-                        </ItemTitle>
-                        <ItemDescription>
-                          {ROLE_LABEL[i.role]}, invited by {i.invitedBy}, {timeLeft(i.expiresAt)}.
-                        </ItemDescription>
-                      </ItemContent>
-                      <ItemActions wrap>
-                        <RevokeEmailInvite email={i.email} />
-                      </ItemActions>
-                    </Item>
-                  ))}
-                </Capped>
-              </ItemGroup>
+              <div {...agentMark("team.invites")}>
+                <ShortList
+                  base="/dashboard/settings/team"
+                  param="invites"
+                  perPage={10}
+                  head={[
+                    { label: "Email" },
+                    { label: "Role", kind: "size" },
+                    { label: "Invited by", kind: "where" },
+                    { label: "Expires", kind: "where" },
+                    { label: "", kind: "actions" },
+                  ]}
+                  rows={team.invites.map((i) => ({
+                    key: i.email,
+                    href: "",
+                    id: i.email,
+                    icon: "concept" as const,
+                    media: (
+                      <Avatar size="sm">
+                        <AvatarFallback>{(i.email[0] ?? "?").toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                    ),
+                    name: i.email,
+                    cells: [ROLE_LABEL[i.role], i.invitedBy, timeLeft(i.expiresAt), ""],
+                    actions: <RevokeEmailInvite email={i.email} />,
+                  }))}
+                />
+              </div>
             </SettingsSection>
           )}
 
@@ -191,53 +177,57 @@ export default async function TeamPage({
                 : undefined
             }
           >
-            <ItemGroup>
-              <Capped limit={10}>
-                {team.members.map((m) => {
-                  // A person with no name goes by the part of their email before the @;
-                  // the email itself is the row's line, whole.
-                  const called = m.name ?? shortWho(m.email);
-                  const manages = team.admin && !m.owner && !m.you;
-                  return (
-                    <Item key={m.userId} variant="flush" size="sm">
-                      <ItemMedia>
-                        <Avatar>
-                          {m.picture && <AvatarImage src={m.picture} alt="" />}
-                          <AvatarFallback>{(called[0] ?? "?").toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                      </ItemMedia>
-                      <ItemContent className="min-w-0">
-                        <ItemTitle className="max-w-full">
-                          <span className="truncate" title={m.email}>
-                            {called}
-                          </span>
-                          {m.you && <Badge variant="outline">You</Badge>}
-                          {m.paused && <Badge variant="outline">Paused</Badge>}
-                        </ItemTitle>
-                        {/* Their email whole (it wraps, never cut), then their agents. */}
-                        <ItemDescription>
-                          <span className="break-all">{m.email}</span>
-                        </ItemDescription>
-                        {!m.paused && <ItemDescription>{agentsSentence(m.agents)}</ItemDescription>}
-                      </ItemContent>
-                      {/* Every row's role in one place, on the right: an admin's menu on a
-                          teammate, else its word. On a phone the menu and Remove take their
-                          own line under the text, as Needs you's buttons do. */}
-                      <ItemActions wrap={manages}>
-                        {manages ? (
-                          <>
-                            <RoleMenu userId={m.userId} name={called} role={m.role} />
-                            <RemoveMember userId={m.userId} email={m.email} />
-                          </>
-                        ) : (
-                          <Badge variant="outline">{m.owner ? "Owner" : ROLE_LABEL[m.role]}</Badge>
-                        )}
-                      </ItemActions>
-                    </Item>
-                  );
-                })}
-              </Capped>
-            </ItemGroup>
+            <ShortList
+              base="/dashboard/settings/team"
+              param="members"
+              perPage={10}
+              head={[
+                { label: "Name" },
+                { label: "Agents", kind: "wide" },
+                { label: "Role", kind: "actions", phone: true },
+              ]}
+              rows={team.members.map((m) => {
+                // A person with no name goes by the part of their email before the @;
+                // the email itself is the row's second line, whole.
+                const called = m.name ?? shortWho(m.email);
+                const manages = team.admin && !m.owner && !m.you;
+                return {
+                  key: m.userId,
+                  href: "",
+                  id: m.email,
+                  icon: "concept" as const,
+                  media: (
+                    <Avatar>
+                      {m.picture && <AvatarImage src={m.picture} alt="" />}
+                      <AvatarFallback>{(called[0] ?? "?").toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                  ),
+                  name: called,
+                  line: m.email,
+                  badge:
+                    m.you || m.paused ? (
+                      <span className="flex gap-1">
+                        {m.you && <Badge variant="outline">You</Badge>}
+                        {m.paused && <Badge variant="outline">Paused</Badge>}
+                      </span>
+                    ) : undefined,
+                  // Every row's role in one place, at the right: an admin's menu on a
+                  // teammate, else its word.
+                  cells: [
+                    m.paused ? "" : agentsSentence(m.agents),
+                    <Badge key="role" variant="outline">
+                      {m.owner ? "Owner" : ROLE_LABEL[m.role]}
+                    </Badge>,
+                  ],
+                  actions: manages ? (
+                    <>
+                      <RoleMenu userId={m.userId} name={called} role={m.role} />
+                      <RemoveMember userId={m.userId} email={m.email} />
+                    </>
+                  ) : undefined,
+                };
+              })}
+            />
           </SettingsSection>
 
           {/* Every agent in your libraries; only yours can be disconnected. None yet: no section. */}

@@ -108,7 +108,7 @@ function ChangeContent({ c, first = "changes" }: { c: Change; first?: "changes" 
       (f) => f.field !== "Title" && !META.includes(f.field) && said(f.after) !== "None",
     );
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex max-w-diff flex-col gap-4">
         {meta.length > 0 && <p className="text-sm text-muted-foreground">{meta.join(" · ")}</p>}
         {rest.length > 0 && (
           <Facts>
@@ -128,7 +128,7 @@ function ChangeContent({ c, first = "changes" }: { c: Change; first?: "changes" 
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex max-w-diff flex-col gap-4">
       {c.fields.length > 0 && (
         <Facts>
           {c.fields.map((f) => (
@@ -236,9 +236,9 @@ export async function RequestView({
             </>
           )}
         </p>
-        {r.message && <p className="max-w-reading pt-1 text-sm">{r.message}</p>}
+        {r.message && <p className="max-w-measure pt-1 text-sm">{r.message}</p>}
         {r.note && (
-          <p className="max-w-reading text-sm text-muted-foreground">
+          <p className="max-w-measure text-sm text-muted-foreground">
             {r.state === "changes_requested" ? "Sent back: " : "Reason: "}
             {r.note}
           </p>

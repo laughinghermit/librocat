@@ -9,7 +9,7 @@ import {
   MenuContextTrigger as MenuContextTriggerPrimitive,
   MenuItem as MenuItemPrimitive,
 } from "@ui-sdk/react/menu"
-import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 
@@ -29,13 +29,15 @@ import { LinkPending } from "@/components/link-pending"
 const CELL = {
   /** A folder's path. */
   where: "w-48",
-  /** A search's Where: the only other column. */
-  wide: "w-80",
+  /** A search's Where, a member's agents: it takes the room the name leaves, and says all it can. */
+  wide: "w-80 lg:w-auto lg:flex-1",
   size: "w-20",
+  /** How many a folder holds: a number, at its column's right. */
+  count: "w-20 justify-end text-right",
   date: "w-28",
   who: "w-56",
   /** A row's buttons: they end at the row's edge, and so does their heading. */
-  actions: "w-56 justify-end text-right",
+  actions: "w-56 justify-end text-right max-md:w-auto",
 } as const
 
 type GridCellKind = keyof typeof CELL
@@ -59,7 +61,12 @@ function Grid({ className, children, ...props }: React.ComponentProps<"div">) {
     )
   return (
     <RowMenuContext value={menu}>
-      <div role="table" data-slot="grid" className={cn("flex flex-col text-sm", className)} {...props}>
+      <div
+        role="table"
+        data-slot="grid"
+        className={cn("flex flex-col text-sm", className)}
+        {...props}
+      >
         {children}
       </div>
       <MenuPrimitive
@@ -90,8 +97,13 @@ function Grid({ className, children, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-/** A row and the headings share one line-up: the icon on the pane's edge, the name under the breadcrumb's words. */
-const ROW = "-mx-2 flex shrink-0 items-center gap-x-6 px-2"
+/**
+ * A row and the headings share one line-up, on the pane's content edges
+ * (the header row's: its first icon, and Connect's right edge): icons,
+ * hairlines and the last column end there. Only a row's hover runs 8px
+ * into the padding (GridRow).
+ */
+const ROW = "flex shrink-0 items-center gap-x-6"
 
 /** The column names, one quiet line over the rows. */
 function GridHead({ className, ...props }: React.ComponentProps<"div">) {
@@ -117,40 +129,52 @@ function GridColumn({
   kind,
   phone = false,
   sort,
+  media = false,
   ...props
 }: React.ComponentProps<"div"> & {
   kind?: GridCellKind
+  /** The rows lead with an avatar, not an icon: the name's heading starts past it. */
+  media?: boolean
   /** Whether a phone keeps this column (the name and the date). */
   phone?: boolean
   sort?: { href: string; direction: "ascending" | "descending" | null }
 }) {
+  const inner = sort ? (
+    <NavLink
+      href={sort.href}
+      prefetch={false}
+      scroll={false}
+      data-control="library.sort"
+      className="hit-area -mx-1 flex items-center gap-1 rounded-sm px-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[sorted]:text-foreground"
+      data-sorted={sort.direction ? "" : undefined}
+    >
+      {children}
+      {sort.direction === "ascending" && <ArrowUpIcon aria-hidden="true" className="size-3" />}
+      {sort.direction === "descending" && <ArrowDownIcon aria-hidden="true" className="size-3" />}
+    </NavLink>
+  ) : (
+    children
+  )
   return (
     <div
       role="columnheader"
       aria-sort={sort?.direction ?? undefined}
       className={cn(
         "flex min-w-0 items-center",
-        kind ? ["shrink-0", CELL[kind]] : "flex-1 pl-7.5",
+        kind ? ["shrink-0", CELL[kind]] : "flex-1",
         !phone && "max-md:hidden",
         className
       )}
       {...props}
     >
-      {sort ? (
-        <NavLink
-          href={sort.href}
-          prefetch={false}
-          scroll={false}
-          data-control="library.sort"
-          className="hit-area -mx-1 flex items-center gap-1 rounded-sm px-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[sorted]:text-foreground"
-          data-sorted={sort.direction ? "" : undefined}
-        >
-          {children}
-          {sort.direction === "ascending" && <ArrowUpIcon aria-hidden="true" className="size-3" />}
-          {sort.direction === "descending" && <ArrowDownIcon aria-hidden="true" className="size-3" />}
-        </NavLink>
+      {kind ? (
+        inner
       ) : (
-        children
+        // The name's heading starts over the names, past the icons. The indent is
+        // inside the column, so it stays as wide as the rows' own name cell.
+        <span className={cn("flex min-w-0 items-center", media ? "pl-11.5" : "pl-7.5")}>
+          {inner}
+        </span>
       )}
     </div>
   )
@@ -190,7 +214,8 @@ function GridRow({
       data-focused={focused || undefined}
       className={cn(
         ROW,
-        "relative border-b outline-none hover:bg-muted/40 has-[a:focus-visible]:bg-muted/40 data-focused:bg-accent",
+        // The highlight alone runs past the content's edges, behind the row.
+        "relative isolate border-b outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 hover:before:bg-muted/40 has-[a:focus-visible]:before:bg-muted/40 data-focused:before:bg-accent",
         tall ? "h-14" : "h-10 max-md:h-11",
         decides && "max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-2",
         className
@@ -301,6 +326,8 @@ function GridCell({
       className={cn(
         "min-w-0 shrink-0 truncate text-muted-foreground tabular-nums",
         CELL[kind],
+        // With the room, it says all it has: two lines before it's cut.
+        kind === "wide" && "lg:line-clamp-2 lg:whitespace-normal",
         !phone && "max-md:hidden",
         className
       )}
@@ -356,6 +383,19 @@ function ChangeLetter({ mark, className }: { mark: "M" | "A" | "D"; className?: 
   )
 }
 
+/**
+ * A row's far right edge: one quiet chevron on a row that opens a folder,
+ * and the same room, empty, on the rows and the heading beside it, so the
+ * columns line up.
+ */
+function GridOpens({ shown = false }: { shown?: boolean }) {
+  return (
+    <span aria-hidden="true" className="-ml-3 flex w-4 shrink-0 justify-end text-muted-foreground">
+      {shown && <ChevronRightIcon className="size-4" />}
+    </span>
+  )
+}
+
 export {
-  ChangeLetter, Grid, GridActions, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
+  ChangeLetter, Grid, GridActions, GridOpens, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
 export type { GridCellKind, RowTarget }

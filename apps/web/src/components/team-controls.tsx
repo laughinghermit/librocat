@@ -16,6 +16,7 @@ import {
 import { ConfirmButton } from "@/components/confirm-button";
 import { CopyField } from "@/components/copy-button";
 import { ErrorAlert } from "@/components/error-alert";
+import { SettingRow, SettingRows } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,7 +25,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { agentMark } from "@/lib/agent-policy";
 import { count } from "@/lib/analytics";
@@ -100,9 +100,11 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
       );
     }
   };
-  const joinAsField = (
-    <Field>
-      <FieldLabel>New people join as</FieldLabel>
+  const joinAsRow = (
+    <SettingRow
+      title="New people join as"
+      description="Choosing the other makes a new link; the old one stops working."
+    >
       <ToggleGroup
         aria-label="New people join as"
         {...agentMark("team.invite-role")}
@@ -113,28 +115,31 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
         <ToggleGroupItem value="editor">Editors</ToggleGroupItem>
         <ToggleGroupItem value="reader">Readers</ToggleGroupItem>
       </ToggleGroup>
-    </Field>
+    </SettingRow>
   );
+  const about = "Anyone with this link can join after they sign in.";
   if (!url) {
     return (
-      <div className="flex flex-col gap-4">
-        {joinAsField}
-        <div>
-          <Button disabled={pending || copying} onClick={copyNew} {...agentMark("team.invite")}>
+      <SettingRows>
+        {joinAsRow}
+        <SettingRow title="Invite link" description={about}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pending || copying}
+            onClick={copyNew}
+            {...agentMark("team.invite")}
+          >
             Copy invite link
           </Button>
-        </div>
-      </div>
+        </SettingRow>
+      </SettingRows>
     );
   }
   return (
-    <div className="flex flex-col gap-4">
-      {joinAsField}
-      {/* The link itself is the person's to share: never in what the agent reads. */}
-      <div data-agent-hidden>
-        <CopyField value={url} label="Invite link copied" />
-      </div>
-      <div className="flex gap-2">
+    <SettingRows>
+      {joinAsRow}
+      <SettingRow title="Invite link" description={about}>
         <Button
           variant="outline"
           size="sm"
@@ -155,8 +160,12 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
         >
           Turn off
         </Button>
+      </SettingRow>
+      {/* The link itself is the person's to share: never in what the agent reads. */}
+      <div data-agent-hidden className="border-t pt-3">
+        <CopyField value={url} label="Invite link copied" />
       </div>
-    </div>
+    </SettingRows>
   );
 }
 

@@ -1,11 +1,10 @@
 "use client";
 
-import { Fragment, useTransition } from "react";
+import { useTransition } from "react";
 import { revokeAgent } from "@/app/dashboard/connect/actions";
 import { ConfirmButton } from "@/components/confirm-button";
-import { Paged } from "@/components/paged";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
-import { agentLine } from "@/lib/home";
+import { ShortList } from "@/components/explorer-list";
+import { Stamp } from "@/components/local-date";
 import { toast } from "@/lib/toast";
 
 export type ConnectedAgent = {
@@ -27,50 +26,56 @@ const PER_PAGE = 5;
 /**
  * Every agent in your libraries, yours first, then your teammates', in the
  * order given (last used first, or oldest first): the app, whose it is, its
- * library, when it was last used, and since when it's connected. PER_PAGE at a time (shadcn's Pagination, as the Library pages
- * its rows), starting on `page`. Only your own can be disconnected.
+ * library, when it was last used, and since when it's connected, as the
+ * explorer's list rows under their headings, PER_PAGE at a time, starting on `page`. Only your own can be disconnected.
  */
 export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; page: number }) {
   const [pending, start] = useTransition();
   return (
-    <Paged
+    <ShortList
       base="/dashboard/settings/team"
       start={page}
       perPage={PER_PAGE}
-      items={agents.map((a) => (
-        <Fragment key={a.key}>
-          <Item variant="flush" size="sm">
-            {/* min-w-0 and max-w-full let a long name truncate on a phone. */}
-            <ItemContent className="min-w-0">
-              <ItemTitle className="max-w-full">
-                <span className="truncate">{a.app}</span>
-              </ItemTitle>
-              <ItemDescription>{agentLine(a)}</ItemDescription>
-            </ItemContent>
-            {a.you && (
-              <ItemActions>
-                <ConfirmButton
-                  control="agents.disconnect"
-                  label="Disconnect"
-                  title={`Disconnect ${a.app}?`}
-                  description="It stops reaching your library and has to sign in again."
-                  confirm="Disconnect"
-                  pending={pending}
-                  onConfirm={() =>
-                    start(async () => {
-                      try {
-                        await revokeAgent(a.clientId);
-                      } catch {
-                        toast.error("Could not disconnect the agent");
-                      }
-                    })
-                  }
-                />
-              </ItemActions>
-            )}
-          </Item>
-        </Fragment>
-      ))}
+      head={[
+        { label: "Agent" },
+        { label: "Library", kind: "where" },
+        { label: "Last used", kind: "date" },
+        { label: "Connected", kind: "date" },
+        { label: "", kind: "actions" },
+      ]}
+      rows={agents.map((a) => ({
+        key: a.key,
+        href: "",
+        id: a.clientId,
+        icon: "agent" as const,
+        name: a.app,
+        line: a.you ? "Yours" : `${a.person}'s`,
+        cells: [
+          a.library ?? "",
+          a.usedAt ? <Stamp key="used" at={a.usedAt} /> : "Not yet",
+          a.connectedAt ? <Stamp key="since" at={a.connectedAt} /> : "",
+          "",
+        ],
+        actions: a.you ? (
+          <ConfirmButton
+            control="agents.disconnect"
+            label="Disconnect"
+            title={`Disconnect ${a.app}?`}
+            description="It stops reaching your library and has to sign in again."
+            confirm="Disconnect"
+            pending={pending}
+            onConfirm={() =>
+              start(async () => {
+                try {
+                  await revokeAgent(a.clientId);
+                } catch {
+                  toast.error("Could not disconnect the agent");
+                }
+              })
+            }
+          />
+        ) : undefined,
+      }))}
     />
   );
 }
