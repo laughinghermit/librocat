@@ -11,9 +11,9 @@ import { THESAURUS_ID } from "@librocat/core/library";
 import { describe, expect, test } from "vitest";
 import {
   DEMO_AGENTS,
-  DEMO_FOLDERS,
   DEMO_CHANGE,
   DEMO_CONCEPTS,
+  DEMO_FOLDERS,
   DEMO_HISTORY,
   DEMO_OUT_OF_DATE,
   DEMO_PEOPLE,

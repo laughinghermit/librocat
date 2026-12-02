@@ -16,7 +16,12 @@ function dashboardRoutes(): string[] {
         .split(sep)
         .slice(0, -1),
     );
-  return pages.map((segments) => `/${segments.filter((s) => !s.startsWith("(")).join("/")}`);
+  return pages.flatMap((segments) => {
+    const route = `/${segments.filter((s) => !s.startsWith("(")).join("/")}`;
+    // An optional catch-all ("[[...id]]") is its folder's own page too.
+    const bare = route.replace(/\/\[\[\.\.\.\w+\]\]$/, "");
+    return bare === route ? [route] : [bare, route];
+  });
 }
 
 describe("every page is counted, by route, and never by what it shows", () => {
@@ -35,7 +40,7 @@ describe("every page is counted, by route, and never by what it shows", () => {
     expect(countedUrl(site("/dashboard/sources?saved=Quarterly%20report"))).toBe(
       site("/dashboard/sources"),
     );
-    expect(countedUrl(site("/dashboard/concepts?q=stripe+keys"))).toBe(site("/dashboard/concepts"));
+    expect(countedUrl(site("/dashboard/search?q=stripe+keys"))).toBe(site("/dashboard/search"));
   });
 
   test("DASHBOARD_PAGES is every dashboard page whose path names nothing", () => {
@@ -50,11 +55,18 @@ describe("every page is counted, by route, and never by what it shows", () => {
     expect(countedPath("/dashboard/sources/quarterly-report-pdf-1a2b")).toBe(
       "/dashboard/sources/[id]",
     );
+    // A folder's path, a kept file, an item in Needs you, a day: the route alone.
+    expect(countedPath("/dashboard/folders/acme/billing")).toBe("/dashboard/folders/[...path]");
+    expect(countedPath("/dashboard/files/pdf/quarterly-report-1a2b")).toBe(
+      "/dashboard/files/[...slug]",
+    );
+    expect(countedPath("/dashboard/needs/approve/k57abc")).toBe("/dashboard/needs/[...slug]");
+    expect(countedPath("/dashboard/history/2026-12-01")).toBe("/dashboard/history/[day]");
     expect(countedPath("/invite/Zx81kQ")).toBe("/invite/[code]");
     expect(countedUrl(site("/invite/Zx81kQ?next=%2Fdashboard"))).toBe(site("/invite/[code]"));
     // Every dynamic dashboard route maps to a pattern.
     for (const route of dashboardRoutes().filter((r) => r.includes("["))) {
-      const example = route.replace(/\[\.\.\.\w+\]|\[\w+\]/, "some/secret-id");
+      const example = route.replace(/\[\[\.\.\.\w+\]\]|\[\.\.\.\w+\]|\[\w+\]/, "some/secret-id");
       expect(countedPath(example)).not.toContain("secret");
     }
   });
