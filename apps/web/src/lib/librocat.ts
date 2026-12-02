@@ -78,7 +78,7 @@ export const getReportEmail = () => call(api.report.myReportEmail, {});
 /** The signed-in user's libraries, for the switcher and Library settings (once a request). */
 export const getLibraries = cache(() => call(api.workspaces.libraries, {}));
 
-/** The agents (OAuth clients) this user approved, for the Connect page. */
+/** The agents (OAuth clients) this user approved, for Settings › Team. */
 export const getAgents = () => call(api.agents.list, {});
 
 /** The team: members, seats, and (for admins) the invite link code. */

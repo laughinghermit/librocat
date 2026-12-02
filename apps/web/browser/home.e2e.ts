@@ -107,7 +107,12 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   });
   // A file is open alone: no list beside it, and the breadcrumb leads back to its folder.
   await expect(browser.locator('[data-slot="grid-row"]')).toHaveCount(0);
-  expect(await chrome()).toBe(still);
+  // The tree hasn't moved, and the search keeps its line and its width; a document's
+  // header row ends in the details button, so the search sits that button to the left.
+  const [search = "", root = ""] = (await chrome()).split(" ");
+  const [was = "", wasRoot = ""] = still.split(" ");
+  expect(root).toBe(wasRoot);
+  expect(search.split(",").slice(1)).toEqual(was.split(",").slice(1));
   await screen.getByRole("navigation", "Breadcrumb").getByRole("link", "auth").tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/auth/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Token refresh").first()).toBeVisible();
@@ -134,7 +139,7 @@ test("the tree's links are the keyboard's: a ring for the keyboard, none for a c
   await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
 });
 
-test("Needs you is a folder: its groups, a decision on its row, Approve all for what Libro is sure of, and the agent's", async ({
+test("Needs you is one list: each item's kind, a decision on its row, Approve all for what Libro is sure of, and the agent's", async ({
   app,
   screen,
   browser,
@@ -192,9 +197,10 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
   await expect(screen.getByText("Needs a review date: Launch").first()).toBeVisible({
     timeout: 20_000,
   });
+  // Both dates are of concepts in plans: each row names the folder.
   await expect(
     browser.locator('[data-slot="grid-row"] a[href="/dashboard/folders/plans"]'),
-  ).toHaveCount(1);
+  ).toHaveCount(2);
   await expect(screen.getByText("Libro is sure").first()).toBeVisible();
   await expect(screen.getByRole("button", /^Set /).first()).toBeVisible();
   // One other decision is a button beside the first, not a menu of one.

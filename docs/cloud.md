@@ -1021,7 +1021,7 @@ the way Notion's and Linear's MCPs pick a workspace:
   this URL, reach any library, and the dashboard's Connect is the same
   on every library.
 - An agent never changes library by itself. Installing it again keeps the
-  library it has; to move it, disconnect it on Connect, and its next
+  library it has; to move it, disconnect it in Settings › Team, and its next
   sign-in asks again. If its library is deleted, or you leave it, the
   agent's calls stop with a message saying just that. One agent works in
   one library at a time; a repo that needs another pins it with
