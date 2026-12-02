@@ -59,6 +59,7 @@ describe("the address", () => {
     const sel: Selection = {
       kind: ["missing", "changes"],
       who: ["Maya", "Claude Code"],
+      date: null,
       oldest: true,
     };
     const query = selectionQuery(sel);
@@ -71,8 +72,36 @@ describe("the address", () => {
     expect(parseSelection({ kind: "pdf, picture,pdf", sort: "oldest" })).toEqual({
       kind: ["pdf", "picture"],
       who: [],
+      date: null,
       oldest: true,
     });
+  });
+  test("the date rides with the sections, and a new selection replaces it", () => {
+    const sel: Selection = { ...NONE, kind: ["pdf"], date: { when: "week", tz: 300 } };
+    expect(selectionQuery(sel)).toBe("kind=pdf&when=week&tz=300");
+    expect(parseSelection(new URLSearchParams(selectionQuery(sel)))).toEqual(sel);
+    expect(withSelection("/dashboard?tab=files&when=custom&since=2026-11-01&tz=60", NONE)).toBe(
+      "/dashboard?tab=files",
+    );
+  });
+  test("a date keeps the rows of its days, by each row's moment", () => {
+    const now = Date.UTC(2026, 11, 2, 12);
+    const dated = [
+      { id: 1, at: now - 3_600_000 },
+      { id: 2, at: now - 3 * 86_400_000 },
+      { id: 3, at: now - 40 * 86_400_000 },
+    ];
+    const kept = (when: "today" | "week" | "year") =>
+      applySelection(dated, { ...NONE, date: { when, tz: 0 } }, { at: (r) => r.at }, now).map(
+        (r) => r.id,
+      );
+    expect(kept("today")).toEqual([1]);
+    expect(kept("week")).toEqual([1, 2]);
+    expect(kept("year")).toEqual([1, 2, 3]);
+    // A tab whose rows carry no moment isn't narrowed by a date.
+    expect(
+      applySelection(dated, { ...NONE, date: { when: "today", tz: 0 } }, {}, now),
+    ).toHaveLength(3);
   });
   test("a new selection keeps the tab, drops the page and an old type", () => {
     expect(

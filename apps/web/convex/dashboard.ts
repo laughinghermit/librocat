@@ -268,7 +268,9 @@ export const library = mutation({
      * The library's shelves instead of a page of concepts (the Library's
      * Shelves view): `shelves` holds them, newest first, and `concepts` is
      * empty unless `query` searches. Read from the shelves table: as many
-     * rows as shelves, never the concepts.
+     * rows as shelves, never the concepts. A library with one shelf or none
+     * has nothing to browse by: its page of concepts comes as ever, so the
+     * Library opens on them in this one call.
      */
     shelves: v.optional(v.boolean()),
     /**
@@ -289,7 +291,9 @@ export const library = mutation({
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         let page: { concepts: Concept[]; cursor: string | null };
-        if (wantShelves && !query?.trim()) {
+        // The Shelves view's list, read only when asked (shelves.ts).
+        const shelves = wantShelves ? await shelvesOf(c, ws._id) : null;
+        if (shelves && shelves.shelves.length > 1 && !query?.trim()) {
           page = { concepts: [], cursor: null };
         } else if (query?.trim()) {
           // As many as a search returns: the Library pages through them.
@@ -356,8 +360,7 @@ export const library = mutation({
           status,
           // Needs you, read only when asked.
           review: shelf ? await overviewOf(c, ws, { shelf, status, newest }) : null,
-          // The Shelves view's list, read only when asked (shelves.ts).
-          shelves: wantShelves ? await shelvesOf(c, ws._id) : null,
+          shelves,
           // The Who filter's choices, read only when asked.
           people: wantPeople ? await authorsHere(c, ws) : null,
         };
