@@ -110,7 +110,8 @@ export function InviteLink({ url, role }: { url: string | null; role: "editor" |
         {...agentMark("team.invite-role")}
         value={[joinAs]}
         disabled={pending}
-        onValueChange={(v: string[]) => v[0] && choose(v[0] as "editor" | "reader")}
+        deselectable={false}
+        onValueChange={([v]: string[]) => choose(v as "editor" | "reader")}
       >
         <ToggleGroupItem value="editor">Editors</ToggleGroupItem>
         <ToggleGroupItem value="reader">Readers</ToggleGroupItem>

@@ -174,7 +174,8 @@ function GridGroup({ className, children, ...props }: React.ComponentProps<"div"
       )}
       {...props}
     >
-      <div role="columnheader" aria-colspan={99}>
+      {/* The rows under it are its group: a row header spanning the row, not a column's header. */}
+      <div role="rowheader" aria-colspan={99}>
         {children}
       </div>
     </div>

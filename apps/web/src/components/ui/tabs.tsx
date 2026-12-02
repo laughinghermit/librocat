@@ -101,19 +101,10 @@ function TabsList({
   )
 }
 
-/** In a list that scrolls, the tab chosen (or reached with the arrows) scrolls into view. */
-function intoView(e: React.SyntheticEvent<HTMLElement>) {
-  const list = e.currentTarget.parentElement
-  if (list && list.scrollWidth > list.clientWidth) {
-    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }
-}
-
+/** In a list that scrolls, the SDK scrolls the selected tab into view (tabs.md "Scroll into View"). */
 function TabsTrigger({
   className,
   onPointerDown,
-  onClick,
-  onFocus,
   size,
   variant,
   ...props
@@ -121,14 +112,6 @@ function TabsTrigger({
   return (
     <TabsTabPrimitive
       onPointerDown={quietFocus(onPointerDown)}
-      onClick={(e: React.MouseEvent<HTMLElement>) => {
-        intoView(e)
-        onClick?.(e as never)
-      }}
-      onFocus={(e: React.FocusEvent<HTMLElement>) => {
-        intoView(e)
-        onFocus?.(e as never)
-      }}
       className={cn(tabVariants({ variant, size }), "group-data-vertical/tabs:justify-start", className)}
       {...props}
     />

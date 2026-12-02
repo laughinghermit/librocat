@@ -140,14 +140,23 @@ function AlertDialogDescription({
   )
 }
 
+/**
+ * The agreeing answer: a Close part with `value="confirm"` (alert-dialog.md
+ * "Close Values"). An `action` returning a Promise keeps the dialog open,
+ * and nothing but it closes the dialog, until it settles ("Async Action").
+ */
 function AlertDialogAction({
   className,
+  variant = "default",
+  size = "default",
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: React.ComponentProps<typeof AlertDialogClosePrimitive> &
+  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
   return (
-    <Button
-      data-slot="alert-dialog-action"
+    <AlertDialogClosePrimitive
+      value="confirm"
       className={cn(className)}
+      render={<Button variant={variant} size={size} />}
       {...props}
     />
   )

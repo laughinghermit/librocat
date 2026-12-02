@@ -61,6 +61,14 @@ export function startAgentBridge(): void {
         control: controlOf(step.ref),
       });
       if ("ask" in d) return askPerson(d.ask, detailOf(step), signal);
+      // A refused press or switch says why: a throw fails the step with its message, where
+      // `false` reads only "The app refused …" (UI SDK beta.23's agent: an error from
+      // `allow` isn't caught, and a step's error goes back to the agent). Either way it
+      // never runs. Not for a value: the bridge also asks before peeking behind a closed
+      // tab or section, and a `false` there skips that one, where a throw ends the read.
+      if (!d.run && (step.action === "press" || step.action === "setChecked")) {
+        throw new Error(d.reason);
+      }
       return d.run;
     },
   });

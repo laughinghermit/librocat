@@ -81,7 +81,7 @@ const SHOTS: {
   {
     name: "changes",
     path: "/dashboard/concepts/deploys/runbooks/rollback",
-    open: "A change is waiting.",
+    open: "Needs you: Edit",
     // From its title (the badge beside it): the header row over it isn't the picture.
     from: "Waiting",
     until: "unchanged lines",

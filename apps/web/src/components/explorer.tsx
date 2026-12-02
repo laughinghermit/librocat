@@ -682,6 +682,7 @@ function ExplorerTree() {
    * alone, and the name of the row the pane shows opens or closes it.
    */
   const press = (item: string, kind: RowKind, branch: boolean) => (e: React.MouseEvent) => {
+    // The chevron is UI SDK's TreeItemIndicator part: its own slot, `tree-indicator`.
     const onChevron =
       e.target instanceof Element && e.target.closest('[data-slot="tree-indicator"]') !== null;
     const open = expanded.includes(item);

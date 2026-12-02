@@ -11,17 +11,13 @@ function Input({
   type,
   value,
   defaultValue,
-  "data-slot": slot,
   ...props
 }: Omit<React.ComponentProps<typeof InputPrimitive>, "value" | "defaultValue"> & {
   value?: NativeValue;
   defaultValue?: NativeValue;
-  /** Replaces the SDK's `input` (InputGroupInput's `input-group-control`). */
-  "data-slot"?: string;
 }) {
   return (
     <InputPrimitive
-      render={slot ? <input data-slot={slot} /> : undefined}
       type={type}
       value={value === undefined ? undefined : String(value)}
       defaultValue={defaultValue === undefined ? undefined : String(defaultValue)}

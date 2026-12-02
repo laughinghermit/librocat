@@ -75,7 +75,6 @@ function TreeItemIndicator({
 }: Omit<React.ComponentProps<typeof TreeItemIndicatorPrimitive>, "children">) {
   return (
     <TreeItemIndicatorPrimitive
-      data-slot="tree-indicator"
       className={cn(
         "relative flex size-4 shrink-0 before:absolute before:-inset-1 items-center justify-center rounded-sm text-muted-foreground transition-transform hover:text-foreground data-expanded:rotate-90 data-loading:rotate-0 motion-reduce:transition-none",
         className

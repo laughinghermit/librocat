@@ -33,3 +33,12 @@ export function shownAt({ started, ended, appeared, now }: PendingClock): {
   if (now - appeared >= MIN_SHOWN) return { shown: false, next: null };
   return { shown: true, next: appeared + MIN_SHOWN };
 }
+
+/**
+ * Whether a dialog refuses a close while its action runs: Escape, a press
+ * outside or Cancel would otherwise close it mid-action and hide what
+ * follows (components/confirm-button.tsx). Opening is never refused.
+ */
+export function refusesClose(nextOpen: boolean, busy: boolean): boolean {
+  return !nextOpen && busy;
+}
