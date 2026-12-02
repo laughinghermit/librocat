@@ -155,10 +155,16 @@ export async function NeedsPane({
   /** Shown at `/dashboard`: the tree is told where this is. */
   landing?: boolean;
 }) {
-  const top: Crumb = { label: "Needs you", href: slug ? NEEDS : undefined };
+  // An item's page ends its breadcrumb at its kind, a link back to it (the page's title says
+  // which item); a list's ends at itself.
+  const top: Crumb = { label: "Needs you", href: slug || item ? NEEDS : undefined };
   const named = slug === AGENT_GROUP.slug ? AGENT_GROUP : NEED_GROUPS.find((g) => g.slug === slug);
+  const kindCrumb = (s: string | undefined): Crumb[] => {
+    const g = s === AGENT_GROUP.slug ? AGENT_GROUP : NEED_GROUPS.find((x) => x.slug === s);
+    return g ? [{ label: g.label, href: needsHref(g.slug) }] : [];
+  };
   if (item && slug === "approve") {
-    return <RequestView id={item} libro={libro} crumbs={[top]} />;
+    return <RequestView id={item} libro={libro} crumbs={[top, ...kindCrumb("approve")]} />;
   }
   // One read for the whole list, whatever kind the address narrows it to.
   const [{ data, error }, { data: tree }] = await Promise.all([getNeeds(), getTree()]);
@@ -192,7 +198,11 @@ export async function NeedsPane({
       <Pane
         file={!!p}
         wide={!!p}
-        crumbs={[...crumbs, { label: p ? nameOf(p, data.titles) : "Decided" }]}
+        crumbs={[
+          ...crumbs,
+          ...(p ? kindCrumb(needSlug(p.group)) : []),
+          { label: p ? nameOf(p, data.titles) : "Decided" },
+        ]}
       >
         {failed}
         {p ? (

@@ -1,4 +1,6 @@
-import type * as React from "react"
+"use client"
+
+import * as React from "react"
 import Link from "next/link"
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -13,13 +15,64 @@ import { NavLink } from "@/components/ui/nav-link"
 import { LinkReport } from "@/components/ui/nav-progress"
 
 /**
- * The breadcrumb's width under which a way of three or more steps folds its
- * middle into "…" (shadcn's Collapsed breadcrumb): a container query on the
- * breadcrumb itself, so the server and the browser paint the same and
- * nothing moves on load.
+ * Whether a way folds its middle into "…" (shadcn's Collapsed breadcrumb):
+ * only when its steps, all shown, are wider than the room. `natural` is a
+ * hidden copy of the way with every step (it never folds, so the answer
+ * can't swing back and forth); `room` is the breadcrumb. Measured before
+ * the paint (a layout effect) and again as either changes size. The
+ * server can't measure: it paints a way of five steps or more folded,
+ * fewer unfolded, which a reload keeps unless the way is the exception.
  */
-const FOLDED = "@max-[30rem]/crumbs:hidden"
-const UNFOLDED = "@min-[30rem]/crumbs:hidden"
+function useFold(steps: number) {
+  const room = React.useRef<HTMLElement>(null)
+  const natural = React.useRef<HTMLOListElement>(null)
+  const [folded, setFolded] = React.useState(steps >= 5)
+  React.useLayoutEffect(() => {
+    const nav = room.current
+    const all = natural.current
+    if (!nav || !all) return
+    const check = () => setFolded(steps > 2 && all.scrollWidth > nav.clientWidth + 1)
+    check()
+    const seen = new ResizeObserver(check)
+    seen.observe(nav)
+    seen.observe(all)
+    return () => seen.disconnect()
+  }, [steps])
+  return { room, natural, folded }
+}
+
+/** The hidden copy useFold measures: every step's words (generated content) and chevrons, as wide as they are. */
+function BreadcrumbMeasure({
+  labels,
+  ref,
+}: {
+  labels: string[]
+  ref: React.Ref<HTMLOListElement>
+}) {
+  return (
+    <ol
+      ref={ref}
+      aria-hidden="true"
+      inert
+      className="pointer-events-none invisible absolute top-0 left-0 flex w-max items-center gap-1.5 text-sm whitespace-nowrap"
+    >
+      {labels.map((l, i) => (
+        <React.Fragment key={`${i}:${l}`}>
+          {i > 0 && <ChevronRightIcon className="size-3.5" />}
+          {/* The words as generated content: as wide as the step, but no text a search for
+              the step's name finds twice. */}
+          <li
+            data-label={l}
+            className={cn(
+              "before:content-[attr(data-label)]",
+              i === labels.length - 1 && "font-medium"
+            )}
+          />
+        </React.Fragment>
+      ))}
+    </ol>
+  )
+}
 
 /**
  * Where the person is, as the way down to it (shadcn's Breadcrumb): each
@@ -33,7 +86,7 @@ function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
     <nav
       aria-label="Breadcrumb"
       data-slot="breadcrumb"
-      className={cn("@container/crumbs min-w-0 overflow-hidden", className)}
+      className={cn("relative min-w-0 overflow-hidden", className)}
       {...props}
     />
   )
@@ -49,23 +102,20 @@ function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
 }
 
 /**
- * A step. `parent`: a step back up, whole (never cut), which a phone
- * leaves out (it shows the place alone). `middle`: a step between the
- * first and the place, folded into "…" when the breadcrumb is narrow.
- * The place itself is the one that may be cut, last.
+ * A step. `parent`: a step before the last, whole (never cut), which a
+ * phone leaves out (it shows the last step alone). The last step is the
+ * one that may be cut, as a last resort.
  */
 function BreadcrumbItem({
   className,
   parent = false,
-  middle = false,
   ...props
-}: React.ComponentProps<"li"> & { parent?: boolean; middle?: boolean }) {
+}: React.ComponentProps<"li"> & { parent?: boolean }) {
   return (
     <li
       className={cn(
         "inline-flex items-center gap-1.5",
-        parent ? "shrink-0 max-md:hidden" : "min-w-0 shrink",
-        middle && FOLDED,
+        parent ? "shrink-0 max-md:hidden" : "min-w-0 shrink [&>a]:truncate",
         className
       )}
       {...props}
@@ -105,14 +155,10 @@ function BreadcrumbPage({
   )
 }
 
-/** The chevron between two steps. `middle`: before a middle step, so it folds with it. */
-function BreadcrumbSeparator({ middle = false, folded = false }: { middle?: boolean; folded?: boolean }) {
+/** The chevron between two steps. */
+function BreadcrumbSeparator() {
   return (
-    <li
-      role="presentation"
-      aria-hidden="true"
-      className={cn("max-md:hidden [&>svg]:size-3.5", middle && FOLDED, folded && UNFOLDED)}
-    >
+    <li role="presentation" aria-hidden="true" className="max-md:hidden [&>svg]:size-3.5">
       <ChevronRightIcon />
     </li>
   )
@@ -120,26 +166,19 @@ function BreadcrumbSeparator({ middle = false, folded = false }: { middle?: bool
 
 /**
  * The middle of the way, folded (shadcn's Collapsed and Dropdown
- * breadcrumb): "…", a menu of the steps it holds, each a link. `always`:
- * folded at any width (a way of five steps or more); else only while the
- * breadcrumb is narrow, when its steps hide.
+ * breadcrumb): "…", a menu of the steps it holds, each a link. Its press
+ * area is 24px, round the 16px dots.
  */
-function BreadcrumbEllipsis({
-  steps,
-  always = false,
-}: {
-  steps: { label: string; href?: string }[]
-  always?: boolean
-}) {
+function BreadcrumbEllipsis({ steps }: { steps: { label: string; href?: string }[] }) {
   return (
-    <li className={cn("inline-flex shrink-0 items-center max-md:hidden", !always && UNFOLDED)}>
+    <li className="inline-flex shrink-0 items-center max-md:hidden">
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="More of the path"
           title={steps.map((x) => x.label).join(" / ")}
           // Moving around only: the agent bridge may open it (lib/agent-policy.ts).
           data-control="nav.path"
-          className="hit-area flex items-center rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="relative flex items-center rounded-sm outline-none before:absolute before:-inset-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <MoreHorizontalIcon aria-hidden="true" className="size-4" />
         </DropdownMenuTrigger>
@@ -162,4 +201,4 @@ function BreadcrumbEllipsis({
   )
 }
 
-export { Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator }
+export { Breadcrumb, BreadcrumbEllipsis, BreadcrumbMeasure, useFold, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator }
