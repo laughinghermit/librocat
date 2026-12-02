@@ -1,6 +1,6 @@
 name: e2e
 # Every e2e suite (apps/web/scripts/e2e.sh) on every pull request to main,
-# and on demand (Actions, e2e, Run workflow). This is where the e2e runs;
+# once it is ready, and on demand (Actions, e2e, Run workflow). This is where the e2e runs;
 # a local run is for debugging a failure (CONTRIBUTING.md).
 # It runs only against a throwaway stack on the runner: an anonymous local
 # Convex backend, the fake AI Gateway, and the site built from the pull
@@ -18,8 +18,9 @@ on:
     paths-ignore:
       - "docs/**"
       - "*.md"
-  # A retest of what failed, on any branch:
-  #   gh workflow run e2e --ref <branch> -f suites="limits dashboard"
+  # A retest of what failed, on any branch (suites, browser, or browser
+  # spec files by name):
+  #   gh workflow run e2e --ref <branch> -f suites="limits dashboard tree"
   workflow_dispatch:
     inputs:
       suites:
@@ -38,47 +39,97 @@ env:
   # Plain output: e2e.sh reads each suite's "Tests" line.
   NO_COLOR: 1
 jobs:
+  # Two jobs side by side, each its own throwaway stack: the browser suite
+  # (the long pole) alone on one runner, every API suite on the other. Free
+  # on a public repo; the wall time is the longer of the two.
   e2e:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [browser, api]
+    name: e2e (${{ matrix.part }})
     steps:
       # Actions are pinned by commit (the repo requires it); Dependabot
       # updates the pins monthly.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Only suite names get through: anything else would be read as a ref.
+      # A retest names suites (apps/web/tests/<name>.e2e.test.ts), browser,
+      # or browser spec files (apps/web/browser/<name>.e2e.ts); each job takes
+      # its own and is skipped when none is its.
+      - name: Pick this job's suites
+        id: pick
+        run: |
+          picked=""
+          for s in ${SUITES//,/ }; do
+            if [[ ! "$s" =~ ^[a-z-]+$ ]]; then
+              echo "not a suite: $s" >&2
+              exit 2
+            elif [ "$s" = browser ] || [ -f "apps/web/browser/$s.e2e.ts" ]; then
+              if [ "$PART" = browser ]; then picked="$picked $s"; fi
+            elif [ -f "apps/web/tests/$s.e2e.test.ts" ]; then
+              if [ "$PART" = api ]; then picked="$picked $s"; fi
+            else
+              echo "not a suite: $s (a file in apps/web/tests without .e2e.test.ts, browser, or a file in apps/web/browser without .e2e.ts)" >&2
+              exit 2
+            fi
+          done
+          if [ -z "$SUITES" ]; then picked=$PART; fi
+          echo "suites=${picked# }" >>"$GITHUB_OUTPUT"
+        env:
+          SUITES: ${{ inputs.suites }}
+          PART: ${{ matrix.part }}
       # reads the pnpm version from packageManager
-      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+      - if: steps.pick.outputs.suites != ''
+        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
         with:
           runtime: node@24
           cache: true
           install: false
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
-      # 4 cores: two suites and two browsers at once, beside `next dev` and
-      # Convex (three were 3 to 4 times slower than a laptop).
+      - if: steps.pick.outputs.suites != ''
+        run: pnpm install --frozen-lockfile
+      # The browser the e2e engine drives, kept between runs by its version.
+      - if: steps.pick.outputs.suites != '' && matrix.part == 'browser'
+        id: chromium
+        run: echo "version=$(node -p 'require("./apps/web/node_modules/playwright/package.json").version')" >>"$GITHUB_OUTPUT"
+      - if: steps.pick.outputs.suites != '' && matrix.part == 'browser'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.chromium.outputs.version }}
+      - if: steps.pick.outputs.suites != '' && matrix.part == 'browser'
+        run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      # Next's build cache: the site builds in seconds when little changed.
+      - if: steps.pick.outputs.suites != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       # The suites' pass or fail lines and failing tests go in the summary.
       - name: pnpm run e2e
-        # Only suite names get through: anything else would be read as a ref.
-        run: |
-          suites=${SUITES//,/ }
-          for s in $suites; do
-            if [ "$s" != browser ] && ! [[ "$s" =~ ^[a-z-]+$ && -f "apps/web/tests/$s.e2e.test.ts" ]]; then
-              echo "not a suite: $s (a file in apps/web/tests without .e2e.test.ts, or browser)" >&2
-              exit 2
-            fi
-          done
-          # shellcheck disable=SC2086
-          pnpm run e2e -- $suites
+        if: steps.pick.outputs.suites != ''
+        # shellcheck disable=SC2086
+        run: pnpm run e2e -- $SUITES
         env:
-          SUITES: ${{ inputs.suites }}
-          E2E_JOBS: 2
+          SUITES: ${{ steps.pick.outputs.suites }}
+          # 4 cores and 16 GB: three browsers, or three API suites, beside
+          # the built site and Convex.
+          E2E_JOBS: 3
+          E2E_MEMORY_MAX: 12G
+          # This checkout is throwaway and installed: no worktree, no second install.
+          E2E_IN_PLACE: 1
           E2E_RUN_DIR: ${{ runner.temp }}/le2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-logs
-          path: ${{ runner.temp }}/le2e/*/*.log
+          name: e2e-logs-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/le2e/*/*.log
+            apps/web/.e2e/results
           retention-days: 7
           if-no-files-found: ignore

@@ -36,6 +36,10 @@ export default {
     { name: "phone", engine: web({ viewport: { width: 390, height: 844 } }), app },
   ],
   tests: ["browser/**/*.e2e.ts"],
+  // Every test makes its own person or starts from a saved session it only
+  // reads, so a file's tests spread over the workers too: no long file holds
+  // up the run.
+  fullyParallel: true,
   // An expect's default deadline. `next dev` compiles a page on its first
   // visit, and GitHub's runners are 3 to 4 times slower than a laptop.
   assertionTimeout: process.env.CI ? 15_000 : 5_000,

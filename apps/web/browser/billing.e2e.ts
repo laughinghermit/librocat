@@ -1,4 +1,4 @@
-/** Billing: the plans on Free, and pay-as-you-go's switch and monthly cap on a paid plan. */
+/** Billing: the plans on Free and the upgrade's Checkout, pay-as-you-go on a paid plan, and a seat change that fails says why. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
@@ -38,4 +38,13 @@ test("a paid library turns pay-as-you-go on and sets its monthly cap", async ({
   // The field itself keeps the cap in whole dollars from $1 to $1,000.
   await expect(screen.getByLabel("Monthly cap")).toHaveAttribute("min", "1");
   await expect(screen.getByLabel("Monthly cap")).toHaveAttribute("max", "1000");
+});
+
+test("Billing says why seats could not change", { session: "team" }, async ({ app, screen }) => {
+  await app.open("/dashboard/billing");
+  await screen.getByLabel("Seats").fill("4");
+  await screen.getByRole("button", "Update seats").tap();
+  await expect(screen.getByText(/The seats could not be changed\. Please try again/)).toBeVisible({
+    timeout: 15_000,
+  });
 });

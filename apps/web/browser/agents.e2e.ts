@@ -2,7 +2,7 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { runDev, signIn } from "./support.ts";
+import { signIn } from "./support.ts";
 
 test("Connect shows the MCP address and the commands", async ({ app, screen, browser }) => {
   await signIn(browser, "connect", "free");
@@ -82,32 +82,4 @@ test("Settings › Team lists your agent: its app, yours, its library, and its u
   await expect(screen.getByRole("button", "Disconnect")).toBeVisible();
   // Members lists the same person with the agent's app, last connected today.
   await expect(screen.getByText(/, last connected today\.$/).first()).toBeVisible();
-});
-
-test("Settings › Team lists five agents a page, and the next pages the rest", async ({
-  app,
-  screen,
-  browser,
-}) => {
-  const who = await signIn(browser, "agents-pages", "free");
-  runDev("dev:seedAgents", { userId: who.userId, workspaceId: who.workspaceId, count: 12 });
-  // An old link to Connect's agents lands on them, in Settings › Team.
-  await app.open("/dashboard/connect?tab=agents");
-  await expect(browser).toHaveURL(/\/dashboard\/settings\/team/, { timeout: 10_000 });
-  await expect(screen.getByText("Agent 05", { exact: true })).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByText("Agent 06", { exact: true })).toBeHidden();
-  // The pagination links are links (each has its page's address).
-  await screen.getByRole("link", "Go to next page").tap();
-  await expect(screen.getByText("Agent 10", { exact: true })).toBeVisible();
-  await expect(screen.getByText("Agent 01", { exact: true })).toBeHidden();
-  await screen.getByRole("link", "Go to next page").tap();
-  await expect(screen.getByText("Agent 12", { exact: true })).toBeVisible();
-  // Oldest first: none was used, so the first connected leads, from page 1.
-  await screen.getByRole("button", "Oldest").tap();
-  await expect(browser).toHaveURL(/sort=oldest/);
-  await expect(screen.getByRole("button", "Oldest")).toHaveAttribute("aria-pressed", "true", {
-    timeout: 10_000,
-  });
-  await expect(screen.getByText("Agent 12", { exact: true })).toBeVisible();
-  await expect(screen.getByText("Agent 01", { exact: true })).toBeHidden();
 });

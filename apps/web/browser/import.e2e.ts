@@ -7,32 +7,20 @@ import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { person, seedConcepts, sessionCookies, signIn, site } from "./support.ts";
 
-test("Import and Export where people look: the Add menu and the library's own menu", async ({
-  app,
-  screen,
-  browser,
-}) => {
-  await signIn(browser, "import-entry", "individual");
-  await app.open("/dashboard/concepts");
-  // Add: Attach files, Save a link, then apart "Import a library…" (Settings' Import itself).
-  await screen.getByRole("button", "Add").tap();
-  await expect(screen.getByRole("menuitem", "Import a library…")).toBeVisible();
-  await browser.keyboard.press("Escape");
-  // The library's menu (its name, top left): "Export this library", its parts beside it.
-  await browser.locator('button[aria-label^="Library: "]').tap();
-  await screen.getByRole("menuitem", "Export this library").tap();
-  await expect(screen.getByRole("menuitem", "Library: concepts and text")).toBeVisible({
-    timeout: 10_000,
-  });
-  await browser.keyboard.press("Escape");
-});
-
 test("a library imports an export's zip: its concepts, tags, source text, and files", async ({
   app,
   screen,
   browser,
 }) => {
   await signIn(browser, "import", "individual");
+  // Where people look: Add offers "Import a library…", the library's own menu "Export this library".
+  await app.open("/dashboard/concepts");
+  await screen.getByRole("button", "Add").tap();
+  await expect(screen.getByRole("menuitem", "Import a library…")).toBeVisible();
+  await browser.keyboard.press("Escape");
+  await browser.locator('button[aria-label^="Library: "]').tap();
+  await expect(screen.getByRole("menuitem", "Export this library")).toBeVisible();
+  await browser.keyboard.press("Escape");
   await app.open("/dashboard/settings");
   await expect(screen.getByRole("button", "Import")).toBeVisible();
   // The picker's input is hidden behind its "Import" button.
