@@ -48,8 +48,10 @@ async function connect(bearer: string, library?: string) {
 // biome-ignore lint/suspicious/noExplicitAny: test assertions poke freely at parsed JSON
 async function call(client: Client, name: string, args: Record<string, unknown>): Promise<any> {
   const res = await client.callTool({ name, arguments: args });
-  expect(res.isError).toBeFalsy();
-  return JSON.parse((res.content as { text: string }[])[0]?.text ?? "null");
+  const out = JSON.parse((res.content as { text: string }[])[0]?.text ?? "null");
+  // A failure says so twice: `isError`, and the `error` text clients parse.
+  expect(res.isError ?? false, `${name} isError`).toBe(typeof out?.error === "string");
+  return out;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -621,6 +623,7 @@ runLibraries(
         name: "add_source",
         arguments: { location: `${base}/in/someone-${tag}` },
       });
+      expect(refused.isError).toBe(true);
       expect(JSON.stringify(refused.content)).toMatch(/doesn't let apps read its pages/);
       await call(client, "delete", { id: `source:${kept.id}` });
       await client.close();

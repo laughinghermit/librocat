@@ -30,40 +30,28 @@ import { selfHost } from "@/lib/self-host";
 const SITE = configuredOrigin() ?? "https://librocat.com";
 
 // What only the person does, on the dashboard: an agent gives the link (#154).
+// The pages for each are in the knowledge-review skill.
 const PERSONS_OWN = [
-  `removing people ${SITE}/dashboard/settings/team`,
-  ...(selfHost ? [] : [`billing ${SITE}/dashboard/billing`]),
-  `deleting the library ${SITE}/dashboard/settings`,
-  `their account ${SITE}/dashboard/account`,
-  `approving changes ${SITE}/dashboard/review`,
-  `disconnecting agents ${SITE}/dashboard/settings/team`,
+  "approving changes",
+  "removing people",
+  "disconnecting agents",
+  ...(selfHost ? [] : ["billing"]),
+  "deleting the library or their account",
 ].join(", ");
 
-// The workflow the tool descriptions can't carry, read once per session.
-// The craft (what to write, and how) is the skills'; the last sentence is for
-// hosts that don't load skills from MCP.
+// A few lines, read once per session: what librocat is, the safety facts, and
+// which skill covers what. The workflow and the craft are the skills'; the
+// last clause is for hosts that don't load skills from MCP.
 const INSTRUCTIONS =
-  "librocat is this library's knowledge base. Before answering a question about the " +
-  "project, `ask` it (or `search` for exact words); search before you write. When a " +
-  "decision is made, offer to save it. If `ingest` " +
-  "returns `possible_duplicates` about the same subject, update that concept or propose a " +
-  "merge. Put a kept source's `cite` in the `sources` of each concept written from it. " +
-  "After a commit, call `files_changed` with the changed paths. When `status` shows " +
-  "`libro.for_agents` above 0 and your task allows, work `review_shelf` with " +
-  '`route: "agent"` and `take: true` without being asked; what you write or propose waits ' +
-  "for the person. `decide` only on the person's yes (`verify` on a `stale` item you " +
-  "checked is yours). A write that returns `proposed: true` waits " +
-  "for approval: tell the person and give them its `url`; group related writes with " +
-  "`request`, and send one back to you again with `request_id`. " +
-  "If `status` gives your `library.role` as " +
-  "`reader`, only read: tell the person their admins can make them an Editor. " +
-  "`manage_library` changes the library itself, only when the person asks: show them its " +
-  "`preview` and confirm only on their yes. These are " +
-  `the person's own, on the dashboard, so give them the link: ${PERSONS_OWN}. If your host ` +
-  `hasn't loaded librocat's skills, read the resource ${WRITE_SKILL_URI} before your first ` +
-  'write. In short: one concept per idea (a title that needs "and" is two), and a complete ' +
-  "record on each: the claim as its title, a one-sentence description, 2 to 4 tags from " +
-  "`thesaurus`, and its `sources`.";
+  "librocat is this library's shared knowledge base: before answering a question about the " +
+  "project, `ask` it (or `search` for exact words), and search before you write. A write " +
+  "that returns `proposed: true` waits for a person: tell them and give them its `url`; " +
+  "`decide` only on the person's explicit yes, and never to approve a change request. " +
+  `What only the person does (${PERSONS_OWN}) is on the dashboard: give them ` +
+  `${SITE}/dashboard. The skills cover the rest: librocat-write (writing), ingest-document ` +
+  "(files, pages, repositories), knowledge-review (the review shelf, the library's " +
+  "settings), drive-dashboard (the dashboard in a browser); if your host hasn't loaded " +
+  `them, read ${WRITE_SKILL_URI} before your first write.`;
 
 // The server's name card in hosts that show one (ChatGPT, Claude). mcp-handler
 // types only the name and version, but hands the whole card to the SDK.
@@ -108,9 +96,15 @@ const verifyToken = async (req: Request, token?: string): Promise<AuthInfo | und
   };
 };
 
+// The 401's WWW-Authenticate names the metadata on the configured origin when
+// there is one, the same origin that metadata names as the resource (lib/oauth.ts
+// originOf), so a proxy without forwarding headers can't split them.
+// mcp-handler's `resourceUrl` is that origin; unset, it reads the request's.
+const origin = configuredOrigin();
 const authed = withMcpAuth(handler, verifyToken, {
   required: true,
   resourceMetadataPath: "/.well-known/oauth-protected-resource/mcp",
+  ...(origin ? { resourceUrl: origin } : {}),
 });
 
 export { authed as GET, authed as POST, authed as DELETE };
