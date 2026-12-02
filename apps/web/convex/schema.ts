@@ -79,6 +79,9 @@ export default defineSchema({
     // When the Admins were last emailed that a change request arrived
     // (changes.ts noticeAdmins): at most one such email a day.
     approvalNoticeAt: v.optional(v.number()),
+    // Its sources counted by kind (facetCounts `source_kind`) by
+    // migrations.ts countSourceKinds; a library made since counts as it goes.
+    sourceKindsCounted: v.optional(v.boolean()),
   })
     .index("by_owner", ["ownerId"])
     .index("by_covered", ["coveredBy"])
@@ -396,6 +399,8 @@ export default defineSchema({
       v.literal("add"),
       v.literal("edit"),
       v.literal("delete"),
+      v.literal("related"),
+      v.literal("shelve"),
     ),
     // add, edit, delete: a change request (convex/changes.ts), an agent's
     //        write held while the library approves changes. `subject` is the
@@ -419,6 +424,11 @@ export default defineSchema({
     //        stale_after to today, so it reads as stale until someone checks it.
     //        Filed only before 2026-10-20 (the screen ran on embeddings); the
     //        rows already on a shelf are still decided as before.
+    // related: `subject` and `target` are distinct concepts a reader of one
+    //        wants next (see also): approve adds `target` to `subject`'s
+    //        frontmatter `related` (a librocat extension, docs/okf.md).
+    // shelve: `subject` has no shelf and belongs on shelf `target`: approve
+    //        moves it to `<target>/<subject>`, rewriting the links to it.
     subject: v.string(),
     target: v.optional(v.string()),
     reason: v.string(),
@@ -443,6 +453,8 @@ export default defineSchema({
         superseded_by: v.optional(v.string()),
         new_id: v.optional(v.string()),
         verify: v.optional(v.boolean()),
+        // See also (frontmatter `related`), replacing the list.
+        related: v.optional(v.array(v.string())),
       }),
     ),
     base: v.optional(v.number()),
@@ -451,6 +463,19 @@ export default defineSchema({
     // source concepts (libro.ts checkDraft). Unset until checked, or when Jev
     // could not be asked.
     support: v.optional(v.number()),
+    // Libro is sure: the judgment cleared the bar it would have needed to act
+    // alone (libro.ts SURE_*), so the dashboard groups it under one Approve
+    // all. A person still approves it.
+    sure: v.optional(v.boolean()),
+    // An agent took it (MCP `review_shelf` with `take`): who, through which
+    // agent, and when; the claim lapses after an hour (libro.ts TAKE_MS).
+    takenBy: v.optional(v.string()),
+    takenClient: v.optional(v.string()),
+    takenAt: v.optional(v.number()),
+    // An agent did its part (a merge drafted for this pair, or a decision
+    // through an agent): which agent, and when, for "Claude Code did this".
+    doneClient: v.optional(v.string()),
+    doneAt: v.optional(v.number()),
     // Who filed it: "libro" (the review and Jev's screens), or "agent" (a
     // person's agent, through the MCP `propose`) with the user it was filed
     // for and the OAuth client, as a revision names them. Older rows may say
@@ -482,7 +507,9 @@ export default defineSchema({
     // The open change requests, kind by kind, past the shelf's first 100.
     .index("by_workspace_status_kind", ["workspaceId", "status", "kind"])
     // A person's own requests, newest first (review_shelf `your_requests`).
-    .index("by_workspace_user", ["workspaceId", "userId"]),
+    .index("by_workspace_user", ["workspaceId", "userId"])
+    // What agents did lately (status `libro.done_this_week`).
+    .index("by_workspace_done", ["workspaceId", "doneAt"]),
 
   // The ready-reference file (convex/reference.ts): the questions agents ask
   // the library (MCP `search` queries) and the concept that answered each, so
@@ -507,6 +534,16 @@ export default defineSchema({
     answerByWords: v.optional(v.boolean()),
     relevance: v.optional(v.number()),
     fold: v.optional(v.string()),
+    // Asked of Libro (MCP `ask`, the dashboard's Ask, convex/ask.ts): the
+    // concept Libro judged answers it, how sure it was of its best, and
+    // the passage it picked. No `cid`: Libro found no answer, a gap.
+    libro: v.optional(
+      v.object({
+        cid: v.optional(v.string()),
+        p: v.number(),
+        passage: v.optional(v.string()),
+      }),
+    ),
     userId: v.optional(v.string()),
     client: v.optional(v.string()),
   })

@@ -54,6 +54,7 @@ const MIGRATIONS = [
   "dropSearchText",
   "indexSourceTitles",
   "backfillShelves",
+  "countSourceKinds",
 ];
 
 const readJson = <T>(file: string): T | undefined => {

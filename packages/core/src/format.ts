@@ -446,6 +446,8 @@ export interface GraphNode {
 export interface GraphEdge {
   src: string;
   dst: string;
+  /** "related": a "see also" between the two (frontmatter `related`), not a link in a body. */
+  kind?: "related";
 }
 
 export interface WeedReport {
@@ -689,7 +691,9 @@ export function libraryStats(rows: StatsRow[]) {
 export async function bfsGraph(
   root: string,
   opts: { depth?: number; maxNodes?: number },
-  neighborsOf: (id: string) => Maybe<{ outbound: { id: string }[]; inbound: { id: string }[] }>,
+  neighborsOf: (
+    id: string,
+  ) => Maybe<{ outbound: { id: string }[]; inbound: { id: string }[]; related?: { id: string }[] }>,
   nodeFor: (id: string) => Maybe<GraphNode>,
 ): Promise<{ root: string; nodes: GraphNode[]; edges: GraphEdge[] }> {
   const depth = opts.depth ?? 1;
@@ -715,6 +719,15 @@ export async function bfsGraph(
         if (!seen.has(i.id) && seen.size < maxNodes) {
           seen.add(i.id);
           next.push(i.id);
+        }
+      }
+      // A "see also" has no direction: one edge a pair, its ids in order.
+      for (const r of nb.related ?? []) {
+        const [src, dst] = nid < r.id ? [nid, r.id] : [r.id, nid];
+        edges.set(`${src}~${dst}`, { src, dst, kind: "related" });
+        if (!seen.has(r.id) && seen.size < maxNodes) {
+          seen.add(r.id);
+          next.push(r.id);
         }
       }
     }

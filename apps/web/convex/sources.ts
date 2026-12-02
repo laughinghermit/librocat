@@ -254,6 +254,10 @@ export async function addSource(
     for (const [i, p] of fileParts.entries())
       await ctx.db.patch(p._id, { n: parts.length + i + 1 });
     await ctx.db.patch(target._id, { ...fields, ...(location ? { location } : {}) });
+    if (target.kind !== fields.kind) {
+      await model.countSourceKind(ctx, ws._id, target.kind, -1);
+      await model.countSourceKind(ctx, ws._id, fields.kind, 1);
+    }
     src = (await ctx.db.get(target._id)) as Doc<"sources">;
   } else {
     const sid = explicit ?? (await freeSid(ctx, ws._id, deriveSourceId(title, hash)));
@@ -263,6 +267,7 @@ export async function addSource(
       ...(location ? { location } : {}),
       ...fields,
     });
+    await model.countSourceKind(ctx, ws._id, fields.kind, 1);
     src = (await ctx.db.get(id)) as Doc<"sources">;
   }
   for (const [i, part] of parts.entries()) {
@@ -332,6 +337,7 @@ export async function dropSource(ctx: MutationCtx, src: Doc<"sources">) {
     .withIndex("by_source", (q) => q.eq("sourceId", src._id))
     .unique();
   if (reading) await ctx.db.delete(reading._id);
+  await model.countSourceKind(ctx, src.workspaceId, src.kind, -1);
   await ctx.db.delete(src._id);
 }
 
@@ -1174,6 +1180,7 @@ export async function attachFile(
   for (const [i, part] of textParts.entries()) {
     await ctx.db.insert("sourceParts", { workspaceId: ws._id, sourceId: id, n: i + 1, text: part });
   }
+  await model.countSourceKind(ctx, ws._id, kindForFile(fileKind(mime), mime), 1);
   await ctx.db.patch(ws._id, {
     sourceBytes: (ws.sourceBytes ?? 0) + fileBytes + (keptText ? textBytes : 0),
     textBytes: (ws.textBytes ?? 0) + (keptText ? textBytes : 0),

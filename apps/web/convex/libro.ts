@@ -67,10 +67,13 @@ import {
   getConcept,
   isChangeKind,
   MAX_BODY_BYTES,
+  MAX_RELATED,
   OPEN_COUNTED,
   openChanges,
   openProposals,
   paidFeatures,
+  relatedOf,
+  rename,
   retag,
   scanConcepts,
   setTerm,
@@ -79,12 +82,31 @@ import {
   type Writer,
   wordNeighbors,
 } from "./model";
+import { doneBy, groupOf, isNewKind, routeOf } from "./routing";
+import { shelvesOf } from "./shelves";
 import { authUserId, requireWritableWorkspace } from "./workspaces";
 
-const KINDS = ["supersede", "deprecate", "synonym", "merge", "stale", "date", "gap"] as const;
+const KINDS = [
+  "supersede",
+  "deprecate",
+  "synonym",
+  "merge",
+  "stale",
+  "date",
+  "gap",
+  "related",
+  "shelve",
+] as const;
 type Kind = (typeof KINDS)[number];
 export type Draft = { title?: string; description?: string; tags?: string[]; body?: string };
-type Proposal = { kind: Kind; subject: string; target?: string; reason: string; draft?: Draft };
+type Proposal = {
+  kind: Kind;
+  subject: string;
+  target?: string;
+  reason: string;
+  draft?: Draft;
+  sure?: boolean;
+};
 
 /** Never-retrieved concepts older than this are pulled for review. */
 const NEVER_RETRIEVED_DAYS = 90;
@@ -190,6 +212,8 @@ export function proposalsFor(
         subject: other,
         target: preferred,
         reason: `"${other}" reads as "${preferred}": ${usedOn(count.get(other) ?? 0, count.get(preferred) ?? 0)}.`,
+        // Two spellings of one tag: Libro is sure.
+        sure: true,
       });
     }
   }
@@ -250,6 +274,22 @@ async function applyProposal(
     await update(ctx, ws, p.subject, { status: "deprecated" }, by);
     return;
   }
+  // A see-also: the target joins the subject's frontmatter `related`.
+  if (p.kind === "related") {
+    if (!p.target) throw new Error("related needs a target");
+    const row = await getByCid(ctx, ws._id, p.subject);
+    if (!row) throw new Error(`concept not found: ${p.subject}`);
+    const had = relatedOf(row.frontmatter as Record<string, unknown>);
+    if (had.includes(p.target)) return;
+    await update(ctx, ws, p.subject, { related: [...had, p.target] }, by);
+    return;
+  }
+  // A shelf for a concept with none: move it there, links and all.
+  if (p.kind === "shelve") {
+    if (!p.target) throw new Error("shelve needs a shelf");
+    await rename(ctx, ws, p.subject, shelvedId(p.subject, p.target), by);
+    return;
+  }
   if (p.kind === "merge") {
     if (!p.target) throw new Error("merge needs a target");
     // Rewrite the target with Libro's draft, then supersede the subject.
@@ -279,6 +319,9 @@ async function applyProposal(
     by,
   });
 }
+
+/** Where a `shelve` proposal moves a concept: onto the shelf, its id after it. Pure. */
+export const shelvedId = (cid: string, shelf: string) => `${shelf}/${cid}`;
 
 /** A write's author (model.ts Writer), as a scheduled function's argument. */
 const writer = v.union(
@@ -415,6 +458,31 @@ const SCREEN_RECENT = 50;
 /** Neighbors by words each of those concepts looks up. */
 const SCREEN_NEIGHBORS = 5;
 export const SAME = 0.85;
+
+// ---- Libro is sure --------------------------------------------------------
+//
+// Libro acts on nothing alone: everything it finds waits for a person. An
+// item whose judgment clears the bar Libro would have needed to act alone is
+// marked `sure`, and the dashboard puts those under one Approve all
+// (approveAll with `sure`). The bars are TypeSafe's advice for acting
+// without a person (well above the 0.7 starting point), checked by
+// probe:judge's cases (judgeCases.ts).
+
+/** Two tags mean one thing (Jev's synonym screen). */
+export const SURE_TAG = 0.95;
+/** A concept makes a time-bound claim of a kind (review dates); a date it writes out is sure. */
+export const SURE_DATE = 0.9;
+/** A pair is one subject (the pair screen), and the newer states every part of the older. */
+export const SURE_SAME = 0.95;
+export const SURE_COVERED = 0.9;
+/** A merge draft says only what its two concepts say (checkDraft's support). */
+export const SURE_SUPPORT = 0.9;
+/** "See also": filed at RELATED, sure at SURE_RELATED. */
+export const RELATED = 0.8;
+export const SURE_RELATED = 0.9;
+/** An unshelved concept belongs on a shelf: filed at SHELVE, sure at SURE_SHELVE. */
+export const SHELVE = 0.8;
+export const SURE_SHELVE = 0.9;
 
 /** One side of a pair as Jev reads it. */
 export type ScreenConcept = {
@@ -595,17 +663,27 @@ export const screenCandidates = internalQuery({
 export const fileScreened = internalMutation({
   args: {
     workspaceId: v.id("workspaces"),
-    pairs: v.array(v.object({ older: v.string(), newer: v.string(), p: v.number() })),
+    pairs: v.array(
+      v.object({
+        older: v.string(),
+        newer: v.string(),
+        p: v.number(),
+        /** Libro is sure: one subject (SURE_SAME), and the newer states all of the older (SURE_COVERED). */
+        sure: v.optional(v.boolean()),
+      }),
+    ),
   },
   handler: async (ctx, { workspaceId, pairs }) => {
     let filed = 0;
-    for (const { older, newer, p } of pairs) {
-      const reason = `Likely the same subject as ${newer}, which is newer (${Math.round(p * 100)}% sure).`;
+    for (const { older, newer, p, sure } of pairs) {
+      const reason = sure
+        ? `The same subject as ${newer}, which is newer and says everything it does (Libro is ${Math.round(p * 100)}% sure).`
+        : `Likely the same subject as ${newer}, which is newer (${Math.round(p * 100)}% sure).`;
       if (
         await fileProposal(
           ctx,
           workspaceId,
-          { kind: "supersede", subject: older, target: newer, reason },
+          { kind: "supersede", subject: older, target: newer, reason, sure },
           "libro",
         )
       ) {
@@ -615,6 +693,80 @@ export const fileScreened = internalMutation({
     return filed;
   },
 });
+
+/** Pairs one review checks for coverage, and characters of the newer concept's body it shows. */
+const COVERAGE_PAIRS = 5;
+const COVERAGE_CUT = 6000;
+
+/** One pair as the coverage check reads it: the older's parts, and the newer whole (cut). */
+export type CoveragePair = {
+  older: string;
+  newer: string;
+  parts: string[];
+  newerText: { title: string; description: string; body: string };
+};
+
+/** Both sides of each pair, for the coverage check: the older's parts as a merge draft's are cut (draftParts). */
+export const coverageSources = internalQuery({
+  args: {
+    workspaceId: v.id("workspaces"),
+    pairs: v.array(v.object({ older: v.string(), newer: v.string() })),
+  },
+  handler: async (ctx, { workspaceId, pairs }): Promise<CoveragePair[]> => {
+    const out: CoveragePair[] = [];
+    for (const { older, newer } of pairs.slice(0, COVERAGE_PAIRS)) {
+      const a = await getConcept(ctx, workspaceId, older);
+      const b = await getConcept(ctx, workspaceId, newer);
+      if (!a || !b) continue;
+      out.push({
+        older,
+        newer,
+        parts: draftParts({ description: a.description ?? "", body: a.body }),
+        newerText: {
+          title: b.title ?? "",
+          description: b.description ?? "",
+          body: b.body.slice(0, COVERAGE_CUT),
+        },
+      });
+    }
+    return out;
+  },
+});
+
+/** The coverage check's state: each pair's older parts and newer concept, by position. Pure. */
+export function coverageState(pairs: CoveragePair[]) {
+  return { pairs: pairs.map((p) => ({ older: p.parts, newer: p.newerText })) };
+}
+
+/** One question a part of each pair's older concept: does the newer state it? Pure. */
+export function coverageQuestions(partCounts: number[]): Record<string, Question> {
+  const q: Record<string, Question> = {};
+  partCounts.forEach((n, i) => {
+    for (let j = 0; j < n; j++) {
+      q[`cov${i}_${j}`] = {
+        type: "boolean",
+        instructions: `Does \`pairs[${i}].newer\` state everything \`pairs[${i}].older[${j}]\` says?`,
+        criteria: {
+          true: "yes: the newer concept says the same, in its own words or more fully",
+          false: "no: the part says something the newer concept leaves out or contradicts",
+        },
+      };
+    }
+  });
+  return q;
+}
+
+/** Each pair's least covered part (one missing fact is enough to keep both); 0 when a part has no answer. Pure. */
+export function coveredOf(e: Evaluation, partCounts: number[]): number[] {
+  return partCounts.map((n, i) => {
+    let least = 1;
+    for (let j = 0; j < n; j++) {
+      if (e.answers[`cov${i}_${j}`]?.type !== "boolean") return 0;
+      least = Math.min(least, yes(e, `cov${i}_${j}`));
+    }
+    return least;
+  });
+}
 
 /**
  * Jev's pair screen, after each review. It compares within shelves each
@@ -630,7 +782,40 @@ export const pairsScreen = internalAction({
     const same = await sameSubject(pairs, plan);
     if (same === null) return { confirmed: 0, retry: true };
     if (same.length === 0) return { confirmed: 0 };
-    await ctx.runMutation(internal.libro.fileScreened, { workspaceId, pairs: same });
+    // The pairs nearly certain to be one subject: does the newer say all the
+    // older does? Yes on every part, and Libro is sure. One more request.
+    const close = same.filter((x) => x.p >= SURE_SAME).slice(0, COVERAGE_PAIRS);
+    const covered = new Set<string>();
+    if (close.length > 0) {
+      const sides = await ctx.runQuery(internal.libro.coverageSources, {
+        workspaceId,
+        pairs: close.map(({ older, newer }) => ({ older, newer })),
+      });
+      const asked = sides.filter((x) => x.parts.length > 0);
+      if (asked.length > 0) {
+        const e = await evaluate(
+          coverageState(asked),
+          coverageQuestions(asked.map((x) => x.parts.length)),
+          plan,
+        );
+        if (e) {
+          const least = coveredOf(
+            e,
+            asked.map((x) => x.parts.length),
+          );
+          asked.forEach((x, i) => {
+            if ((least[i] ?? 0) >= SURE_COVERED) covered.add(`${x.older}\n${x.newer}`);
+          });
+        }
+      }
+    }
+    await ctx.runMutation(internal.libro.fileScreened, {
+      workspaceId,
+      pairs: same.map((x) => ({
+        ...x,
+        ...(covered.has(`${x.older}\n${x.newer}`) ? { sure: true } : {}),
+      })),
+    });
     return { confirmed: same.length };
   },
 });
@@ -855,7 +1040,15 @@ export const fileDates = internalMutation({
   args: {
     workspaceId: v.id("workspaces"),
     checked: v.array(v.string()),
-    found: v.array(v.object({ id: v.string(), target: v.string(), reason: v.string() })),
+    found: v.array(
+      v.object({
+        id: v.string(),
+        target: v.string(),
+        reason: v.string(),
+        /** A date the concept writes out, or a kind of claim at SURE_DATE. */
+        sure: v.optional(v.boolean()),
+      }),
+    ),
   },
   handler: async (ctx, { workspaceId, checked, found }) => {
     const now = Date.now();
@@ -864,14 +1057,19 @@ export const fileDates = internalMutation({
       if (row) await ctx.db.patch(row._id, { datesCheckedAt: now });
     }
     let filed = 0;
-    for (const { id, target, reason } of found) {
+    for (const { id, target, reason, sure } of found) {
       const row = await getByCid(ctx, workspaceId, id);
       // A writer may have set a review date in the meantime, or a
       // proposal to replace the concept may have been filed.
       if (!row || staleAfterOf(row.frontmatter as Record<string, unknown>)) continue;
       if (await aboutToGo(ctx, workspaceId, id)) continue;
       if (
-        await fileProposal(ctx, workspaceId, { kind: "date", subject: id, target, reason }, "libro")
+        await fileProposal(
+          ctx,
+          workspaceId,
+          { kind: "date", subject: id, target, reason, sure },
+          "libro",
+        )
       ) {
         filed += 1;
       }
@@ -887,7 +1085,7 @@ export const datesScreen = internalAction({
     const concepts = await ctx.runQuery(internal.libro.datesCandidates, { workspaceId });
     if (concepts.length === 0) return { asked: 0, filed: 0 };
     const now = Date.now();
-    const found: { id: string; target: string; reason: string }[] = [];
+    const found: { id: string; target: string; reason: string; sure?: boolean }[] = [];
     const ask: DatesConcept[] = [];
     for (const c of concepts) {
       const stated = statedDate(`${c.title}\n${c.description}\n${c.body}`, now);
@@ -896,7 +1094,7 @@ export const datesScreen = internalAction({
         continue;
       }
       const target = dayAfter(stated);
-      found.push({ id: c.id, target, reason: dateReason({ stated }, target) });
+      found.push({ id: c.id, target, reason: dateReason({ stated }, target), sure: true });
     }
     const checked = found.map((f) => f.id);
     if (ask.length > 0) {
@@ -913,7 +1111,7 @@ export const datesScreen = internalAction({
         checked.push(...ids);
         for (const { id, kind, days, p } of datesPicks(e, ids)) {
           const target = reviewDate(now, days);
-          found.push({ id, target, reason: dateReason({ kind, p }, target) });
+          found.push({ id, target, reason: dateReason({ kind, p }, target), sure: p >= SURE_DATE });
         }
       }
     }
@@ -1132,7 +1330,12 @@ export const fileSynonyms = internalMutation({
       if (th[subject] || useFor.has(subject) || useFor.has(target)) continue;
       const reason = `"${subject}" reads as "${target}" (Libro is ${Math.round(p * 100)}% sure).`;
       if (
-        await fileProposal(ctx, workspaceId, { kind: "synonym", subject, target, reason }, "libro")
+        await fileProposal(
+          ctx,
+          workspaceId,
+          { kind: "synonym", subject, target, reason, sure: p >= SURE_TAG },
+          "libro",
+        )
       ) {
         filed += 1;
       }
@@ -1156,6 +1359,342 @@ export const synonymsScreen = internalAction({
       pairs: same,
     });
     return { confirmed: filed };
+  },
+});
+
+// ---- See also: concepts a reader of one wants next ------------------------
+//
+// After each review, the concepts written or changed since look up their
+// nearest by words (model.ts wordNeighbors), and Jev, in one typed request,
+// says which pairs are distinct subjects a reader of one would want next.
+// A pair it is sure enough of (RELATED) goes on the shelf as `related`;
+// approving it adds the other to the concept's frontmatter `related` (a
+// librocat extension, docs/okf.md), shown as a "see also" in get_concept and
+// graph. Libro writes no body text. Pairs already linked, related, or
+// proposed (as related, a supersede, or a merge, either way round) are left
+// out, so a dismissed one stays dismissed.
+
+/** Concepts per review that look up neighbors, neighbors each, and pairs asked about. */
+const RELATED_RECENT = 20;
+const RELATED_NEIGHBORS = 3;
+const RELATED_PAIRS = 20;
+
+/** One pair as Jev reads it: two catalog records. `a` gets the see-also. */
+export type RelatedPair = {
+  a: { id: string; title: string; description: string; tags: string[] };
+  b: { id: string; title: string; description: string; tags: string[] };
+};
+
+/** Jev's question for each pair: distinct subjects a reader of one wants next? Pure. */
+export function relatedQuestions(n: number): Record<string, Question> {
+  const q: Record<string, Question> = {};
+  for (let i = 0; i < n; i++) {
+    q[`related${i}`] = {
+      type: "boolean",
+      instructions:
+        `Would someone who just read \`pairs[${i}].a\` want to read \`pairs[${i}].b\` next, because ` +
+        "`b` explains, decides, or continues something `a` relies on?",
+      criteria: {
+        true:
+          "closely connected but distinct subjects: one explains, decides, or continues the " +
+          "other, or both work on the same thing (a key, a setting, a system) from different sides",
+        false:
+          "unrelated, only on the same broad topic, or the same subject said twice (a duplicate)",
+      },
+    };
+  }
+  return q;
+}
+
+/** The pairs Jev is sure enough of (RELATED), each with its probability. Pure. */
+export function relatedPicks(e: Evaluation, pairs: RelatedPair[]) {
+  return pairs
+    .map((pair, i) => ({ subject: pair.a.id, target: pair.b.id, p: yes(e, `related${i}`) }))
+    .filter((x) => x.p >= RELATED);
+}
+
+/** Whether a proposal of any of `kinds` exists for the pair, either way round. */
+async function proposedEither(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">,
+  a: string,
+  b: string,
+  kinds: readonly Kind[],
+) {
+  for (const kind of kinds) {
+    for (const [subject, target] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const p = await ctx.db
+        .query("proposals")
+        .withIndex("by_workspace_key", (q) =>
+          q
+            .eq("workspaceId", workspaceId)
+            .eq("kind", kind)
+            .eq("subject", subject)
+            .eq("target", target),
+        )
+        .first();
+      if (p) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether two concepts are already tied: a link either way, or a see-also either way. Pure. */
+export function alreadyTied(
+  a: { cid: string; links: string[]; frontmatter?: unknown },
+  b: { cid: string; links: string[]; frontmatter?: unknown },
+): boolean {
+  const rel = (d: { frontmatter?: unknown }) =>
+    relatedOf(d.frontmatter as Record<string, unknown> | undefined);
+  return (
+    a.links.includes(b.cid) ||
+    b.links.includes(a.cid) ||
+    rel(a).includes(b.cid) ||
+    rel(b).includes(a.cid)
+  );
+}
+
+/** Candidate see-also pairs (code only): what changed since the last review, and its nearest by words. */
+export const relatedCandidates = internalQuery({
+  args: { workspaceId: v.id("workspaces"), since: v.optional(v.number()) },
+  handler: async (ctx, { workspaceId, since = 0 }): Promise<RelatedPair[]> => {
+    const ws = await ctx.db.get(workspaceId);
+    if (!ws) return [];
+    const docs = (await scanConcepts(ctx, ws, "recent")).docs.filter(
+      (d) =>
+        d.cid !== THESAURUS_ID &&
+        d.status !== "deprecated" &&
+        (d.updatedAt ?? d._creationTime) > since &&
+        relatedOf(d.frontmatter as Record<string, unknown>).length < MAX_RELATED,
+    );
+    const th = await thesaurusOf(ctx, workspaceId);
+    const brief = (d: Doc<"concepts">) => ({
+      id: d.cid,
+      title: d.title ?? "",
+      description: d.description ?? "",
+      tags: d.tags,
+    });
+    const out: RelatedPair[] = [];
+    const seen = new Set<string>();
+    for (const a of docs.slice(0, RELATED_RECENT)) {
+      if (out.length === RELATED_PAIRS) break;
+      for (const b of await wordNeighbors(ctx, workspaceId, a, th, RELATED_NEIGHBORS)) {
+        if (out.length === RELATED_PAIRS) break;
+        const key = [a.cid, b.cid].sort().join("\n");
+        if (seen.has(key) || alreadyTied(a, b)) continue;
+        seen.add(key);
+        if (await proposedEither(ctx, workspaceId, a.cid, b.cid, ["related", "supersede", "merge"]))
+          continue;
+        out.push({ a: brief(a), b: brief(b) });
+      }
+    }
+    return out;
+  },
+});
+
+/** File the see-also pairs Jev is sure enough of, as `related` proposals by "libro". */
+export const fileRelated = internalMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    pairs: v.array(v.object({ subject: v.string(), target: v.string(), p: v.number() })),
+  },
+  handler: async (ctx, { workspaceId, pairs }) => {
+    let filed = 0;
+    for (const { subject, target, p } of pairs) {
+      const a = await getByCid(ctx, workspaceId, subject);
+      const b = await getByCid(ctx, workspaceId, target);
+      // Either changed or went while Jev read: tied meanwhile, or full.
+      if (!a || !b || alreadyTied(a, b)) continue;
+      if (relatedOf(a.frontmatter as Record<string, unknown>).length >= MAX_RELATED) continue;
+      if (await proposedEither(ctx, workspaceId, subject, target, ["related"])) continue;
+      const reason = `A reader of it may want ${b.title ? `"${b.title}"` : target} next (Libro is ${Math.round(p * 100)}% sure). Approving adds it as a see-also.`;
+      if (
+        await fileProposal(
+          ctx,
+          workspaceId,
+          { kind: "related", subject, target, reason, sure: p >= SURE_RELATED },
+          "libro",
+        )
+      ) {
+        filed += 1;
+      }
+    }
+    return filed;
+  },
+});
+
+/** Libro's see-also screen, after each review (above). Jev down: nothing is filed. */
+export const relatedScreen = internalAction({
+  args: { workspaceId: v.id("workspaces"), since: v.optional(v.number()) },
+  handler: async (ctx, { workspaceId, since }): Promise<{ filed: number; retry?: boolean }> => {
+    const pairs = await ctx.runQuery(internal.libro.relatedCandidates, { workspaceId, since });
+    if (pairs.length === 0) return { filed: 0 };
+    const plan = await ctx.runQuery(internal.workspaces.planOf, { workspaceId });
+    const e = await evaluate({ pairs }, relatedQuestions(pairs.length), plan);
+    if (!e) return { filed: 0, retry: true };
+    const picks = relatedPicks(e, pairs);
+    if (picks.length === 0) return { filed: 0 };
+    const filed: number = await ctx.runMutation(internal.libro.fileRelated, {
+      workspaceId,
+      pairs: picks,
+    });
+    return { filed };
+  },
+});
+
+// ---- Shelving: a concept with no shelf ------------------------------------
+//
+// In a library with two shelves or more, a concept written with no shelf
+// (an id without `/`) is likely a project's. After each review, Jev reads up
+// to SHELVE_PER_RUN such concepts changed since, with the library's shelves
+// (each with a few titles on it), and picks a shelf for each, or none. A
+// pick it is sure enough of (SHELVE) goes on the shelf as `shelve`;
+// approving moves the concept to `<shelf>/<id>`, rewriting every link to it
+// (model.ts rename), and its old id says where it went.
+
+const SHELVE_PER_RUN = 20;
+/** Shelves offered (the most recently changed), and titles shown for each. */
+const SHELVE_SHELVES = 50;
+const SHELVE_TITLES = 3;
+
+/** A shelf as Jev reads it: its name and a few titles on it. */
+export type ShelfChoice = { shelf: string; titles: string[] };
+/** A concept with no shelf, as Jev reads it. */
+export type ShelveConcept = { id: string; title: string; description: string; tags: string[] };
+
+/** One Choice a concept: which shelf, or none. Options are `s<i>` (`shelves[i]`) and `none`. Pure. */
+export function shelveQuestions(n: number, shelves: ShelfChoice[]): Record<string, Question> {
+  const criteria: Record<string, string> = {};
+  shelves.forEach((s, i) => {
+    criteria[`s${i}`] =
+      `it is part of the "${s.shelf}" area${s.titles.length > 0 ? `, whose concepts include: ${s.titles.join("; ")}` : ""}`;
+  });
+  criteria.none = "it is part of none of these areas";
+  const q: Record<string, Question> = {};
+  for (let i = 0; i < n; i++) {
+    q[`shelf${i}`] = {
+      type: "choice",
+      instructions:
+        `A shelf holds one project or area of this library. Which shelf does \`concepts[${i}]\` ` +
+        "belong on? Judge by the area its subject is part of, not by shared words.",
+      criteria,
+    };
+  }
+  return q;
+}
+
+/** Each concept's shelf, when Jev picked one (not none) with SHELVE or more. Pure. */
+export function shelvePicks(e: Evaluation, ids: string[], shelves: ShelfChoice[]) {
+  return ids.flatMap((id, i) => {
+    const a = e.answers[`shelf${i}`];
+    if (a?.type !== "choice") return [];
+    const ranked = Object.entries(a.probabilities ?? {}).sort((x, y) => y[1] - x[1]);
+    const [top, p] = ranked[0] ?? [a.choice, 0];
+    if (!top || top === "none" || !/^s\d+$/.test(top)) return [];
+    const shelf = shelves[Number(top.slice(1))]?.shelf;
+    return shelf && p >= SHELVE ? [{ id, shelf, p }] : [];
+  });
+}
+
+/** The unshelved concepts to place and the shelves to offer; none when the library has fewer than two shelves. */
+export const shelveCandidates = internalQuery({
+  args: { workspaceId: v.id("workspaces"), since: v.optional(v.number()) },
+  handler: async (
+    ctx,
+    { workspaceId, since = 0 },
+  ): Promise<{ concepts: ShelveConcept[]; shelves: ShelfChoice[] }> => {
+    const none = { concepts: [], shelves: [] };
+    const ws = await ctx.db.get(workspaceId);
+    if (!ws) return none;
+    const named = (await shelvesOf(ctx, workspaceId)).shelves.filter((s) => s.shelf !== "");
+    if (named.length < 2) return none;
+    const concepts: ShelveConcept[] = [];
+    for (const d of (await scanConcepts(ctx, ws, "recent")).docs) {
+      if (concepts.length === SHELVE_PER_RUN) break;
+      if (d.cid === THESAURUS_ID || d.cid.includes("/") || d.status === "deprecated") continue;
+      if ((d.updatedAt ?? d._creationTime) <= since) continue;
+      const asked = await ctx.db
+        .query("proposals")
+        .withIndex("by_workspace_key", (q) =>
+          q.eq("workspaceId", workspaceId).eq("kind", "shelve").eq("subject", d.cid),
+        )
+        .first();
+      if (asked) continue;
+      concepts.push({
+        id: d.cid,
+        title: d.title ?? "",
+        description: d.description ?? "",
+        tags: d.tags,
+      });
+    }
+    if (concepts.length === 0) return none;
+    const shelves: ShelfChoice[] = [];
+    for (const s of named.slice(0, SHELVE_SHELVES)) {
+      const on = await ctx.db
+        .query("concepts")
+        .withIndex("by_workspace_cid", (q) =>
+          q.eq("workspaceId", workspaceId).gte("cid", `${s.shelf}/`).lt("cid", `${s.shelf}/￿`),
+        )
+        .take(SHELVE_TITLES);
+      shelves.push({ shelf: s.shelf, titles: on.map((d) => d.title || d.cid) });
+    }
+    return { concepts, shelves };
+  },
+});
+
+/** File the shelves Jev picked, as `shelve` proposals by "libro" (`target` is the shelf). */
+export const fileShelve = internalMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    picks: v.array(v.object({ id: v.string(), shelf: v.string(), p: v.number() })),
+  },
+  handler: async (ctx, { workspaceId, picks }) => {
+    let filed = 0;
+    for (const { id, shelf, p } of picks) {
+      const row = await getByCid(ctx, workspaceId, id);
+      // Moved, renamed, or its new id taken meanwhile.
+      if (!row || id.includes("/") || (await getByCid(ctx, workspaceId, `${shelf}/${id}`))) {
+        continue;
+      }
+      const reason = `Belongs on the ${shelf} shelf, as ${shelf}/${id} (Libro is ${Math.round(p * 100)}% sure). Moving it rewrites the links to it.`;
+      if (
+        await fileProposal(
+          ctx,
+          workspaceId,
+          { kind: "shelve", subject: id, target: shelf, reason, sure: p >= SURE_SHELVE },
+          "libro",
+        )
+      ) {
+        filed += 1;
+      }
+    }
+    return filed;
+  },
+});
+
+/** Libro's shelving screen, after each review (above). Jev down: nothing is filed. */
+export const shelveScreen = internalAction({
+  args: { workspaceId: v.id("workspaces"), since: v.optional(v.number()) },
+  handler: async (ctx, { workspaceId, since }): Promise<{ filed: number; retry?: boolean }> => {
+    const { concepts, shelves } = await ctx.runQuery(internal.libro.shelveCandidates, {
+      workspaceId,
+      since,
+    });
+    if (concepts.length === 0) return { filed: 0 };
+    const plan = await ctx.runQuery(internal.workspaces.planOf, { workspaceId });
+    const e = await evaluate({ concepts }, shelveQuestions(concepts.length, shelves), plan);
+    if (!e) return { filed: 0, retry: true };
+    const picks = shelvePicks(
+      e,
+      concepts.map((c) => c.id),
+      shelves,
+    );
+    if (picks.length === 0) return { filed: 0 };
+    const filed: number = await ctx.runMutation(internal.libro.fileShelve, { workspaceId, picks });
+    return { filed };
   },
 });
 
@@ -1264,8 +1803,9 @@ export async function changeAffects(
 }
 
 /**
- * After each review, on every plan: Jev's pair screen, review dates, and
- * synonyms. Jev only, no generative model.
+ * After each review, on every plan: Jev's pair screen, review dates,
+ * synonyms, see-also pairs, and shelves for concepts with none. Jev only, no
+ * generative model; each files proposals a person decides.
  */
 async function scheduleScreens(ctx: MutationCtx, ws: Doc<"workspaces">) {
   if (hasAi("eval")) {
@@ -1276,6 +1816,9 @@ async function scheduleScreens(ctx: MutationCtx, ws: Doc<"workspaces">) {
     });
     await ctx.scheduler.runAfter(0, internal.libro.datesScreen, { workspaceId: ws._id });
     await ctx.scheduler.runAfter(0, internal.libro.synonymsScreen, { workspaceId: ws._id });
+    const since = ws.libroRunAt ?? 0;
+    await ctx.scheduler.runAfter(0, internal.libro.relatedScreen, { workspaceId: ws._id, since });
+    await ctx.scheduler.runAfter(0, internal.libro.shelveScreen, { workspaceId: ws._id, since });
   }
 }
 
@@ -1321,8 +1864,47 @@ export async function proposeOnShelf(
   const id = await fileProposal(ctx, ws._id, p, by);
   if (id && p.kind === "merge") {
     await ctx.scheduler.runAfter(0, internal.libro.checkDraft, { proposalId: id });
+    // The agent did the pair's writing: Libro's supersede of it waits behind the merge.
+    if (p.target) {
+      const client = typeof by === "string" ? undefined : by.client;
+      await markPair(ctx, ws._id, p.subject, p.target, { client, at: Date.now() });
+    }
   }
   return id;
+}
+
+/**
+ * Mark the open supersede of a pair (either way round) as done by an agent
+ * (it drafted a merge for it), or unmark it (`by` undefined, the merge
+ * dismissed): a marked supersede waits behind the merge (openShelf).
+ */
+async function markPair(
+  ctx: MutationCtx,
+  workspaceId: Id<"workspaces">,
+  a: string,
+  b: string,
+  by: { client?: string; at: number } | undefined,
+) {
+  for (const [subject, target] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    const o = await ctx.db
+      .query("proposals")
+      .withIndex("by_workspace_key", (q) =>
+        q
+          .eq("workspaceId", workspaceId)
+          .eq("kind", "supersede")
+          .eq("subject", subject)
+          .eq("target", target),
+      )
+      .first();
+    if (o?.status !== "open") continue;
+    await ctx.db.patch(
+      o._id,
+      by ? { doneClient: by.client, doneAt: by.at } : { doneClient: undefined, doneAt: undefined },
+    );
+  }
 }
 
 /** The draft of a merge proposal and the two concepts it merges, for the check. */
@@ -1352,7 +1934,10 @@ export const draftSources = internalQuery({
 export const setSupport = internalMutation({
   args: { proposalId: v.id("proposals"), support: v.number() },
   handler: async (ctx, { proposalId, support }) => {
-    if (await ctx.db.get(proposalId)) await ctx.db.patch(proposalId, { support });
+    // Sure when the draft says only what its two concepts say (SURE_SUPPORT).
+    if (await ctx.db.get(proposalId)) {
+      await ctx.db.patch(proposalId, { support, sure: support >= SURE_SUPPORT });
+    }
   },
 });
 
@@ -1463,14 +2048,28 @@ export const runNow = mutation({
   },
 });
 
-/** A workspace's open shelf, oldest first: the dashboard's and the agent's (`review_shelf`). */
-export async function openShelf(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
+/**
+ * A workspace's open shelf, oldest first: the dashboard's and the agent's
+ * (`review_shelf`). Each item says who works it (`route`, routing.ts), what
+ * the person is asked to do (`group`), its concept's shelf, whether Libro is
+ * sure, and which agent did its part. `all`: also the kinds older callers
+ * don't know (related, shelve); without it, they are left out, so a tab
+ * from before them shows what it can draw. A supersede an agent drafted a
+ * merge for waits behind that merge.
+ */
+export async function openShelf(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">,
+  opts: { all?: boolean } = {},
+) {
   // The oldest OPEN_COUNTED: a shelf longer than that is worked from its
   // oldest. Change requests are read on their own, so none is hidden past it.
   const rows = [
     ...(await openChanges(ctx, workspaceId)),
     ...(await openProposals(ctx, workspaceId)),
-  ];
+  ].filter(
+    (r) => (opts.all || !isNewKind(r.kind)) && !(r.kind === "supersede" && r.doneAt !== undefined),
+  );
   return rows.map((r) => ({
     id: r._id,
     kind: r.kind,
@@ -1482,6 +2081,16 @@ export async function openShelf(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
     draft: r.draft ?? null,
     support: r.support ?? null,
     created_at: r._creationTime,
+    // The concept's shelf ("" for none); a tag pair is on none (null).
+    shelf: r.kind === "synonym" ? null : shelfOf(r.subject),
+    route: routeOf(r),
+    group: groupOf(r),
+    sure: r.sure === true,
+    done_by: doneBy(r),
+    taken:
+      r.takenAt !== undefined
+        ? { client: r.takenClient ?? null, by: r.takenBy ?? null, at: r.takenAt }
+        : null,
   }));
 }
 
@@ -1554,7 +2163,16 @@ export async function decideProposal(
   const status =
     decision === "approve" ? "approved" : decision === "verify" ? "verified" : "dismissed";
   const decided = { decidedAt: Date.now(), decidedBy: who.userId ?? "unknown" };
-  await ctx.db.patch(id, { status, ...decided, ...(reason ? { note: reason } : {}) });
+  // Decided through an agent: which one, for "Claude Code did this".
+  const agent =
+    who.viaAgent && typeof who.writer !== "string" && who.writer.client
+      ? { doneClient: who.writer.client, doneAt: decided.decidedAt }
+      : {};
+  await ctx.db.patch(id, { status, ...decided, ...agent, ...(reason ? { note: reason } : {}) });
+  if (decision === "dismiss" && p.kind === "merge" && p.target) {
+    // The merge is off: the pair's supersede, held behind it, is back on the shelf.
+    await markPair(ctx, ws._id, p.subject, p.target, undefined);
+  }
   if (decision === "approve" && p.kind === "merge") {
     // The merge settles the pair: a screen's supersede of the same two
     // concepts closes with it, approved when it pointed the same way.
@@ -1611,34 +2229,96 @@ async function viaAgent(ctx: QueryCtx): Promise<boolean> {
 }
 
 /**
- * Approve a group at once, on the dashboard: the tag pairs, the review
- * dates as suggested, or new concepts an agent asked to add (a change
- * request whose id was taken meanwhile is left, to decide on its own).
- * Anything else is decided one at a time.
+ * Whether a proposal of Libro's can still be applied as filed: its concepts
+ * are there, and a shelve's new id is free. A group approval leaves one that
+ * can't, to decide on its own, instead of failing the whole group.
  */
-export const approveAll = mutation({
-  args: { ids: v.array(v.id("proposals")) },
-  handler: async (ctx, { ids }) => {
-    if (ids.length > OPEN_COUNTED) throw new ConvexError(`at most ${OPEN_COUNTED} at once`);
-    const ws = await requireWritableWorkspace(ctx);
-    const userId = await authUserId(ctx);
-    const writer = { by: "human", ...(userId ? { userId } : {}) };
-    const agent = await viaAgent(ctx);
-    let approved = 0;
-    let left = 0;
-    for (const id of ids) {
-      const p = await ctx.db.get(id);
-      if (!p || p.workspaceId !== ws._id || p.status !== "open") continue;
+async function stillApplies(ctx: QueryCtx, workspaceId: Id<"workspaces">, p: Doc<"proposals">) {
+  const named = ["merge", "supersede", "related", "deprecate", "date", "shelve"];
+  if (!named.includes(p.kind)) return true;
+  if (!(await getByCid(ctx, workspaceId, p.subject))) return false;
+  if (p.kind === "shelve") {
+    return !!p.target && !(await getByCid(ctx, workspaceId, shelvedId(p.subject, p.target)));
+  }
+  if (p.target && p.kind !== "date" && !(await getByCid(ctx, workspaceId, p.target))) return false;
+  return true;
+}
+
+/** The most of a group "Libro is sure" approves at once that each move or rewrite concepts. */
+export const SURE_HEAVY_MAX = 20;
+/** Kinds whose approval moves or rewrites concepts: a smaller group at once (SURE_HEAVY_MAX). */
+const HEAVY = new Set(["shelve", "merge", "supersede"]);
+
+/**
+ * Whether a group may be approved together. The old groups: tag pairs,
+ * review dates, and new concepts an agent asked to add, mixed. With
+ * `sure`: items Libro is sure of, all of one kind (the dashboard's "Libro
+ * is sure" Approve all). Throws the reason when not. Pure.
+ */
+export function checkGroup(rows: { kind: string; sure?: boolean }[], sure: boolean): void {
+  if (!sure) {
+    for (const p of rows) {
       if (p.kind !== "synonym" && p.kind !== "date" && p.kind !== "add") {
         throw new ConvexError(
           "only tag pairs, review dates, and new concepts are approved together",
         );
       }
+    }
+    return;
+  }
+  const kinds = new Set(rows.map((p) => p.kind));
+  if (kinds.size > 1) throw new ConvexError("approve one kind at a time");
+  if (rows.some((p) => p.sure !== true)) {
+    throw new ConvexError("only what Libro is sure of is approved together this way");
+  }
+  if (rows.some((p) => isChangeKind(p.kind) || p.kind === "deprecate" || p.kind === "stale")) {
+    throw new ConvexError("these are decided one at a time");
+  }
+  const [kind] = kinds;
+  if (kind && HEAVY.has(kind) && rows.length > SURE_HEAVY_MAX) {
+    throw new ConvexError(`at most ${SURE_HEAVY_MAX} of these at once`);
+  }
+}
+
+/**
+ * Approve a group at once, on the dashboard: the tag pairs, the review
+ * dates as suggested, or new concepts an agent asked to add (a change
+ * request whose id was taken meanwhile is left, to decide on its own); or,
+ * with `sure`, items of one kind Libro is sure of. Each is decided as one
+ * approval would be, with the same role checks (decideProposal). Anything
+ * else is decided one at a time.
+ */
+export const approveAll = mutation({
+  args: {
+    ids: v.array(v.id("proposals")),
+    /** Items Libro is sure of, all of one kind (checkGroup). */
+    sure: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { ids, sure }) => {
+    if (ids.length > OPEN_COUNTED) throw new ConvexError(`at most ${OPEN_COUNTED} at once`);
+    const ws = await requireWritableWorkspace(ctx);
+    const userId = await authUserId(ctx);
+    const writer = { by: "human", ...(userId ? { userId } : {}) };
+    const agent = await viaAgent(ctx);
+    const rows: Doc<"proposals">[] = [];
+    for (const id of ids) {
+      const p = await ctx.db.get(id);
+      if (!p || p.workspaceId !== ws._id || p.status !== "open") continue;
+      rows.push(p);
+    }
+    checkGroup(rows, sure === true);
+    let approved = 0;
+    let left = 0;
+    for (const p of rows) {
       if (p.kind === "add" && (await conflictFor(ctx, ws, p))) {
         left += 1;
         continue;
       }
-      await decideProposal(ctx, ws, id, "approve", {
+      if (!(await stillApplies(ctx, ws._id, p))) {
+        left += 1;
+        continue;
+      }
+      await decideProposal(ctx, ws, p._id, "approve", {
         userId: userId ?? undefined,
         writer,
         viaAgent: agent,

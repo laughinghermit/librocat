@@ -9,6 +9,7 @@
  *   pnpm exec convex run migrations:dropSearchText       (and --prod)
  *   pnpm exec convex run migrations:indexSourceTitles    (and --prod)
  *   pnpm exec convex run migrations:backfillShelves      (and --prod)
+ *   pnpm exec convex run migrations:countSourceKinds     (and --prod)
  *
  * ./librocat runs them after every deploy (packages/cli/src/start.ts).
  */
@@ -20,6 +21,7 @@ import { internalMutation } from "./_generated/server";
 import {
   bodyOf,
   catalogStemOf,
+  countSourceKind,
   facetsOf,
   getByCid,
   reindexConcept,
@@ -319,5 +321,69 @@ export const backfillShelves = internalMutation({
     }
     console.log(JSON.stringify({ backfillShelves: { scheduled, more: !page.isDone } }));
     return { scheduled, more: !page.isDone };
+  },
+});
+
+/**
+ * The Files tab's counts by kind (`source_kind` in facetCounts, model.ts
+ * countSourceKind) for libraries that kept sources before the count: each
+ * library with sources not yet marked counted is counted again from its
+ * sources, 500 a run, then marked.
+ */
+export const countSourceKinds = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db
+      .query("workspaces")
+      .paginate({ cursor: cursor ?? null, numItems: 50 });
+    let scheduled = 0;
+    for (const ws of page.page) {
+      if ((ws.sourceCount ?? 0) === 0 || ws.sourceKindsCounted) continue;
+      await ctx.scheduler.runAfter(0, internal.migrations.countSourceKindsOf, {
+        workspaceId: ws._id,
+        cursor: null,
+      });
+      scheduled += 1;
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.countSourceKinds, {
+        cursor: page.continueCursor,
+      });
+    }
+    console.log(JSON.stringify({ countSourceKinds: { scheduled, more: !page.isDone } }));
+    return { scheduled, more: !page.isDone };
+  },
+});
+
+/** One library's sources by kind, a page at a time (countSourceKinds). */
+export const countSourceKindsOf = internalMutation({
+  args: { workspaceId: v.id("workspaces"), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { workspaceId, cursor }) => {
+    if (cursor === null) {
+      // From zero: what writes counted since the deploy is counted again below.
+      const old = await ctx.db
+        .query("facetCounts")
+        .withIndex("by_kind_count", (q) =>
+          q.eq("workspaceId", workspaceId).eq("kind", "source_kind"),
+        )
+        .take(500);
+      for (const r of old) await ctx.db.delete(r._id);
+    }
+    const page = await ctx.db
+      .query("sources")
+      .withIndex("by_workspace_sid", (q) => q.eq("workspaceId", workspaceId))
+      .paginate({ cursor, numItems: 500 });
+    const tally = new Map<string, number>();
+    for (const s of page.page) tally.set(s.kind, (tally.get(s.kind) ?? 0) + 1);
+    for (const [kind, n] of tally) await countSourceKind(ctx, workspaceId, kind, n);
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.countSourceKindsOf, {
+        workspaceId,
+        cursor: page.continueCursor,
+      });
+    } else {
+      await ctx.db.patch(workspaceId, { sourceKindsCounted: true });
+    }
+    return { counted: page.page.length, more: !page.isDone };
   },
 });
