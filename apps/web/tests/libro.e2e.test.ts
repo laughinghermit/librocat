@@ -82,7 +82,9 @@ run(
         subject,
         target: "notes/twin-b",
         reason: "One rollout, told twice.",
-        draft: { title, description: "The rollout.", tags: ["rollout"], body: "Two waves." },
+        // The check reads a draft's description and body (its title is a record's):
+        // the fake gateway's "invented" goes in the description.
+        draft: { title, description: title, tags: ["rollout"], body: "Two waves." },
       });
     expect((await propose("notes/twin-a", "The rollout plan")).filed).toBe(true);
     expect((await propose("notes/twin-c", "An invented launch date")).filed).toBe(true);

@@ -56,8 +56,16 @@ import { takeUpTo } from "./size";
 import { payerOf } from "./teamCover";
 
 const MAX_TAGS = 3;
-/** Jev's confidence needed to take a candidate sentence or a vocabulary tag. */
+/** Jev's confidence needed to take a vocabulary tag. */
 const PICK = 0.6;
+/**
+ * How sure Jev must be that one of the candidate sentences summarizes the
+ * concept (1 - p(none)) to take the likeliest of them. Several sentences
+ * can each fit, splitting the probability between them, so no single one
+ * needs to clear a bar. Tuned on three cataloging cases (judgeCases.ts):
+ * more are needed before moving it.
+ */
+const DESCRIBED = 0.7;
 /** Vocabulary tags Jev is asked about per concept, and shelf-list titles shown per tag. */
 const JEV_TAGS = 40;
 const FILED_EXAMPLES = 3;
@@ -416,8 +424,19 @@ export function jevPicks(
 ): { description?: string; tags?: string[] } {
   const out: { description?: string; tags?: string[] } = {};
   const d = e.answers.description;
-  if (d?.type === "choice" && d.choice !== "none" && (d.probabilities[d.choice] ?? 0) >= PICK) {
-    const picked = candidates[Number(d.choice.slice(1))];
+  if (d?.type === "choice") {
+    // "none" is the choice no sentence fits; the rest are `c<i>`, the candidates.
+    const p = d.probabilities ?? {};
+    const sentences = Object.entries(p).filter(([k]) => k !== "none");
+    const top =
+      sentences.length > 0
+        ? sentences.reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+        : d.choice !== "none"
+          ? d.choice
+          : null;
+    const none = p.none ?? (d.choice === "none" ? 1 : 0);
+    const picked =
+      top !== null && 1 - none >= DESCRIBED ? candidates[Number(top.slice(1))] : undefined;
     if (picked) out.description = picked;
   }
   const tags = vocabulary

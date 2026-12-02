@@ -12,10 +12,15 @@ import {
   type Candidate,
   changeAffectsQuestions,
   changeSummary,
+  DRAFT_CUT,
+  DRAFT_PARTS,
   dateReason,
   datesPicks,
   datesQuestions,
   dayAfter,
+  draftParts,
+  draftQuestions,
+  draftSupport,
   humanDate,
   KIND_DAYS,
   overlap,
@@ -267,5 +272,33 @@ describe("the source watch's change summary", () => {
     expect(q.affects2?.instructions).toContain("`concepts[2]`");
     expect(q.affects0?.instructions).toContain("`change.removed`");
     expect(AFFECTED).toBe(0.6);
+  });
+});
+
+describe("the merge draft check, part by part", () => {
+  test("its description and body paragraphs, not its title or tags; cut as its sources are", () => {
+    expect(
+      draftParts({ description: " The rollout. ", body: "Wave one.\n\n  \nWave two.\n" }),
+    ).toEqual(["The rollout.", "Wave one.", "Wave two."]);
+    expect(draftParts({ body: "x".repeat(DRAFT_CUT + 500) })[0]).toHaveLength(DRAFT_CUT);
+    const many = Array.from({ length: DRAFT_PARTS + 4 }, (_, i) => `p${i}`).join("\n\n");
+    const parts = draftParts({ body: many });
+    expect(parts).toHaveLength(DRAFT_PARTS);
+    expect(parts.at(-1)).toContain(`p${DRAFT_PARTS + 3}`);
+  });
+
+  test("one question a part, and the least supported part decides", () => {
+    const q = draftQuestions(2);
+    expect(Object.keys(q)).toEqual(["part0", "part1"]);
+    expect(q.part1?.instructions).toContain("`draft[1]`");
+    const e: Evaluation = {
+      answers: {
+        part0: { type: "boolean", probability: 0.97 },
+        part1: { type: "boolean", probability: 0.2 },
+      },
+      cost: 0,
+    };
+    expect(draftSupport(e, 2)).toBe(0.2);
+    expect(draftSupport(e, 3)).toBeNull();
   });
 });

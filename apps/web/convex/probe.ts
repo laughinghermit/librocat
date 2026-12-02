@@ -3,9 +3,9 @@
  * What it runs on, then one small real call, on fixed text, never a
  * library's: a few hundred tokens.
  *
- *   npx convex run probe:models                   # librocat.com, or a dev deployment
- *   npx convex run probe:models '{"calls": false}'   # what it runs on, no call
- *   npx convex run probe:judge                    # how well the System One does librocat's jobs
+ *   pnpm exec convex run probe:models                   # librocat.com, or a dev deployment
+ *   pnpm exec convex run probe:models '{"calls": false}'   # what it runs on, no call
+ *   pnpm exec convex run probe:judge                    # how well the System One does librocat's jobs
  */
 
 import { v } from "convex/values";
@@ -83,7 +83,7 @@ function failure(failed: string): { failed: string; hint?: string } {
  * How well this deployment's System One (Jev, or a server that speaks
  * TypeSafe's API) does librocat's jobs: librocat's own labeled questions
  * (judgeCases.ts), scored at the product's thresholds, family by family.
- * Nine requests on made-up text.
+ * Fifteen requests on made-up text.
  */
 export const judge = internalAction({
   args: {},

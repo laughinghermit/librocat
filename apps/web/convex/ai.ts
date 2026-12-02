@@ -11,7 +11,12 @@
  * librocat.com runs one pipeline, and its users don't choose models: every
  * call goes through the Vercel AI Gateway with AI_GATEWAY_API_KEY
  * (LIBROCAT_AI_GATEWAY_URL moves the base URL; the e2e fake gateway uses it),
- * Jev through its `/v1/evaluate`. A Free library's calls use
+ * Jev through its TypeSafe-compatible `/typesafe/v1/systemone` (the same
+ * request and reply as TypeSafe's own API, so both share one code path in
+ * jev.ts; the gateway's older `/v1/evaluate` is deprecated). The model is
+ * the alias `typesafe-ai/jev` (the newest Jev); LIBROCAT_EVAL_MODEL pins
+ * another, one env var on the Convex deployment, e.g. a versioned Jev the
+ * gateway lists, and jev.ts logs the `model` each reply names. A Free library's calls use
  * AI_GATEWAY_API_KEY_FREE when it is set: a key with its own budget in the
  * gateway, so free traffic has a hard ceiling and can never spend what paid
  * plans need.
@@ -36,8 +41,11 @@ export interface AiTarget {
   key: string;
   model: string;
   gateway: boolean;
-  /** The eval job's API (jev.ts): the gateway's `/v1/evaluate`, or TypeSafe's `/v1/systemone`. */
-  api?: "evaluate" | "systemone";
+  /**
+   * The eval job's API (jev.ts): TypeSafe's `/v1/systemone`, at TypeSafe, at
+   * the gateway's `/typesafe/v1`, or on a server of the operator's own.
+   */
+  api?: "systemone";
   /** A System One server of the operator's own (LIBROCAT_JEV_URL), not TypeSafe's. */
   local?: boolean;
 }
@@ -56,6 +64,13 @@ export const gatewayBase = (): string =>
   trim(process.env.LIBROCAT_AI_GATEWAY_URL ?? DEFAULT_GATEWAY);
 
 /**
+ * The gateway's TypeSafe-compatible base (`https://ai-gateway.vercel.sh/typesafe/v1`),
+ * from its base however LIBROCAT_AI_GATEWAY_URL moves it. Pure.
+ */
+export const typesafeAtGateway = (base = gatewayBase()): string =>
+  `${base.replace(/\/v1$/, "")}/typesafe/v1`;
+
+/**
  * Where `job` goes, or null when this deployment has no model for it. `plan`
  * is the library's, for the key its calls are billed to on librocat.com.
  */
@@ -69,7 +84,7 @@ function viaGateway(plan?: string): AiTarget | null {
   const key = (plan === "free" && env.AI_GATEWAY_API_KEY_FREE) || env.AI_GATEWAY_API_KEY;
   if (!key) return null;
   const model = env.LIBROCAT_EVAL_MODEL || DEFAULT_MODELS.eval;
-  return { base: gatewayBase(), key, model, gateway: true, api: "evaluate" };
+  return { base: typesafeAtGateway(), key, model, gateway: true, api: "systemone" };
 }
 
 /**
@@ -126,7 +141,7 @@ export function inUse(job: Job): InUse {
   if (!t) return { off: whyOff() };
   return {
     model: t.model,
-    via: t.local ? "local" : t.api === "systemone" ? "typesafe" : "gateway",
+    via: t.gateway ? "gateway" : t.local ? "local" : "typesafe",
   };
 }
 
@@ -157,13 +172,17 @@ export function headers(t: AiTarget): Record<string, string> {
 /**
  * Why a request failed, for the log and the probe: its HTTP status and the
  * error's type or code, never its message, which could quote the input.
+ * TypeSafe's shape (`error_type`, as the gateway's TypeSafe route sends its
+ * validation and sign-in errors) or the gateway's own (`error.type`).
  */
 export async function httpFailure(res: Response): Promise<string> {
   const body = (await res.json().catch(() => null)) as {
     type?: string;
+    error_type?: string;
     error?: { type?: string; code?: string } | string;
   } | null;
   const type =
+    body?.error_type ??
     body?.type ??
     (typeof body?.error === "object" && body.error
       ? (body.error.type ?? body.error.code)

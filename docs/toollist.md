@@ -41,7 +41,7 @@ on 2026-09-14 and kept current by Dependabot since (checked 2026-09-28).
 | Resend | API | Sign-in and verification codes | `apps/web/convex/email.ts` |
 | mcp-handler | 2.3 | The remote MCP endpoint on top of the SDK | `apps/web/src/app/mcp` |
 | Stripe SDK | 23.0 | Checkout, the index-credit meter, webhooks | `apps/web/convex/stripe.ts` |
-| Vercel AI Gateway | `/v1/evaluate` | Every model call, to one model: Jev (`typesafe-ai/jev`, typed judgments, $0.042 per million input tokens) catalogs and screens. No writing model (the person's agent writes) and no embedding model (search goes by words) | `apps/web/convex/jev.ts`, `indexation.ts`, `libro.ts` |
+| Vercel AI Gateway | `/typesafe/v1/systemone` | Every model call, to one model: Jev (`typesafe-ai/jev`, typed judgments, $0.042 per million input tokens) catalogs and screens. No writing model (the person's agent writes) and no embedding model (search goes by words) | `apps/web/convex/jev.ts`, `indexation.ts`, `libro.ts` |
 
 ## Automation
 

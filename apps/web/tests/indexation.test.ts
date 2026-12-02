@@ -12,15 +12,25 @@ type Answers = Record<
   { type: string; probability?: number; choice?: string; probabilities?: Record<string, number> }
 >;
 
-/** A stub gateway: evaluate answers from `jev`. */
+/** A stub gateway's TypeSafe route: answers from `jev`, a yes/no sent back as a noul. */
 function stubGateway(jev: (q: Record<string, unknown>) => Answers | null) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
-    calls.push(url.endsWith("/evaluate") ? "evaluate" : url);
+    calls.push(url.endsWith("/typesafe/v1/systemone") ? "systemone" : url);
     const answers = jev(body.questions);
     if (!answers) return new Response("down", { status: 503 });
-    return Response.json({ answers, providerMetadata: { gateway: { cost: "0.00001" } } });
+    const typesafe = Object.fromEntries(
+      Object.entries(answers).map(([id, a]) => [
+        id,
+        a.type === "boolean" ? { type: "noul", noul: a.probability } : a,
+      ]),
+    );
+    return Response.json({
+      model: "typesafe-ai/jev",
+      answers: typesafe,
+      provider_metadata: { gateway: { cost: "0.00001" } },
+    });
   });
   return calls;
 }
@@ -76,6 +86,27 @@ describe("vocabularyFor", () => {
 });
 
 describe("cataloging, Jev only", () => {
+  test("the likeliest sentence is taken when Jev is sure one fits (1 - p(none) >= 0.7), even split", async () => {
+    stubGateway(() => ({
+      description: {
+        type: "choice",
+        choice: "c0",
+        probabilities: { c0: 0.4, c1: 0.35, none: 0.25 },
+      },
+    }));
+    const two = `${concept.body} Each family is revoked as a whole when reuse is seen.`;
+    const out = await catalog({ ...concept, body: two }, [], {});
+    expect(out).toMatchObject({ description: concept.body });
+  });
+
+  test("no sentence is taken when Jev thinks none fits as likely as 0.3 or more", async () => {
+    stubGateway(() => ({
+      description: { type: "choice", choice: "c0", probabilities: { c0: 0.65, none: 0.35 } },
+    }));
+    const out = await catalog(concept, [], {});
+    expect(out === null || (out !== "unreachable" && out.description === undefined)).toBe(true);
+  });
+
   test("Jev's selection is kept, and specific entry drops the broader tag", async () => {
     const calls = stubGateway(() => ({
       description: { type: "choice", choice: "c0", probabilities: { c0: 0.9, none: 0.1 } },
@@ -96,13 +127,13 @@ describe("cataloging, Jev only", () => {
       how: { description: "transcribed", tags: "selected" },
       by: ["typesafe-ai/jev"],
     });
-    expect(calls).toEqual(["evaluate"]);
+    expect(calls).toEqual(["systemone"]);
   });
 
   test("nothing Jev can pick: nothing is written, and the credit comes back", async () => {
     const calls = stubGateway(() => ({ description: { type: "choice", choice: "none" } }));
     expect(await catalog(concept, [], {})).toBeNull();
-    expect(calls).toEqual(["evaluate"]);
+    expect(calls).toEqual(["systemone"]);
   });
 
   test("when Jev cannot be asked, nothing is written, and it says so: the daily job tries again", async () => {

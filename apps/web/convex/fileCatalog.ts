@@ -95,7 +95,7 @@ export function fileChangesQuestions(n: number): Record<string, Question> {
       type: "boolean",
       instructions:
         "A file was just added to the library: `concept.title` is its name and " +
-        "`change.added` one part of it. Does that part change what `concepts[" +
+        "`concept.body` one part of it. Does that part change what `concepts[" +
         i +
         "]` says, so the concept may now be out of date or wrong?",
       criteria: {
@@ -341,7 +341,7 @@ export const read = internalAction({
         {
           concept: { type: "Note", title: job.file.title, body: job.file.text },
           ...(job.first ? { tags: job.vocabulary.slice(0, JEV_TAGS) } : {}),
-          change: { removed: "", added: job.file.text },
+          // The part's text once, in `concept.body`: every question points there.
           concepts: job.concepts,
         },
         questions,

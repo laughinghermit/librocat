@@ -300,9 +300,12 @@ scheduled Convex action (`convex/indexation.ts`) catalogs it:
    rest, then the thesaurus's unused preferred tags). Each tag carries its
    scope note and up to three titles already filed under it, the shelf list
    a cataloger checks before choosing a heading.
-3. **Jev** (`typesafe-ai/jev` through the AI Gateway's `/v1/evaluate`,
-   override with `LIBROCAT_EVAL_MODEL`) answers typed questions in one
-   request: which candidate sentence works as the description (or none), and
+3. **Jev** (`typesafe-ai/jev` through the AI Gateway's TypeSafe-compatible
+   `/typesafe/v1/systemone`, the same request and reply as TypeSafe's own
+   API; override with `LIBROCAT_EVAL_MODEL`) answers typed questions in one
+   request: which candidate sentence works as the description (or none; the
+   likeliest sentence is taken when Jev puts 0.7 or more on the sentences
+   together, `1 - p(none)`), and
    one yes/no per candidate tag, judged against its scope note and shelf
    list. Jev selects; it never writes text, so a transcribed description
    cannot invent a fact. Its input costs $0.042 per million tokens and its
@@ -333,7 +336,17 @@ neither past answering, except where the law requires. Without the `only`,
 the gateway may route Jev through DigitalOcean, a passthrough with no ZDR.
 With no ZDR route up, the request fails (400) and the caller retries later:
 a concept's credit is refunded and it waits for the daily job, as a file
-read does.
+read does. A 429 (busy) or 529 (overloaded) is tried again in the same call,
+at most three tries, waiting as `retry-after` says or 0.5 s then 1 s, never
+more than 8 s (`retryDelay` in convex/jev.ts); past that the screens fail
+open as above. Each reply's `model` is logged (`{"jev":{"model":…}}`), the
+version that answered as the reply names it.
+
+Jev is asked by its alias (`typesafe-ai/jev`, the newest Jev), so a new
+version answers with no change here. To pin one, set `LIBROCAT_EVAL_MODEL`
+on the Convex deployment to the versioned model the gateway lists, and run
+`probe:judge` before and after a change: the thresholds were set on one
+version's answers.
 
 Credits per calendar month (UTC): Free 200, Individual 500, Team 2,500
 (`INDEX_CREDITS` in `convex/model.ts`). Past the included credits, a paid
@@ -1022,7 +1035,7 @@ LIBROCAT_E2E_CONVEX_URL=https://<your-dev>.convex.cloud pnpm test               
 ```
 
 To exercise automatic indexation and Jev without an AI Gateway key, start
-the fake gateway (`node tests/fake-gateway.ts`: `/v1/evaluate`), point the
+the fake gateway (`node tests/fake-gateway.ts`: `/typesafe/v1/systemone`), point the
 local deployment at it (`pnpm exec convex env set AI_GATEWAY_API_KEY test`
 and `pnpm exec convex env set LIBROCAT_AI_GATEWAY_URL
 http://127.0.0.1:8787/v1`), and run the MCP and Libro e2e
