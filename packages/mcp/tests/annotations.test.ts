@@ -50,7 +50,6 @@ test("only delete, set_term, add_source, and manage_library can lose data or rea
     "get_source",
     "graph",
     "list",
-    "review_shelf",
     "search",
     "status",
     "thesaurus",
