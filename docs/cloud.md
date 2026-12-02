@@ -156,7 +156,7 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   agent write that changes a concept (`ingest`, `update`, `delete` through
   the MCP) waits as a change request on Libro's shelf (kinds `add`, `edit`,
   `delete`), unsearchable, until someone who approves approves it on the
-  dashboard (`/dashboard/libro/<id>`: who asked through which agent, each
+  dashboard (`/dashboard/needs/approve/<id>`: who asked through which agent, each
   changed field, the body's line diff). Like a pull request, but simpler:
   - **One request, several changes.** An agent groups related writes with
     `request: {title, message}` and then `request_id`; each change is a
@@ -231,131 +231,113 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
 
 ## The dashboard
 
-Two places in the top bar, Library and Settings; agents do the knowledge
-work, and the dashboard is where a person reads it and makes the calls
-only a person makes (access, billing, approvals).
+Two places, the Library and Settings; agents do the knowledge work, and
+the dashboard is where a person reads it and makes the calls only a
+person makes (access, billing, approvals).
 
-- **Library**: the title with **Connect an agent** (a panel over the
-  page: the four coding agents, desktop agents, and any agent, in one row
-  of tabs) and a quiet **Add** (Attach files, Save a link); then one row
-  of four tabs, each a link, the first three with their counts: **Needs you**
-  (`/dashboard/review`, below; its count is what waits for the person to
-  decide, green while something does), **Concepts**
-  (`/dashboard/concepts`, the catalog, below),
-  **Files** (`/dashboard?tab=files`), and **History**
-  (`/dashboard?tab=history`, below). Each tab is one list that fits the
-  window: as many rows a page as the window holds (never fewer than 5),
-  its page numbers on the window's last line, so the page doesn't scroll
-  until a row is opened (`src/lib/fit.ts`, `paged.tsx`; Concepts' and
-  History's pages are numbered on across their 100-row reads). A row says
-  its own day; a short list that isn't filtered keeps the timeline's day
-  headings. Each tab has one Filter, fitted to it, its choices in force as
-  chips beside it (docs/design.md, "The Filter"), and the plan's line
-  under the list only when a limit is near. `/dashboard`
-  opens on Needs you while something waits for the person (never for a
-  Reader), else on Concepts, decided on the server. One counted call
-  (`convex/dashboard.ts` library, with `review`) brings the first three
-  tabs, so a tab switches in place with no request (the address follows,
-  and Back returns); History reads its own rows the first time it opens. A new library has no tabs: one sentence and its first
-  step. A file's page and a change request's lead back to Files and
-  Needs you.
-- **Needs you: agents and Libro prepare, a person approves.** The Library
-  asks for every kind (`dashboard:library` with `kinds: "all"`), and each
-  item says who works it (`route`, `convex/routing.ts`). What is ready for
-  the person (`route: "person"`) is the list, grouped by what they are
-  asked to do: **Approve changes**, **Check merges**, **Confirm**,
-  **Retire**, a plain heading over each group's rows, each row with its
-  decision. Where Libro is sure of two or more items of one kind, the
-  group's heading holds one button for them ("Approve 3 sure review
-  dates", `libro.approveAll` with `sure: true`; the rows it takes carry a
-  "Libro is sure" badge), and an Admin approves two or more new concepts
-  the same way. A see-also link (`related`) and a shelf move (`shelve`)
-  are rows like the rest: their line says what approving does. A row's
-  right side names its concept's shelf ("General" for none) and, when an
-  agent prepared it, which and how long ago. What an agent does first
-  (`route: "agent"`: a question with no answer, a file no concept cites,
-  a concept past its review date, a pair to draft a merge for) is one
-  quiet line under the list, "4 waiting for your agent · it picks them up
-  next time it works", which opens to the rows ("Claude Code is on it",
-  each with a Dismiss); nobody is asked to copy a prompt to an agent that
-  is connected. While none is, the line says so and offers one prompt to
-  copy, beside Connect an agent. The Filter holds Kind (`?kind=`), Shelf
-  (`?shelf=`, which a shelf's count in Concepts links to), Date and
-  Order.
-- **Each tab groups by what fits it** (docs/design.md): Concepts by shelf,
-  Needs you by what is asked, Files by kind (PDFs, Pictures, Web pages:
-  `source_counts`), History by day. A list of more than ten rows in more
-  than one group shows its groups first, one line each (its name, how
-  many, when one last changed); a group opens in place under a breadcrumb
-  ("Kinds › PDFs", `?group=`), with no request, since the rows are on the
-  page. A shorter list, a search or a filter shows the rows themselves.
-  Concepts' shelves are read by the server, so they show whenever there
-  is more than one.
-- **Ask Libro, in Concepts' search.** One field: Enter searches by words,
-  or, when the text reads as a question (it ends with "?", starts with a
-  question word, or has four words or more: `src/lib/asking.ts`), asks
-  Libro instead (`dashboard.ask`, one credit; never on a keystroke): one
-  request, since its answer comes with the word matches, which list
-  under it without the concept that answers. A refresh shows the word
-  search. The answer shows over them, set apart: the concept's title (it opens the
-  concept), the passage quoted, "Libro is 91% sure", and the next
-  likeliest as quiet links. No answer says so, and that it's noted for an
-  agent to fill; with no credit left or Libro unreachable, one quiet line
-  and the word results. The answer isn't kept in the address: a refresh
-  shows the word results.
-- **Concepts, the catalog.** A library with more than one shelf opens
-  Concepts on its **shelves** (a shelf is the part of a concept's id
-  before its first `/`; ids with none share one, shown as "General"):
-  each row a shelf's name, how many concepts it holds and when one last
-  changed, the one changed last first. They are read from the `shelves`
-  table (`convex/shelves.ts`, kept in step with every write): as many rows
-  as shelves, never the concepts, in the Library's one call
-  (`dashboard:library` with `shelves`), which then brings no page of
-  concepts; a library with one shelf or none gets its concepts in that
-  same call and no switch. A quiet switch under the toolbar, **Shelves ·
-  Recent** (`?view=recent`), lists every concept newest first instead. A
-  shelf's row opens it in place (`?shelf=deploys`; `?shelf=/` is General):
-  "Shelves › deploys", the first one click back, over its concepts as the
-  usual rows, each opening in place at `/dashboard/concepts/<id>`. A
-  concept's Details name its shelf, a link to it. Typing narrows the rows
-  on the screen; Enter searches the whole library, or the open shelf, the
-  search then carrying an "in deploys" chip that widens it. The Filter
-  holds Type, Subject (the library's most used tags), Who (its members
-  and connected agents, `people` in the same call), Date and Order; each
-  is the server's to apply (`type`, `tag`, `author`, `since`/`until`), one
-  request, and a filter picked on the shelves lists Recent's rows.
-- **The Date filter** is one control on all four tabs (`date-filter.tsx`,
-  `src/lib/dates.ts`): Today, This week (today and the six days before),
-  This month, This year, or Custom, two days, both included. The address
-  carries it (`?when=week`, or `?when=custom&since=2026-11-01&until=2026-11-30`)
-  with `tz`, the viewer's minutes behind UTC, so the server counts days
-  as the viewer does. Concepts and History send `since`/`until` to the
-  server (a range on `by_workspace_updated`, and on the revisions' own
-  index); Files and Needs you filter the rows already on the page, asking
-  nothing.
+- **The Library is a file explorer** (docs/design.md, "The explorer";
+  the functions are under "The explorer: folders, files, and the map"
+  below). The top bar holds the library selector, the search field, a
+  quiet **Add** (Attach files, Save a link), **Connect** (a panel over
+  the page: the four coding agents, desktop agents, and any agent),
+  Settings and the account. Under it, a tree of four roots beside the one
+  place that's open: **Needs you** (its count is what waits for the
+  person to decide), **Concepts** (its folders under it, to any depth),
+  **Files** (its kinds under it) and **History**. The tree and the pane
+  are resizable panels across the whole window; on a phone the pane alone,
+  with the tree in a drawer.
+- **One address a place**, and one counted call to open it:
+
+  | Place | Address | Call |
+  | --- | --- | --- |
+  | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
+  | The map | `/dashboard/concepts?view=map` | `explorer.map` |
+  | A concept | `/dashboard/concepts/<id>` (`?rev=N` a version) | `dashboard.concept` |
+  | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` | `explorer.needs`; a change request `changes.request` |
+  | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` | `explorer.files`; a file its own |
+  | History, a day | `/dashboard/history`, `/history/<YYYY-MM-DD>?tz=` | `explorer.history` |
+  | A search | `/dashboard/search?q=` (`&ask=1` asks Libro) | `dashboard.library`, or `dashboard.ask` |
+
+  The tree's roots (`explorer.tree`) are read once a navigation, by the
+  layout, and shared with the page. A folder's children in the tree load
+  the first time its branch is opened (`explorer.children`, a server
+  action) and are kept; nothing loads on hover. `/dashboard` opens on
+  Needs you while something waits for the person (never for a Reader),
+  else on Concepts. Addresses from before the explorer (`?tab=`,
+  `?shelf=`, `/dashboard/review`, `/dashboard/libro/<id>`,
+  `/dashboard/sources/<id>`) redirect (`src/lib/explorer.ts`
+  `legacyHref`); the old filter keys are dropped.
+- **A folder** is one list: its folders first (a row of two lines: the
+  name with how many concepts, then its scope note, or the first titles
+  in it), then its concepts (a row of one line), newest first. Name and
+  Changed sort from their headings (`?sort=name`, `oldest`); there is no
+  filter. The list fits the window: as many rows a page as it holds
+  (never fewer than 5; `src/lib/fit.ts`, `paged.tsx`), its page numbers on
+  the window's last line. Under it, "Connected to decisions, oncall"
+  links the folders its concepts point to most. A row's right-click menu
+  is Open, Copy link, Copy id. A new library is one sentence and its
+  first step.
+- **A file opens alone** in the pane, never under its row: a concept, a
+  kept file, a change request, a Needs you item, each under a breadcrumb
+  that leads back to the folder on the page the person left, with its
+  title, its text, and one closed "Details" (a concept's type, folder,
+  tags, links, files and versions).
+- **The map** (Concepts' root, List | Map): the top folders as circles
+  sized by their concepts, joined where their concepts link, thicker for
+  more; each circle a link to its folder. The layout is computed from the
+  counts, the same every time (`mapLayout`), with no library for it.
+- **Needs you: agents and Libro prepare, a person approves.** Each item
+  says who works it (`route`, `convex/routing.ts`). What is ready for the
+  person (`route: "person"`) is grouped by what they are asked to do:
+  **Approve changes**, **Check merges**, **Confirm**, **Retire**, each a
+  folder row over the items, and each item a row with its one decision in
+  the last column and the rest behind `⋯`. An open group whose items
+  Libro is sure of holds one button for two or more of a kind ("Approve 3
+  sure review dates", `libro.approveAll` with `sure: true`; the rows it
+  takes carry a "Libro is sure" badge), and an Admin approves two or more
+  new concepts the same way. A row names its concept's folder and, when
+  an agent prepared it, which. What an agent does first (`route:
+  "agent"`: a question with no answer, a file no concept cites, a concept
+  past its review date, a pair to draft a merge for) is the group
+  **Waiting for your agent** ("Claude Code is on it", each with a
+  Dismiss); nobody is asked to copy a prompt to an agent that is
+  connected. While none is, the group says so and offers one prompt to
+  copy. A change request's page shows who asked and why, each change
+  before and after, and the buttons its reader may press (`can_*` from
+  `changes.request`): Approve, Send back (a note is required), Reject,
+  Withdraw, Revert.
+- **Search, and Ask Libro.** The top bar's field runs a word search on
+  Enter (`dashboard.library` with `query`: one call, no credit), and the
+  results fill the pane, each with its folder. Ctrl or ⌘ K focuses it;
+  Escape returns to where the person was. Libro is asked only by the
+  "Ask Libro" button on the results (`dashboard.ask`, one credit; its
+  answer comes with the word matches, so it is one request): the
+  concept's title (it opens the concept), the passage quoted, "Libro is
+  91% sure", and the next likeliest as quiet links, over the other
+  matches. No answer says so, and that it's noted for an agent to fill;
+  with no credit left or Libro unreachable, one quiet line and the word
+  results.
 - **History, the audit trail.** Every write to a concept is a numbered
   revision holding the concept whole (its id, its frontmatter, its body),
   with who wrote it (the person, the agent's app, or Libro) and, under
-  Approve changes, the Admin who approved it. An open concept's facts end
-  with one quiet line, "History  3 versions", that opens the list newest
-  first, each entry a sentence ("Maya, with Claude Code, updated the body
-  and tags. Approved by Omar." and its time where the viewer is); an entry
-  opens in place to what that version changed from the one before: each
-  changed field from → to, and the body's lines removed and added (the
-  same diff as a change request's page), with "Read this version in
-  full" (`?rev=N`, which shows the same changes over the old text). The
-  Library's History tab lists every change in the library the same way,
-  newest first, with a search and a Filter by Action (the kind of
-  change), Who and Date. What changed is computed on read from two adjacent
-  revisions (`@librocat/core/history`); when the version before is no
-  longer kept (each concept keeps its last 100, the library its plan's
-  share), the entry says so. Readers see it too; emails only reach an
-  Admin, as in `status` (anyone else reads names). Cost: the concept's
-  list comes with the concept's own call; opening an entry is one counted
-  call reading two revisions, fetched once; the History tab is one call
-  per 100 changes (an indexed page of `revisions` by library), only when
-  opened.
-- **Settings**: Library (name, Approve changes, export and import, the
+  Approve changes, who approved it. An open concept's Details list its
+  versions newest first, each a sentence ("Maya, with Claude Code,
+  updated the body and tags. Approved by Omar." and its time where the
+  viewer is); a version opens the concept as it was (`?rev=N`) over what
+  that version changed from the one before: each changed field from → to,
+  and the body's lines removed and added (the same diff as a change
+  request's page). The explorer's History is a folder of days, the
+  viewer's own (`tz`, their minutes behind UTC, in the address): a day
+  says how many changes and by whom, and lists them newest first. What
+  changed is computed on read from two adjacent revisions
+  (`@librocat/core/history`); when the version before is no longer kept
+  (each concept keeps its last 100, the library its plan's share), the
+  entry says so. Readers see it too; emails only reach an Admin, as in
+  `status` (anyone else reads names). Cost: a concept's versions come with
+  the concept's own call; History is one call a page (an indexed page of
+  `revisions` by library), only when opened.
+- **Settings**: Library (name, Approve changes and "Editors can approve
+  too", export and import, the
   way out), Team (invites, the emailed invites waiting with Revoke,
   members with their roles and agents, every
   agent with Disconnect for yours), Billing, Account. `/dashboard/team`
@@ -394,15 +376,15 @@ in one of two tiers (the unit tests list them all). Every control is the
 agent's to drive (owner decision, 2026-12-01); none changes anything
 without the person:
 
-- **Free**: reading and moving around. The Library's and Settings' tabs,
-  Concepts' two views (Shelves, Recent), a shelf's row and the way back to
-  the shelves, rows and their pages, search fields, the Filter menu (its
-  sections, the date and its From and To, the order and Clear) and the
-  chips that take a filter off, "Show all" and pages, opening a concept, a file, a
-  change request or a History entry, the way back, Copy link, the library
-  selector, Connect and its copy buttons, typing in a form's field (it
-  saves nothing), and the Reload a tab left open over a new version
-  offers.
+- **Free**: reading and moving around. The explorer's tree (its roots,
+  folders and kinds are links; opening a branch, showing the tree on a
+  phone, resizing it), a list's rows, a column heading that sorts, a row's
+  menu (Open, Copy link, Copy id), pages, the breadcrumb, Concepts' List
+  and Map and the map's folders (each a link, named as its row is), a
+  file's Details, the search field, Settings' tabs, "Show all", Copy
+  link, the library selector, Connect and its copy buttons, typing in a
+  form's field (it saves nothing), and the Reload a tab left open over a
+  new version offers.
 - **Ask first**: anything that changes something. The step waits while
   the page asks the person, in UI SDK's own "needs a person" mark
   (`data-agent-confirm`) and our one dialog, "Your agent wants to …",
@@ -410,7 +392,8 @@ without the person:
   (`data-agent-hidden`), so it can't answer, and nothing is remembered
   from one step to the next. Needs you's decisions (one, a group's
   "Approve … sure …", or a change request's Approve and Reject on its row), a change request's
-  Approve, Reject and Withdraw, the library's name, Approve changes, Add,
+  Approve, Send back, Reject, Withdraw and Revert, Ask Libro (it spends a
+  credit), the library's name, Approve changes, Editors can approve too, Add,
   Import, Export, the invite link and who it's for, a member's role, your
   name, Libro's review by email, pay-as-you-go; and deleting your account,
   deleting, emptying or leaving a library, removing a member,
@@ -906,8 +889,8 @@ the way Notion's and Linear's MCPs pick a workspace:
   `/api/auth` proxy drops one a client sends), and every call checks
   membership (`convex/mcp.ts`, `convex/membership.ts`). A library you don't
   belong to answers "no library", never a fallback.
-- The dashboard shows one library at a time (the switcher at the top of the
-  sidebar). Switching changes the dashboard only; agents keep their own.
+- The dashboard shows one library at a time (the selector in the top
+  bar). Switching changes the dashboard only; agents keep their own.
 - **New library** makes one on the Free plan, or, for a person on a Team
   with room, under their Team (below). A person can own one Free
   library (`FREE_LIBRARIES` in `convex/model.ts`); a paid one never counts.
