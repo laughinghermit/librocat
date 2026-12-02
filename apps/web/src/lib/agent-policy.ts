@@ -6,9 +6,12 @@
  * bridge can reach carries one of the ids below (`agentMark`), in one of two
  * tiers:
  *
- * - `free`: reading and moving around (tabs, shelves, search, filters and
- *   their chips, pages, opening a row, switching library, Connect, copying
- *   a prompt). Runs.
+ * - `free`: reading and moving around (tabs, shelves and the other tabs'
+ *   groups, search, filters and their chips, pages, opening a row,
+ *   switching library, Connect, copying a prompt). Runs. Asking Libro a
+ *   question isn't a control: it runs on the person's Enter in the search
+ *   field, which the bridge can fill but not enter (it costs a credit; the
+ *   person's agent asks over MCP instead).
  * - `ask`: anything that changes something, deleting, access and billing
  *   included. The person is asked in the page, Allow or Don't allow, before
  *   anything happens; never remembered. A control with its own dialog
@@ -44,6 +47,7 @@ export const CONTROLS = {
   "library.view": { tier: "free" }, // a file's Preview and Text, a plan's Monthly or Annual
   "library.catalog": { tier: "free" }, // Concepts' two views: Shelves, Recent
   "library.shelf": { tier: "free" }, // a shelf's row, and the way back to the shelves
+  "library.group": { tier: "free" }, // a group's row (a kind of file, a day, what's asked), and the way back to the groups
   "library.date": { tier: "free" }, // the Date filter's From and To
   "library.chip": { tier: "free" }, // a filter in force, beside Filter: pressing takes it off
   "account.menu": { tier: "free" }, // the top bar's account menu (its Sign out asks)
@@ -58,7 +62,7 @@ export const CONTROLS = {
 
   // Ask first: an ordinary write, once the person allows it.
   "needs.decide": { tier: "ask", does: "Decide this item in Needs you" },
-  "needs.bulk": { tier: "ask", does: "Decide every item of this kind in Needs you" },
+  "needs.bulk": { tier: "ask", does: "Approve a whole group of items in Needs you" },
   "needs.dismiss": { tier: "ask", does: "Dismiss this item from Needs you" },
   "change.approve": { tier: "ask", does: "Approve this change request" },
   "change.reject": { tier: "ask", does: "Reject this change request" },

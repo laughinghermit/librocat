@@ -69,6 +69,22 @@ export function plainStampOf(at: number, now = Date.now(), timeZone = "UTC"): st
 }
 
 /**
+ * A row's own day, History's group: its key (the day's number in the zone)
+ * and its name, "Today", "Yesterday", then "Nov 28" ("Oct 22, 2025" before
+ * this year).
+ */
+export function dayOf(
+  at: number,
+  now = Date.now(),
+  timeZone = "UTC",
+): { key: string; label: string } {
+  const day = dayNumber(at, timeZone);
+  const days = dayNumber(now, timeZone) - day;
+  const label = days <= 0 ? "Today" : days === 1 ? "Yesterday" : stampOf(at, false, now, timeZone);
+  return { key: String(day), label };
+}
+
+/**
  * Rows in their order, cut into runs under their heading; a row with no
  * date (a search's) goes in a run with none. Pure.
  */

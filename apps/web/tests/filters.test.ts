@@ -59,6 +59,7 @@ describe("the address", () => {
     const sel: Selection = {
       kind: ["missing", "changes"],
       who: ["Maya", "Claude Code"],
+      shelf: [],
       date: null,
       oldest: true,
     };
@@ -72,6 +73,7 @@ describe("the address", () => {
     expect(parseSelection({ kind: "pdf, picture,pdf", sort: "oldest" })).toEqual({
       kind: ["pdf", "picture"],
       who: [],
+      shelf: [],
       date: null,
       oldest: true,
     });

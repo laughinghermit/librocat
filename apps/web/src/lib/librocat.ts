@@ -180,6 +180,8 @@ export const getLibrary = (
     ...dateRange(parseDate((key) => ({ when, since, until, tz })[key])),
     cursor: after ?? null,
     review,
+    // Needs you with every kind (see also, shelf moves), who works each, and each shelf's count.
+    ...(review ? { kinds: "all" as const } : {}),
     ...(shelves ? { shelves: true } : {}),
     // Who writes here, for the Filter's Who.
     people: true,
@@ -187,6 +189,30 @@ export const getLibrary = (
   });
 
 export type Library = FunctionReturnType<typeof api.dashboard.library>;
+
+/** What Libro answered (convex/ask.ts), as the Library's answer block shows it. */
+export type Asked = Pick<
+  FunctionReturnType<typeof api.dashboard.ask>,
+  "question" | "answer" | "maybe" | "runners_up" | "gap" | "fallback"
+>;
+
+/**
+ * Ask Libro (the Library's search, when it reads as a question): one
+ * counted call and, when Libro reads, one credit. Null when it failed.
+ */
+export async function askLibro(question: string, shelf?: string): Promise<Asked | null> {
+  if (!CONVEX_URL) return null;
+  try {
+    const { answer, maybe, runners_up, gap, fallback, ...rest } = await fetchAction(
+      api.dashboard.ask,
+      { question, ...(shelf ? { shelf } : {}) },
+      { token: await getToken() },
+    );
+    return { question: rest.question, answer, maybe, runners_up, gap, fallback };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Who wrote something, one way everywhere: the person and their agent

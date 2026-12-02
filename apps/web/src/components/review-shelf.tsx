@@ -8,9 +8,7 @@ import {
 } from "@/app/dashboard/libro/actions";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
-import { CopyButton } from "@/components/copy-button";
 import { RowText } from "@/components/library-list";
-import { ButtonLink } from "@/components/nav-button-link";
 import { ReviewRow } from "@/components/review-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,8 +16,10 @@ import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemGroup } from "@/components/ui/item";
 import { NavLink } from "@/components/ui/nav-link";
 import { agentMark } from "@/lib/agent-policy";
+import { ago } from "@/lib/groups";
 import { type Gap, type Proposal, sourceHref, type Waiting } from "@/lib/librocat";
-import type { Group } from "@/lib/review-groups";
+import { type Ask, type Group, SURE_NOUNS, sureGroups, workedBy } from "@/lib/review-groups";
+import { shelfName, shelfParam } from "@/lib/shelves";
 import { entryLink, formatDate } from "@/lib/utils";
 
 /** Each kind of proposal in a person's words, in the order the shelf shows them. */
@@ -34,15 +34,14 @@ export const KIND: Record<Proposal["kind"], string> = {
   add: "New concept",
   edit: "Edit",
   delete: "Deletion",
-  // Read only with `kinds: "all"`, which this page doesn't ask for yet.
   related: "See also",
-  shelve: "Belongs on a shelf",
+  shelve: "Move to a shelf",
 };
 
 /**
- * Each kind's group (lib/review-groups.ts): Missing, Outdated, or
- * Duplicates. Each row's own line says exactly which, and its button what
- * to do.
+ * What each kind is about (lib/review-groups.ts), the Filter's Kind:
+ * Missing, Outdated, Duplicates, or how concepts are filed. Each row's own
+ * line says exactly which, and its button what to do.
  */
 export const GROUP: Record<Proposal["kind"], Group> = {
   date: "Outdated",
@@ -55,8 +54,8 @@ export const GROUP: Record<Proposal["kind"], Group> = {
   add: "Changes",
   edit: "Changes",
   delete: "Changes",
-  related: "Missing",
-  shelve: "Missing",
+  related: "Filing",
+  shelve: "Filing",
 };
 
 /** A change request (convex/changes.ts): an agent's write, waiting for an Admin. */
@@ -65,9 +64,23 @@ const isChange = (p: Proposal) => p.kind === "add" || p.kind === "edit" || p.kin
 /** A change request's page. */
 export const changeHref = (id: string) => `/dashboard/libro/${id}`;
 
-/** A row waiting for the person: its group, what a search matches, and the row. */
-/** A row of Needs you; `at`, when it came up (asked, added, or proposed). */
-export type Entry = { key: string; group: Group; text: string; at: number; node: ReactNode };
+/**
+ * A row of Needs you: what it's about (`group`, the Filter's Kind), who
+ * works it (`route`: the person, or an agent first), what the person is
+ * asked to do (`ask`, the tab's groups), its concept's shelf as the address
+ * has it (none: a tag pair, a question, a file), what a search matches,
+ * `at`, when it came up (asked, added, or proposed), and the row.
+ */
+export type Entry = {
+  key: string;
+  group: Group;
+  route: "agent" | "person";
+  ask: Ask;
+  shelf: string | null;
+  text: string;
+  at: number;
+  node: ReactNode;
+};
 
 /** How a row sits: `flush` in a section, `line` under its own hairline (item.tsx). */
 type Rows = "flush" | "line";
@@ -112,18 +125,18 @@ export function reviewEntries({
   /** `line`: rows each under their own hairline (Needs you, as the Library's other tabs); `flush`: in a section. */
   rows?: Rows;
 }): Entry[] {
+  // A question, a file: an agent's to fill first (convex/routing.ts).
+  const forAgent = { group: "Missing", route: "agent", ask: "confirm", shelf: null } as const;
   const ask = gaps.map((g) => ({
     key: `gap:${g.key}`,
-    group: "Missing" as const,
+    ...forAgent,
     at: g.at,
     text: `${g.text} ${COULDNT_FIND}`,
     node: (
       <ForAgent
         title={g.text}
-        kind="Missing"
         when={g.at}
         about={g.count > 1 ? `Asked ${g.count} times, no answer yet.` : "Asked, no answer yet."}
-        prompt={`Save to librocat what you know about '${g.text}'.`}
         dismiss={dismissGap.bind(null, "question", g.key)}
         readOnly={readOnly}
         rows={rows}
@@ -132,7 +145,7 @@ export function reviewEntries({
   }));
   const files = waiting.map((w) => ({
     key: `file:${w.id}`,
-    group: "Missing" as const,
+    ...forAgent,
     at: w.at,
     text: `${w.title} ${FILE_WAITING}`,
     node: (
@@ -142,10 +155,8 @@ export function reviewEntries({
             {w.title}
           </NavLink>
         }
-        kind="Missing"
         when={w.at}
         about="No concepts cite it yet."
-        prompt={`Read the source '${w.title}' in librocat and save what matters as concepts.`}
         dismiss={dismissGap.bind(null, "source", w.id)}
         readOnly={readOnly}
         rows={rows}
@@ -155,6 +166,9 @@ export function reviewEntries({
   const proposals = items.map((p) => ({
     key: `proposal:${p.id}`,
     group: GROUP[p.kind],
+    route: p.route,
+    ask: p.group,
+    shelf: p.shelf === null ? null : shelfParam(p.shelf),
     at: p.created_at,
     text: [
       titles[p.subject] ?? p.subject,
@@ -182,11 +196,12 @@ function proposalRow(
   rows: Rows = "flush",
 ) {
   // A change request opens its page, where its proposer may withdraw it.
-  if (isChange(p)) return changeRow(p, rows, !readOnly && !waiting);
+  if (isChange(p)) return changeRow(p, rows, !readOnly && !waiting, self === undefined);
   const head = (
     <RowText
       title={<Subjects proposal={p} titles={titles} self={self} />}
-      badges={<Badge variant="outline">{GROUP[p.kind]}</Badge>}
+      badges={rowBadge(p, self === undefined)}
+      {...rowMeta(p, self === undefined)}
       when={p.created_at}
       line={
         <>
@@ -229,7 +244,7 @@ function proposalRow(
  * that can't go through (the concept changed since) lands on the page,
  * which says why.
  */
-function changeRow(p: Proposal, rows: Rows, decides: boolean) {
+function changeRow(p: Proposal, rows: Rows, decides: boolean, listed: boolean) {
   return (
     <Item variant={rows} size="sm">
       <ItemContent className="min-w-0">
@@ -239,7 +254,8 @@ function changeRow(p: Proposal, rows: Rows, decides: boolean) {
               {KIND[p.kind]}: {p.subject}
             </NavLink>
           }
-          badges={<Badge variant="outline">{GROUP[p.kind]}</Badge>}
+          badges={rowBadge(p, listed)}
+          {...rowMeta(p, listed)}
           when={p.created_at}
           line={`${p.reason}${p.client ? ` From ${p.client}.` : ""}`}
         />
@@ -262,24 +278,58 @@ function changeRow(p: Proposal, rows: Rows, decides: boolean) {
   );
 }
 
-/** The kinds approved as a group: a button each, with its count. */
-export function approveAllOf(items: Proposal[], admin = false): ReactNode[] {
-  const dates = items.filter((p) => p.kind === "date").map((p) => p.id);
-  const synonyms = items.filter((p) => p.kind === "synonym").map((p) => p.id);
+/**
+ * A row's one badge. In Needs you, where its heading says what's asked:
+ * only that Libro is sure (the rows "Approve all" takes). On a concept's
+ * own page, with no heading over it: what it's about.
+ */
+function rowBadge(p: Proposal, listed: boolean) {
+  if (!listed) return <Badge variant="outline">{GROUP[p.kind]}</Badge>;
+  return p.sure && SURE_NOUNS[p.kind] ? <Badge variant="outline">Libro is sure</Badge> : null;
+}
+
+/**
+ * In Needs you, a row's quiet facts: the agent on it or that prepared it
+ * ("Claude Code is on it", "Claude Code prepared this · 2h ago"), and its
+ * concept's shelf ("General" for none; a tag pair has no shelf).
+ */
+function rowMeta(p: Proposal, listed: boolean): { who?: string; aside?: string } {
+  if (!listed) return {};
+  const worked = workedBy(p);
+  return {
+    ...(worked
+      ? { who: worked.at === undefined ? worked.text : `${worked.text} · ${ago(worked.at)}` }
+      : {}),
+    ...(p.shelf === null ? {} : { aside: shelfName(p.shelf) }),
+  };
+}
+
+/**
+ * "Approve all", by what the person is asked to do (the group whose heading
+ * holds the button): for each kind, the items Libro is sure of, two or more
+ * (lib/review-groups.ts sureGroups), approved in one press; and, for an
+ * Admin, the new concepts agents asked to add.
+ */
+export function approveAllOf(items: Proposal[], admin = false): Partial<Record<Ask, ReactNode[]>> {
+  const out: Partial<Record<Ask, ReactNode[]>> = {};
+  const button = (ask: Ask, ids: string[], label: string, sure: boolean) => {
+    out[ask] = [
+      ...(out[ask] ?? []),
+      <form key={label} action={approveAll.bind(null, ids, sure)}>
+        <Button type="submit" size="sm" variant="outline" {...agentMark("needs.bulk")}>
+          {label}
+        </Button>
+      </form>,
+    ];
+  };
   // New concepts agents asked to add: only an Admin approves them.
   const adds = admin ? items.filter((p) => p.kind === "add").map((p) => p.id) : [];
-  const button = (ids: string[], label: string) => (
-    <form key={label} action={approveAll.bind(null, ids)}>
-      <Button type="submit" size="sm" variant="outline" {...agentMark("needs.bulk")}>
-        {label}
-      </Button>
-    </form>
-  );
-  return [
-    ...(dates.length > 1 ? [button(dates, `Set ${dates.length} suggested dates`)] : []),
-    ...(synonyms.length > 1 ? [button(synonyms, `Approve ${synonyms.length} tag pairs`)] : []),
-    ...(adds.length > 1 ? [button(adds, `Approve ${adds.length} new concepts`)] : []),
-  ];
+  if (adds.length > 1) button("approve_change", adds, `Approve ${adds.length} new concepts`, false);
+  for (const g of sureGroups(items)) {
+    const ask = items.find((p) => p.id === g.ids[0])?.group ?? "confirm";
+    button(ask, g.ids, `Approve ${g.ids.length} sure ${g.noun}`, true);
+  }
+  return out;
 }
 
 /** A concept's own proposals, on its page: the same rows, in one list. */
@@ -303,23 +353,19 @@ export function ReviewShelf(props: {
 // A row's decisions: the one it suggests outlined, the way out (Dismiss)
 // quiet. A list of them has many rows, and a screen only one filled button.
 
-/** A row for the person's agent, not for a decision: copy what to tell it, or Dismiss. */
+/** A row for an agent, not for a decision: what waits, and a Dismiss for what isn't worth filling. */
 function ForAgent({
   title,
-  kind,
   when,
   about,
-  prompt,
   dismiss,
   readOnly = false,
   rows = "flush",
 }: {
   title: ReactNode;
-  kind: string;
   /** When it came up (ms): its stamp on the right. */
   when: number;
   about: string;
-  prompt: string;
   dismiss: () => Promise<void>;
   readOnly?: boolean;
   rows?: Rows;
@@ -327,16 +373,10 @@ function ForAgent({
   return (
     <Item variant={rows} size="sm">
       <ItemContent className="min-w-0">
-        <RowText
-          title={title}
-          badges={<Badge variant="outline">{kind}</Badge>}
-          when={when}
-          line={about}
-        />
+        <RowText title={title} when={when} line={about} />
       </ItemContent>
       {!readOnly && (
         <ItemActions wrap>
-          <CopyButton value={prompt} text="Copy prompt" />
           <form action={dismiss}>
             <Button type="submit" size="sm" variant="ghost" {...agentMark("needs.dismiss")}>
               Dismiss
@@ -378,7 +418,13 @@ function Subjects({
   // concept (what it merges into, what replaces it) is in its line and where
   // it opens. On a concept's own view both are named, the other as a link.
   const both =
-    self !== undefined && p.target && p.kind !== "stale" && p.kind !== "date" && p.kind !== "gap";
+    self !== undefined &&
+    p.target &&
+    p.kind !== "stale" &&
+    p.kind !== "date" &&
+    p.kind !== "gap" &&
+    // A shelf move's target is a shelf, named in its line.
+    p.kind !== "shelve";
   return (
     <span>
       {named(p.subject)}
@@ -474,6 +520,8 @@ const APPROVE: Record<string, string> = {
   supersede: "Replace",
   deprecate: "Retire",
   gap: "Mark stale",
+  related: "Link",
+  shelve: "Move",
 };
 
 /** Tomorrow as YYYY-MM-DD (UTC): the earliest review date a person can pick. */

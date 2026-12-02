@@ -2,6 +2,7 @@
 import "@/components/in-place-views";
 import { AlertTriangle, Info } from "lucide-react";
 import { redirect } from "next/navigation";
+import { AskProvider, LibroAnswer } from "@/components/ask-libro";
 import { AttachProvider, DropZone } from "@/components/attach-files";
 import { LogoMark } from "@/components/brand";
 import { ConceptList } from "@/components/concept-list";
@@ -105,7 +106,7 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
   // Needs you was this page's tab (the weekly email linked it): it's its own address.
   if (tab === "review") {
     const keep = new URLSearchParams(
-      Object.entries({ libro, kind, who, sort }).filter((e): e is [string, string] =>
+      Object.entries({ libro, kind, who, shelf, sort }).filter((e): e is [string, string] =>
         Boolean(e[1]),
       ),
     );
@@ -155,8 +156,9 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
 /**
  * The dashboard's main screen, the Library, top to bottom: its title with
  * Connect an agent (the one filled button) and a quiet Add; one row of
- * three tabs, each with its count: Needs you (what waits for the person,
- * its count green while something does), Concepts (the timeline, newest
+ * three tabs, each with its count: Needs you (what waits for the person
+ * to decide, its count green while something does; what an agent does
+ * first is one quiet line under it), Concepts (the timeline, newest
  * first under day and month headings, a row opening in place), and Files;
  * each tab its own search and Filter over one list with page numbers; and
  * one line on the plan. `/dashboard` opens on Needs you while something
@@ -228,13 +230,18 @@ export async function LibraryScreen({
   const conceptTotal = status ? status.concepts - (status.by_type.Thesaurus ?? 0) : 0;
   const fileTotal = Math.max(status?.sources.count ?? 0, data?.sources.length ?? 0);
   const review = data?.review ?? null;
-  const waiting = review
+  // What waits for the person to decide (Needs you's count), and everything
+  // on the tab, what an agent does first too (convex/routing.ts).
+  const waiting = review ? review.shelf.filter((p) => p.route === "person").length : 0;
+  const queued = review
     ? review.shelf.length + review.questions.gaps.length + review.waiting.length
     : 0;
+  // Whether an agent is connected (null: not read, an older reply): what waits for one says so.
+  const connected = data?.agentConnected !== false;
   // Files but no concept yet: Concepts' first step.
   const noConcepts = Boolean(status && conceptTotal === 0 && !filtering);
   // A new library: no tabs, its first step instead (unless something waits, or it's Needs you's page).
-  const empty = Boolean(noConcepts && !data?.sources.length && waiting === 0 && tab !== "needs");
+  const empty = Boolean(noConcepts && !data?.sources.length && queued === 0 && tab !== "needs");
   // Before any agent: Connect an agent is the screen's one step, in its body.
   const noAgent = empty && data?.agentConnected === false;
   // `/dashboard`: Needs you while something waits for this person to decide, else Concepts.
@@ -268,9 +275,13 @@ export async function LibraryScreen({
       )}
       <DropZone disabled={reader}>
         {noConcepts ? (
-          <FirstConcept reader={reader} />
+          <FirstConcept reader={reader} connected={connected} />
         ) : shelves ? (
-          <ShelfList shelves={shelves.shelves} more={shelves.total > shelves.shelves.length} />
+          <ShelfList
+            shelves={shelves.shelves}
+            more={shelves.total > shelves.shelves.length}
+            needs={reader ? {} : (data?.shelf_needs ?? {})}
+          />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-start gap-inner">
             <EmptyLine>
@@ -381,7 +392,7 @@ export async function LibraryScreen({
                     </EmptyContent>
                   </Empty>
                 ) : (
-                  <FirstConcept reader={reader} page />
+                  <FirstConcept reader={reader} connected={connected} page />
                 )}
               </DropZone>
             ) : (
@@ -404,32 +415,40 @@ export async function LibraryScreen({
                         admin={ws?.admin ?? false}
                         approvals={ws?.approvals ?? false}
                         oldest={rest.sort === "oldest"}
+                        connected={connected}
                       />
                     )}
                   </ListSearch>
                 </LibraryPanel>
                 <LibraryPanel tab="concepts">
                   <ListSearch tab="concepts">
-                    <div className="flex flex-col gap-inner">
-                      <ConceptsToolbar
-                        types={data.types}
-                        tags={data.tags}
-                        people={data.people ?? []}
-                        shelved={views !== null}
-                      />
-                      {views ? (
-                        <CatalogViews view={views} sort={rest.sort} />
-                      ) : (
-                        shelf && !q && <ShelfCrumb shelf={shelf} />
-                      )}
-                    </div>
-                    {concepts}
+                    <AskProvider>
+                      <div className="flex flex-col gap-inner">
+                        <ConceptsToolbar
+                          types={data.types}
+                          tags={data.tags}
+                          people={data.people ?? []}
+                          shelved={views !== null}
+                        />
+                        {views ? (
+                          <CatalogViews view={views} sort={rest.sort} />
+                        ) : (
+                          shelf && !q && <ShelfCrumb shelf={shelf} />
+                        )}
+                        <LibroAnswer />
+                      </div>
+                      {concepts}
+                    </AskProvider>
                   </ListSearch>
                 </LibraryPanel>
                 <LibraryPanel tab="files">
                   <ListSearch tab="files">
                     <FilesToolbar files={fileRows(data.sources)} />
-                    <Files sources={data.sources} reader={reader} />
+                    <Files
+                      sources={data.sources}
+                      counts={data.source_counts ?? {}}
+                      reader={reader}
+                    />
                   </ListSearch>
                 </LibraryPanel>
                 <LibraryPanel tab="history">
@@ -472,7 +491,16 @@ export async function LibraryScreen({
  * The library's files, newest first: each its kind and one line, opening
  * its own page. No files yet: where to add them.
  */
-function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
+function Files({
+  sources,
+  counts,
+  reader,
+}: {
+  sources: Source[];
+  /** The library's files by kind, all of them (the groups' counts). */
+  counts: Record<string, number>;
+  reader: boolean;
+}) {
   return (
     <DropZone disabled={reader}>
       {sources.length === 0 ? (
@@ -480,7 +508,7 @@ function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
           No files yet. Attach documents and pictures from Add, or drop them here.
         </EmptyLine>
       ) : (
-        <FileList files={fileRows(sources)} />
+        <FileList files={fileRows(sources)} counts={counts} />
       )}
     </DropZone>
   );
@@ -494,6 +522,7 @@ function fileRows(sources: Source[]): FileRow[] {
       id: s.id,
       title: s.title,
       kind,
+      group: s.kind || "other",
       ...(s.description ? { description: s.description } : {}),
       line: [kind, ...rest, formatBytes(s.file ? s.file.bytes : s.bytes)].join(", "),
       who: s.by ?? null,

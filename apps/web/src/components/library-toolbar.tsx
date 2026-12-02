@@ -3,6 +3,7 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useTransition } from "react";
+import { useAsk } from "@/components/ask-libro";
 import { DateFields, DateMenu } from "@/components/date-filter";
 import { useTyped } from "@/components/library-tabs";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
+import { isQuestion } from "@/lib/asking";
 import { type DatePick, dateQuery, dateWords, parseDate } from "@/lib/dates";
 import {
   conceptKinds,
@@ -86,7 +88,7 @@ export function useSelection() {
     sel,
     toggle: (facet: Facet, value: string) => set({ [facet]: toggle(sel[facet], value) }),
     setDate: (date: DatePick | null) => set({ date }),
-    clear: () => set({ kind: [], who: [], date: null }),
+    clear: () => set({ kind: [], who: [], shelf: [], date: null }),
   };
 }
 
@@ -94,7 +96,9 @@ export function useSelection() {
  * Concepts' search, and its Filter. Typing narrows the rows already on the
  * screen at once, asking nothing; Enter searches the whole library, or the
  * shelf that's open (one request and one counted call), the list staying
- * on screen until the results arrive. The Filter holds the Type (Notes,
+ * on screen until the results arrive. What reads as a question
+ * (lib/asking.ts) is also asked of Libro, whose answer shows over the
+ * results (ask-libro.tsx): one field, no switch. The Filter holds the Type (Notes,
  * Decisions: the server filters by one type, so both are all), the Subject
  * (the library's most used tags; one), Who wrote it (one), the Date and
  * the order, each a request. A search inside a shelf says so on a chip
@@ -117,6 +121,7 @@ export function ConceptsToolbar({
   const router = useRouter();
   const params = useSearchParams();
   const { typed, setTyped } = useTyped();
+  const asking = useAsk();
   const [pending, start] = useTransition();
   const current = (key: Key) =>
     key === "kind" ? conceptKinds(params).join(",") || undefined : (params.get(key) ?? undefined);
@@ -174,10 +179,15 @@ export function ConceptsToolbar({
           value={typed}
           onChange={setTyped}
           onEnter={() => {
-            if (typed.trim() !== q) go({ q: typed.trim() || undefined });
+            const text = typed.trim();
+            if (text !== q) go({ q: text || undefined });
+            // A question goes to Libro too (a credit): on Enter only, and once.
+            if (isQuestion(text) && asking.answered?.question !== text) {
+              asking.run(text, shelf);
+            }
           }}
           onClear={() => q && go({ q: undefined })}
-          placeholder="Search concepts"
+          placeholder="Search or ask Libro"
           size="lg"
         />
       }
@@ -223,7 +233,7 @@ export function ConceptsToolbar({
       onClear={() => go({ kind: undefined, tag: undefined, who: undefined, date: null })}
       // A search's results are by best match.
       order={!q}
-      pending={pending}
+      pending={pending || asking.pending}
     />
   );
 }

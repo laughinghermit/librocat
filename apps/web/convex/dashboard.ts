@@ -387,8 +387,10 @@ export const library = mutation({
             .filter((c) => c.id !== THESAURUS_ID)
             .map(({ authors, ...c }) => ({ ...c, by: authors ? who(authors) : null })),
           // An empty library's first step: connect an agent, until one is.
+          // With every kind (`kinds`), always: Needs you says whether an
+          // agent is there to pick up what waits for one.
           agentConnected:
-            (review || needs) && empty
+            ((review || needs) && empty) || (review && kinds === "all")
               ? (await c.db
                   .query("agents")
                   .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))

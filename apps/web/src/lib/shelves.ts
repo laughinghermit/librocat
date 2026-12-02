@@ -26,3 +26,7 @@ export const shelfName = (shelf: string) => (shelf && shelf !== UNSHELVED ? shel
 /** "1 concept", "212 concepts". */
 export const conceptCount = (n: number) =>
   `${n.toLocaleString("en-US")} ${n === 1 ? "concept" : "concepts"}`;
+
+/** Needs you, filtered to a shelf's items (`?shelf=`; "/" for General). */
+export const needsHref = (shelf: string) =>
+  `/dashboard/review?shelf=${encodeURIComponent(shelfParam(shelf))}`;

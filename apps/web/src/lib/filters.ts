@@ -9,16 +9,33 @@
 
 import { type DatePick, dateQuery, dateRange, inRange, parseDate } from "./dates";
 
-export type Facet = "kind" | "who";
+export type Facet = "kind" | "who" | "shelf";
 
 /** What's picked: each section's values (none: all), the date (none: any), and the order. */
-export type Selection = { kind: string[]; who: string[]; date: DatePick | null; oldest: boolean };
+export type Selection = {
+  kind: string[];
+  who: string[];
+  /** Needs you's Shelf: its concepts' shelves, as the address has them ("/" for General). */
+  shelf: string[];
+  date: DatePick | null;
+  oldest: boolean;
+};
 
-export const NONE: Selection = { kind: [], who: [], date: null, oldest: false };
+export const NONE: Selection = { kind: [], who: [], shelf: [], date: null, oldest: false };
 
 /** The address's keys for the filters, and for every list's page, which a new filter resets. */
-export const FILTER_KEYS = ["kind", "who", "type", "when", "since", "until", "tz", "sort"] as const;
-export const PAGE_KEYS = ["page", "fpage", "rpage", "hpage"] as const;
+export const FILTER_KEYS = [
+  "kind",
+  "who",
+  "shelf",
+  "type",
+  "when",
+  "since",
+  "until",
+  "tz",
+  "sort",
+] as const;
+export const PAGE_KEYS = ["page", "fpage", "rpage", "hpage", "gpage", "apage"] as const;
 
 /** A list's values from the address: comma-separated, trimmed, each once. */
 export function parseList(value: string | null | undefined): string[] {
@@ -52,6 +69,7 @@ export function parseSelection(params: Params): Selection {
   return {
     kind,
     who: parseList(read(params, "who")),
+    shelf: parseList(read(params, "shelf")),
     date: parseDate((key) => read(params, key)),
     oldest: read(params, "sort") === "oldest",
   };
@@ -63,6 +81,7 @@ export function selectionQuery(sel: Selection): string {
   const list = (vs: string[]) => vs.map(encodeURIComponent).join(",");
   if (sel.kind.length) parts.push(`kind=${list(sel.kind)}`);
   if (sel.who.length) parts.push(`who=${list(sel.who)}`);
+  if (sel.shelf.length) parts.push(`shelf=${list(sel.shelf)}`);
   if (sel.date) parts.push(dateQuery(sel.date));
   if (sel.oldest) parts.push("sort=oldest");
   return parts.join("&");
@@ -92,7 +111,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Whether `row` is in: OR within a section, AND across, an empty section is all. */
 export function matchesSelection<T>(row: T, sel: Selection, facets: Facets<T>): boolean {
-  return (["kind", "who"] as const).every((f) => {
+  return (["kind", "who", "shelf"] as const).every((f) => {
     const picked = sel[f];
     const of = facets[f];
     if (picked.length === 0 || !of) return true;

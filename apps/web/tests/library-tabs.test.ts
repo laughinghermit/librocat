@@ -11,6 +11,7 @@ describe("the kind Needs you's address names", () => {
   test("?kind= in any case; anything else is all", () => {
     expect(kindOf("missing")).toBe("Missing");
     expect(kindOf(" Duplicates ")).toBe("Duplicates");
+    expect(kindOf("filing")).toBe("Filing");
     expect(kindOf("nothing")).toBeUndefined();
     expect(kindOf(null)).toBeUndefined();
   });

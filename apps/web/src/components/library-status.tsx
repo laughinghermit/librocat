@@ -1,15 +1,15 @@
 import { CopyButton } from "@/components/copy-button";
-import { ReviewQueue } from "@/components/review-queue";
+import { AgentWaiting, ReviewQueue } from "@/components/review-queue";
 import { approveAllOf, reviewEntries } from "@/components/review-shelf";
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyLine,
   EmptyTitle,
 } from "@/components/ui/empty";
 import type { Library, Status } from "@/lib/librocat";
+import { agentLine } from "@/lib/review-groups";
 
 /** What needs the person, as the Library reads it. */
 type Review = NonNullable<Library["review"]>;
@@ -24,17 +24,21 @@ const FIRST_PROMPT =
 const READER_PROMPT = "Search librocat for how we deploy.";
 
 /**
- * A new library's Library: one sentence, and what to tell an agent, to
- * copy. Gone once there is a concept. A Reader's agents search instead.
- * `page`: it is the whole screen (no tabs yet), so it's the page's empty
- * state (ui/empty.tsx); inside the Concepts tab it's a list's quiet lines.
+ * A new library's Library: one sentence, and what to tell an agent. Gone
+ * once there is a concept. A Reader's agents search instead. `page`: it is
+ * the whole screen (no tabs yet), so it's the page's empty state
+ * (ui/empty.tsx); inside the Concepts tab it's a list's quiet lines. The
+ * sentence is copied with one press only while no agent is connected
+ * (`connected` false): a connected agent saves as it works, unasked.
  */
 export function FirstConcept({
   reader = false,
   page = false,
+  connected = true,
 }: {
   reader?: boolean;
   page?: boolean;
+  connected?: boolean;
 }) {
   const prompt = reader ? READER_PROMPT : FIRST_PROMPT;
   if (page) {
@@ -48,7 +52,7 @@ export function FirstConcept({
         </EmptyHeader>
         <EmptyContent>
           <p>“{prompt}”</p>
-          <CopyButton value={prompt} text="Copy prompt" size="default" />
+          {!connected && <CopyButton value={prompt} text="Copy prompt" size="default" />}
         </EmptyContent>
       </Empty>
     );
@@ -61,14 +65,21 @@ export function FirstConcept({
           : "Nothing here yet. Tell your agent to save something:"}
       </p>
       <p className="text-sm">“{prompt}”</p>
-      <CopyButton value={prompt} text="Copy prompt" />
+      {!connected && <CopyButton value={prompt} text="Copy prompt" />}
     </div>
   );
 }
 
+/** What to tell an agent about what waits for one, while none is connected. */
+const WAITING_PROMPT = "Check librocat's review shelf and do what's waiting for an agent.";
+
 /**
- * Needs you's rows: questions for an agent, files waiting, and Libro's
- * proposals and agents' change requests; with none, one line says so.
+ * Needs you: what waits for the person, by what they're asked to do
+ * (approve changes, check merges, confirm, retire), and under it one quiet
+ * line for what an agent does first (questions with no answer, files no
+ * concept cites, concepts past their review date, pairs to draft a merge
+ * for), which opens to its rows. With nothing for the person, one line
+ * says so. Agents and Libro prepare; a person approves.
  */
 export function NeedsYou({
   review,
@@ -77,6 +88,7 @@ export function NeedsYou({
   admin = false,
   approvals = false,
   oldest = false,
+  connected = true,
 }: {
   review: Review;
   back: string;
@@ -87,6 +99,8 @@ export function NeedsYou({
   approvals?: boolean;
   /** Oldest first; else newest first (`?sort=`). */
   oldest?: boolean;
+  /** Whether an agent is connected to the library: what waits for one says so. */
+  connected?: boolean;
 }) {
   const entries = reviewEntries({
     items: review.shelf,
@@ -99,13 +113,24 @@ export function NeedsYou({
     oldest,
     rows: "line",
   });
-  return entries.length === 0 ? (
-    <EmptyLine>Nothing needs you.</EmptyLine>
-  ) : (
+  const mine = entries.filter((e) => e.route === "person");
+  const theirs = entries.filter((e) => e.route === "agent");
+  return (
     <ReviewQueue
-      entries={entries}
-      actions={readOnly || (approvals && !admin) ? [] : approveAllOf(review.shelf, admin)}
+      entries={mine}
+      bulk={readOnly || (approvals && !admin) ? {} : approveAllOf(review.shelf, admin)}
       base={back}
+      waiting={
+        theirs.length > 0 && (
+          <AgentWaiting
+            {...agentLine(theirs.length, connected)}
+            rows={theirs.map((e) => ({ key: e.key, node: e.node }))}
+            base={back}
+          >
+            {!connected && !readOnly && <CopyButton value={WAITING_PROMPT} text="Copy prompt" />}
+          </AgentWaiting>
+        )
+      }
     />
   );
 }
