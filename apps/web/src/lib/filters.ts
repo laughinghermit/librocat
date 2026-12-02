@@ -1,20 +1,23 @@
 /**
  * The Library tabs' one filter shape, pure (library-toolbar.tsx draws it):
- * a Kind and a Who, each any number of values, and the order. In the
- * address: `?kind=a,b&who=x&sort=oldest`. Within a section the values are
- * OR, across sections AND, and a section with nothing picked is all.
- * Older links still filter: Concepts' `?type=Decision` is a Kind.
+ * a Kind and a Who, each any number of values, a date (lib/dates.ts), and
+ * the order. In the address: `?kind=a,b&who=x&when=week&sort=oldest`.
+ * Within a section the values are OR, across sections AND, and a section
+ * with nothing picked is all. Older links still filter: Concepts'
+ * `?type=Decision` is a Kind.
  */
+
+import { type DatePick, dateQuery, dateRange, inRange, parseDate } from "./dates";
 
 export type Facet = "kind" | "who";
 
-/** What's picked: each section's values (none: all), and the order. */
-export type Selection = { kind: string[]; who: string[]; oldest: boolean };
+/** What's picked: each section's values (none: all), the date (none: any), and the order. */
+export type Selection = { kind: string[]; who: string[]; date: DatePick | null; oldest: boolean };
 
-export const NONE: Selection = { kind: [], who: [], oldest: false };
+export const NONE: Selection = { kind: [], who: [], date: null, oldest: false };
 
 /** The address's keys for the filters, and for every list's page, which a new filter resets. */
-export const FILTER_KEYS = ["kind", "who", "type", "sort"] as const;
+export const FILTER_KEYS = ["kind", "who", "type", "when", "since", "until", "tz", "sort"] as const;
 export const PAGE_KEYS = ["page", "fpage", "rpage", "hpage"] as const;
 
 /** A list's values from the address: comma-separated, trimmed, each once. */
@@ -49,16 +52,18 @@ export function parseSelection(params: Params): Selection {
   return {
     kind,
     who: parseList(read(params, "who")),
+    date: parseDate((key) => read(params, key)),
     oldest: read(params, "sort") === "oldest",
   };
 }
 
-/** The selection as the address carries it, commas plain: `kind=a,b&who=x&sort=oldest`. */
+/** The selection as the address carries it, commas plain: `kind=a,b&who=x&when=week&sort=oldest`. */
 export function selectionQuery(sel: Selection): string {
   const parts: string[] = [];
   const list = (vs: string[]) => vs.map(encodeURIComponent).join(",");
   if (sel.kind.length) parts.push(`kind=${list(sel.kind)}`);
   if (sel.who.length) parts.push(`who=${list(sel.who)}`);
+  if (sel.date) parts.push(dateQuery(sel.date));
   if (sel.oldest) parts.push("sort=oldest");
   return parts.join("&");
 }
@@ -75,8 +80,13 @@ export function withSelection(href: string, sel: Selection): string {
   return `${url.pathname}${query ? `?${query}` : ""}`;
 }
 
-/** Each facet's values on a row (none: the row has none, and a pick in that section leaves it out). */
-export type Facets<T> = Partial<Record<Facet, (row: T) => string[]>>;
+/**
+ * Each facet's values on a row (none: the row has none, and a pick in that
+ * section leaves it out), and `at`, the row's moment, for the date.
+ */
+export type Facets<T> = Partial<Record<Facet, (row: T) => string[]>> & {
+  at?: (row: T) => number | undefined;
+};
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -91,12 +101,20 @@ export function matchesSelection<T>(row: T, sel: Selection, facets: Facets<T>): 
   });
 }
 
-export function applySelection<T>(rows: T[], sel: Selection, facets: Facets<T>): T[] {
-  return rows.filter((r) => matchesSelection(r, sel, facets));
+/** The rows a selection keeps: its sections, and its date over each row's moment (`facets.at`). */
+export function applySelection<T>(
+  rows: T[],
+  sel: Selection,
+  facets: Facets<T>,
+  now = Date.now(),
+): T[] {
+  const range = dateRange(sel.date, now);
+  const at = facets.at;
+  return rows.filter((r) => matchesSelection(r, sel, facets) && (!at || inRange(at(r), range)));
 }
 
-/** A section's option: its value, its word, and how many rows it has. */
-export type Option = { value: string; label: string; count: number };
+/** A section's option: its value, its word, and how many rows it has (none: not counted). */
+export type Option = { value: string; label: string; count?: number };
 
 /**
  * A section's options from the rows: each value with how many rows have it,
@@ -118,7 +136,7 @@ export function optionsOf<T>(
 
 /** The options to show: those with rows, and those picked even when empty. */
 export const shownOptions = (options: Option[], picked: string[]) =>
-  options.filter((o) => o.count > 0 || picked.some((p) => same(p, o.value)));
+  options.filter((o) => o.count !== 0 || picked.some((p) => same(p, o.value)));
 
 /** `value` added to or taken from `list`. */
 export const toggle = (list: string[], value: string) =>

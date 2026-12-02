@@ -1147,6 +1147,7 @@ export async function search(
   // A tag filter includes the tag's narrower terms (library.ts tagFacet).
   const tags = args.tag ? tagFacet(args.tag, th) : undefined;
   const shelf = args.shelf ? shelfPrefix(args.shelf) : "";
+  const unshelved = args.shelf === UNSHELVED;
 
   // Both rankings, fused: weight / (60 + rank), the catalog's weighted up.
   const score = new Map<string, number>();
@@ -1196,6 +1197,7 @@ export async function search(
   let live = 0;
   const keep = async (cid: string, b?: Doc<"bodies"> | null) => {
     if (shelf && !cid.startsWith(shelf)) return false;
+    if (unshelved && cid.includes("/")) return false;
     const doc = catalog.find((d) => d.cid === cid) ?? (await getByCid(ctx, ws, cid));
     if (!doc) return false;
     if (tags && !doc.tags.some((t) => tags.includes(t))) return false;
@@ -1285,6 +1287,13 @@ export const inRange = (at: number, { since, until }: DateRange) =>
 /** When a concept last changed: its last write, else when it was made. */
 const changedAt = (d: Doc<"concepts">) => d.updatedAt ?? d._creationTime;
 
+/**
+ * The `shelf` that names the one unshelved bucket: concepts whose id has no
+ * `/` (shelves.ts counts them under ""; the Library calls it "General").
+ * No shelf can be named this, and an empty `shelf` still means every shelf.
+ */
+export const UNSHELVED = "/";
+
 /** What a list reads and keeps: the filters, the facet that leads it, and the shelf's ids. */
 async function listing(ctx: QueryCtx, ws: Id<"workspaces">, args: ListArgs) {
   const limit = Math.min(Math.max(1, Math.floor(args.limit ?? LIST_MAX)), LIST_MAX);
@@ -1299,9 +1308,11 @@ async function listing(ctx: QueryCtx, ws: Id<"workspaces">, args: ListArgs) {
   const byAuthor = args.author ? await authorFilter(ctx, ws, args.author, args.me) : null;
   const authorKey = args.author ? await authorKeyOf(ctx, ws, args.author, args.me) : null;
   const range = { since: args.since, until: args.until };
+  const unshelved = args.shelf === UNSHELVED;
   const matches = (d: Doc<"concepts">) =>
     matchesFilters({ id: d.cid, type: d.type, status: d.status, tags: d.tags }, filters) &&
     (!byAuthor || byAuthor(d.authors)) &&
+    (!unshelved || !d.cid.includes("/")) &&
     inRange(changedAt(d), range);
   // Led by the catalog index: the most selective facet, else the shelf's ids.
   const facet: [string, string[]] | null = tags?.length
@@ -1322,7 +1333,8 @@ async function listing(ctx: QueryCtx, ws: Id<"workspaces">, args: ListArgs) {
           ? q.eq("workspaceId", ws).gte("cid", prefix).lt("cid", `${prefix}\uffff`)
           : q.eq("workspaceId", ws),
       );
-  return { limit, matches, facet, byId };
+  // The unshelved are spread through the ids: read as the whole library is, kept by `matches`.
+  return { limit, matches, facet, byId, shelved: Boolean(prefix) };
 }
 
 /**
@@ -1404,7 +1416,7 @@ export async function recentPage(
   ws: Id<"workspaces">,
   args: ListArgs & { cursor: string | null; order: Order },
 ) {
-  const { limit, matches, facet, byId } = await listing(ctx, ws, args);
+  const { limit, matches, facet, byId, shelved } = await listing(ctx, ws, args);
   const desc = args.order === "newest";
   const when = changedAt;
   // Its authors' keys too, for the dashboard's "who wrote it" (dashboard.ts whoOf).
@@ -1413,7 +1425,7 @@ export async function recentPage(
     updated_at: when(d),
     authors: d.authors ?? [],
   });
-  if (facet?.[0] === "tag" || facet?.[0] === "author" || args.shelf) {
+  if (facet?.[0] === "tag" || facet?.[0] === "author" || shelved) {
     const docs: Doc<"concepts">[] = [];
     let looked = 0;
     let read = 0;
