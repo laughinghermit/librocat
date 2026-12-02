@@ -22,7 +22,8 @@
  * whose state says "jev-flaky" fails once
  * with a 503, then answers, as a brief outage would. Any other path, the old
  * `/v1/embeddings` among them, is not found: librocat calls no other model.
- * GET /calls counts the evaluations answered.
+ * GET /calls counts the evaluations answered; `/calls?mentioning=WORD` counts
+ * the requests that named WORD, so a suite counts its own calls while others run.
  */
 
 import { createServer } from "node:http";
@@ -30,6 +31,8 @@ import { createServer } from "node:http";
 let evaluations = 0;
 /** Evaluations that asked for zero data retention, from TypeSafe only. */
 let zdr = 0;
+/** Every evaluation request, lowercased, for `/calls?mentioning=`. */
+const asked: string[] = [];
 /** The "jev-flaky" states that already failed once. */
 const flaked = new Set<string>();
 
@@ -129,11 +132,19 @@ createServer((req, res) => {
     res.end(body);
   };
   if (req.url === "/calls") return send(json(200, { evaluations, zdr }));
+  // The evaluations whose request named a word: one suite's calls, while others run.
+  const mentioning = /^\/calls\?mentioning=(.+)$/.exec(req.url ?? "")?.[1];
+  if (mentioning) {
+    const word = decodeURIComponent(mentioning).toLowerCase();
+    return send(json(200, { evaluations: asked.filter((b) => b.includes(word)).length }));
+  }
   if (req.url !== "/v1/evaluate") return send([404, {}, "not found"]);
   const chunks: Buffer[] = [];
   req.on("data", (c: Buffer) => chunks.push(c));
   req.on("end", () => {
-    const body = JSON.parse(Buffer.concat(chunks).toString());
+    const raw = Buffer.concat(chunks).toString();
+    asked.push(raw.toLowerCase());
+    const body = JSON.parse(raw);
     // /v1/evaluate, Jev. Zero data retention holds on TypeSafe's own route
     // only: demanding it while letting other providers serve is refused.
     const gateway = body.providerOptions?.gateway;
