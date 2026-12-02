@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "vitest";
 import { whoLine } from "../convex/dashboard";
-import { momentOf, plainStampOf, stampOf } from "../src/lib/timeline";
+import { dayOf, momentOf, paintZone, plainStampOf, stampOf } from "../src/lib/timeline";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1, 15);
@@ -42,5 +42,33 @@ describe("the timeline", () => {
     expect(whoLine(null, "Cursor", [])).toBe("Cursor");
     expect(whoLine(null, null, ["process:libro"])).toBe("Libro");
     expect(whoLine(null, null, [])).toBeNull();
+  });
+});
+
+describe("the server's paint of a date (components/local-date.tsx)", () => {
+  test("the zone: UTC, or the address's ?tz= as a fixed offset", () => {
+    expect(paintZone()).toBe("UTC");
+    expect(paintZone(0)).toBe("UTC");
+    expect(paintZone(300)).toBe("-05:00");
+    expect(paintZone(-330)).toBe("+05:30");
+    expect(paintZone(-60)).toBe("+01:00");
+    expect(paintZone(Number.NaN)).toBe("UTC");
+    expect(paintZone(15 * 60)).toBe("UTC");
+  });
+
+  test("a date is never blank: written in UTC on the server", () => {
+    expect(dayOf(Date.UTC(2026, 10, 20, 12))).toBe("Nov 20, 2026");
+    expect(plainStampOf(Date.UTC(2026, 10, 20, 12), NOW)).toBe("Nov 20, 2026");
+    expect(plainStampOf(NOW - 3_600_000, NOW)).toBe("2:00 pm");
+    expect(momentOf(Date.UTC(2026, 10, 30, 14, 14), NOW)).toBe("Nov 30, 2026, 2:14 pm");
+  });
+
+  test("in the address's zone where it carries one, today decided there", () => {
+    // 02:00 UTC on Dec 1 is still Nov 30 five hours behind.
+    const early = Date.UTC(2026, 11, 1, 2);
+    expect(dayOf(early, paintZone(300))).toBe("Nov 30, 2026");
+    expect(plainStampOf(early, NOW, paintZone(300))).toBe("Nov 30, 2026");
+    expect(plainStampOf(early, NOW)).toBe("2:00 am");
+    expect(stampOf(early, true, NOW, paintZone(-330))).toBe("7:30 am");
   });
 });

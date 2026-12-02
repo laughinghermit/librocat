@@ -95,7 +95,7 @@ export async function HistoryPane({
         <Badge key="what" variant="outline">
           {r.id ? (KIND_WORD[r.kind] ?? "Updated") : "Deleted since"}
         </Badge>,
-        <LocalTime key="at" at={r.at} />,
+        <LocalTime key="at" at={r.at} tz={tz} />,
         whoOf(r),
       ],
     });

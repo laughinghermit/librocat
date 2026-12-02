@@ -1,8 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { momentOf, plainStampOf, stampOf } from "@/lib/timeline";
-import { formatDate } from "@/lib/utils";
+import { dayOf, momentOf, paintZone, plainStampOf, stampOf } from "@/lib/timeline";
 
 const subscribe = () => () => {};
 let zone: string | undefined;
@@ -11,84 +10,81 @@ const zoneNow = () => {
   return zone;
 };
 
-/**
- * The viewer's time zone, for the timeline's headings and every time shown
- * beside them (a row's, a History entry's). The server can't know it: it
- * renders in UTC, and so does the browser while it takes over the server's
- * page (so the two match); from then on, and on every screen reached by a
- * click, it is the browser's own from the first render.
- */
-export function useViewerZone(): string {
-  return useSyncExternalStore(subscribe, zoneNow, () => "UTC");
+/** Whether this JavaScript knows a fixed-offset zone ("-05:00"); an older browser may not. */
+function knows(z: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: z });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-/** Whether this render knows where the viewer is: false on the server and while its page is taken over. */
-function useLocal(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
+/**
+ * The zone a time is written in. The server can't know the viewer's: it
+ * paints in UTC, or in the zone the address carries (History's `?tz=`,
+ * minutes behind UTC), and the browser keeps that while it takes the
+ * server's page over (so the two match); then, and on every screen
+ * reached by a click from its first render, it is the viewer's own. So a
+ * time is never blank: it shows the server's zone for a moment, then the
+ * viewer's.
+ */
+export function useViewerZone(tz?: number): string {
+  return useSyncExternalStore(subscribe, zoneNow, () => {
+    const painted = paintZone(tz);
+    return knows(painted) ? painted : "UTC";
+  });
+}
+
+/**
+ * The `<time>` every date is written in. Its words change once, when the
+ * viewer's zone replaces the server's (`suppressHydrationWarning`: "today"
+ * may differ near midnight); its figures are tabular, so the words around
+ * it hardly move when they do.
+ */
+function Moment({ at, nowrap, children }: { at: number; nowrap?: boolean; children: string }) {
+  return (
+    <time
+      dateTime={new Date(at).toISOString()}
+      suppressHydrationWarning
+      className={nowrap ? "whitespace-nowrap tabular-nums" : "tabular-nums"}
+    >
+      {children}
+    </time>
   );
 }
-
-/**
- * A time the server wrote in UTC keeps its place but isn't shown until the
- * browser has put the viewer's own in it: no time is ever read in the
- * wrong zone, and nothing moves when the right one arrives.
- */
-const hidden = (local: boolean) => (local ? undefined : "invisible");
 
 /**
  * A moment's date where the viewer is, as Stripe's portal and emails give
  * it: a plan ending at 02:00 UTC ends the evening before in the Americas.
  */
-export function LocalDate({ at }: { at: number }) {
-  const local = useLocal();
-  return (
-    <time dateTime={new Date(at).toISOString()} className={hidden(local)}>
-      {local ? new Date(at).toLocaleDateString("en-US", { dateStyle: "medium" }) : formatDate(at)}
-    </time>
-  );
+export function LocalDate({ at, tz }: { at: number; tz?: number }) {
+  return <Moment at={at}>{dayOf(at, useViewerZone(tz))}</Moment>;
 }
 
-/** A moment with its day and time where the viewer is ("Nov 30, 2:14 pm"). */
-export function LocalMoment({ at }: { at: number }) {
-  const zone = useViewerZone();
-  return (
-    <time dateTime={new Date(at).toISOString()} className={hidden(useLocal())}>
-      {momentOf(at, Date.now(), zone)}
-    </time>
-  );
+/** A moment with its day and time where the viewer is ("Nov 30, 2026, 2:14 pm"). */
+export function LocalMoment({ at, tz }: { at: number; tz?: number }) {
+  return <Moment at={at}>{momentOf(at, Date.now(), useViewerZone(tz))}</Moment>;
 }
 
 /** A moment's time of day where the viewer is ("2:14 pm"): History's rows, under their date. */
-export function LocalTime({ at }: { at: number }) {
-  const zone = useViewerZone();
-  const local = useLocal();
+export function LocalTime({ at, tz }: { at: number; tz?: number }) {
   return (
-    <time
-      dateTime={new Date(at).toISOString()}
-      className={local ? "whitespace-nowrap" : "invisible whitespace-nowrap"}
-    >
-      {stampOf(at, true, Date.now(), zone)}
-    </time>
+    <Moment at={at} nowrap>
+      {stampOf(at, true, Date.now(), useViewerZone(tz))}
+    </Moment>
   );
 }
 
 /**
- * A row's day in the explorer's Changed column, where the viewer is:
- * "2:14 pm" today, else "Nov 28" ("Oct 22, 2025" before this
- * year).
+ * A row's day in a list's Changed column, where the viewer is: "2:14 pm"
+ * today, else its date with its year ("Nov 28, 2026"), decided from the
+ * same instant on the server and in the browser.
  */
-export function Stamp({ at }: { at: number }) {
-  const zone = useViewerZone();
-  const local = useLocal();
+export function Stamp({ at, tz }: { at: number; tz?: number }) {
   return (
-    <time
-      dateTime={new Date(at).toISOString()}
-      className={local ? "whitespace-nowrap" : "invisible whitespace-nowrap"}
-    >
-      {plainStampOf(at, Date.now(), zone)}
-    </time>
+    <Moment at={at} nowrap>
+      {plainStampOf(at, Date.now(), useViewerZone(tz))}
+    </Moment>
   );
 }

@@ -32,7 +32,8 @@ const _VERSIONS_BESIDE = 5;
  * under it (the text scrolls with the pane). What it's filed as and tied
  * to is beside it, in the right side bar (ConceptFacts).
  */
-export function ConceptView({ id, page }: { id: string; page: Page }) {
+/** `tz`: the zone the address carries (a History change's `?tz=`), which the server paints its dates in. */
+export function ConceptView({ id, page, tz }: { id: string; page: Page; tz?: number }) {
   const concept = page.concept;
   if (!concept) return null;
   const read = page.revision ?? null;
@@ -69,7 +70,7 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
                 </ButtonLink>
               }
             >
-              Version {snapshot.revision}, from <LocalMoment at={snapshot.at} />.
+              Version {snapshot.revision}, from <LocalMoment at={snapshot.at} tz={tz} />.
             </FileNotice>
           )}
         </div>
@@ -98,7 +99,7 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
  * change of History's): that version first (which, when, who), the way to
  * the current one, and the versions to step through.
  */
-export function ConceptFacts({ id, page }: { id: string; page: Page }) {
+export function ConceptFacts({ id, page, tz }: { id: string; page: Page; tz?: number }) {
   const concept = page.concept;
   if (!concept) return null;
   const graph = page.graph;
@@ -133,7 +134,7 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
               className="underline-offset-4 hover:underline aria-[current=true]:font-medium"
             >
               {/* The time too: two versions of one day read apart. */}
-              <LocalMoment at={r.at} />
+              <LocalMoment at={r.at} tz={tz} />
               <span className="text-muted-foreground">
                 {" · "}
                 {whoOf(r)}
@@ -157,7 +158,7 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
             <>
               {revisions.length} versions
               <span className="block text-muted-foreground">
-                Last changed <LocalDate at={newest.at} /> by {whoOf(newest)}
+                Last changed <LocalDate at={newest.at} tz={tz} /> by {whoOf(newest)}
               </span>
             </>
           }
@@ -171,7 +172,7 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
     return (
       <Facts stacked>
         <Fact name="Viewing">
-          <LocalMoment at={read.snapshot.at} />
+          <LocalMoment at={read.snapshot.at} tz={tz} />
           <span className="block text-muted-foreground">
             {sentenceOf(read.who, read.summary)}
             {read.who.approver && ` Approved by ${read.who.approver}.`}
@@ -245,8 +246,10 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
  */
 export function ConceptMeta({
   concept,
+  tz,
 }: {
   concept: { authors?: string[]; updated_at?: number | null; created_at?: number | null };
+  tz?: number;
 }) {
   const at = concept.updated_at ?? concept.created_at;
   const by = writtenBy(concept.authors);
@@ -255,7 +258,7 @@ export function ConceptMeta({
     <>
       {at ? (
         <>
-          Updated <LocalDate at={at} />
+          Updated <LocalDate at={at} tz={tz} />
         </>
       ) : (
         "Written"
