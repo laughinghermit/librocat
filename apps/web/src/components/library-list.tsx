@@ -41,6 +41,7 @@ export function RowText({
   title,
   badges,
   who,
+  aside,
   when,
   line,
 }: {
@@ -48,6 +49,8 @@ export function RowText({
   badges?: ReactNode;
   /** Who wrote, added or changed it, in words: "Maya, Claude Code". */
   who?: string | null;
+  /** A quiet word beside who, where there's room for it (not on a phone): a Needs you row's shelf. */
+  aside?: string | null;
   /** When it happened (ms): its stamp on the right. */
   when?: number;
   line?: ReactNode;
@@ -68,7 +71,15 @@ export function RowText({
         )}
       </div>
       <ItemMeta
-        who={who ? <Who>{who}</Who> : undefined}
+        who={
+          who || aside ? (
+            <>
+              {who && <Who>{who}</Who>}
+              {who && aside && " · "}
+              {aside}
+            </>
+          ) : undefined
+        }
         when={when === undefined ? undefined : <Stamp at={when} />}
       />
     </div>

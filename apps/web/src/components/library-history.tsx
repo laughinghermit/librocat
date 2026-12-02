@@ -4,6 +4,7 @@ import { sentenceOf } from "@librocat/core/history";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { loadHistory } from "@/app/dashboard/concepts/actions";
+import { Crumb, GroupList, useGroup } from "@/components/group-list";
 import { afterwords, RevisionRow } from "@/components/history-entry";
 import { DayGroups, RowText } from "@/components/library-list";
 import { useLibraryTab, usePrepareTab, useTyped } from "@/components/library-tabs";
@@ -13,13 +14,16 @@ import {
   SearchBox,
   useSelection,
 } from "@/components/library-toolbar";
+import { useViewerZone } from "@/components/local-date";
 import { Paged } from "@/components/paged";
 import { Badge } from "@/components/ui/badge";
 import { EmptyLine } from "@/components/ui/empty";
 import { dateQuery, dateRange } from "@/lib/dates";
 import { applySelection, type Facets, optionsOf, selectionQuery } from "@/lib/filters";
+import { counted, groupRows, needsGroups, withGroup } from "@/lib/groups";
 import { HISTORY } from "@/lib/hrefs";
 import type { LibraryHistory } from "@/lib/librocat";
+import { dayOf } from "@/lib/timeline";
 import { sentence, shortWho } from "@/lib/utils";
 
 type Row = LibraryHistory["rows"][number];
@@ -85,8 +89,10 @@ const FACETS: Facets<Row> = {
 
 /**
  * The Library's History tab: every change to the library's concepts,
- * newest first (or oldest, the Filter's order), as every tab lists
- * (DayGroups, RowText): the concept's title with the kind of change, who
+ * newest first (or oldest, the Filter's order). A long list is its days
+ * first (Today, Yesterday, Nov 28), one line each, a day opening in place
+ * under its breadcrumb; a short one, a search or a filter is the changes
+ * themselves, as every tab lists (DayGroups, RowText): the concept's title with the kind of change, who
  * and when on the right, opening in place to what it changed.
  * Its rows are read the first time the tab opens (one counted call: an
  * indexed page of 100 changes), or came with the page when the address
@@ -154,6 +160,15 @@ export function HistoryTab({
       });
   }, [tab, order, dated]);
 
+  const zone = useViewerZone();
+  const now = Date.now();
+  const days = groupRows(
+    data?.rows ?? [],
+    (r) => dayOf(r.placedAt, now, zone).key,
+    (r) => r.placedAt,
+  );
+  const grouping = needsGroups(days.length, data?.rows.length ?? 0);
+  const group = useGroup(grouping ? days.map((d) => d.key) : []);
   if (failed && !data) {
     return <EmptyLine>The history couldn't be read. Open the tab again to retry.</EmptyLine>;
   }
@@ -169,6 +184,13 @@ export function HistoryTab({
   const more = data.cursor
     ? `${HISTORY}${order === "oldest" ? "&sort=oldest" : ""}${dated ? `&${dated}` : ""}&hafter=${encodeURIComponent(data.cursor)}`
     : null;
+  // By day, once the list is long (lib/groups.ts): a day opens in place.
+  // What's typed, a filter or a date lists the changes themselves.
+  const base = `${HISTORY}${sel.oldest || filtered ? `&${selectionQuery(sel)}` : ""}`;
+  const opened = days.find((d) => d.key === group.open);
+  const listed = opened
+    ? shown.filter(({ r }) => dayOf(r.placedAt, now, zone).key === opened.key)
+    : shown;
   return (
     <>
       <LibraryToolbar
@@ -199,26 +221,57 @@ export function HistoryTab({
         onDate={setDate}
         onClear={clear}
       />
+      {opened && (
+        <Crumb
+          root="Days"
+          href={withGroup(base, null)}
+          onBack={() => group.go(null)}
+          label={dayOf(opened.at ?? now, now, zone).label}
+          count={counted(listed.length, "change")}
+          name="Group"
+          control="library.group"
+        />
+      )}
       {rows.length === 0 ? (
         <EmptyLine>{dated ? "No changes in those days." : "No changes yet."}</EmptyLine>
-      ) : shown.length === 0 ? (
+      ) : grouping && !opened && !narrowing && !dated ? (
+        <GroupList
+          key={order}
+          control="library.group"
+          base={base}
+          onOpen={group.go}
+          more={more}
+          moreFrom="hfrom"
+          offset={offset}
+          first={first}
+          groups={days.map((d) => ({
+            key: d.key,
+            label: dayOf(d.at ?? now, now, zone).label,
+            count: counted(d.rows.length, "change"),
+            at: d.at,
+            href: withGroup(base, d.key),
+          }))}
+        />
+      ) : listed.length === 0 ? (
         <EmptyLine>Nothing matches.</EmptyLine>
       ) : (
         <Paged
-          key={`${words}:${filtered}`}
-          base={`${HISTORY}${sel.oldest || filtered ? `&${selectionQuery(sel)}` : ""}`}
+          key={`${words}:${filtered}:${opened?.key ?? ""}`}
+          base={opened ? withGroup(base, opened.key) : base}
           param="hpage"
           fit
-          offset={narrowing ? 0 : offset}
-          first={first}
-          more={narrowing ? null : more}
+          offset={narrowing || opened ? 0 : offset}
+          first={opened ? undefined : first}
+          more={narrowing || opened ? null : more}
           moreFrom="hfrom"
-          total={shown.length}
+          total={listed.length}
           render={(from, to, fit) => (
             <DayGroups
-              headings={!narrowing && !dated && !more && from === 0 && to === shown.length}
+              headings={
+                !narrowing && !dated && !more && !opened && from === 0 && to === listed.length
+              }
               fit={fit}
-              rows={shown.slice(from, to)}
+              rows={listed.slice(from, to)}
               at={(s) => s.r.placedAt}
               rowKey={(s) => s.r.key}
               row={({ r }) => (

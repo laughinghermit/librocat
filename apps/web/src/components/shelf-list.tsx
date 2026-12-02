@@ -1,20 +1,13 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Stamp } from "@/components/library-list";
+import { Crumb, GroupList } from "@/components/group-list";
 import { useTyped } from "@/components/library-tabs";
 import { matchesWords } from "@/components/library-toolbar";
-import { LinkPending } from "@/components/link-pending";
-import { Paged } from "@/components/paged";
 import { TabLink } from "@/components/tab-link";
 import { EmptyLine } from "@/components/ui/empty";
-import { Item, ItemEntry, ItemEntryTitle, ItemMeta } from "@/components/ui/item";
-import { NavLink } from "@/components/ui/nav-link";
-import { agentMark } from "@/lib/agent-policy";
 import { CONCEPTS } from "@/lib/hrefs";
-import { conceptCount, shelfHref, shelfName } from "@/lib/shelves";
-import { quiet } from "@/lib/utils";
+import { conceptCount, needsHref, shelfHref, shelfName } from "@/lib/shelves";
 
 export type Shelf = { shelf: string; count: number; updatedAt: number };
 
@@ -27,7 +20,16 @@ export type Shelf = { shelf: string; count: number; updatedAt: number };
  * read), so typing narrows them and paging asks nothing. `more`: the
  * library has more shelves than one read brings.
  */
-export function ShelfList({ shelves, more }: { shelves: Shelf[]; more: boolean }) {
+export function ShelfList({
+  shelves,
+  more,
+  needs = {},
+}: {
+  shelves: Shelf[];
+  more: boolean;
+  /** Each shelf's count of items waiting for the person ("" is General): a small count that opens Needs you on them. */
+  needs?: Record<string, number>;
+}) {
   const { typed } = useTyped();
   const oldest = useSearchParams().get("sort") === "oldest";
   const words = typed.trim();
@@ -38,50 +40,22 @@ export function ShelfList({ shelves, more }: { shelves: Shelf[]; more: boolean }
   }
   return (
     <div className="flex flex-col gap-inner">
-      <Paged
+      <GroupList
         key={`${words}:${oldest}`}
+        control="library.shelf"
         base={CONCEPTS}
         param="spage"
-        fit
-        total={shown.length}
-        render={(from, to) => (
-          <ul className="flex flex-col border-t">
-            {shown.slice(from, to).map((s) => (
-              <li key={s.shelf} data-slot="library-row" className="relative border-b">
-                <Item
-                  variant="row"
-                  size="sm"
-                  render={
-                    <NavLink
-                      href={shelfHref(s.shelf)}
-                      prefetch={false}
-                      {...agentMark("library.shelf")}
-                    />
-                  }
-                >
-                  <span className="flex w-full min-w-0 items-center gap-4">
-                    <ItemEntry className="flex-1">
-                      <ItemEntryTitle className="min-w-0 break-words">
-                        {shelfName(s.shelf)}
-                      </ItemEntryTitle>
-                    </ItemEntry>
-                    <ItemMeta
-                      when={
-                        <>
-                          <span>{conceptCount(s.count)}</span>
-                          <span className="w-20 text-right">
-                            <Stamp at={s.updatedAt} />
-                          </span>
-                        </>
-                      }
-                    />
-                  </span>
-                  <LinkPending />
-                </Item>
-              </li>
-            ))}
-          </ul>
-        )}
+        groups={shown.map((s) => {
+          const waiting = needs[s.shelf] ?? 0;
+          return {
+            key: s.shelf,
+            label: shelfName(s.shelf),
+            count: conceptCount(s.count),
+            at: s.updatedAt,
+            href: shelfHref(s.shelf),
+            ...(waiting > 0 ? { needs: { count: waiting, href: needsHref(s.shelf) } } : {}),
+          };
+        })}
       />
       {more && !words && (
         <p className="text-sm text-muted-foreground">
@@ -126,17 +100,13 @@ export function CatalogViews({ view, sort }: { view: "shelves" | "recent"; sort?
 /** Where an open shelf is: "Shelves › deploys", the first one click back to the shelves. */
 export function ShelfCrumb({ shelf, count }: { shelf: string; count?: number }) {
   return (
-    <nav aria-label="Shelf" className="flex min-w-0 items-center gap-1.5 text-sm">
-      <NavLink href={CONCEPTS} prefetch={false} className={quiet} {...agentMark("library.shelf")}>
-        Shelves
-      </NavLink>
-      <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-      <span aria-current="page" className="min-w-0 truncate font-medium">
-        {shelfName(shelf)}
-      </span>
-      {count !== undefined && (
-        <span className="shrink-0 text-muted-foreground tabular-nums">{conceptCount(count)}</span>
-      )}
-    </nav>
+    <Crumb
+      root="Shelves"
+      href={CONCEPTS}
+      label={shelfName(shelf)}
+      count={count === undefined ? undefined : conceptCount(count)}
+      name="Shelf"
+      control="library.shelf"
+    />
   );
 }

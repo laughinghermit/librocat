@@ -2,7 +2,7 @@
 
 import { ConceptView } from "@/components/concept-view";
 import { RevisionChanges } from "@/components/revision-changes";
-import { conceptHref, getLibraryHistory, getRevision } from "@/lib/librocat";
+import { askLibro, conceptHref, getLibraryHistory, getRevision } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 
 /**
@@ -50,4 +50,17 @@ export async function loadHistory(
   });
   if (error || !data) throw new Error(error ?? "The history couldn't be read.");
   return data;
+}
+
+/**
+ * Ask Libro a question typed in the Library's search: the concept and the
+ * passage that answer it, with how sure Libro is. One counted call and one
+ * credit (none when Libro answered it lately, or found nothing to read).
+ * Null when it couldn't be asked: the word results stand.
+ */
+export async function ask(question: string, shelf?: string) {
+  await requireSession();
+  const asked = question.trim().slice(0, 300);
+  if (!asked) return null;
+  return await askLibro(asked, typeof shelf === "string" && shelf ? shelf : undefined);
 }

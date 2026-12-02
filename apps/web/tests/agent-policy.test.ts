@@ -28,6 +28,7 @@ const FREE = [
   "library.view",
   "library.catalog",
   "library.shelf",
+  "library.group",
   "library.date",
   "library.chip",
   "account.menu",
