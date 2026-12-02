@@ -33,10 +33,14 @@ import {
   DEMO_CONCEPTS,
   DEMO_HISTORY,
   DEMO_LIBRARY,
+  DEMO_OUT_OF_DATE,
   DEMO_PEOPLE,
   DEMO_PROPOSALS,
   DEMO_QUESTIONS,
+  DEMO_REQUEST,
+  DEMO_SENT_BACK,
   DEMO_SOURCES,
+  linked,
 } from "./demo";
 import { demoPdf } from "./demoPdf";
 import { dateReason, humanDate, KIND_DAYS } from "./libro";
@@ -601,13 +605,17 @@ async function grantClient(ctx: MutationCtx, userId: string, clientId: string, n
 }
 
 /**
- * The demo library: "Acme engineering" on Team, with three teammates, 25
- * concepts on five shelves written by their agents, three sources, and one
- * review-shelf proposal of each kind (convex/demo.ts). Re-running replaces
- * its contents. `email`: your own account joins it as an admin and the
- * dashboard opens on it. Sign in as a teammate with the emailed code
- * (AUTH_DEV_LOG_CODES=1 writes it to the Convex log). LIBROCAT_E2E=1 only.
- * The report and the call keep a file, as an upload does, so they download.
+ * The demo library: "Acme engineering" on Team, with four teammates (one per
+ * role), about 120 concepts in six folders (some two or three deep) and a
+ * few at the root, written by their agents over two months, twelve kept
+ * files, and something in every group of Needs you (convex/demo.ts).
+ * Re-running replaces its contents (model.ts deleteSome: its concepts,
+ * revisions, links, files, proposals, change requests, questions, and
+ * derived rows) and its members. `email`: your own account joins it as an
+ * admin and the dashboard opens on it. Sign in as a teammate with the
+ * emailed code (AUTH_DEV_LOG_CODES=1 writes it to the Convex log).
+ * LIBROCAT_E2E=1 only. The PDFs and calls keep a file, as an upload does,
+ * so they download.
  *
  *   pnpm exec convex run dev:seedDemo '{"email":"you@example.com"}'
  */
@@ -746,7 +754,7 @@ export const seedDemoData = internalMutation({
       if (!row) throw new Error("the demo library is gone");
       return row;
     };
-    for (const s of DEMO_SOURCES) {
+    for (const [n, s] of DEMO_SOURCES.entries()) {
       await addSource(
         ctx,
         await fresh(),
@@ -754,41 +762,84 @@ export const seedDemoData = internalMutation({
         writer(s.by, s.agent),
         { review: false },
       );
+      // Kept over the two months, the newest last (those no concept cites yet).
+      const kept = await ctx.db
+        .query("sources")
+        .withIndex("by_workspace_sid", (q) => q.eq("workspaceId", wsId).eq("sid", s.id))
+        .unique();
+      const days = Math.max(0, 55 - n * 5);
+      if (kept) await ctx.db.patch(kept._id, { updatedAt: now - days * DAY - 3_600_000 });
     }
     const staleOn = new Date(now - 21 * DAY).toISOString().slice(0, 10);
-    for (const c of DEMO_CONCEPTS) {
-      await ingest(
-        ctx,
-        await fresh(),
-        {
-          id: c.id,
-          type: c.type,
-          title: c.title,
-          description: c.description,
-          tags: c.tags,
-          body: c.body,
-          ...(c.sources ? { sources: c.sources } : {}),
-          ...(c.id === "oncall/escalation-contacts" ? { stale_after: staleOn } : {}),
-        },
-        writer(c.by, c.agent),
-      );
-      // As if written `age` days ago: Home's activity shows this week's.
-      const row = await getByCid(ctx, wsId, c.id);
-      if (row && c.age > 0) await ctx.db.patch(row._id, { updatedAt: now - c.age * DAY });
+    // Each write as if made then: the concept changed at `at`, and its newest
+    // revision says so (`recordedAt`, as an import's does). Written in time
+    // order, so History reads newest first as it was placed.
+    const stamp = async (cid: string, at: number) => {
+      const row = await getByCid(ctx, wsId, cid);
+      if (!row) return;
+      await ctx.db.patch(row._id, { updatedAt: at });
+      const rev = await ctx.db
+        .query("revisions")
+        .withIndex("by_concept", (q) => q.eq("conceptId", row._id))
+        .order("desc")
+        .first();
+      if (rev) await ctx.db.patch(rev._id, { recordedAt: at });
+    };
+    // Some hour of that day, the same each run; never later than a minute ago.
+    const when = (days: number, n: number) =>
+      Math.min(now - 60_000, now - days * DAY - (((n * 37) % 9) + 1) * 3_600_000);
+    type Step = { at: number; run: () => Promise<unknown>; cid: string };
+    const steps: Step[] = [];
+    for (const [n, c] of DEMO_CONCEPTS.entries()) {
+      const at = when(c.age, n);
+      steps.push({
+        at,
+        cid: c.id,
+        run: async () =>
+          await ingest(
+            ctx,
+            await fresh(),
+            {
+              id: c.id,
+              type: c.type,
+              title: c.title,
+              description: c.description,
+              tags: c.tags,
+              body: linked(c.body),
+              ...(c.sources ? { sources: c.sources } : {}),
+              ...(c.id === "oncall/escalation-contacts" ? { stale_after: staleOn } : {}),
+            },
+            writer(c.by, c.agent),
+          ),
+      });
+      // Its see-also, a little later, by the same agent: a revision of its own.
+      if (c.related) {
+        const related = c.related;
+        steps.push({
+          at: Math.min(now - 60_000, at + 2 * 3_600_000),
+          cid: c.id,
+          run: async () =>
+            await update(ctx, await fresh(), c.id, { related }, writer(c.by, c.agent)),
+        });
+      }
     }
-
-    // Later edits, so one concept's History reads as an audit trail: each a
-    // revision by a teammate's agent (the last approved by an Admin).
-    for (const h of DEMO_HISTORY) {
-      await update(ctx, await fresh(), h.id, h.change, {
-        ...writer(h.by, h.agent),
-        ...(h.approvedBy ? { approvedBy: people.get(h.approvedBy) as string } : {}),
+    // Later edits, so concepts have two to four revisions: each by a teammate's
+    // agent (some approved by an Admin).
+    for (const [n, h] of DEMO_HISTORY.entries()) {
+      steps.push({
+        at: when(h.days, n + 7),
+        cid: h.id,
+        run: async () =>
+          await update(ctx, await fresh(), h.id, h.change, {
+            ...writer(h.by, h.agent),
+            ...(h.approvedBy ? { approvedBy: people.get(h.approvedBy) as string } : {}),
+          }),
       });
     }
-    // The concept last changed with the last of them (its revisions keep their own times).
-    for (const id of new Set(DEMO_HISTORY.map((h) => h.id))) {
-      const row = await getByCid(ctx, wsId, id);
-      if (row) await ctx.db.patch(row._id, { updatedAt: now });
+    steps.sort((a, b) => a.at - b.at);
+    for (const step of steps) {
+      await step.run();
+      await stamp(step.cid, step.at);
     }
 
     const due = new Date(now + KIND_DAYS.price * DAY).toISOString().slice(0, 10);
@@ -810,19 +861,80 @@ export const seedDemoData = internalMutation({
         reason: dated.reason,
         ...(p.draft ? { draft: p.draft } : {}),
         ...(p.support !== undefined ? { support: p.support } : {}),
+        ...(p.sure ? { sure: true } : {}),
+        ...(p.taken
+          ? {
+              takenBy: people.get(p.taken.person),
+              takenClient: p.taken.agent,
+              takenAt: now - p.taken.minutes * 60_000,
+            }
+          : {}),
+        ...(p.done ? { doneClient: p.done.agent, doneAt: now - p.done.hours * 3_600_000 } : {}),
         by: p.by,
         ...(p.person ? { userId: people.get(p.person) } : {}),
         ...(p.agent ? { client: p.agent } : {}),
         status: "open",
       });
     }
-    // Approve changes on, and one teammate's agent's edit waiting for an Admin.
-    await ctx.db.patch(wsId, { approvals: true, approvalNoticeAt: now, approvalNoticeDue: now });
+    // Approve changes on (Editors don't approve), and teammates' agents' changes waiting.
+    await ctx.db.patch(wsId, {
+      approvals: true,
+      editorApprovals: undefined,
+      approvalNoticeAt: now,
+      approvalNoticeDue: now,
+    });
+    // One edit waiting for an Admin.
     await requestChange(ctx, await fresh(), writer(DEMO_CHANGE.by, DEMO_CHANGE.agent), {
       kind: "edit",
       id: DEMO_CHANGE.id,
       change: { body: DEMO_CHANGE.body },
     });
+    // A request of three changes, with its agent's title and message.
+    let requestId: string | undefined;
+    for (const c of DEMO_REQUEST.changes) {
+      const held = requestId
+        ? { request_id: requestId }
+        : { request: { title: DEMO_REQUEST.title, message: DEMO_REQUEST.message } };
+      const out = await requestChange(
+        ctx,
+        await fresh(),
+        writer(DEMO_REQUEST.by, DEMO_REQUEST.agent),
+        c.kind === "add"
+          ? { kind: "add", change: { ...c.change, tags: [...c.change.tags] } }
+          : { kind: "edit", id: c.id, change: { ...c.change } },
+        { held },
+      );
+      requestId = String(out.request_id);
+    }
+    // One sent back with a reviewer's note, for its agent to fix.
+    const back = await requestChange(
+      ctx,
+      await fresh(),
+      writer(DEMO_SENT_BACK.by, DEMO_SENT_BACK.agent),
+      { kind: "edit", id: DEMO_SENT_BACK.id, change: { ...DEMO_SENT_BACK.change } },
+    );
+    await ctx.db.patch(back.request, { state: "changes_requested", note: DEMO_SENT_BACK.note });
+    // One out of date: the concept changed after it was filed.
+    const late = await requestChange(
+      ctx,
+      await fresh(),
+      writer(DEMO_OUT_OF_DATE.by, DEMO_OUT_OF_DATE.agent),
+      {
+        kind: "edit",
+        id: DEMO_OUT_OF_DATE.id,
+        change: { tags: [...DEMO_OUT_OF_DATE.change.tags] },
+      },
+    );
+    const after = DEMO_OUT_OF_DATE.after;
+    await update(
+      ctx,
+      await fresh(),
+      DEMO_OUT_OF_DATE.id,
+      { ...after.change },
+      writer(after.by, after.agent),
+    );
+    await stamp(DEMO_OUT_OF_DATE.id, now - 40 * 60_000);
+    await ctx.db.patch(late.request, { state: "out_of_date", conflict: "changed" });
     // The week's searches, as the MCP's `search` files them, by the team's agents in turn.
     for (const [i, q] of DEMO_QUESTIONS.entries()) {
       const person = DEMO_PEOPLE[i % DEMO_PEOPLE.length].email;
@@ -833,8 +945,9 @@ export const seedDemoData = internalMutation({
       });
       if (id && q.opened) await ctx.db.patch(id, { answeredBy: q.opened });
     }
-    // The shelves as of the concepts' back-dated changes (shelves.ts).
+    // The shelves and folders as of the concepts' back-dated changes (shelves.ts, folders.ts).
     await ctx.scheduler.runAfter(0, internal.shelves.rebuildShelves, { workspaceId: wsId });
+    await ctx.scheduler.runAfter(0, internal.folders.rebuildFolders, { workspaceId: wsId });
     return {
       library: DEMO_LIBRARY,
       workspaceId: wsId,
@@ -842,6 +955,7 @@ export const seedDemoData = internalMutation({
       concepts: DEMO_CONCEPTS.length,
       sources: DEMO_SOURCES.length,
       proposals: DEMO_PROPOSALS.length,
+      requests: 3 + DEMO_REQUEST.changes.length,
       questions: DEMO_QUESTIONS.length,
     };
   },
