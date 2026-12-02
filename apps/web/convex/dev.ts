@@ -40,6 +40,7 @@ import {
   DEMO_REQUEST,
   DEMO_SENT_BACK,
   DEMO_SOURCES,
+  demoSteps,
   linked,
 } from "./demo";
 import { demoPdf } from "./demoPdf";
@@ -611,25 +612,45 @@ async function grantClient(ctx: MutationCtx, userId: string, clientId: string, n
  * files, and something in every group of Needs you (convex/demo.ts).
  * Re-running replaces its contents (model.ts deleteSome: its concepts,
  * revisions, links, files, proposals, change requests, questions, and
- * derived rows) and its members. `email`: your own account joins it as an
- * admin and the dashboard opens on it. Sign in as a teammate with the
- * emailed code (AUTH_DEV_LOG_CODES=1 writes it to the Convex log).
- * LIBROCAT_E2E=1 only. The PDFs and calls keep a file, as an upload does,
- * so they download.
+ * derived rows) and its members, from whatever a run that stopped left.
+ * `email`: your own account joins it as an admin and the dashboard opens on
+ * it. Sign in as a teammate with the emailed code (AUTH_DEV_LOG_CODES=1
+ * writes it to the Convex log). LIBROCAT_E2E=1 only. The PDFs and calls keep
+ * a file, as an upload does, so they download.
+ *
+ * Many small transactions, one after another, so none nears Convex's limits
+ * on one mutation: the library found, emptied a slice at a time, its people
+ * and files, its two months of writes SEED_STEPS at a time (demo.ts
+ * demoSteps), then Needs you and the week's questions.
  *
  *   pnpm exec convex run dev:seedDemo '{"email":"you@example.com"}'
  */
 export const seedDemo = internalAction({
   args: { email: v.optional(v.string()) },
   handler: async (ctx, { email }): Promise<Record<string, unknown>> => {
-    const made = await ctx.runMutation(internal.dev.seedDemoData, { email });
+    const now = Date.now();
+    const workspaceId: Id<"workspaces"> = await ctx.runMutation(internal.dev.seedDemoStart, {});
+    while (!(await ctx.runMutation(internal.dev.seedDemoWipe, { workspaceId })));
+    const people: number = await ctx.runMutation(internal.dev.seedDemoSetup, {
+      workspaceId,
+      email,
+      now,
+    });
+    const steps = demoSteps(now).length;
+    for (let from = 0; from < steps; from += SEED_STEPS) {
+      await ctx.runMutation(internal.dev.seedDemoSteps, { workspaceId, now, from });
+    }
+    const made: Record<string, unknown> = await ctx.runMutation(internal.dev.seedDemoFinish, {
+      workspaceId,
+      now,
+    });
     for (const s of DEMO_SOURCES) {
       if (!s.file) continue;
       const bytes = s.file.mime === "application/pdf" ? demoPdf(s.title, s.text) : s.text;
       const blob = new Blob([bytes], { type: s.file.mime });
       const storageId = await ctx.storage.store(blob);
       await ctx.runMutation(internal.dev.keepDemoFile, {
-        workspaceId: made.workspaceId,
+        workspaceId,
         sid: s.id,
         storageId,
         mime: s.file.mime,
@@ -637,9 +658,12 @@ export const seedDemo = internalAction({
         fileBytes: blob.size,
       });
     }
-    return made;
+    return { library: DEMO_LIBRARY, workspaceId, people, steps, ...made };
   },
 });
+
+/** The demo's writes one seedDemoSteps transaction makes. */
+const SEED_STEPS = 12;
 
 /** A demo source's kept file (seedDemo). */
 export const keepDemoFile = internalMutation({
@@ -660,34 +684,93 @@ export const keepDemoFile = internalMutation({
   },
 });
 
-export const seedDemoData = internalMutation({
-  args: { email: v.optional(v.string()) },
-  handler: async (ctx, { email }) => {
-    if (process.env.LIBROCAT_E2E !== "1") {
-      throw new Error("seedDemo is off: set LIBROCAT_E2E=1 on a dev deployment");
-    }
-    const DAY = 86_400_000;
-    const now = Date.now();
-    const people = new Map<string, string>();
-    for (const p of DEMO_PEOPLE) people.set(p.email, await userFor(ctx, p.email, p.name));
-    const owner = people.get(DEMO_PEOPLE[0].email) as string;
+const DAY = 86_400_000;
 
-    // The library: the owner's, by name; else their empty first library, renamed; else a new one.
+function demoOn() {
+  if (process.env.LIBROCAT_E2E !== "1") {
+    throw new Error("seedDemo is off: set LIBROCAT_E2E=1 on a dev deployment");
+  }
+}
+
+/** The demo's teammates by email, as user ids (made the first time). */
+async function demoPeople(ctx: MutationCtx) {
+  const people = new Map<string, string>();
+  for (const p of DEMO_PEOPLE) people.set(p.email, await userFor(ctx, p.email, p.name));
+  return people;
+}
+
+/** What a demo write is made by: a teammate's agent. */
+const demoWriter = (people: Map<string, string>) => (person: string, agent: string) => ({
+  by: "agent",
+  userId: people.get(person) as string,
+  client: agent,
+});
+
+/** The library, by id, as it is now. */
+async function freshLibrary(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
+  const row = await ctx.db.get(workspaceId);
+  if (!row) throw new Error("the demo library is gone");
+  return row;
+}
+
+/**
+ * Each write as if made then: the concept changed at `at`, and its newest
+ * revision says so (`recordedAt`, as an import's does). Written in time
+ * order, so History reads newest first as it was placed.
+ */
+async function stampDemo(ctx: MutationCtx, wsId: Id<"workspaces">, cid: string, at: number) {
+  const row = await getByCid(ctx, wsId, cid);
+  if (!row) return;
+  await ctx.db.patch(row._id, { updatedAt: at });
+  const rev = await ctx.db
+    .query("revisions")
+    .withIndex("by_concept", (q) => q.eq("conceptId", row._id))
+    .order("desc")
+    .first();
+  if (rev) await ctx.db.patch(rev._id, { recordedAt: at });
+}
+
+/** The day `oncall/escalation-contacts` was to be checked again: three weeks before `now`. */
+const staleOnOf = (now: number) => new Date(now - 21 * DAY).toISOString().slice(0, 10);
+
+/** seedDemo's first step: the library, the owner's by name; else their empty first library, renamed; else a new one. */
+export const seedDemoStart = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<Id<"workspaces">> => {
+    demoOn();
+    const owner = (await demoPeople(ctx)).get(DEMO_PEOPLE[0].email) as string;
     const owned = await ctx.db
       .query("workspaces")
       .withIndex("by_owner", (q) => q.eq("ownerId", owner))
       .collect();
-    let ws = owned.find((w) => w.name === DEMO_LIBRARY) ?? null;
-    if (!ws) {
-      const first = await ensureWorkspace(ctx, owner);
-      ws =
-        first.conceptCount === 0 && first.name !== DEMO_LIBRARY
-          ? first
-          : await createLibraryFor(ctx, owner, DEMO_LIBRARY);
-    }
-    const wsId = ws._id;
-    // Replace what was there: its contents, then its people.
-    for (let i = 0; i < 50 && !(await deleteSome(ctx, wsId)); i++);
+    const named = owned.find((w) => w.name === DEMO_LIBRARY);
+    if (named) return named._id;
+    const first = await ensureWorkspace(ctx, owner);
+    const ws =
+      first.conceptCount === 0 && first.name !== DEMO_LIBRARY
+        ? first
+        : await createLibraryFor(ctx, owner, DEMO_LIBRARY);
+    await ctx.db.patch(ws._id, { name: DEMO_LIBRARY });
+    return ws._id;
+  },
+});
+
+/** Empty a slice of the demo library (model.ts deleteSome): true once nothing is left. */
+export const seedDemoWipe = internalMutation({
+  args: { workspaceId: v.id("workspaces") },
+  handler: async (ctx, { workspaceId }): Promise<boolean> => {
+    demoOn();
+    return await deleteSome(ctx, workspaceId, 300);
+  },
+});
+
+/** The demo's people, their agents, the library's plan, and its kept files: how many members. */
+export const seedDemoSetup = internalMutation({
+  args: { workspaceId: v.id("workspaces"), email: v.optional(v.string()), now: v.number() },
+  handler: async (ctx, { workspaceId: wsId, email, now }): Promise<number> => {
+    demoOn();
+    const people = await demoPeople(ctx);
+    const ws = await freshLibrary(ctx, wsId);
     for (const m of await ctx.db
       .query("members")
       .withIndex("by_workspace", (q) => q.eq("workspaceId", wsId))
@@ -711,6 +794,9 @@ export const seedDemoData = internalMutation({
       plan: "team",
       seats: Math.max(3, members.length),
       subscriptionStatus: "active",
+      // Writes go straight in while seeding; Needs you's requests come last (seedDemoFinish).
+      approvals: undefined,
+      editorApprovals: undefined,
     });
 
     // Each teammate's agents, in their own mix of apps (DEMO_APPS), connected
@@ -729,11 +815,10 @@ export const seedDemoData = internalMutation({
       const pick = await pickOf(ctx, userId, clientId);
       if (pick) await ctx.db.patch(pick._id, { workspaceId: wsId });
       else await ctx.db.insert("agentLibraries", { userId, clientId, workspaceId: wsId });
-      const now = Date.now();
       const row = {
         workspaceId: wsId,
         name: agent,
-        connectedAt: now - (i + 3) * 86_400_000,
+        connectedAt: now - (i + 3) * DAY,
         usedAt: i % 4 === 3 ? undefined : now - (i % 4) * 30 * 3_600_000,
       };
       const had = await ctx.db
@@ -744,20 +829,11 @@ export const seedDemoData = internalMutation({
       else await ctx.db.insert("agents", { userId, clientId, ...row });
     }
 
-    const writer = (person: string, agent: string) => ({
-      by: "agent",
-      userId: people.get(person) as string,
-      client: agent,
-    });
-    const fresh = async () => {
-      const row = await ctx.db.get(wsId);
-      if (!row) throw new Error("the demo library is gone");
-      return row;
-    };
+    const writer = demoWriter(people);
     for (const [n, s] of DEMO_SOURCES.entries()) {
       await addSource(
         ctx,
-        await fresh(),
+        await freshLibrary(ctx, wsId),
         { id: s.id, title: s.title, location: s.location, kind: s.kind, text: s.text },
         writer(s.by, s.agent),
         { review: false },
@@ -770,78 +846,71 @@ export const seedDemoData = internalMutation({
       const days = Math.max(0, 55 - n * 5);
       if (kept) await ctx.db.patch(kept._id, { updatedAt: now - days * DAY - 3_600_000 });
     }
-    const staleOn = new Date(now - 21 * DAY).toISOString().slice(0, 10);
-    // Each write as if made then: the concept changed at `at`, and its newest
-    // revision says so (`recordedAt`, as an import's does). Written in time
-    // order, so History reads newest first as it was placed.
-    const stamp = async (cid: string, at: number) => {
-      const row = await getByCid(ctx, wsId, cid);
-      if (!row) return;
-      await ctx.db.patch(row._id, { updatedAt: at });
-      const rev = await ctx.db
-        .query("revisions")
-        .withIndex("by_concept", (q) => q.eq("conceptId", row._id))
-        .order("desc")
-        .first();
-      if (rev) await ctx.db.patch(rev._id, { recordedAt: at });
-    };
-    // Some hour of that day, the same each run; never later than a minute ago.
-    const when = (days: number, n: number) =>
-      Math.min(now - 60_000, now - days * DAY - (((n * 37) % 9) + 1) * 3_600_000);
-    type Step = { at: number; run: () => Promise<unknown>; cid: string };
-    const steps: Step[] = [];
-    for (const [n, c] of DEMO_CONCEPTS.entries()) {
-      const at = when(c.age, n);
-      steps.push({
-        at,
-        cid: c.id,
-        run: async () =>
-          await ingest(
-            ctx,
-            await fresh(),
-            {
-              id: c.id,
-              type: c.type,
-              title: c.title,
-              description: c.description,
-              tags: c.tags,
-              body: linked(c.body),
-              ...(c.sources ? { sources: c.sources } : {}),
-              ...(c.id === "oncall/escalation-contacts" ? { stale_after: staleOn } : {}),
-            },
-            writer(c.by, c.agent),
-          ),
-      });
-      // Its see-also, a little later, by the same agent: a revision of its own.
-      if (c.related) {
-        const related = c.related;
-        steps.push({
-          at: Math.min(now - 60_000, at + 2 * 3_600_000),
-          cid: c.id,
-          run: async () =>
-            await update(ctx, await fresh(), c.id, { related }, writer(c.by, c.agent)),
+    return members.length;
+  },
+});
+
+/**
+ * SEED_STEPS of the demo's two months of writes (demo.ts demoSteps), from
+ * `from`: concepts written, their see-also set, later edits (some approved
+ * by an Admin), each stamped with its time.
+ */
+export const seedDemoSteps = internalMutation({
+  args: { workspaceId: v.id("workspaces"), now: v.number(), from: v.number() },
+  handler: async (ctx, { workspaceId: wsId, now, from }) => {
+    demoOn();
+    const people = await demoPeople(ctx);
+    const writer = demoWriter(people);
+    const staleOn = staleOnOf(now);
+    const steps = demoSteps(now).slice(from, from + SEED_STEPS);
+    for (const step of steps) {
+      const ws = await freshLibrary(ctx, wsId);
+      if (step.kind === "create") {
+        const c = DEMO_CONCEPTS[step.n] as (typeof DEMO_CONCEPTS)[number];
+        await ingest(
+          ctx,
+          ws,
+          {
+            id: c.id,
+            type: c.type,
+            title: c.title,
+            description: c.description,
+            tags: c.tags,
+            body: linked(c.body),
+            ...(c.sources ? { sources: c.sources } : {}),
+            ...(c.id === "oncall/escalation-contacts" ? { stale_after: staleOn } : {}),
+          },
+          writer(c.by, c.agent),
+        );
+      } else if (step.kind === "related") {
+        const c = DEMO_CONCEPTS[step.n] as (typeof DEMO_CONCEPTS)[number];
+        await update(ctx, ws, c.id, { related: c.related ?? [] }, writer(c.by, c.agent));
+      } else {
+        const h = DEMO_HISTORY[step.n] as (typeof DEMO_HISTORY)[number];
+        await update(ctx, ws, h.id, h.change, {
+          ...writer(h.by, h.agent),
+          ...(h.approvedBy ? { approvedBy: people.get(h.approvedBy) as string } : {}),
         });
       }
+      await stampDemo(ctx, wsId, step.id, step.at);
     }
-    // Later edits, so concepts have two to four revisions: each by a teammate's
-    // agent (some approved by an Admin).
-    for (const [n, h] of DEMO_HISTORY.entries()) {
-      steps.push({
-        at: when(h.days, n + 7),
-        cid: h.id,
-        run: async () =>
-          await update(ctx, await fresh(), h.id, h.change, {
-            ...writer(h.by, h.agent),
-            ...(h.approvedBy ? { approvedBy: people.get(h.approvedBy) as string } : {}),
-          }),
-      });
-    }
-    steps.sort((a, b) => a.at - b.at);
-    for (const step of steps) {
-      await step.run();
-      await stamp(step.cid, step.at);
-    }
+    return { done: steps.length };
+  },
+});
 
+/**
+ * The demo's last step: Needs you (Libro's and agents' proposals, Approve
+ * changes on with its requests waiting, one sent back, one out of date),
+ * the week's questions, and the shelves and folders counted again.
+ */
+export const seedDemoFinish = internalMutation({
+  args: { workspaceId: v.id("workspaces"), now: v.number() },
+  handler: async (ctx, { workspaceId: wsId, now }) => {
+    demoOn();
+    const people = await demoPeople(ctx);
+    const writer = demoWriter(people);
+    const fresh = () => freshLibrary(ctx, wsId);
+    const staleOn = staleOnOf(now);
     const due = new Date(now + KIND_DAYS.price * DAY).toISOString().slice(0, 10);
     for (const p of DEMO_PROPOSALS) {
       const dated =
@@ -933,7 +1002,7 @@ export const seedDemoData = internalMutation({
       { ...after.change },
       writer(after.by, after.agent),
     );
-    await stamp(DEMO_OUT_OF_DATE.id, now - 40 * 60_000);
+    await stampDemo(ctx, wsId, DEMO_OUT_OF_DATE.id, now - 40 * 60_000);
     await ctx.db.patch(late.request, { state: "out_of_date", conflict: "changed" });
     // The week's searches, as the MCP's `search` files them, by the team's agents in turn.
     for (const [i, q] of DEMO_QUESTIONS.entries()) {
@@ -949,9 +1018,6 @@ export const seedDemoData = internalMutation({
     await ctx.scheduler.runAfter(0, internal.shelves.rebuildShelves, { workspaceId: wsId });
     await ctx.scheduler.runAfter(0, internal.folders.rebuildFolders, { workspaceId: wsId });
     return {
-      library: DEMO_LIBRARY,
-      workspaceId: wsId,
-      people: members.length,
       concepts: DEMO_CONCEPTS.length,
       sources: DEMO_SOURCES.length,
       proposals: DEMO_PROPOSALS.length,

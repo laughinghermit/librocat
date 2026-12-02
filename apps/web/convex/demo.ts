@@ -1921,3 +1921,47 @@ export const DEMO_HISTORY: {
     change: { tags: ["product", "roadmap"] },
   },
 ];
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+
+/** Some hour of a day `days` ago, the same each run; never later than a minute before `now`. Pure. */
+export const demoWhen = (now: number, days: number, n: number) =>
+  Math.min(now - 60_000, now - days * DAY - (((n * 37) % 9) + 1) * HOUR);
+
+/**
+ * One write of the seed's two months, in time order (dev.ts seedDemoSteps):
+ * a concept written (`create`, DEMO_CONCEPTS[n]), its see-also set
+ * (`related`), or a later edit (`edit`, DEMO_HISTORY[n]).
+ */
+export type DemoStep = { at: number; kind: "create" | "related" | "edit"; id: string; n: number };
+
+/**
+ * The seed's writes in the order they're made, each at its time. A see-also
+ * comes after its concept and every concept it names (an update refuses a
+ * missing one); an edit after its concept. Pure; tests/demo.test.ts checks
+ * no step names a concept an earlier one didn't write.
+ */
+export function demoSteps(now: number): DemoStep[] {
+  const written = new Map(DEMO_CONCEPTS.map((c, n) => [c.id, demoWhen(now, c.age, n)]));
+  const steps: DemoStep[] = DEMO_CONCEPTS.map((c, n) => ({
+    at: written.get(c.id) as number,
+    kind: "create",
+    id: c.id,
+    n,
+  }));
+  for (const [n, c] of DEMO_CONCEPTS.entries()) {
+    if (!c.related) continue;
+    const last = Math.max(...[c.id, ...c.related].map((r) => written.get(r) ?? now));
+    steps.push({ at: Math.min(now - 30_000, last + 2 * HOUR), kind: "related", id: c.id, n });
+  }
+  for (const [n, h] of DEMO_HISTORY.entries()) {
+    const at = Math.max(demoWhen(now, h.days, n + 7), (written.get(h.id) ?? now) + HOUR);
+    steps.push({ at: Math.min(now - 20_000, at), kind: "edit", id: h.id, n });
+  }
+  // Ties keep the order above: a concept before its see-also before its edits.
+  return steps
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => a.s.at - b.s.at || a.i - b.i)
+    .map(({ s }) => s);
+}
