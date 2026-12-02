@@ -176,15 +176,14 @@ function BetterAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       <FieldGroup>
         {isSignUp && (
           <Field>
-            <FieldLabel htmlFor="name">Name</FieldLabel>
-            <Input id="name" name="name" required maxLength={60} autoComplete="name" />
+            <FieldLabel>Name</FieldLabel>
+            <Input name="name" required maxLength={60} autoComplete="name" />
             <FieldDescription>What your teammates see next to your agents.</FieldDescription>
           </Field>
         )}
         <Field>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel>Email</FieldLabel>
           <Input
-            id="email"
             name="email"
             type="email"
             required
@@ -194,9 +193,8 @@ function BetterAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <FieldLabel>Password</FieldLabel>
           <Input
-            id="password"
             name="password"
             type="password"
             required

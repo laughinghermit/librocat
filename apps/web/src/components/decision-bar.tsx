@@ -56,9 +56,8 @@ export function DecisionBar({
         className="flex flex-col gap-inner lg:w-96"
       >
         <Field>
-          <FieldLabel htmlFor="note">{words.label}</FieldLabel>
+          <FieldLabel>{words.label}</FieldLabel>
           <Textarea
-            id="note"
             name="note"
             maxLength={1000}
             rows={2}

@@ -151,7 +151,7 @@ export default async function TeamPage({
                     id: i.email,
                     icon: "concept" as const,
                     media: (
-                      <Avatar size="sm">
+                      <Avatar size="sm" label={`${i.email}'s picture`}>
                         <AvatarFallback>{(i.email[0] ?? "?").toUpperCase()}</AvatarFallback>
                       </Avatar>
                     ),
@@ -197,7 +197,7 @@ export default async function TeamPage({
                   id: m.email,
                   icon: "concept" as const,
                   media: (
-                    <Avatar>
+                    <Avatar label={`${called}'s picture`}>
                       {m.picture && <AvatarImage src={m.picture} alt="" />}
                       <AvatarFallback>{(called[0] ?? "?").toUpperCase()}</AvatarFallback>
                     </Avatar>

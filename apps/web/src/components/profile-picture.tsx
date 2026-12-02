@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useTransition } from "react";
+import { useTransition } from "react";
 import { removePicture, uploadPicture } from "@/app/dashboard/(settings)/account/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { FilePicker, useFilePicker } from "@/components/ui/file-input";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
 import { toast } from "@/lib/toast";
@@ -71,7 +72,7 @@ export function ProfilePicture({
   name: string;
   picture: string | null;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker();
   const [pending, start] = useTransition();
   const shown = name.trim() || email;
 
@@ -102,28 +103,16 @@ export function ProfilePicture({
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Avatar size="lg">
+      <Avatar size="lg" label="Your picture">
         {picture && <AvatarImage src={picture} alt="" />}
         <AvatarFallback>{(shown[0] ?? "?").toUpperCase()}</AvatarFallback>
       </Avatar>
-      <input
-        ref={input}
-        type="file"
-        accept={ACCEPT.join(",")}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(e) => {
-          pick(e.target.files?.[0]);
-          // The same file again, after a failure, still counts as a change.
-          e.target.value = "";
-        }}
-      />
+      <FilePicker controller={picker} accept={ACCEPT} onFiles={([file]) => pick(file)} />
       <Button
         variant="outline"
         size="sm"
         disabled={pending}
-        onClick={() => input.current?.click()}
+        onClick={() => picker.open()}
         {...agentMark("account.picture")}
       >
         {pending && <Spinner />}

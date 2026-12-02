@@ -29,7 +29,7 @@ function Person({ email, name, image }: { email: string; name: string; image?: s
   const shown = name.trim() || email;
   return (
     <>
-      <Avatar shape="square">
+      <Avatar shape="square" label={`${shown}'s picture`}>
         {image && <AvatarImage src={image} alt="" />}
         <AvatarFallback>{(shown[0] ?? "?").toUpperCase()}</AvatarFallback>
       </Avatar>

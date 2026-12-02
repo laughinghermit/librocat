@@ -82,9 +82,8 @@ function BetterAuthResetPasswordForm() {
             <CodeInput />
           </Field>
           <Field>
-            <FieldLabel htmlFor="newPassword">New password</FieldLabel>
+            <FieldLabel>New password</FieldLabel>
             <Input
-              id="newPassword"
               name="newPassword"
               type="password"
               required
@@ -113,9 +112,8 @@ function BetterAuthResetPasswordForm() {
     <form key="request" onSubmit={onRequest}>
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel>Email</FieldLabel>
           <Input
-            id="email"
             name="email"
             type="email"
             required

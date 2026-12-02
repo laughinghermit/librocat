@@ -45,9 +45,8 @@ export function NewLibraryForm() {
     >
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="library-name">Name</FieldLabel>
+          <FieldLabel>Name</FieldLabel>
           <Input
-            id="library-name"
             value={name}
             maxLength={60}
             placeholder="Acme docs"
@@ -91,9 +90,8 @@ export function NewPaidLibraryForm() {
           </Alert>
         )}
         <Field>
-          <FieldLabel htmlFor="library-name">Name</FieldLabel>
+          <FieldLabel>Name</FieldLabel>
           <Input
-            id="library-name"
             value={name}
             maxLength={60}
             placeholder="Acme engineering"

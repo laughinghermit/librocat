@@ -2,7 +2,7 @@
 
 import { Link as LinkIcon, Paperclip, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { saveLink } from "@/app/dashboard/sources/actions";
 import { AttachInput, useAttach } from "@/components/attach-files";
@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useFilePicker } from "@/components/ui/file-input";
 import {
   InputGroup,
   InputGroupAddon,
@@ -29,7 +30,7 @@ import { agentMark } from "@/lib/agent-policy";
  */
 export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker();
   const { busy, attach } = useAttach();
   const [linking, setLinking] = useState(false);
 
@@ -69,7 +70,7 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
   }
   return (
     <>
-      <AttachInput ref={input} attach={attach} />
+      <AttachInput picker={picker} attach={attach} />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -85,7 +86,7 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
           {busy ? `Uploading ${busy}` : "Add"}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
-          <DropdownMenuItem {...agentMark("library.add")} onClick={() => input.current?.click()}>
+          <DropdownMenuItem {...agentMark("library.add")} onClick={() => picker.open()}>
             <Paperclip />
             Attach files
           </DropdownMenuItem>

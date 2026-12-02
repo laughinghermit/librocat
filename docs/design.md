@@ -111,8 +111,13 @@ it or quieten it.
     right tier (free, or ask first for anything that changes something)
     with its tests; without one the agent is refused. A value only the person may read (an invite
     link) sits in `data-agent-hidden`.
-13. **UI SDK first.** Before writing interaction code, check UI SDK's
-    parts and controllers; hand-write only what it lacks.
+13. **UI SDK first: nothing is hand-written where UI SDK ships the
+    behaviour.** Before writing interaction code, check UI SDK's parts and
+    controllers (`node_modules/@ui-sdk/react/docs/llms.txt`); hand-write
+    only what it lacks. A list's pager is its Pagination
+    (`ui/pagination.tsx`), a form row its Field (`ui/field.tsx`), a file
+    button its File Input (`ui/file-input.tsx`). Adopting a part never
+    adds a control, an option, an animation or a state to the screen.
 14. **Two panes: tree | document; facts sit beside the text, never a
     pane.** Nothing opens or closes but folders and a narrow window's
     menu: no collapse button, no resize handle, no facts toggle.

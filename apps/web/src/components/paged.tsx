@@ -156,17 +156,21 @@ export function Paged({
     if (fitting) saveReturn(base, here);
   }, [fitting, base, here]);
 
-  const go = (p: number) => (e: React.MouseEvent) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-    e.preventDefault();
-    setAsked(p);
-    window.history.replaceState(null, "", withPage(window.location.href, param, p + offset));
-  };
-  const href = (p: number) => withPage(base, param, p + offset);
   const next =
     more && moreFrom
       ? `${more}${more.includes("?") ? "&" : "?"}${moreFrom}=${offset + count + 1}`
       : more;
+  // Pages are numbered across reads: `offset` pages came before these rows, and
+  // the page after the last, when the server has more, is the next read.
+  const getHref = (p: number) =>
+    p <= offset ? (first ?? base) : p > offset + count ? (next ?? base) : withPage(base, param, p);
+  // This read's pages turn in place, with no call; another read's are followed.
+  const turn = (p: number, details: { cancel: () => void }) => {
+    if (p <= offset || p > offset + count) return;
+    details.cancel();
+    setAsked(p - offset);
+    window.history.replaceState(null, "", withPage(window.location.href, param, p));
+  };
   const paging = count > 1 || Boolean(more) || offset > 0;
   // Numbered across reads: pages of an earlier read, but the first, aren't linked.
   const numbers = pagesAround(page + offset, count + offset).reduce<(number | null)[]>((out, p) => {
@@ -188,11 +192,17 @@ export function Paged({
         <div className="mt-auto flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-4">
           <div className="min-w-0 flex-1 text-sm text-muted-foreground">{foot}</div>
           {paging && (
-            <Pagination className="mx-0 w-auto">
+            <Pagination
+              className="mx-0 w-auto"
+              page={page + offset}
+              pageCount={offset + count + (next ? 1 : 0)}
+              getHref={getHref}
+              onPageChange={turn}
+            >
               <PaginationContent>
                 {page > 1 && (
                   <PaginationItem>
-                    <PaginationPrevious href={href(page - 1)} onClick={go(page - 1)} />
+                    <PaginationPrevious />
                   </PaginationItem>
                 )}
                 {numbers.map((p, i) =>
@@ -201,34 +211,16 @@ export function Paged({
                     <PaginationItem key={`gap-${i}`}>
                       <PaginationEllipsis />
                     </PaginationItem>
-                  ) : p <= offset ? (
-                    <PaginationItem key={p}>
-                      <PaginationLink href={first} navigate>
-                        {p}
-                      </PaginationLink>
-                    </PaginationItem>
                   ) : (
                     <PaginationItem key={p}>
-                      <PaginationLink
-                        href={href(p - offset)}
-                        isActive={p - offset === page}
-                        onClick={go(p - offset)}
-                      >
-                        {p}
-                      </PaginationLink>
+                      <PaginationLink page={p} />
                     </PaginationItem>
                   ),
                 )}
-                {page < count ? (
+                {(page < count || next) && (
                   <PaginationItem>
-                    <PaginationNext href={href(page + 1)} onClick={go(page + 1)} />
+                    <PaginationNext />
                   </PaginationItem>
-                ) : (
-                  next && (
-                    <PaginationItem>
-                      <PaginationNext href={next} navigate />
-                    </PaginationItem>
-                  )
                 )}
               </PaginationContent>
             </Pagination>

@@ -63,9 +63,8 @@ export function RequestChange({ target }: { target: { id: string } | { dir: stri
           }}
         >
           <Field>
-            <FieldLabel htmlFor="change-note">What should change?</FieldLabel>
+            <FieldLabel>What should change?</FieldLabel>
             <Textarea
-              id="change-note"
               value={text}
               maxLength={MAX}
               rows={3}
