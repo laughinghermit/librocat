@@ -3,7 +3,7 @@
  * each promise, taken from a throwaway local stack with the demo library:
  * Acme engineering (convex/demo.ts), four fictional teammates at
  * example.com, their agents in several apps, a change request waiting, and
- * a week of changes. From the repository root:
+ * two months of changes. From the repository root:
  *
  *   pnpm run shots              # HEAD: the stack is a worktree of a commit
  *
@@ -58,7 +58,7 @@ const SHOTS: { name: string; path: string; open?: string; from?: string; until?:
   {
     name: "changes",
     path: "/dashboard/review",
-    open: "Edit: deploys/rollback",
+    open: "Edit: deploys/runbooks/rollback",
     // From its title: the way back to Needs you over it isn't the picture.
     from: "Edit: Rolling back a bad release",
     until: "Lines removed are marked",
