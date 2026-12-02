@@ -186,7 +186,7 @@ Buttons in one row are one size.
   it, and so does every folder above it, in the tree (at the row's end)
   and in the pane (after the name). It reads "Needs you", or on a folder
   "Needs you: 3 waiting inside", and goes when the item is decided. A
-  dotted concept's page says "Needs you: …" with a link to the item.
+  dotted concept's open row says "Needs you: …" with a link to the item.
 - `Pane`: `PaneBar`, then the place. `FileHead`: an opened file's title
   (`type-title`), one badge, one meta line.
 - `Grid` (`ui/grid.tsx`): the one list, flex rows of fixed-width cells
@@ -328,7 +328,8 @@ any of them:
 | --- | --- |
 | Concepts' root | `/dashboard/concepts` |
 | A folder | `/dashboard/folders/<path>` |
-| A concept, one of its versions | `/dashboard/concepts/<id>`, `?rev=` |
+| A concept | `/dashboard/concepts/<id>` goes to `/dashboard/folders/<dir>?open=<id>`: its row, open |
+| A folder as one page | `/dashboard/folders/<path>?view=read` |
 | Needs you, a group, an item with a page, an item on its row | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>`, `/needs/<group>?item=<id>` |
 | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` |
 | History, a day, one change of it | `/dashboard/history`, `/history/<YYYY-MM-DD>`, `/history/<day>/<revision>/<concept id>` |
@@ -371,9 +372,40 @@ brought out (`?item=<id>`: its page shows, it's scrolled to and shaded).
 Its old `/needs/<group>/<id>` address redirects there. "Approve N sure …"
 stays in the header row.
 
-**A file opens alone.** A concept, a kept file, a change request and a
+**Concepts open in the row; files and change requests open as pages.**
+A concept never needs a third level. Pressing its row (chevron down at
+the row's end, where a folder has chevron right) opens it in place,
+under the row, on the list's own edges with a faint surface
+(`GridExpanded`): the whole body at the reading measure, what it's filed
+as and tied to, its versions (five, then "Show all"; each goes to
+History's address for that change), Current | Proposed with the
+decision when a change waits, and Copy link and Request a change. The
+gray gist line gives way to the body. Several rows may be open; Escape
+closes the last; the address names the last one opened (`?open=<id>`),
+so Back closes it and a concept's own address lands on its row. Space
+opens the focused row; nothing is modal. One read a row, when it opens
+(never on hover), kept for the session. A body over the soft limit
+(2,000 characters, `CONCEPT_SOFT_LIMIT`) scrolls inside the row and
+says "Long concept: N characters. Ask your agent to split it." A kept
+file's row opens a preview (the first 600 characters, where it's from,
+what cites it) with "Open file". The same list serves folders, search
+results and Files.
+
+A folder also **reads as one page**: List | Read in the header row
+(`?view=read`; List is the default, the last choice is kept per library
+in sessionStorage). Read is the folder's name and scope note, a contents
+list, each of its own concepts as a section, and its sub-folders as
+links at the end; 20 concepts a page, "Next" going on; it prints as the
+document alone.
+
+**A file opens alone.** A kept file, a change request and a
 merge fill the pane under the header row, in one centred column
-(`max-w-2xl`, about 72 characters; a diff may run wider):
+(`max-w-2xl`, about 72 characters; a diff may run wider). From `xl` up a
+kept file's facts (kind, size, origin, cited by) sit in a column of
+their own at the pane's right edge (`Pane aside`), level with the
+title; below that they are the closed Details under the text. Prose is
+the page's own text, with no card around it; a card holds a preview of
+what isn't prose (a PDF, a picture, a sheet):
 
 ```
 Pane crumbs = the way back ("Concepts › deploys › Release process")   actions: Copy link, Download, Delete

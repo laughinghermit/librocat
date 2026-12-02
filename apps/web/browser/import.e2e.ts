@@ -60,10 +60,9 @@ test("history travels: an export's versions come back in another library's Histo
   await browser.locator('input[type="file"]').setInputFiles([zip]);
   await expect(screen.getByText(/^Imported 1 concept/)).toBeVisible({ timeout: 60_000 });
   await app.open("/dashboard/concepts/ops/freeze");
-  await screen.getByRole("button", "Details").tap();
-  await expect(screen.getByText(/Imported /).first()).toBeVisible();
+  await expect(screen.getByText(/Imported /).first()).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("link", /created this concept\./).tap();
-  await expect(browser).toHaveURL(/rev=/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/history\/.+\/ops\/freeze/, { timeout: 20_000 });
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,
   });

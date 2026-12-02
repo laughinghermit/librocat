@@ -490,3 +490,21 @@ export function renderLog(tombstones: Tombstone[]): string {
   }
   return `${lines.join("\n")}\n`;
 }
+
+/**
+ * A concept's soft length limit, in characters of body. Nothing is refused
+ * over it: a write still succeeds and its result says so (`longConceptNote`),
+ * and the dashboard, which reads a concept in its row, says the same there.
+ */
+export const CONCEPT_SOFT_LIMIT = 2000;
+
+/** What a write over the soft limit is told; null under it. Pure. */
+export const longConceptNote = (body: string | undefined | null): string | null => {
+  const n = (body ?? "").trim().length;
+  if (n <= CONCEPT_SOFT_LIMIT) return null;
+  return (
+    `This concept is ${n.toLocaleString("en-US")} characters; concepts read best under ` +
+    `${CONCEPT_SOFT_LIMIT.toLocaleString("en-US")}. Split it into concepts that each make ` +
+    "one claim, or keep the long text as a file and cite it."
+  );
+};

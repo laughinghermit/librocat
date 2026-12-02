@@ -25,8 +25,11 @@ export function TabLink({
   variant = "line",
   size,
   control,
+  label,
   children,
 }: {
+  /** What a screen reader and a browser agent hear, when its word alone isn't enough. */
+  label?: string;
   href: string;
   current: boolean;
   className?: string;
@@ -43,6 +46,7 @@ export function TabLink({
       href={href}
       prefetch={false}
       aria-current={current ? "page" : undefined}
+      aria-label={label}
       onPointerDown={quietFocus()}
       onClick={onClick}
       className={cn(tabVariants({ variant, size }), className)}

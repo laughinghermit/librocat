@@ -7,6 +7,20 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- A concept is read in its row: pressing it in a folder, in search
+  results or in Files opens it in place, whole, with its facts, versions
+  and the change that waits on it. There is no concept page any more;
+  `/dashboard/concepts/<id>` goes to its folder with the row open
+  (`?open=<id>`). A kept file's row opens a preview with "Open file",
+  and its page shows its facts beside the text on a wide screen.
+- A folder reads as one page: List | Read on every Concepts folder
+  (`?view=read`), with a contents list, and printable.
+- Rows carry their gist: a concept's description, a kept file's origin.
+- Concepts have a soft length limit of 2,000 characters. Nothing is
+  refused: `ingest` and `update` return a `note` over it, the dashboard
+  says so in the row, and the librocat-write and knowledge-review skills
+  say how to split one.
+
 - Search and Ask Libro share one way in: the header's field, or Ctrl/⌘ K,
   opens a dialog with questions ready to ask and places to go. Typed
   words get "Search for …" (free) and "Ask Libro …" (one credit); Enter

@@ -576,6 +576,7 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "`possible_duplicates`, concepts that share its words: if one is the same subject, " +
         "`update` it and `delete` the new one, or `propose` a merge. `concepts` writes up to " +
         `100, with a result per item (the first ${BATCH_DUPLICATE_LOOKUPS} get duplicates). ` +
+        "A body over 2,000 characters still writes and comes back with a `note` to split it. " +
         "May be held for approval: `proposed: true` and a `url` mean it waits, unsearchable; " +
         "tell the person. Related writes go in one request: `request` on the first, then its " +
         "`request_id`.",

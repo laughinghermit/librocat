@@ -163,8 +163,19 @@ export function Sections({
  * Named facts in a section (a concept's shelf, tags and links; what a
  * version changed): the name muted in a narrow column, its value beside it.
  */
-export function Facts({ children }: { children: React.ReactNode }) {
-  return (
+export function Facts({
+  children,
+  stacked = false,
+}: {
+  children: React.ReactNode;
+  /** In a narrow column (a document's facts beside it): each name, small, over its value. */
+  stacked?: boolean;
+}) {
+  return stacked ? (
+    <dl className="flex flex-col text-sm [&>dd]:pb-4 [&>dd:last-child]:pb-0 [&>dt]:pb-1 [&>dt]:text-xs">
+      {children}
+    </dl>
+  ) : (
     <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">{children}</dl>
   );
 }

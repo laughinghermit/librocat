@@ -241,12 +241,21 @@ export const kindsOf = (counts: Record<string, number>) =>
  * many concepts are beneath it. `needs`: what waits for the person beneath
  * a folder, or on a file.
  */
+/** The most concepts a folder read as one page brings at a time, bodies and all. */
+const READ_PAGE = 20;
+
 export const folder = mutation({
   args: {
     path: v.string(),
     cursor: v.optional(v.union(v.string(), v.null())),
     order: orderV,
     limit: v.optional(v.number()),
+    /**
+     * Each listed concept with its `body` too: the folder read as one page
+     * (the dashboard's Read view). One body row a concept of the page, so
+     * O(page); the caller asks for a short page (READ_PAGE at most).
+     */
+    bodies: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
@@ -255,7 +264,9 @@ export const folder = mutation({
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const { needs } = await needsHere(c, ws);
-        const limit = pageSize(args.limit);
+        const limit = args.bodies
+          ? Math.min(pageSize(args.limit), READ_PAGE)
+          : pageSize(args.limit);
         let kids: { folders: Folder[]; capped: boolean };
         let docs: Doc<"concepts">[];
         let cursor: string | null;
@@ -296,6 +307,9 @@ export const folder = mutation({
           count = read.files.length;
         }
         const rows = docs.filter((d) => d.cid !== THESAURUS_ID);
+        const bodies = args.bodies
+          ? await Promise.all(rows.map((d) => model.bodyOf(c, ws._id, d.cid)))
+          : null;
         const who = await whoWrote(
           c,
           rows.map((d) => ({ authors: d.authors ?? [] })),
@@ -314,7 +328,10 @@ export const folder = mutation({
           about:
             path && ws.foldersBuilt ? ((await folderOf(c, ws._id, path))?.about ?? null) : null,
           capped: kids.capped,
-          files: rows.map((d) => ({
+          // The library, for what the dashboard remembers a library at a time (the view chosen).
+          library: ws._id,
+          files: rows.map((d, i) => ({
+            ...(bodies ? { body: bodies[i]?.body ?? "" } : {}),
             id: d.cid,
             title: d.title ?? d.cid,
             type: d.type,
@@ -421,6 +438,8 @@ export const files = mutation({
             kind: s.kind,
             label: fileKindWords(s.kind),
             bytes: s.fileBytes ?? s.bytes,
+            // Where it came from, for its row's second line: its file's name, else its address.
+            ...((s.filename ?? s.location) ? { from: s.filename ?? s.location } : {}),
             ...(s.mime ? { mime: s.mime } : {}),
             status: s.status ?? "ready",
             updatedAt: s.updatedAt,

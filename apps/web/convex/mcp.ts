@@ -12,6 +12,7 @@
  */
 
 import { findSecret } from "@librocat/core/format";
+import { longConceptNote } from "@librocat/core/library";
 import { accepted, mimeOf } from "@librocat/core/sources";
 import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
@@ -718,9 +719,19 @@ export const ingest = mutation({
           );
         }
         return await model.ingest(c, ws, args, writer, { duplicates: duplicates ?? true });
-      }),
+      }).then((out) => withLength(out, args.body)),
     ),
 });
+
+/**
+ * A write whose body is over the soft limit still succeeds; its result says
+ * so in `note` (core's longConceptNote), unless it already carries one.
+ */
+function withLength<T>(out: T, body: string | undefined): T {
+  const note = longConceptNote(body);
+  if (!note || !out || typeof out !== "object" || "note" in out) return out;
+  return { ...out, note };
+}
 
 export const update = mutation({
   args: {
@@ -785,7 +796,7 @@ export const update = mutation({
         const moved = await model.rename(c, ws, id, new_id, writer);
         if (Object.keys(args).length === 0) return moved;
         return { ...moved, ...(await model.update(c, ws, moved.id, args, writer)) };
-      }),
+      }).then((out) => withLength(out, args.body)),
     ),
 });
 

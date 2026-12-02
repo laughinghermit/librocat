@@ -209,6 +209,24 @@ export function wayTo(value: string): string[] {
   return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
 }
 
+/**
+ * A folder read as one page: its concepts as they came (by title), an
+ * introduction first ("Start here…", or an `index`/`readme` id). Pure.
+ */
+export function readOrder<T extends { id: string; title: string }>(files: T[]): T[] {
+  const first = (f: T) =>
+    /^start here\b/i.test(f.title) || /(^|\/)(index|readme|start-here)$/i.test(f.id);
+  return [...files.filter(first), ...files.filter((f) => !first(f))];
+}
+
+/** A list's address with one row open in it (`?open=<id>`), or with none (`id` null). Pure. */
+export function openHref(href: string, id: string | null): string {
+  const url = new URL(href, "https://librocat.invalid");
+  if (id) url.searchParams.set("open", id);
+  else url.searchParams.delete("open");
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 /** A row of the tree under a folder: a folder (it may hold more) or a file. */
 export type TreeNode = {
   value: string;

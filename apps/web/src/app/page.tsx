@@ -71,7 +71,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 580,
       alt: "librocat's Library, listed like a file explorer: the folders api, billing, decisions, deploys, oncall, and product, each with how many concepts it holds and when it last changed, then the concepts beside them.",
     },
-    body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved. Ask it where something is, and it can show you the place in your open dashboard.",
+    body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved. Ask it where something is, and it can show you the place in your open dashboard, where a folder of concepts reads as one page.",
   },
   {
     title: "Your whole team, in sync",

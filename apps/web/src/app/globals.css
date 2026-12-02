@@ -270,3 +270,21 @@
     scrollbar-gutter: stable;
   }
 }
+
+/* Printed (a folder read as one page): the document alone, at its own height. */
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body * {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  [data-slot="resizable-panel-group"],
+  [data-slot="resizable-panel"] {
+    display: block !important;
+    height: auto !important;
+  }
+}
