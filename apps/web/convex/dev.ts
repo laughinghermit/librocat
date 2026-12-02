@@ -88,6 +88,28 @@ export const addMember = internalMutation({
 });
 
 /**
+ * An invite emailed to `email` from `userId`, waiting 7 days, as an Admin's
+ * agent leaves one (manage.ts), without the email (team.e2e). LIBROCAT_E2E=1 only.
+ */
+export const addEmailInvite = internalMutation({
+  args: { workspaceId: v.id("workspaces"), userId: v.string(), email: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { workspaceId, userId, email }) => {
+    if (process.env.LIBROCAT_E2E !== "1") {
+      throw new Error("addEmailInvite is off: set LIBROCAT_E2E=1 on a dev deployment");
+    }
+    await ctx.db.insert("invites", {
+      workspaceId,
+      code: `e2e-${Date.now()}`,
+      createdBy: userId,
+      email,
+      expiresAt: Date.now() + 7 * 86_400_000,
+    });
+    return null;
+  },
+});
+
+/**
  * Set how much a user's default library keeps (SOURCE_BYTES in model.ts), and
  * of it how much is text (TEXT_BYTES), so a test meets the cap.
  */

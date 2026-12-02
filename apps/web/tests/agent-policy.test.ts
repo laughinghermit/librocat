@@ -38,6 +38,7 @@ const FREE = [
   "form.cancel",
   "library.add-menu",
   "nav.update",
+  "team.invites",
 ];
 
 const ASK = [
@@ -68,6 +69,7 @@ const ASK = [
   "team.remove",
   "team.seat",
   "team.revoke",
+  "team.revoke-invite",
   "agents.disconnect",
   "billing.plan",
   "billing.seats",

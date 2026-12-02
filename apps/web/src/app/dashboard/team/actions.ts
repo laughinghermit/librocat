@@ -74,6 +74,11 @@ export async function revokeInvite(): Promise<TeamResult> {
   return run((token) => fetchMutation(api.team.revokeInvite, {}, { token }));
 }
 
+/** Revoke the invite emailed to one person: its link stops working, and its address goes. */
+export async function revokeEmailInvite(email: string): Promise<TeamResult> {
+  return run((token) => fetchMutation(api.team.revokeEmailInvite, { email }, { token }));
+}
+
 export async function removeMember(userId: string): Promise<TeamResult> {
   return run((token) => fetchMutation(api.team.removeMember, { userId }, { token }));
 }

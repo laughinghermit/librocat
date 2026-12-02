@@ -54,6 +54,7 @@ export const CONTROLS = {
   "form.cancel": { tier: "free" }, // closing a form without saving
   "library.add-menu": { tier: "free" }, // the Add menu, and its "Save a link" (the save asks)
   "nav.update": { tier: "free" }, // the stale tab's Reload into the new version: nothing changes
+  "team.invites": { tier: "free" }, // Settings › Team's list of invites emailed and waiting
 
   // Ask first: an ordinary write, once the person allows it.
   "needs.decide": { tier: "ask", does: "Decide this item in Needs you" },
@@ -88,6 +89,7 @@ export const CONTROLS = {
   "team.remove": { tier: "ask", does: "Remove a member" },
   "team.seat": { tier: "ask", does: "Add a seat" },
   "team.revoke": { tier: "ask", does: "Turn the invite link off" },
+  "team.revoke-invite": { tier: "ask", does: "Revoke an invite emailed to someone" },
   "agents.disconnect": { tier: "ask", does: "Disconnect an agent" },
   "billing.plan": { tier: "ask", does: "Choose or change a plan" },
   "billing.seats": { tier: "ask", does: "Change the seats" },

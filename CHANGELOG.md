@@ -16,7 +16,11 @@ change a tool argument. A patch version never does.
   An Editor's or Reader's agent is refused and told whom to ask. An
   emailed invite works only for that address, for 7 days, and holds a
   seat until then. `status` now says whether Approve changes is on, and
-  gives an Admin's agent the seats and the invites waiting. Removing
+  gives an Admin's agent the seats and the invites waiting. Settings ›
+  Team lists the emailed invites waiting, with who sent each and the
+  days left, and an Admin revokes one there or through
+  `manage_library`'s `revoke_invite`. The privacy page says how long an
+  invited address is kept and that the invite is one email. Removing
   people, billing, and deleting stay on the dashboard.
 
 - History, an audit trail of who changed what. An open concept has one

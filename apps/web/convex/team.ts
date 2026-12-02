@@ -13,7 +13,15 @@ import { mutation, query } from "./_generated/server";
 import { appLabel } from "./apps";
 import { authComponent } from "./auth";
 import { authUserId, personId } from "./identity";
-import { INVITES_NEED_TEAM, inviteLive, isShareLink, newCode, setRoleIn } from "./manage";
+import {
+  INVITES_NEED_TEAM,
+  inviteLive,
+  invitesWaitingIn,
+  isShareLink,
+  newCode,
+  revokeInviteIn,
+  setRoleIn,
+} from "./manage";
 import {
   currentWorkspaceForUserId,
   ensureWorkspace,
@@ -127,6 +135,9 @@ export const overview = query({
       members,
       inviteCode: invite?.code ?? null,
       inviteRole: invite?.role === "reader" ? ("reader" as const) : ("editor" as const),
+      // An Admin's: the invites emailed to people, still waiting (manage.ts,
+      // whose role check a paused admin wouldn't pass).
+      invites: admin && !pausedIn(ws, userId) ? await invitesWaitingIn(ctx, ws, userId) : [],
     };
   },
 });
@@ -174,6 +185,19 @@ export const revokeInvite = mutation({
   handler: async (ctx) => {
     const { ws } = await requireAdmin(ctx);
     await removeInvites(ctx, ws._id);
+    return null;
+  },
+});
+
+/**
+ * Revoke an invite emailed to one person (manage.ts): its row and the
+ * address go. An Admin's, checked by the rules module.
+ */
+export const revokeEmailInvite = mutation({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    const { userId, ws } = await requireWorkspaceRole(ctx);
+    await revokeInviteIn(ctx, ws, userId, email);
     return null;
   },
 });

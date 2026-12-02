@@ -1,7 +1,8 @@
 /**
  * Managing a library: its name, Approve changes, inviting people, and their
  * roles. One set of rules for both doors: the dashboard's own mutations
- * (workspaces.renameLibrary, changes.setApprovals, team.setRole), which a
+ * (workspaces.renameLibrary, changes.setApprovals, team.setRole,
+ * team.revokeEmailInvite), which a
  * person runs, and the MCP's `manage_library` (mcp.ts manage), which their
  * agent runs as them, in the library it signed in to. Each change is an
  * Admin's: the role is read here, from the library, never taken from a
@@ -10,7 +11,8 @@
  * Inviting by email is the agent's door only: an agent never reads the
  * dashboard's share link (docs/cloud.md), so it names the person instead,
  * and librocat emails them a link that only their address can use, for
- * INVITE_DAYS days (team.accept checks both).
+ * INVITE_DAYS days (team.accept checks both). Settings › Team lists the
+ * invites waiting, and an Admin revokes one there or through the agent.
  *
  * The rules a change follows and the sentence that previews it are pure,
  * for the unit tests (tests/manage.test.ts).
@@ -25,7 +27,7 @@ import { sendEmail } from "./email";
 import { limitInvites } from "./limits";
 import { pausedIn, type Role, roleIn } from "./membership";
 import { seatsOf } from "./model";
-import { peopleOf } from "./people";
+import { nameOf, peopleOf } from "./people";
 import { teamHomeOf, teamPeople } from "./teamCover";
 
 /** How long an emailed invite works. */
@@ -40,6 +42,7 @@ export type ManageRequest =
   | { action: "rename"; name: string }
   | { action: "set_approvals"; on: boolean }
   | { action: "invite"; email: string; role: "editor" | "reader" }
+  | { action: "revoke_invite"; email: string }
   | { action: "set_role"; person: string; role: Role };
 
 /** Each action, as the sentence that refuses it says it. */
@@ -47,6 +50,7 @@ const VERBS: Record<ManageRequest["action"], string> = {
   rename: "rename it",
   set_approvals: "turn Approve changes on or off",
   invite: "invite people",
+  revoke_invite: "revoke an invite",
   set_role: "change someone's role",
 };
 
@@ -188,6 +192,11 @@ export function previewOf(
         (facts.replaces ? ` It replaces the invite already sent to ${req.email}.` : "")
       );
     }
+    case "revoke_invite":
+      return (
+        `Revoke the invite emailed to ${req.email} for ${lib}: its link stops working, its ` +
+        "seat is free again, and librocat deletes the address. They aren't told."
+      );
     case "set_role": {
       const t = facts.target as Member;
       const who = t.name && t.email ? `${t.name} (${t.email})` : (t.email ?? t.name ?? "them");
@@ -379,6 +388,58 @@ export async function seatsFor(
   return { total: seatsOf(home ?? ws), used, waiting };
 }
 
+/** An emailed invite waiting, as Settings › Team lists it. */
+export type InviteWaiting = {
+  email: string;
+  role: "editor" | "reader";
+  expiresAt: number;
+  invitedBy: string;
+};
+
+/**
+ * The invites emailed to people that still work, oldest first, with who
+ * sent each: an Admin's to see (Settings › Team; `status` lists them too).
+ */
+export async function invitesWaitingIn(
+  ctx: QueryCtx,
+  ws: Doc<"workspaces">,
+  userId: string,
+): Promise<InviteWaiting[]> {
+  await requireAdminIn(ctx, ws, userId, "revoke_invite");
+  const now = Date.now();
+  const rows = (await emailedInvites(ctx, ws._id)).filter((r) => inviteLive(r, now));
+  const people = await peopleOf(
+    ctx,
+    rows.map((r) => r.createdBy),
+  );
+  return rows.map((r) => ({
+    email: r.email as string,
+    role: r.role === "reader" ? "reader" : "editor",
+    expiresAt: r.expiresAt ?? now,
+    invitedBy: nameOf(people.get(r.createdBy)),
+  }));
+}
+
+/**
+ * Revoke the invite emailed to `email`, an Admin's change: its row, and the
+ * address it holds, go at once (an expired one too). Returns the address.
+ */
+export async function revokeInviteIn(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  userId: string,
+  email: string,
+): Promise<string> {
+  await requireAdminIn(ctx, ws, userId, "revoke_invite");
+  const clean = cleanEmail(email);
+  const rows = (await emailedInvites(ctx, ws._id)).filter((r) => r.email === clean);
+  if (rows.length === 0) throw new ConvexError(noInviteFor(clean));
+  for (const r of rows) await ctx.db.delete(r._id);
+  return clean;
+}
+
+const noInviteFor = (email: string) => `no invite is waiting for ${email}: see \`status\``;
+
 // ---- manage_library (mcp.ts manage) -------------------------------------------
 
 const SITE = () => (process.env.SITE_URL ?? "https://librocat.com").replace(/\/$/, "");
@@ -425,6 +486,9 @@ export function requestOf(a: {
         );
       }
       return { action: "invite", email: a.email, role: a.role ?? "editor" };
+    case "revoke_invite":
+      if (a.email === undefined) throw need("email");
+      return { action: "revoke_invite", email: a.email };
     case "set_role":
       if (a.person === undefined) throw need("person");
       if (a.role === undefined) throw need("role");
@@ -506,10 +570,10 @@ export async function manageIn(
         email,
         expiresAt,
       });
-      const me = members.find((m) => m.userId === userId);
+      // The Admin by the name they gave, else their address: the email names them.
       const message = inviteEmail({
         library,
-        inviter: me?.name ?? me?.email ?? "A teammate",
+        inviter: nameOf((await peopleOf(ctx, [userId])).get(userId)),
         role: req.role,
         url: `${SITE()}/invite/${code}`,
         email,
@@ -527,6 +591,17 @@ export async function manageIn(
           `librocat is emailing ${email} a link to join. They take a seat when they join; ` +
           "until then the invite waits in `status`.",
       };
+    }
+    case "revoke_invite": {
+      const email = cleanEmail(req.email);
+      const now = Date.now();
+      const live = (await emailedInvites(ctx, ws._id)).some(
+        (r) => r.email === email && inviteLive(r, now),
+      );
+      if (!live) throw new ConvexError(noInviteFor(email));
+      if (!confirm) return previewed(previewOf({ ...req, email }, { library }));
+      await revokeInviteIn(ctx, ws, userId, email);
+      return { done: true, revoked: email };
     }
   }
 }

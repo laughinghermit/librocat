@@ -5,7 +5,13 @@ import { ButtonLink } from "@/components/nav-button-link";
 import { CheckoutButton } from "@/components/plan-cards";
 import { Section, SectionNote, Sections } from "@/components/section";
 import { SortOrder } from "@/components/sort-order";
-import { AddSeat, InviteLink, RemoveMember, RoleMenu } from "@/components/team-controls";
+import {
+  AddSeat,
+  InviteLink,
+  RemoveMember,
+  RevokeEmailInvite,
+  RoleMenu,
+} from "@/components/team-controls";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -17,13 +23,14 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { agentMark } from "@/lib/agent-policy";
 import { agentsOf } from "@/lib/home";
 import { getAgents, getMe, getSeatPrice, getTeam } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 import { usd } from "@/lib/site";
 import { siteOrigin } from "@/lib/site-origin";
-import { shortWho } from "@/lib/utils";
+import { shortWho, timeLeft } from "@/lib/utils";
 
 export const metadata = { title: "Team | librocat" };
 
@@ -37,8 +44,9 @@ function agentsSentence(agents: { app: string; usedAt: number | null }[]) {
 const ROLE_LABEL = { admin: "Admin", editor: "Editor", reader: "Reader" } as const;
 
 /**
- * Settings › Team: inviting people (an Admin's), the members with their
- * roles, and the agents in your libraries, yours with Disconnect.
+ * Settings › Team: inviting people (an Admin's), the invites an Admin's
+ * agent emailed and still waiting, the members with their roles, and the
+ * agents in your libraries, yours with Disconnect.
  */
 export default async function TeamPage({
   searchParams,
@@ -134,6 +142,39 @@ export default async function TeamPage({
                   ))
                 )}
               </div>
+            </Section>
+          )}
+
+          {/* Invites an Admin's agent emailed (manage_library), still waiting: an Admin's. */}
+          {team.admin && team.invites.length > 0 && (
+            <Section
+              title="Invites waiting"
+              note="Each link works only for its address. A waiting invite holds a seat."
+            >
+              <ItemGroup {...agentMark("team.invites")}>
+                <Capped limit={10}>
+                  {team.invites.map((i) => (
+                    <Item key={i.email} variant="flush" size="sm">
+                      <ItemMedia>
+                        <Avatar>
+                          <AvatarFallback>{(i.email[0] ?? "?").toUpperCase()}</AvatarFallback>
+                        </Avatar>
+                      </ItemMedia>
+                      <ItemContent className="min-w-0">
+                        <ItemTitle className="max-w-full">
+                          <span className="break-all">{i.email}</span>
+                        </ItemTitle>
+                        <ItemDescription>
+                          {ROLE_LABEL[i.role]}, invited by {i.invitedBy}, {timeLeft(i.expiresAt)}.
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions wrap>
+                        <RevokeEmailInvite email={i.email} />
+                      </ItemActions>
+                    </Item>
+                  ))}
+                </Capped>
+              </ItemGroup>
             </Section>
           )}
 

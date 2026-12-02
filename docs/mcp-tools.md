@@ -23,7 +23,7 @@ token (OAuth 2.1) and is stateless. Seventeen tools.
 | `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it). `your_requests`: the caller's newest 20 change requests, each `waiting`, `approved`, `rejected` (with the admin's `note`), or `withdrawn` (see "Approve changes" below) | `kind?`, `limit?`, `days?` |
 | `propose` | File a proposal for the person to decide: a `merge` with the agent's draft of the target (Libro checks it), `supersede`, `deprecate`, or `synonym` | `kind`, `subject`, `target?`, `reason`, `draft?` |
 | `decide` | Carry out the person's decision on a proposal: `approve` (applied as a revision), `dismiss`, or `verify` (a concept past its review date still holds). Approving a `date` proposal may carry the review date the person picked instead. Refused while the library approves changes | `id`, `decision`, `date?` |
-| `manage_library` | An Admin's changes to the library, as the person: `rename` it, `set_approvals` (Approve changes on; off is the dashboard's), `invite` someone by email as an Editor or a Reader, or `set_role` of a person in it. Without `confirm` it changes nothing and returns a `preview`; `confirm: true` does it ("Managing the library" below) | `action`, `name?`, `on?`, `email?`, `person?`, `role?`, `confirm?` |
+| `manage_library` | An Admin's changes to the library, as the person: `rename` it, `set_approvals` (Approve changes on; off is the dashboard's), `invite` someone by email as an Editor or a Reader, `revoke_invite` that invite, or `set_role` of a person in it. Without `confirm` it changes nothing and returns a `preview`; `confirm: true` does it ("Managing the library" below) | `action`, `name?`, `on?`, `email?`, `person?`, `role?`, `confirm?` |
 
 ### Who changed what: `changed`
 
@@ -187,7 +187,7 @@ as a change request until an Admin approves it on the dashboard:
 
 ## Managing the library
 
-An Admin's agent can do four of the dashboard's Settings changes with
+An Admin's agent can do five of the dashboard's Settings changes with
 `manage_library`, as its person, in the library it signed in to
 (`convex/manage.ts`, the same rules as the dashboard's buttons):
 
@@ -196,6 +196,7 @@ An Admin's agent can do four of the dashboard's Settings changes with
 | `rename` | `name` (at most 60 characters) | Renames the library; its slug, and so every agent's MCP URL, stays |
 | `set_approvals` | `on: true` | Turns Approve changes on. `on: false` is refused: "Turning approvals off is done by an Admin in the dashboard: Settings › Library." Approvals are the check on agents' own writes, so an agent never takes them off |
 | `invite` | `email`, `role?` (`editor`, the default, or `reader`) | Emails that address a link to join; only that address can use it, for 7 days, and it holds a seat until then |
+| `revoke_invite` | `email` | Revokes the invite waiting for that address: its link stops working, its seat is free, and its row and the address are deleted. The person isn't told |
 | `set_role` | `person` (email, or a name only one member has), `role` (`admin`, `editor`, `reader`) | Changes their role; never the owner's (always an admin), nor your own (another admin changes it) |
 
 - **A preview, then the change.** A call without `confirm` changes
@@ -222,7 +223,10 @@ An Admin's agent can do four of the dashboard's Settings changes with
   the invites still waiting; on a plan of one seat it's refused ("invites
   need the Team plan"), and on librocat.com a library sends at most 20
   invite emails a day. Joining still checks the seats. An Admin's `status`
-  lists the invites waiting.
+  lists the invites waiting, and so does Settings › Team, where an Admin
+  revokes one too (`team.revokeEmailInvite`, the same `manage.ts` rules).
+  An invite's row, with the address, is deleted when it's used, revoked,
+  replaced, or after its 7 days.
 - **Not here.** Removing a person, leaving, deleting a library or an
   account, billing, seats and plans, signing out, and disconnecting an
   agent stay on the dashboard. Nothing is written to History for these

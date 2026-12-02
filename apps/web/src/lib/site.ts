@@ -21,7 +21,7 @@ export const site = {
   jurisdiction: "the State of Delaware, USA",
   // The date at the top of Terms, Privacy, Security, and Disclaimer. Change it
   // whenever one of them changes.
-  legalUpdated: "November 18, 2026",
+  legalUpdated: "December 2, 2026",
   productLine: "librocat is a Laughing Hermit, Inc. product.",
   // The one-line footer/disclaimer truth: what this is at its core.
   atItsCore:
