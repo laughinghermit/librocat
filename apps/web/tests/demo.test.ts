@@ -21,6 +21,7 @@ import {
   DEMO_REQUEST,
   DEMO_SENT_BACK,
   DEMO_SOURCES,
+  demoSteps,
   linked,
   linksIn,
 } from "../convex/demo";
@@ -147,6 +148,42 @@ describe("the demo's concepts", () => {
     for (const h of DEMO_HISTORY) revisions.set(h.id, (revisions.get(h.id) ?? 1) + 1);
     const several = [...revisions.values()].filter((n) => n >= 2 && n <= 4);
     expect(several.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("the seed's order of writes", () => {
+  test("no step names a concept an earlier step didn't write, and Needs you comes after them all", () => {
+    const now = Date.UTC(2026, 11, 2, 9, 0);
+    const steps = demoSteps(now);
+    expect(steps.filter((s) => s.kind === "create")).toHaveLength(DEMO_CONCEPTS.length);
+    const written = new Set<string>();
+    let last = 0;
+    for (const s of steps) {
+      expect(s.at, `${s.kind} ${s.id}`).toBeGreaterThanOrEqual(last);
+      expect(s.at, `${s.kind} ${s.id}`).toBeLessThan(now);
+      last = s.at;
+      if (s.kind === "create") {
+        expect(written.has(s.id), `${s.id} written twice`).toBe(false);
+        written.add(s.id);
+        continue;
+      }
+      // An update refuses a concept that isn't there, and a see-also naming one.
+      expect(written.has(s.id), `${s.kind} on ${s.id} before it was written`).toBe(true);
+      if (s.kind === "related") {
+        for (const r of DEMO_CONCEPTS[s.n]?.related ?? []) {
+          expect(written.has(r), `${s.id}'s see-also ${r} before it was written`).toBe(true);
+        }
+      }
+    }
+    // What the last step names (proposals, requests, questions) is all written by then.
+    for (const p of DEMO_PROPOSALS) {
+      if (p.kind !== "synonym") expect(written.has(p.subject), p.subject).toBe(true);
+    }
+    for (const id of [DEMO_CHANGE.id, DEMO_SENT_BACK.id, DEMO_OUT_OF_DATE.id]) {
+      expect(written.has(id), id).toBe(true);
+    }
+    // The same order on every run of the same moment.
+    expect(demoSteps(now)).toEqual(steps);
   });
 });
 
