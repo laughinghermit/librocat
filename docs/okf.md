@@ -37,6 +37,19 @@ several to get per-project views; that is what a shelf is for. Split only
 when access must differ (a client under NDA, personal vs employer): that is
 a second library, which an agent reaches when you pick it at its sign-in.
 
+On librocat.com the shelves are also kept as data: a `shelves` table, one
+row a shelf with how many concepts it holds and when one last changed
+(`apps/web/convex/shelves.ts`). Only the part before the first `/` counts
+(`a/b/c` is on `a`), and ids with no `/` share one unshelved bucket (`""`;
+the dashboard calls it General); the thesaurus is on none. The table is
+derived: every write, rename and delete keeps it in step, and
+`shelves:rebuildShelves` (one library) or `migrations:backfillShelves`
+(every library; `force: true` to recount all) builds it again from the
+concepts. The Library's Shelves view and `list` with `format: "shelves"`
+read it, so listing shelves costs as many rows as there are shelves. It is
+not part of the OKF bundle: an export carries the ids, and an import
+counts them again.
+
 ## Links become the graph
 
 Only Markdown links to `.md` targets become graph edges:

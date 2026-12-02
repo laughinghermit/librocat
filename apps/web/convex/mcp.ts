@@ -48,6 +48,7 @@ import {
   promote,
   readyReference,
 } from "./reference";
+import { shelvesOf } from "./shelves";
 import * as sources from "./sources";
 import { ensureWorkspace, workspaceForUserId } from "./workspaces";
 
@@ -422,6 +423,24 @@ export const listPage = mutation({
       model.listPage(c, ws._id, { ...args, me: args.author ? caller.userId : undefined }),
     );
   },
+});
+
+/**
+ * `list` with `format: "shelves"`: the library's shelves, most recently
+ * changed first, each with how many concepts it holds (shelves.ts). `""`
+ * is the concepts with no shelf. Reads the shelf rows, never the concepts.
+ */
+export const shelves = mutation({
+  args: { library },
+  handler: async (ctx, { library: slug }) =>
+    await asReader(ctx, slug, async (c, ws) => {
+      const { shelves, total, more } = await shelvesOf(c, ws._id);
+      return {
+        shelves: shelves.map((s) => ({ shelf: s.shelf, count: s.count, updated_at: s.updatedAt })),
+        total,
+        ...(more ? { more: true } : {}),
+      };
+    }),
 });
 
 export const graph = mutation({

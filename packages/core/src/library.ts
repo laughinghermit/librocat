@@ -360,6 +360,17 @@ export function shelfPrefix(shelf: string): string {
   return s ? `${s}/` : "";
 }
 
+/**
+ * The shelf a concept id sits on: its part before the first `/`
+ * ("deploys/blue-green" is on "deploys", "a/b/c" on "a"); "" for an id with
+ * no `/`, the one unshelved bucket (the dashboard names it "General").
+ * `shelfPrefix(shelfOf(id))` scopes a read to it.
+ */
+export function shelfOf(id: string): string {
+  const slash = id.indexOf("/");
+  return slash === -1 ? "" : id.slice(0, slash);
+}
+
 // ---- accessions: an id is never reused (Dana, A Library Primer, ch. XIX) -----
 
 /**

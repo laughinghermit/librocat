@@ -44,7 +44,7 @@
  */
 
 import { assertNoSecrets, isStale, reviewDate, staleAfterOf, stem } from "@librocat/core/format";
-import { THESAURUS_ID, type Thesaurus } from "@librocat/core/library";
+import { shelfOf, THESAURUS_ID, type Thesaurus } from "@librocat/core/library";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -528,7 +528,6 @@ export const screenCandidates = internalQuery({
     const docs = (await scanConcepts(ctx, ws, "recent")).docs.filter(
       (d) => d.cid !== THESAURUS_ID && d.status !== "deprecated",
     );
-    const shelfOf = (cid: string) => (cid.includes("/") ? cid.split("/")[0] : "");
     const candidates: Candidate<Doc<"concepts">>[] = [];
     // Within a shelf: every pair, the 200 most recently changed of each.
     const byShelf = new Map<string, Doc<"concepts">[]>();

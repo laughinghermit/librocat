@@ -811,6 +811,8 @@ export const seedDemoData = internalMutation({
       });
       if (id && q.opened) await ctx.db.patch(id, { answeredBy: q.opened });
     }
+    // The shelves as of the concepts' back-dated changes (shelves.ts).
+    await ctx.scheduler.runAfter(0, internal.shelves.rebuildShelves, { workspaceId: wsId });
     return {
       library: DEMO_LIBRARY,
       workspaceId: wsId,

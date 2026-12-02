@@ -19,6 +19,7 @@ import { metered } from "./metered";
 import * as model from "./model";
 import { nameOf, peopleOf } from "./people";
 import { questionsSince, summarize } from "./reference";
+import { shelvesOf } from "./shelves";
 import { describe, LIST_SOURCES, newestSources, roomBytes } from "./sources";
 import { authUserId, requireWorkspace, requireWritableWorkspace } from "./workspaces";
 
@@ -251,14 +252,46 @@ export const library = mutation({
      * or oldest first (the Library's sort). None: concepts by id (A–Z).
      */
     order: v.optional(v.union(v.literal("newest"), v.literal("oldest"))),
+    /**
+     * Only concepts written by this author: an agent's name, `human:<userId>`
+     * (a `people` entry's `author`), a member's email, or "me".
+     */
+    author: v.optional(v.string()),
+    /**
+     * Only concepts that last changed from `since` (ms, included) to `until`
+     * (ms, not included): the Date filter, a range on when each changed. A
+     * dated list with no `order` comes newest first.
+     */
+    since: v.optional(v.number()),
+    until: v.optional(v.number()),
+    /**
+     * The library's shelves instead of a page of concepts (the Library's
+     * Shelves view): `shelves` holds them, newest first, and `concepts` is
+     * empty unless `query` searches. Read from the shelves table: as many
+     * rows as shelves, never the concepts.
+     */
+    shelves: v.optional(v.boolean()),
+    /**
+     * Also `people`: who can be an author here, for the Who filter (the
+     * library's members and its connected agents, a few rows).
+     */
+    people: v.optional(v.boolean()),
   },
-  handler: async (ctx, { query, cursor, review, needs, order, ...filters }) => {
+  handler: async (
+    ctx,
+    { query, cursor, review, needs, shelves: wantShelves, people: wantPeople, ...rest },
+  ) => {
     const ws = await requireWorkspace(ctx);
     const me = (await authUserId(ctx)) ?? undefined;
+    const dated = rest.since !== undefined || rest.until !== undefined;
+    const order = rest.order ?? (dated ? "newest" : undefined);
+    const { order: _, ...filters } = rest;
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         let page: { concepts: Concept[]; cursor: string | null };
-        if (query?.trim()) {
+        if (wantShelves && !query?.trim()) {
+          page = { concepts: [], cursor: null };
+        } else if (query?.trim()) {
           // As many as a search returns: the Library pages through them.
           const found: Concept[] = await model.search(c, ws._id, {
             query,
@@ -323,11 +356,47 @@ export const library = mutation({
           status,
           // Needs you, read only when asked.
           review: shelf ? await overviewOf(c, ws, { shelf, status, newest }) : null,
+          // The Shelves view's list, read only when asked (shelves.ts).
+          shelves: wantShelves ? await shelvesOf(c, ws._id) : null,
+          // The Who filter's choices, read only when asked.
+          people: wantPeople ? await authorsHere(c, ws) : null,
         };
       }),
     );
   },
 });
+
+/**
+ * Who can be an author in this library, for the Who filter: its members
+ * (`author` is `human:<userId>`, `name` the name they gave) and the agents
+ * connected to it (`author` its name, `name` the app's). A few rows each.
+ */
+async function authorsHere(ctx: QueryCtx, ws: Doc<"workspaces">) {
+  const members = await ctx.db
+    .query("members")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+    .take(PEOPLE_MAX);
+  const people = await peopleOf(
+    ctx,
+    members.map((m) => m.userId),
+  );
+  const agents = await ctx.db
+    .query("agents")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+    .take(PEOPLE_MAX);
+  const names = [...new Set(agents.map((a) => a.name.trim()).filter(Boolean))];
+  return [
+    ...members.map((m) => ({
+      author: `human:${m.userId}`,
+      name: nameOf(people.get(m.userId)),
+      kind: "person" as const,
+    })),
+    ...names.map((n) => ({ author: n, name: appLabel(n), kind: "agent" as const })),
+  ];
+}
+
+/** The most members, and agents, the Who filter lists. */
+const PEOPLE_MAX = 200;
 
 type Concept = Awaited<ReturnType<typeof model.listPage>>["concepts"][number] & {
   snippet?: string;
@@ -442,12 +511,15 @@ export const history = mutation({
   args: {
     cursor: v.optional(v.union(v.string(), v.null())),
     order: v.optional(v.union(v.literal("newest"), v.literal("oldest"))),
+    /** Only changes written from `since` (ms, included) to `until` (ms, not included): the Date filter. */
+    since: v.optional(v.number()),
+    until: v.optional(v.number()),
   },
-  handler: async (ctx, { cursor, order }) => {
+  handler: async (ctx, { cursor, order, since, until }) => {
     const ws = await requireWorkspace(ctx);
     const admin = await isAdmin(ctx, ws);
     return await metered(ctx, ws, (c) =>
-      model.libraryHistory(c, ws._id, cursor ?? null, admin, order ?? "newest"),
+      model.libraryHistory(c, ws._id, cursor ?? null, admin, order ?? "newest", { since, until }),
     );
   },
 });
