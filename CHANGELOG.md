@@ -7,6 +7,16 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Folders at any depth: every `/` in an id is a folder, counted with what's
+  directly in it and what's beneath it, and joined to other folders by the
+  links and see-alsos between their concepts. The dashboard's new Library
+  browses them as a file explorer (Needs you, Concepts, Files, History, and
+  a map of the top folders). `list` with `format: "shelves"` takes `dir` to
+  list the folders inside a folder, and each result says its `total`.
+  Existing libraries are counted by `migrations:backfillFolders`.
+- The demo library (`dev:seedDemo`) is now about 120 concepts in six folders,
+  two months of changes, twelve files, and every kind of Needs you item.
+
 - Change requests, like a pull request but simpler. With Approve changes
   on, an agent groups related writes into one request with its own title
   and message for the reviewer (`request`, then `request_id`, on `ingest`,
