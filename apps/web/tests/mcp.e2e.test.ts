@@ -127,6 +127,7 @@ run("the hosted tool surface works end to end over Streamable HTTP", async () =>
     "graph",
     "ingest",
     "list",
+    "manage_library",
     "propose",
     "review_shelf",
     "search",
