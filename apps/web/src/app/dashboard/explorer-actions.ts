@@ -1,15 +1,15 @@
 "use server";
 
 import { folderOfValue, type TreeChildren, UNFILED } from "@/lib/explorer";
-import { getChildren, getFiles, getHistory, getNeeds } from "@/lib/librocat";
+import { getChildren, getFiles, getHistory } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
-import { fileKids, folderKids, historyKids, needKids } from "@/lib/tree-nodes";
+import { fileKids, folderKids, historyKids } from "@/lib/tree-nodes";
 
 /**
  * What's inside a folder of the explorer's tree, for a branch opened
  * there: one counted call, made once a branch and kept by the tree. It
- * answers with every folder that call read (Needs you's items come with
- * each request's changed files), so their branches open without another.
+ * answers with every folder that call read, so their branches open
+ * without another. Needs you's kinds come with the tree itself (layout).
  */
 export async function treeChildren(value: string, tz = 0): Promise<Record<string, TreeChildren>> {
   await requireSession();
@@ -23,11 +23,6 @@ export async function treeChildren(value: string, tz = 0): Promise<Record<string
     const { data, error } = await getChildren(path, true);
     if (!data) return fail(error, "folder");
     return folderKids(path, data.folders, data.files, data.count);
-  }
-  if (v === "needs" || v.startsWith("needs/")) {
-    const { data, error } = await getNeeds();
-    if (!data) return fail(error, "items");
-    return needKids(data);
   }
   if (v.startsWith("files/")) {
     const kind = v.slice(6);

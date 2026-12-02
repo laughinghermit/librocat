@@ -87,7 +87,7 @@ describe("where an address is in the tree", () => {
     expect(folderOfValue("files/pdf")).toBeNull();
   });
 
-  test("a file is under its kind; an item is under Needs you, one list", () => {
+  test("a file is under its kind; an item's page marks its kind under Needs you", () => {
     expect(placeOf("/dashboard/files/pdf/s1")).toEqual({
       root: "files",
       value: "file:s1",
@@ -97,9 +97,10 @@ describe("where an address is in the tree", () => {
     expect(placeOf("/dashboard/files/pdf")?.value).toBe("files/pdf");
     expect(placeOf("/dashboard/needs/approve/p1")).toEqual({
       root: "needs",
-      value: "need:p1",
+      value: "needs/approve",
       parent: "needs",
     });
+    expect(placeOf("/dashboard/needs/merges/p2")?.value).toBe("needs/merges");
     expect(placeOf("/dashboard/needs/merges")?.value).toBe("needs");
     expect(placeOf("/dashboard/needs")?.value).toBe("needs");
     expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("day:2026-12-01");

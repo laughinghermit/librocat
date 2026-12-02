@@ -9,7 +9,7 @@ import {
   MenuContextTrigger as MenuContextTriggerPrimitive,
   MenuItem as MenuItemPrimitive,
 } from "@ui-sdk/react/menu"
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 
@@ -46,8 +46,10 @@ const CELL = {
    * where the first slot does.
    */
   decide: "w-46 max-md:w-auto",
-  /** What waits for the person on a row, in words ("3 waiting", "A move"). */
+  /** What waits for the person on a row, in words ("3 waiting", "Move"). */
   needs: "w-36",
+  /** What a Needs you item asks, in a few words ("Review by Mar 2, 2027"): a phone keeps it, narrower. */
+  what: "w-48 max-md:w-28",
 } as const
 
 /** Below which width a column gives way, before the phone's own cut. */
@@ -493,19 +495,6 @@ function ChangeLetter({ mark, className }: { mark: "M" | "A" | "D"; className?: 
   )
 }
 
-/**
- * A row's far right edge: one quiet chevron on a row that opens a folder,
- * and the same room, empty, on the rows and the heading beside it, so the
- * columns line up.
- */
-function GridOpens({ shown = false }: { shown?: boolean }) {
-  return (
-    <span aria-hidden="true" className="-ml-3 flex w-4 shrink-0 justify-end text-muted-foreground">
-      {shown && <ChevronRightIcon className="size-4" />}
-    </span>
-  )
-}
-
 export {
-  ChangeLetter, Grid, GridActions, GridGroup, GridOpens, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, GridWaits, NeedsDot }
+  ChangeLetter, Grid, GridActions, GridGroup, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, GridWaits, NeedsDot }
 export type { GridCellKind, GridNarrow, RowTarget }

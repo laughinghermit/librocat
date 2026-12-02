@@ -28,8 +28,15 @@ export function Pane({
   file = false,
   wide = false,
   facts,
+  action,
   children,
 }: {
+  /**
+   * The document's one action ("Request a change"): the first thing in the facts column from
+   * `xl`, level with the title, so the title has its line to itself. Below `xl` FileHead
+   * shows the same action on a line of its own under the meta line.
+   */
+  action?: ReactNode;
   /** A document's facts, in the right side bar. */
   facts?: ReactNode;
   crumbs: Crumb[];
@@ -50,7 +57,7 @@ export function Pane({
         // facts right beside it from `xl` (under it below that). The pair is centred as one.
         <div className="page-block flex min-w-0 flex-col max-xl:max-w-2xl xl:flex-row xl:gap-12">
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-          <FactsSide>{facts}</FactsSide>
+          <FactsSide action={action}>{facts}</FactsSide>
         </div>
       ) : file ? (
         // A file alone: one column at a reading measure, centred in the room it has.
@@ -93,19 +100,19 @@ export function FileHead({
 }) {
   return (
     <header className="flex flex-col gap-1 pt-6 pb-6">
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="type-title min-w-0 break-words">
-          {title}
-          {badges && (
-            <span className="ml-3 inline-flex gap-2 align-middle font-sans tracking-normal">
-              {badges}
-            </span>
-          )}
-        </h1>
-        {action && <div className="flex shrink-0 pt-1 print:hidden">{action}</div>}
-      </div>
+      {/* The rhythm under a title: 8px to its gist, 4px to the meta line, 24px to what follows. */}
+      <h1 className="type-title mb-1 min-w-0 break-words">
+        {title}
+        {badges && (
+          <span className="ml-3 inline-flex gap-2 align-middle font-sans tracking-normal">
+            {badges}
+          </span>
+        )}
+      </h1>
       {gist && <p className="text-base text-pretty text-muted-foreground">{gist}</p>}
       {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
+      {/* Below `xl` the facts are under the text: the action has a line of its own here. */}
+      {action && <div className="flex pt-3 xl:hidden print:hidden">{action}</div>}
     </header>
   );
 }

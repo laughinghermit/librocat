@@ -23,7 +23,6 @@ import {
   noteText,
   pastKeeping,
   prune,
-  withNoteMarks,
 } from "../convex/notes";
 
 describe("a note's words", () => {
@@ -137,24 +136,6 @@ describe("how long a note is kept", () => {
       [undefined, undefined],
       [undefined, undefined],
     ]);
-  });
-});
-
-describe("the tree's marks", () => {
-  test("a note marks its concept, and counts in every folder above it", () => {
-    const marks = withNoteMarks({ concepts: ["a/x"], folders: [["a", 1]] }, [
-      { cid: "a/b/y" },
-      { dir: "a/c" },
-      { cid: "top" },
-    ]);
-    expect(new Set(marks.concepts)).toEqual(new Set(["a/x", "a/b/y", "top"]));
-    expect(new Map(marks.folders)).toEqual(
-      new Map([
-        ["a", 3],
-        ["a/b", 1],
-        ["a/c", 1],
-      ]),
-    );
   });
 });
 

@@ -123,7 +123,7 @@ task, not a decision to wait for:
   `for_note`. Several writes for one note go in one request (`request`,
   then `request_id`), each with `for_note`.
 - The note closes with your write (`note_closed: true`); when it is held,
-  the person sees the change under Approve changes beside their note.
+  the person sees the change under Change requests beside their note.
 - When the note is unclear, or asks for something the library shouldn't
   hold (a secret, a guess), write nothing and tell your person; they can
   dismiss it on the dashboard.

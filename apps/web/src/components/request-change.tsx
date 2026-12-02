@@ -53,7 +53,7 @@ export function RequestChangeDialog({
       controller.close();
       setText("");
       setError(null);
-      toast("Left for your agents. It comes back under Approve changes.");
+      toast("Left for your agents. It comes back under Change requests.");
     });
   return (
     <Dialog controller={controller}>

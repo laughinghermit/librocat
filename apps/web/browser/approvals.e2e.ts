@@ -1,8 +1,8 @@
-/** Approve changes: with the switch on, an agent's write waits in Needs you for an admin. */
+/** Approve changes: with the switch on, an agent's write waits in Needs you (Change requests) for an admin. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { seedConcepts, signIn } from "./support.ts";
+import { openRoot, seedConcepts, signIn } from "./support.ts";
 
 test("Approve changes: an agent's new concept waits in Needs you until an admin approves it", async ({
   app,
@@ -38,11 +38,21 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
     screen.getByRole("navigation", "Breadcrumb").getByText("Needs you", { exact: true }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 1 item")).toBeVisible();
-  // Needs you is one list; the request is in it, a change request marked as a new file.
-  const row = screen.getByRole("link", /^New concept: /).first();
+  // Needs you is one list; the request is in it, named by its concept's title, its What
+  // saying the ask, and nothing said twice (no letter, no prefix).
+  const row = screen.getByRole("link", "Deploy freeze").first();
   await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText("New concept", { exact: true }).first()).toBeVisible();
+  await expect(screen.getByText(/^New concept: /)).toBeHidden();
   await expect(
     browser.locator('[data-slot="grid-row"] [role="img"][aria-label="new"]'),
+  ).toHaveCount(0);
+  // The owner decides it: who approves isn't said to them.
+  await expect(screen.getByText("An Admin approves this")).toBeHidden();
+  // The tree shows its kind under Needs you.
+  await openRoot(browser, "needs");
+  await expect(
+    browser.locator('[role="tree"] a[href="/dashboard/needs?kind=approve"]'),
   ).toHaveCount(1);
   // Its row opens the request's one page, under the way back: a new concept reads as it will, in its own section.
   await row.tap();

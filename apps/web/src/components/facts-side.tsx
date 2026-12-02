@@ -7,13 +7,15 @@ import type { ReactNode } from "react";
  * scroll of their own, staying in view down a long document. Below that,
  * and on a phone, they are a "Details" part under the text.
  */
-export function FactsSide({ children }: { children: ReactNode }) {
+export function FactsSide({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <aside
       aria-label="Details"
       data-slot="facts-side"
       className="mt-8 border-t py-6 xl:sticky xl:top-0 xl:mt-0 xl:w-64 xl:shrink-0 xl:self-start xl:border-t-0 xl:pt-8 print:hidden"
     >
+      {/* The document's one action, level with its title (explorer-pane.tsx Pane `action`). */}
+      {action && <div className="flex pb-6 max-xl:hidden">{action}</div>}
       <h2 className="type-heading pb-3 xl:hidden">Details</h2>
       {children}
     </aside>

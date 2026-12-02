@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowRight,
   Clock,
   Folder,
   Inbox,
@@ -262,7 +261,7 @@ export function HeaderSearch({
                   ))}
                 </CommandGroup>
               )}
-              {places.length + shownDoings.length > 0 && (
+              {places.length > 0 && (
                 <>
                   <CommandSeparator />
                   <CommandGroup>
@@ -278,9 +277,17 @@ export function HeaderSearch({
                       >
                         {turning(`go:${p.key}`, ROOT_ICON[p.key] ?? <Folder />)}
                         <span className="truncate">{p.name}</span>
-                        <CommandHint>{p.within ?? <ArrowRight />}</CommandHint>
+                        {p.within && <CommandHint>{p.within}</CommandHint>}
                       </CommandItem>
                     ))}
+                  </CommandGroup>
+                </>
+              )}
+              {shownDoings.length > 0 && (
+                <>
+                  <CommandSeparator />
+                  <CommandGroup>
+                    <CommandGroupLabel>Actions</CommandGroupLabel>
                     {shownDoings.map((d) => (
                       <CommandItem
                         key={d.key}

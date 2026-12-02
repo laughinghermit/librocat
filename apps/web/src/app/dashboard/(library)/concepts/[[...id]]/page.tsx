@@ -58,6 +58,8 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
   // Editors and Admins may leave a note for agents; a Reader reads.
   const role = (await getTree()).data?.role;
   const canAsk = role !== undefined && role !== "reader";
+  // The document's one action: beside the title in the facts column, or under the meta line.
+  const ask = canAsk ? <RequestChangeButton target={{ id }} /> : undefined;
   const dir = dirOf(id);
   // A change request waiting on it: the page can show the concept as proposed, and decide it.
   const waits = data?.proposals.find(
@@ -81,6 +83,7 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
           : undefined
       }
       facts={data && concept ? <ConceptFacts id={id} page={data} /> : undefined}
+      action={ask}
     >
       {!data || !concept ? (
         <div className="pt-4">
@@ -97,11 +100,15 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
             }
             gist={concept.description || undefined}
             meta={<ConceptMeta concept={concept} />}
-            // The document's one action, on its title's line.
-            action={canAsk ? <RequestChangeButton target={{ id }} /> : undefined}
+            action={ask}
           />
           {change ? (
-            <ProposedSwitch id={id} request={change} part={partHref(change, waits?.id ?? change)}>
+            <ProposedSwitch
+              id={id}
+              request={change}
+              part={partHref(change, waits?.id ?? change)}
+              kind={waits?.kind ?? "edit"}
+            >
               <ConceptView id={id} page={data} />
             </ProposedSwitch>
           ) : (

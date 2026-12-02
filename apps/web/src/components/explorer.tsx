@@ -89,12 +89,11 @@ import {
 
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
 export type TreeRoots = {
+  /** What needs the person: the items they decide (lib/explorer.ts needsYou). */
   needs: number;
-  /** What waits for an agent: listed under Needs you too, after the person's. */
-  waiting: number;
   concepts: number;
   files: number;
-  /** What's under Concepts and Files (lib/tree-nodes.ts); Needs you's items are read when it opens. History has nothing under it. */
+  /** What's under Needs you (its kinds), Concepts and Files (lib/tree-nodes.ts); History's days are read when it opens. */
   kids: Record<string, TreeChildren>;
   /** What waits for the person: the concepts it names, and how many items beneath each folder. */
   marks: {
@@ -657,13 +656,16 @@ function ExplorerTree() {
     [roots.marks],
   );
   const needsOf = (n: TreeNode) =>
-    n.value === UNFILED
-      ? needing.unfiled
-      : n.value.startsWith("concepts/")
-        ? (needing.folders.get(n.value.slice(9)) ?? 0)
-        : n.value.startsWith("concept:") && needing.concepts.has(n.value.slice(8))
-          ? 1
-          : 0;
+    // A kind of Needs you carries its own dot: what the person decides in it.
+    n.value.startsWith("needs/")
+      ? (n.needs ?? 0)
+      : n.value === UNFILED
+        ? needing.unfiled
+        : n.value.startsWith("concepts/")
+          ? (needing.folders.get(n.value.slice(9)) ?? 0)
+          : n.value.startsWith("concept:") && needing.concepts.has(n.value.slice(8))
+            ? 1
+            : 0;
 
   /**
    * Pressing a folder's row, anywhere on it, as in an IDE: open, it closes
@@ -848,13 +850,9 @@ function ExplorerTree() {
         loadChildren={(item: string) => load(item)}
       >
         {ROOTS.map((r) => {
-          // Needs you's items are read when it opens; Concepts' and Files' folders came with
-          // the tree; History is one timeline, with nothing under it.
-          const branch =
-            r.value === "needs"
-              ? roots.needs + roots.waiting > 0
-              : // History's days are read when it opens, like Needs you's items.
-                r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
+          // Needs you's kinds, Concepts' and Files' folders came with the tree; History's days
+          // are read when it opens.
+          const branch = r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
           const n = counts[r.value];
           const waits =
             r.value === "needs"

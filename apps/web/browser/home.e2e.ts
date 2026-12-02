@@ -220,7 +220,7 @@ test("the tree's links are the keyboard's: a ring for the keyboard, none for a c
   await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
 });
 
-test("Needs you is one list: each item's kind, a decision on its row, and the agent's", async ({
+test("Needs you is one list of what the person decides: each row says each thing once", async ({
   app,
   screen,
   browser,
@@ -245,25 +245,38 @@ test("Needs you is one list: each item's kind, a decision on its row, and the ag
   await app.open("/dashboard");
   await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 2 items")).toBeVisible();
-  // Needs you is one list: the items themselves, each with its kind, and what waits for an
-  // agent after the person's, said so in Kind. No folders of kinds.
-  await expect(screen.getByText("Needs a review date: Pricing").first()).toBeVisible();
-  await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
-  const kinds = await browser.evaluate(() =>
+  // Each row is its concept's own title, and its What says the ask: no prefix, no sentence.
+  await expect(screen.getByText("Pricing", { exact: true }).first()).toBeVisible();
+  await expect(screen.getByText("Needs a review date: Pricing")).toBeHidden();
+  const asks = await browser.evaluate(() =>
     Array.from(document.querySelectorAll('main [data-slot="grid-row"]')).map(
       (r) =>
         Array.from(r.children)
           .map((c) => c.textContent?.trim() ?? "")
-          .find((t) => t === "Confirm" || t === "Waiting for your agent") ?? "",
+          .find((t) => t.startsWith("Review by ")) ?? "",
     ),
   );
-  expect(kinds).toEqual(["Confirm", "Confirm", "Waiting for your agent"]);
+  expect(asks).toHaveLength(2);
+  for (const a of asks) expect(a).toMatch(/^Review by [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  // What waits for an agent isn't the person's: not in their list, and no count of theirs.
+  await expect(screen.getByText(/zebra crossing rules/)).toBeHidden();
+  await expect(screen.getByText("An Admin approves this")).toBeHidden();
   await expect(screen.getByRole("button", "Filter")).toBeHidden();
-  // A kind's old folder is the list narrowed to it.
-  await app.open("/dashboard/needs/agent");
+  // The tree shows Needs you's kinds, the pane their items: only kinds with something in them.
+  await openRoot(browser, "needs");
+  await expect(screen.getByRole("link", "Confirm, 2 items")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("link", "Waiting for your agent, 1 item")).toBeVisible();
+  await expect(screen.getByRole("link", /^Change requests, /)).toBeHidden();
+  // A kind narrows the list (`?kind=`); the agent's lists its own, to dismiss only.
+  await screen.getByRole("link", "Waiting for your agent, 1 item").tap();
   await expect(browser).toHaveURL(/\/dashboard\/needs\?kind=agent$/, { timeout: 20_000 });
   await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
-  await expect(screen.getByText("Needs a review date: Pricing")).toBeHidden();
+  await expect(screen.getByText("No answer yet").first()).toBeVisible();
+  await expect(screen.getByText("Pricing", { exact: true })).toBeHidden();
+  // A kind's old folder is the list narrowed to it.
+  await app.open("/dashboard/needs/confirm");
+  await expect(browser).toHaveURL(/\/dashboard\/needs\?kind=confirm$/, { timeout: 20_000 });
+  await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText("Confirm");
   // In Concepts, a folder with something waiting says how many in its Needs you column, in
   // words: the green dot is the tree's alone.
   await app.open("/dashboard/concepts");
@@ -271,22 +284,24 @@ test("Needs you is one list: each item's kind, a decision on its row, and the ag
     timeout: 20_000,
   });
   await expect(browser.locator('main [data-slot="needs-dot"]')).toHaveCount(0);
-  // Inside the folder, each concept says what waits on it, as its own page does, linking to it.
+  // Inside the folder, each concept says what waits on it in the list's own words, linking to it.
   await app.open("/dashboard/folders/plans");
   await expect(browser.locator('[role="row"] [data-slot="grid-waits"]')).toHaveText(
-    ["A review date", "A review date"],
+    ["Review date", "Review date"],
     { timeout: 20_000 },
   );
-  await expect(browser.locator('[data-slot="grid-waits"]').first()).toHaveAttribute(
-    "href",
-    /\/dashboard\/needs\?/,
-  );
-  // A review date has nothing to read before deciding: it has no page. Its row carries
-  // its one sentence, which opens the concept to check, its folder, and its decisions.
-  await app.open("/dashboard/needs");
-  await expect(screen.getByText("Needs a review date: Launch").first()).toBeVisible({
+  const item = await browser.locator('[data-slot="grid-waits"]').first().getAttribute("href");
+  expect(item).toMatch(/\/dashboard\/needs\?item=./);
+  // Its item is brought out on Needs you's list, and the tree marks its kind.
+  await app.open(item ?? "/dashboard/needs");
+  await expect(browser.locator('[data-slot="grid-row"][data-focused]')).toHaveCount(1, {
     timeout: 20_000,
   });
+  await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText("Confirm");
+  // The address it had as a page lands on its row.
+  const row = new URL(await browser.evaluate(() => window.location.href)).searchParams.get("item");
+  await app.open(`/dashboard/needs/confirm/${row}`);
+  await expect(browser).toHaveURL(/\/dashboard\/needs\?item=./, { timeout: 20_000 });
   // Both dates are of concepts in plans: each row names the folder.
   await expect(
     browser.locator('[data-slot="grid-row"] a[href="/dashboard/folders/plans"]'),
@@ -296,15 +311,6 @@ test("Needs you is one list: each item's kind, a decision on its row, and the ag
   // One other decision is a button beside the first, not a menu of one.
   await expect(screen.getByRole("button", "Dismiss").first()).toBeVisible();
   await expect(screen.getByRole("button", "More")).toBeHidden();
-  // In the tree it's a file under Needs you: choosing it brings its row out, on the same screen.
-  await openRoot(browser, "needs");
-  await screen.getByRole("link", "Needs a review date: Launch, item").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/needs\?item=./, { timeout: 20_000 });
-  await expect(browser.locator('[data-slot="grid-row"][data-focused]')).toHaveCount(1);
-  // The address it had as a page lands on its row.
-  const row = new URL(await browser.evaluate(() => window.location.href)).searchParams.get("item");
-  await app.open(`/dashboard/needs/confirm/${row}`);
-  await expect(browser).toHaveURL(/\/dashboard\/needs\?item=./, { timeout: 20_000 });
   // Each date is approved on its own row ("Set date"), and the count goes down in the tree.
   // Nothing in the header row or the Decide heading approves them in bulk.
   await expect(browser.locator('[data-slot="grid-head"] button')).toHaveCount(0);
@@ -312,6 +318,8 @@ test("Needs you is one list: each item's kind, a decision on its row, and the ag
   await expect(screen.getByRole("link", "Needs you, 1 item")).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", /^Set /).first().tap();
   await expect(screen.getByRole("link", "Needs you, 0 items")).toBeVisible({ timeout: 20_000 });
+  // Only the agent's is left: the list says where it is.
+  await expect(screen.getByText(/What's left is your agent's/)).toBeVisible({ timeout: 20_000 });
   // Dismiss takes the question off the agent's list.
   await app.open("/dashboard/needs?kind=agent");
   await screen.getByRole("button", "Dismiss").tap();

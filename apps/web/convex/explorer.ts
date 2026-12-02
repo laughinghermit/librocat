@@ -45,7 +45,7 @@ import { openShelf } from "./libro";
 import { roleIn } from "./membership";
 import { metered } from "./metered";
 import * as model from "./model";
-import { notesByRequest, notesOut, withNoteMarks } from "./notes";
+import { notesByRequest, notesOut } from "./notes";
 import { nameOf, peopleOf } from "./people";
 import type { Group } from "./routing";
 import { shelvesOf } from "./shelves";
@@ -204,13 +204,11 @@ export const tree = mutation({
               count: person.filter((p) => p.group === g.group).length,
             })),
             agent: work.count,
-            // The dots: the concepts something waits on, and how many items beneath each
-            // folder; a person's note for agents (notes.ts) marks its concept and folders too.
+            // The dots: the concepts something waits on for a person, and how many items
+            // beneath each folder. A person's note for agents is an agent's to do: no dot.
             marks: {
-              ...withNoteMarks(
-                { concepts: [...needs.concepts], folders: [...needs.folders.entries()] },
-                work.notes,
-              ),
+              concepts: [...needs.concepts],
+              folders: [...needs.folders.entries()],
               // Concepts that exist only as a waiting change request: the tree lists
               // each in its folder, marked new, and opens it to what's proposed.
               adds: shelf.flatMap((p) =>

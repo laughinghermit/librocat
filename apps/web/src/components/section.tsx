@@ -92,7 +92,7 @@ export function SettingsSection({
     <div id={id} className="border-t py-section first:border-t-0 first:pt-0">
       <FieldSet className="min-w-0">
         {/* A heading inside the legend: a screen reader's list of headings still names the section. */}
-        <FieldLegend className="mb-1">
+        <FieldLegend className="mb-2">
           <h2>{title}</h2>
         </FieldLegend>
         {(description || note || action) && (

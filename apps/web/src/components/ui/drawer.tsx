@@ -40,7 +40,7 @@ function DrawerContent({
       <DrawerBackdropPrimitive className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
       <DrawerContentPrimitive
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col gap-2 overflow-y-auto bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
+          "scroll-quiet fixed inset-y-0 left-0 z-50 flex [scrollbar-gutter:auto] w-[min(20rem,85vw)] flex-col gap-2 overflow-y-auto bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
           className
         )}
         {...props}

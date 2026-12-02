@@ -17,7 +17,17 @@ change a tool argument. A patch version never does.
   "Copy link to this page") and Settings › Team, and shows in the header
   only until an agent has connected. A folder is its list: the Read view
   is gone (`?view=read` opens the list). The green dot is the tree's;
-  lists say what waits in a Needs you column ("3 waiting", "A move").
+  lists say what waits in a Needs you column ("3 waiting", "Move").
+- Needs you lists only what you decide. In the tree it opens to its
+  kinds (Change requests, Merges, Confirm, Retire, Waiting for your
+  agent), each narrowing the list; items are no longer tree rows. Each
+  row says each thing once: the concept's own title, What it asks in a
+  few words ("Edit", "Possible duplicate", "Review by Mar 2, 2027"),
+  where, since when, and the decision, with at most one chip. What waits
+  for your agent is its own kind, with no dot and no count, each row
+  dismissable. Someone who can't approve no longer sees dots or counts
+  for what they can't decide, and an Admin no longer sees "An Admin
+  approves this".
 - Concepts' top level shows only folders: concepts in no folder are
   listed under "Unfiled", the last folder. Nothing about them changes.
 - The side tree starts closed: four rows with their counts, and folders

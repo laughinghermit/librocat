@@ -19,7 +19,7 @@ import {
   UNFILED_NAME,
 } from "@/lib/explorer";
 import { conceptHref, getConceptPage, whoWrote } from "@/lib/librocat";
-import { itemHref, WAITS } from "@/lib/need-words";
+import { itemHref, waitsLine } from "@/lib/need-words";
 import { formatDate, link } from "@/lib/utils";
 
 // The page and its tab title share one counted call per request.
@@ -62,7 +62,7 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
                 </ButtonLink>
               }
             >
-              Needs you: {WAITS[p.kind] ?? "a decision"}.
+              {waitsLine(p.kind)}
             </FileNotice>
           ))}
           {read && snapshot && (
