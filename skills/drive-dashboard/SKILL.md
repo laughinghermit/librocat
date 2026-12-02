@@ -26,29 +26,30 @@ the user wants to see or do on the screen itself.
 
 ## What you can do, and who decides
 
-Every control is in one of three groups. A control's `confirm` in the
+Every control is in one of two groups. A control's `confirm` in the
 snapshot says which, before you try.
 
 - **Yours to do:** read the page; the Library's tabs (Needs you, Concepts,
   Files, History) and Settings' (Library, Team, Billing, Account); search
   fields, Filter and order, pages; open a concept, a file, a change
   request, or a History entry, and come back; switch library; open
-  Connect and copy a prompt or a command; type in a form's field.
-- **The user confirms** (`confirm` starts "Asks the person first"): a
-  decision in Needs you (approve, reject, replace, dismiss, a whole
-  group), approving or rejecting a change request, the library's name,
-  Approve changes, Add, Import, Export, the invite link and who it's for,
-  a member's role, the user's name, Libro's review by email,
-  pay-as-you-go. Your step waits while the page asks the user, "Your agent
-  wants to …", Allow or Don't allow. Only the user can answer; you can't
-  see the question. Tell the user what you're asking for before you send
-  the step, one change at a time.
-- **Only the user** (`confirm` starts "Only the person can do this"):
-  deleting the account, deleting, emptying, or leaving a library, removing
-  a member, disconnecting an agent, turning the invite link off, plans,
-  seats, checkout, the billing portal, signing out, creating a library.
-  The step is refused. Say what it does and where it is, and leave it to
-  them; look for no other way.
+  Connect and copy a prompt or a command; type in a form's field; the
+  Reload a page offers when librocat has a new version.
+- **The user confirms** (`confirm` starts "Asks the person first"):
+  everything that changes something. A decision in Needs you (approve,
+  reject, replace, dismiss, a whole group), approving or rejecting a
+  change request, the library's name, Approve changes, Add, Import,
+  Export, the invite link and who it's for, a member's role, the user's
+  name, Libro's review by email, pay-as-you-go; and deleting the account,
+  deleting, emptying, or leaving a library, removing a member,
+  disconnecting an agent, turning the invite link off, plans, seats,
+  checkout, the billing portal, signing out, creating a library. Your
+  step waits while the page asks the user, "Your agent wants to …", Allow
+  or Don't allow. Only the user can answer; you can't see the question.
+  Tell the user what you're asking for before you send the step, one
+  change at a time. Where the control has a confirmation of its own (a
+  dialog like "Delete “Acme”?"), your allowed step opens it and the user
+  confirms it themselves: you can't see or press it.
 
 Anything else on the page is refused too. A refused step comes back with
 `ok: false` and says why; nothing after it runs.

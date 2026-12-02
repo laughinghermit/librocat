@@ -138,7 +138,7 @@ test("a write waits for the person's Allow, which the agent can't give, and Undo
   await expect(screen.getByRole("alertdialog")).toBeHidden();
 });
 
-test("what only a person does is refused to the agent, and nothing changes", async ({
+test("deleting a library asks the person, and its own dialog stays the person's", async ({
   app,
   screen,
   browser,
@@ -150,24 +150,26 @@ test("what only a person does is refused to the agent, and nothing changes", asy
 
   const page = await snapshot(browser);
   expect(page.find((c) => c.label === "Delete library")?.confirm).toBe(
-    "Only the person can do this: Delete this library.",
+    "Asks the person first: Delete this library.",
   );
-  for (const steps of [
-    [{ ref: "Delete library", action: "press" }],
-    [{ ref: "Delete library", action: "press", args: ["Delete"] }],
-    [{ ref: "Empty library", action: "press" }],
-  ]) {
-    const r = await act(browser, steps);
-    expect(r.ok, JSON.stringify(steps)).toBe(false);
-  }
-  // No dialog opened for the person to find, and the library is as it was.
+  // Not allowed: nothing opens.
+  const declined = act(browser, [{ ref: "Delete library", action: "press" }]);
+  await expect(screen.getByText("Your agent wants to delete this library")).toBeVisible({
+    timeout: 10_000,
+  });
+  await screen.getByRole("button", "Don't allow").tap();
+  expect((await declined).ok).toBe(false);
   await expect(screen.getByRole("alertdialog")).toBeHidden();
-  const account = page.find((c) => c.component === "menu" && c.label === "Account");
-  expect(account).toBeTruthy();
-  const out = await act(browser, [
-    { ref: account?.ref ?? "", action: "press", args: ["Sign out"] },
-  ]);
-  expect(out.ok).toBe(false);
+
+  // Allowed: the library's own dialog opens, and only the person sees it.
+  const allowed = act(browser, [{ ref: "Delete library", action: "press" }]);
+  await screen.getByRole("button", "Allow").tap();
+  expect(await allowed).toMatchObject({ ok: true });
+  await expect(screen.getByRole("button", "Delete the library")).toBeVisible({ timeout: 10_000 });
+  expect(JSON.stringify(await snapshot(browser))).not.toContain("Delete the library");
+  const press = await act(browser, [{ ref: "Delete the library", action: "press" }]);
+  expect(press.ok).toBe(false);
+  await screen.getByRole("button", "Cancel").tap();
   await app.open("/dashboard/settings");
   await expect(screen.getByRole("textbox", "Library name")).toHaveValue("My library", {
     timeout: 20_000,

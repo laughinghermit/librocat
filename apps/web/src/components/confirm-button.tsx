@@ -41,7 +41,7 @@ export function ConfirmButton({
   primary = false,
   className,
 }: {
-  /** What it is to the agent bridge (lib/agent-policy.ts): its button, the dialog and its buttons. */
+  /** What it is to the agent bridge (lib/agent-policy.ts): its button asks; its dialog is the person's. */
   control: ControlId;
   /** The button that opens the dialog ("Delete library"). */
   label: ReactNode;
@@ -88,7 +88,9 @@ export function ConfirmButton({
       >
         {label}
       </AlertDialogTrigger>
-      <AlertDialogContent {...agentMark(control)}>
+      {/* The dialog is the person's own confirmation: the agent asked to open
+          it (lib/agent-policy.ts), and only the person answers it. */}
+      <AlertDialogContent {...agentMark(control)} data-agent-hidden>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
