@@ -103,7 +103,7 @@ function DrawerBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-body"
-      className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 text-sm", className)}
+      className={cn("scroll-quiet flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2 pb-4 pl-4 text-sm", className)}
       {...props}
     />
   )

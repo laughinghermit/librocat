@@ -64,7 +64,7 @@ export async function conceptPanel(id: string): Promise<Panel> {
       {body ? (
         long ? (
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region is reached by keyboard
-          <div className="max-h-128 overflow-y-auto pr-2" tabIndex={0}>
+          <div className="scroll-quiet max-h-128 overflow-y-auto pr-2" tabIndex={0}>
             <ConceptBody id={id} body={body} />
           </div>
         ) : (

@@ -266,11 +266,12 @@ export function ExplorerShell({
             minSize="200px"
             maxSize="440px"
             collapsible
-            className="max-md:hidden print:hidden"
+            // Folded shut it takes no room and shows nothing: no sliver of its scrollbar or account row.
+            className="overflow-hidden data-collapsed:invisible max-md:hidden print:hidden"
           >
             <div className="flex h-full flex-col">
               <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-2">
+              <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
                 {settings ? (
                   <SettingsSide current={settings} selfHost={selfHost} />
                 ) : (
@@ -293,10 +294,10 @@ export function ExplorerShell({
                 ) : (
                   <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
                 )}
-                <div className="min-h-0 flex-1 md:overflow-y-auto">
+                <div className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
                   {settings || pathname === "/dashboard/library/new" ? (
                     // A work page fills the pane, as a list does: the same edges, left and right.
-                    <div className="px-4 pb-16">{children}</div>
+                    <div className="px-4 pb-16 md:pr-2">{children}</div>
                   ) : (
                     <div className="frame pb-16">{children}</div>
                   )}
@@ -312,7 +313,7 @@ export function ExplorerShell({
               Which library this is, its folders and files, and your account.
             </DrawerDescription>
             <div className="shrink-0 border-b pb-2">{switcher}</div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
               {settings ? (
                 <SettingsSide current={settings} selfHost={selfHost} />
               ) : (
