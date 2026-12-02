@@ -1,10 +1,8 @@
-import { type Back, BackLink } from "@/components/back-link";
 import { cn } from "@/lib/utils";
 
 /**
- * A page's header, one shape for every dashboard page: on a detail page
- * (a file, a concept, a change request) its way back first (`back`, a
- * quiet button naming the Library tab it returns to); then one row, its
+ * A page's header, one shape for every dashboard page outside the
+ * explorer (Settings, Connect, a new library): one row, its
  * title in the book face with its badges and its actions on the right,
  * centred on the title (one filled button at most); at most one muted line
  * under the title (the meta line: what it is, who, when); `nav`, a page's
@@ -16,7 +14,6 @@ export function PageHeader({
   title,
   badges,
   description,
-  back,
   nav,
   children,
 }: {
@@ -25,14 +22,12 @@ export function PageHeader({
   badges?: React.ReactNode;
   /** The meta line: one short muted line. */
   description?: React.ReactNode;
-  back?: Back;
   nav?: React.ReactNode;
   /** The page's actions: `default` size buttons, `outline` but for the one filled. */
   children?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-inner pt-section pb-section">
-      {back && <BackLink {...back} />}
       <div
         className={cn(
           "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2",

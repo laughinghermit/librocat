@@ -1,7 +1,8 @@
 "use client";
 
-import { LogOut, Settings } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { LogOut, Search, Settings } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Brand } from "@/components/brand";
 import { type LibraryItem, LibrarySwitcher } from "@/components/library-switcher";
 import { TabLink } from "@/components/tab-link";
@@ -16,90 +17,143 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NavLink } from "@/components/ui/nav-link";
+import { Kbd, useShortcut } from "@/components/ui/shortcut";
+import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
 import { authClient } from "@/lib/auth-client";
+import { SEARCH, searchHref } from "@/lib/explorer";
 import { LIBRARY } from "@/lib/hrefs";
 import { settingsNav } from "@/lib/site";
 
 const under = (href: string, pathname: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
-/** What opens from the Library, and so is the Library's place in the bar. */
-const LIBRARY_PAGES = [
-  "/dashboard/concepts",
-  "/dashboard/sources",
-  "/dashboard/review",
-  "/dashboard/libro",
-  "/dashboard/connect",
-];
+/** Whether a page is one of Settings' (its tabs, and a new library). */
+export const inSettings = (pathname: string) =>
+  settingsNav.some((t) => under(t.href, pathname)) || pathname === "/dashboard/library/new";
+
+/** The slot the explorer puts the library's Add and Connect in (explorer.tsx): they need what its one call read. */
+export const HEADER_ACTIONS = "library-actions";
 
 /**
- * Each place over its pages: the Library with what opens from it (a
- * concept, a file, Needs you, a change request, Connect), and Settings
- * with its tabs and a new library.
- */
-export const isActive = (href: string, pathname: string) => {
-  if (href === "/dashboard") {
-    return pathname === href || LIBRARY_PAGES.some((p) => under(p, pathname));
-  }
-  if (href === "/dashboard/settings") {
-    return (
-      settingsNav.some((t) => under(t.href, pathname)) || pathname === "/dashboard/library/new"
-    );
-  }
-  return under(href, pathname);
-};
-
-/**
- * The dashboard's one bar: the brand (the mark and "librocat", home to the
- * Library), a rule, the library selector, its two places (the Library and
- * Settings), and you. It stays put while a person moves around: a click
- * keeps the screen on view until the next is ready, and the clicked place
- * shows a thin bar meanwhile (LinkPending). On a phone the places wrap
- * under it.
+ * The dashboard's one bar: the brand (home to the Library), the library
+ * selector, the search, what the open library offers (Add, Connect, from
+ * the explorer), Settings, and you. It stays put while a person moves
+ * around. On a phone the search and the library's actions are its second
+ * line, and Settings is in the account menu.
  */
 export function AppHeader({
-  items,
   email,
   libraries,
   selfHost,
 }: {
-  items: { href: string; label: string }[];
   email: string;
   libraries: LibraryItem[];
   selfHost: boolean;
 }) {
   const pathname = usePathname();
   return (
-    <header className="sticky top-0 z-10 border-b bg-background">
-      <div className="frame flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
+    <header className="sticky top-0 z-10 shrink-0 border-b bg-background">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2">
         <Brand href={LIBRARY} link={NavLink} className="shrink-0 gap-2 text-lg" />
         {/* The brand and the library are two things: a rule between them. */}
-        <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
-        <LibrarySwitcher libraries={libraries} selfHost={selfHost} />
-        <nav
-          aria-label="Dashboard"
-          className="order-last flex w-full flex-wrap gap-1 md:order-none md:w-auto"
-        >
-          {items.map((item) => (
-            <TabLink
-              key={item.href}
-              href={item.href}
-              current={isActive(item.href, pathname)}
-              variant="pill"
-            >
-              <span data-slot="nav-label">{item.label}</span>
-            </TabLink>
-          ))}
+        <span aria-hidden className="h-5 w-px shrink-0 bg-border max-md:hidden" />
+        <div className="min-w-0 max-md:flex-1">
+          <LibrarySwitcher libraries={libraries} selfHost={selfHost} />
+        </div>
+        <div className="order-last flex w-full min-w-0 items-center gap-2 md:order-none md:w-auto md:flex-1 md:justify-end md:pl-4">
+          <HeaderSearch />
+          <div id={HEADER_ACTIONS} className="flex shrink-0 items-center gap-2 empty:hidden" />
+        </div>
+        <nav aria-label="Dashboard" className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
+          <TabLink
+            href="/dashboard/settings"
+            current={inSettings(pathname)}
+            variant="pill"
+            className="max-md:hidden"
+          >
+            Settings
+          </TabLink>
+          <NavUser email={email} />
         </nav>
-        <NavUser email={email} />
       </div>
     </header>
   );
 }
 
-/** Who is signed in: account settings and sign out. */
+/** Where the person was before the search's results: Escape goes back there. */
+let before: string | null = null;
+
+/**
+ * The one search: what's typed is looked for when Enter is pressed, as
+ * words, in one call that costs no credit; its results fill the explorer's
+ * pane at an address of their own (`/dashboard/search?q=`). ⌘K or Ctrl K
+ * comes here from anywhere; Escape clears it and returns to where the
+ * person was. Nothing is asked while typing.
+ */
+function HeaderSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const searching = pathname === SEARCH;
+  const asked = searching ? (params.get("q") ?? "") : "";
+  const [text, setText] = useState(asked);
+  const [pending, start] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => setText(asked), [asked]);
+  useEffect(() => {
+    if (!searching) before = `${pathname}${params.size ? `?${params}` : ""}`;
+  }, [searching, pathname, params]);
+  useShortcut(
+    "mod+k",
+    () => {
+      input.current?.focus();
+      input.current?.select();
+    },
+    { description: "Search this library" },
+  );
+  return (
+    <search className="min-w-0 flex-1 md:max-w-xl">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = text.trim();
+          if (q) start(() => router.push(searchHref(q)));
+        }}
+      >
+        <InputGroup>
+          <InputGroupAddon>{pending ? <Spinner /> : <Search />}</InputGroupAddon>
+          <InputGroupInput
+            ref={input}
+            type="search"
+            name="q"
+            value={text}
+            maxLength={300}
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder="Search this library"
+            aria-label="Search this library"
+            {...agentMark("library.search")}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              setText("");
+              if (searching) start(() => router.push(before ?? LIBRARY));
+              else input.current?.blur();
+            }}
+          />
+          <InputGroupAddon align="inline-end">
+            <Kbd keys="mod+k" />
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
+    </search>
+  );
+}
+
+/** Who is signed in: settings, the account, and sign out. */
 function NavUser({ email }: { email: string }) {
   const router = useRouter();
   const initial = (email[0] ?? "?").toUpperCase();
@@ -107,13 +161,7 @@ function NavUser({ email }: { email: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="ml-auto"
-            aria-label="Account"
-            {...agentMark("account.menu")}
-          />
+          <Button variant="ghost" size="icon" aria-label="Account" {...agentMark("account.menu")} />
         }
       >
         <Avatar size="sm">
@@ -128,6 +176,13 @@ function NavUser({ email }: { email: string }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          <DropdownMenuItem
+            className="md:hidden"
+            onClick={() => router.push("/dashboard/settings")}
+          >
+            <Settings />
+            Settings
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/dashboard/account")}>
             <Settings />
             Account

@@ -342,16 +342,6 @@ export const enterprise = {
 /** Every ceiling, for whoever wants the fine print (docs/cloud.md). */
 export const LIMITS_URL = `${site.repo}/blob/main/docs/cloud.md#plans-and-quota`;
 
-/**
- * The dashboard's bar: two places. The Library is the main screen, and
- * Needs you and Connect open from it (its pinned rows' Review, its Connect
- * an agent); Team, Billing, and Account are tabs of Settings.
- */
-export const dashboardNav = [
-  { href: "/dashboard", label: "Library" },
-  { href: "/dashboard/settings", label: "Settings" },
-];
-
 /** Connect's header and cards, said once for the page and its loading state. */
 export const connectPage = {
   description:

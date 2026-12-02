@@ -31,6 +31,7 @@ import {
   DEMO_APPS,
   DEMO_CHANGE,
   DEMO_CONCEPTS,
+  DEMO_FOLDERS,
   DEMO_HISTORY,
   DEMO_LIBRARY,
   DEMO_OUT_OF_DATE,
@@ -42,7 +43,6 @@ import {
   DEMO_SOURCES,
   demoSteps,
   linked,
-  DEMO_FOLDERS,
 } from "./demo";
 import { demoPdf } from "./demoPdf";
 import { dateReason, humanDate, KIND_DAYS } from "./libro";

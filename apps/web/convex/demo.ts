@@ -1581,10 +1581,12 @@ export const DEMO_FOLDERS: Record<string, string> = {
   "billing/refunds": "When a refund is given, who approves it, and how it is made.",
   "billing/stripe": "The Stripe integration: its webhooks, its ids, and where they are reconciled.",
   decisions: "Choices the team made and why, kept so nobody has to argue them again.",
-  "decisions/security": "Security choices: what was weighed, what was accepted, and when to revisit.",
+  "decisions/security":
+    "Security choices: what was weighed, what was accepted, and when to revisit.",
   deploys: "How releases reach production, and how to undo one.",
   "deploys/ci": "What runs on every pull request, and what must pass before a merge.",
-  "deploys/environments": "Each environment: what runs there, who can reach it, and how it differs.",
+  "deploys/environments":
+    "Each environment: what runs there, who can reach it, and how it differs.",
   "deploys/kubernetes": "The cluster: how services are laid out, scaled, and given their secrets.",
   "deploys/runbooks": "Step-by-step procedures for releasing, rolling back, and migrating.",
   oncall: "Who answers when something breaks, and what they do first.",

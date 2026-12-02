@@ -32,7 +32,7 @@ export function SortOrder() {
       <ArrowDownUp aria-hidden className="size-4 text-muted-foreground" />
       <ToggleGroup
         aria-label="Sort"
-        {...agentMark("library.filter")}
+        {...agentMark("library.sort")}
         value={[order]}
         disabled={pending}
         // Pressing the pressed one leaves the order as it is.

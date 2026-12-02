@@ -160,7 +160,9 @@ export async function aboutOf(ctx: QueryCtx, ws: Id<"workspaces">, f: Folder): P
     f.total > f.count
       ? await ctx.db
           .query("folders")
-          .withIndex("by_workspace_parent_path", (q) => q.eq("workspaceId", ws).eq("parent", f.path))
+          .withIndex("by_workspace_parent_path", (q) =>
+            q.eq("workspaceId", ws).eq("parent", f.path),
+          )
           .take(ABOUT_NAMES)
       : [];
   const newest =

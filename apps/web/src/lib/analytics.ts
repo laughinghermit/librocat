@@ -21,19 +21,27 @@ export const DASHBOARD_PAGES = [
   "/dashboard/billing",
   "/dashboard/concepts",
   "/dashboard/connect",
+  "/dashboard/files",
+  "/dashboard/history",
   "/dashboard/library",
   "/dashboard/library/new",
   "/dashboard/libro",
+  "/dashboard/needs",
   "/dashboard/review",
+  "/dashboard/search",
   "/dashboard/settings",
   "/dashboard/settings/team",
   "/dashboard/sources",
   "/dashboard/team",
 ];
 
-/** Paths that name something, and the route each reports instead. */
+/** Paths that name something (a concept, a folder, a file, an item, a day), and the route each reports instead. */
 const NAMED: [RegExp, string][] = [
   [/^\/dashboard\/concepts\/./, "/dashboard/concepts/[...id]"],
+  [/^\/dashboard\/folders\/./, "/dashboard/folders/[...path]"],
+  [/^\/dashboard\/needs\/./, "/dashboard/needs/[...slug]"],
+  [/^\/dashboard\/files\/./, "/dashboard/files/[...slug]"],
+  [/^\/dashboard\/history\/./, "/dashboard/history/[day]"],
   [/^\/dashboard\/sources\/./, "/dashboard/sources/[id]"],
   [/^\/dashboard\/libro\/./, "/dashboard/libro/[id]"],
   [/^\/invite\/./, "/invite/[code]"],

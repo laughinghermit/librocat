@@ -263,7 +263,8 @@ export const folder = mutation({
               line: ws.foldersBuilt ? await aboutOf(c, ws._id, f) : "",
             })),
           ),
-          about: path && ws.foldersBuilt ? ((await folderOf(c, ws._id, path))?.about ?? null) : null,
+          about:
+            path && ws.foldersBuilt ? ((await folderOf(c, ws._id, path))?.about ?? null) : null,
           capped: kids.capped,
           files: rows.map((d) => ({
             id: d.cid,

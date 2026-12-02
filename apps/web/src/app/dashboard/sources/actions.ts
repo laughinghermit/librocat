@@ -4,11 +4,11 @@ import { fetchAction, fetchMutation } from "convex/nextjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getToken } from "@/lib/auth-server";
-import { sourceHref } from "@/lib/hrefs";
+import { FILES, fileHref } from "@/lib/explorer";
 import { api } from "../../../../convex/_generated/api";
 import { errorMessage } from "../../../lib/convex-error";
 
-/** Delete one kept source and its text, then back to the Library. The page confirms before calling. */
+/** Delete one kept source and its text, then back to Files. The page confirms before calling. */
 export async function deleteSource(form: FormData): Promise<void> {
   const id = String(form.get("id") ?? "");
   let query = "";
@@ -16,13 +16,13 @@ export async function deleteSource(form: FormData): Promise<void> {
     try {
       const token = await getToken();
       await fetchMutation(api.sources.remove, { id }, { token });
-      query = "?tab=files&done=deleted";
+      query = "?done=deleted";
     } catch (exc) {
       query = `?error=${encodeURIComponent(errorMessage(exc, "the source could not be deleted"))}`;
     }
   }
   revalidatePath("/dashboard", "layout");
-  redirect(`/dashboard${query}`);
+  redirect(`${FILES}${query}`);
 }
 
 /** The reading list: librocat fetches the page and keeps its text (paid plans), then opens it. */
@@ -43,8 +43,8 @@ export async function saveLink(form: FormData): Promise<void> {
     }
   }
   revalidatePath("/dashboard", "layout");
-  if (saved) redirect(`${sourceHref(saved)}?done=saved`);
-  redirect(`/dashboard${query}`);
+  if (saved) redirect(`${fileHref(saved)}?done=saved`);
+  redirect(`${FILES}${query}`);
 }
 
 /** An upload URL for one file: the browser sends the bytes straight to storage. */

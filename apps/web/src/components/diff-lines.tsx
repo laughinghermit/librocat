@@ -24,7 +24,8 @@ function folded(lines: DiffLine[], context: number): Shown[] {
 /**
  * A body's line diff in one framed box, the same everywhere (a change
  * request's page, a concept's History): lines removed struck through on a
- * pale red and marked −, lines added on a pale green and marked +. With
+ * pale red and marked −, lines added on a pale green and marked +, the
+ * words that changed inside a line a shade stronger when the diff has them. With
  * `context`, only that many unchanged lines show around each change; the
  * rest fold into "N unchanged lines".
  */
@@ -55,7 +56,21 @@ export function DiffLines({ lines, context }: { lines: DiffLine[]; context?: num
             }
           >
             {l.op === "add" ? "+ " : l.op === "remove" ? "− " : "  "}
-            {l.text}
+            {l.words
+              ? l.words.map((w, k) =>
+                  w.op === "same" ? (
+                    w.text
+                  ) : (
+                    <span
+                      // biome-ignore lint/suspicious/noArrayIndexKey: a line's runs have no ids
+                      key={k}
+                      className={w.op === "add" ? "bg-primary/20" : "bg-destructive/20"}
+                    >
+                      {w.text}
+                    </span>
+                  ),
+                )
+              : l.text}
           </div>
         ),
       )}

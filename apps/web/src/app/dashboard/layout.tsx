@@ -12,14 +12,14 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getLibraries, getMe, type Me } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
-import { dashboardNav, indexOveragePrice, usd } from "@/lib/site";
+import { indexOveragePrice, usd } from "@/lib/site";
 import { formatBytes } from "@/lib/utils";
 
 // A person's own library: never in a search engine.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-// The dashboard shell: one bar on top (three places don't need a sidebar)
-// and one column under it. It stays put as a person moves around: the
+// The dashboard shell: one bar on top, and under it the explorer (the
+// Library, at the window's full width) or a page's one column. It stays put as a person moves around: the
 // dashboard has no loading.tsx, so a click keeps the screen they're on
 // until the next one is ready (the clicked link shows a thin bar meanwhile,
 // link-pending.tsx), and never flashes grey placeholders. Coming back to
@@ -27,12 +27,10 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
   const [{ data: me }, { data: libraries }] = await Promise.all([getMe(), getLibraries()]);
-  const items = dashboardNav;
 
   return (
-    <>
+    <div className="flex min-h-dvh flex-col md:has-data-explorer:h-dvh">
       <AppHeader
-        items={items}
         email={me?.email ?? ""}
         libraries={(libraries ?? []).map((l) => ({
           id: l.id,
@@ -43,25 +41,29 @@ export default async function DashboardLayout({ children }: { children: React.Re
         }))}
         selfHost={selfHost}
       />
-      {/* A list fitted to the window (paged.tsx) ends near the window's foot, its page numbers the last line. */}
-      <main className="frame flex flex-1 flex-col pb-16 has-data-fit:pb-6">
-        {me?.paused.map((l) => (
-          <PausedBanner key={l.id} library={l} />
-        ))}
-        {!selfHost && me?.workspace?.grace && <GraceBanner workspace={me.workspace} />}
-        {!selfHost && me?.workspace && (
-          // Billing is where the banner leads: it says the same there.
-          <NotOnPage path="/dashboard/billing">
-            {/* A library in a grace is past its limits: the grace's banner says it. */}
-            {!me.workspace.grace && <LimitBanner workspace={me.workspace} />}
-            <CreditsBanner workspace={me.workspace} />
-          </NotOnPage>
-        )}
-        {children}
+      {/* The explorer fills the window, edge to edge, and scrolls inside its panes; every other page is the one framed column. */}
+      <main className="flex flex-1 flex-col md:has-data-explorer:min-h-0">
+        <div className="frame empty:hidden md:has-data-explorer:max-w-none">
+          {me?.paused.map((l) => (
+            <PausedBanner key={l.id} library={l} />
+          ))}
+          {!selfHost && me?.workspace?.grace && <GraceBanner workspace={me.workspace} />}
+          {!selfHost && me?.workspace && (
+            // Billing is where the banner leads: it says the same there.
+            <NotOnPage path="/dashboard/billing">
+              {/* A library in a grace is past its limits: the grace's banner says it. */}
+              {!me.workspace.grace && <LimitBanner workspace={me.workspace} />}
+              <CreditsBanner workspace={me.workspace} />
+            </NotOnPage>
+          )}
+        </div>
+        <div className="frame flex flex-1 flex-col pb-16 has-data-explorer:max-w-none has-data-explorer:px-0 has-data-explorer:pb-0 md:has-data-explorer:min-h-0">
+          {children}
+        </div>
       </main>
       <RefreshOnReturn />
       <AgentBridge />
-    </>
+    </div>
   );
 }
 
