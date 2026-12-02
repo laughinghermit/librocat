@@ -189,6 +189,7 @@ export async function NeedsPane({
     return (
       <Pane
         file={!!p}
+        wide={!!p}
         crumbs={[...crumbs, { label: p ? nameOf(p, data.titles) : "Decided" }]}
         here={{ kids: needKids(data, !group) }}
       >
@@ -532,87 +533,110 @@ function NeedItem({
           p.subject,
           ...(p.target && !["date", "stale", "gap", "shelve"].includes(p.kind) ? [p.target] : []),
         ];
+  const decision =
+    decides && p.route === "person" ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {p.kind === "date" && p.target ? (
+          <form action={primary.run} className="flex items-center gap-2">
+            <Input
+              name="date"
+              type="date"
+              aria-label="Review date"
+              required
+              min={tomorrow()}
+              defaultValue={p.target}
+              className="w-40"
+              {...agentMark("form.field")}
+            />
+            <SubmitButton {...agentMark(primary.control)}>Set review date</SubmitButton>
+          </form>
+        ) : (
+          <form action={primary.run}>
+            <SubmitButton {...agentMark(primary.control)}>{primary.label}</SubmitButton>
+          </form>
+        )}
+        {more.map((a) => (
+          <form key={a.label} action={a.run}>
+            <SubmitButton variant="outline" {...agentMark(a.control)}>
+              {a.label}
+            </SubmitButton>
+          </form>
+        ))}
+      </div>
+    ) : (
+      <p className="text-sm text-muted-foreground">
+        {p.route === "agent"
+          ? "An agent works this first; it comes to you once it's ready."
+          : reader
+            ? "Admins and Editors decide what waits here."
+            : "An Admin approves this."}
+      </p>
+    );
+  const links = named.map((id, i) => (
+    <span key={id}>
+      {i > 0 && " → "}
+      <ConceptLink id={id}>{titles[id] ?? id}</ConceptLink>
+    </span>
+  ));
   return (
     <>
-      <FileHead
-        title={nameOf(p, titles)}
-        badges={
-          p.sure && SURE_NOUNS[p.kind] ? <Badge variant="outline">Libro is sure</Badge> : undefined
-        }
-        meta={
-          <>
-            {p.reason}
-            {worked && ` ${worked.text}${worked.at === undefined ? "" : ` ${ago(worked.at)}`}.`}
-          </>
-        }
-      />
-      <div className="flex flex-col gap-6 pb-6">
-        {named.length > 0 && (
-          <p className="text-sm">
-            {named.map((id, i) => (
-              <span key={id}>
-                {i > 0 && " → "}
-                <ConceptLink id={id}>{titles[id] ?? id}</ConceptLink>
-              </span>
-            ))}
-          </p>
-        )}
-        {p.kind === "merge" && (
-          <section className="flex flex-col gap-2">
-            <h2 className="type-heading">The merged text</h2>
-            <p className="text-sm text-muted-foreground">
-              <DraftCheck support={p.support} />
-            </p>
-            {p.draft ? (
-              <>
-                {p.draft.title && <p className="text-sm font-medium">{p.draft.title}</p>}
-                {p.draft.description && (
-                  <p className="text-sm text-muted-foreground">{p.draft.description}</p>
+      {/* As a change request's page: its name at the left, its decision at the right end of
+          the same line from `lg` up, kept at the top; below `lg` the decision is its own row. */}
+      <div className="max-lg:contents lg:sticky lg:top-0 lg:z-10 lg:flex lg:items-start lg:justify-between lg:gap-6 lg:border-b lg:bg-background">
+        <FileHead
+          title={nameOf(p, titles)}
+          badges={
+            p.sure && SURE_NOUNS[p.kind] ? (
+              <Badge variant="outline">Libro is sure</Badge>
+            ) : undefined
+          }
+          meta={
+            <>
+              {p.reason}
+              {worked && ` ${worked.text}${worked.at === undefined ? "" : ` ${ago(worked.at)}`}.`}
+            </>
+          }
+        />
+        <div className="max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:border-b max-lg:bg-background max-lg:py-3 max-md:top-12 lg:shrink-0 lg:pt-6">
+          {decision}
+        </div>
+      </div>
+      <div className="flex flex-col gap-6 pt-5 pb-6">
+        {p.kind === "merge" ? (
+          // The same block as a change's: the merged text as it will read, and beside it
+          // what it's drawn from and how Libro's check of it went.
+          <section
+            aria-label="The merged text"
+            className="overflow-hidden rounded-xl text-sm ring-1 ring-foreground/10"
+          >
+            <div className="grid grid-cols-2 border-b bg-muted/40 text-xs font-medium text-muted-foreground max-xl:hidden">
+              <span className="px-4 py-2">The merged text</span>
+              <span className="border-l px-4 py-2">Drawn from</span>
+            </div>
+            <div className="grid xl:grid-cols-2">
+              <div className="min-w-0 p-4">
+                {p.draft?.body ? (
+                  <div className="max-w-measure">
+                    <ConceptBody id={p.target ?? p.subject} body={p.draft.body} />
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No draft to show.</p>
                 )}
-                {p.draft.body && <ConceptBody id={p.target ?? p.subject} body={p.draft.body} />}
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">No draft to show.</p>
-            )}
+              </div>
+              <div className="min-w-0 p-4 max-xl:border-t xl:border-l">
+                <Facts>
+                  <Fact name="Merges">{links}</Fact>
+                  <Fact name="Check">
+                    <DraftCheck support={p.support} />
+                  </Fact>
+                  {p.draft?.title && <Fact name="Title">{p.draft.title}</Fact>}
+                  {p.draft?.description && <Fact name="Description">{p.draft.description}</Fact>}
+                </Facts>
+              </div>
+            </div>
           </section>
-        )}
-        {decides && p.route === "person" ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {p.kind === "date" && p.target ? (
-              <form action={primary.run} className="flex items-center gap-2">
-                <Input
-                  name="date"
-                  type="date"
-                  aria-label="Review date"
-                  required
-                  min={tomorrow()}
-                  defaultValue={p.target}
-                  className="w-40"
-                  {...agentMark("form.field")}
-                />
-                <SubmitButton {...agentMark(primary.control)}>Set review date</SubmitButton>
-              </form>
-            ) : (
-              <form action={primary.run}>
-                <SubmitButton {...agentMark(primary.control)}>{primary.label}</SubmitButton>
-              </form>
-            )}
-            {more.map((a) => (
-              <form key={a.label} action={a.run}>
-                <SubmitButton variant="outline" {...agentMark(a.control)}>
-                  {a.label}
-                </SubmitButton>
-              </form>
-            ))}
-          </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {p.route === "agent"
-              ? "An agent works this first; it comes to you once it's ready."
-              : reader
-                ? "Admins and Editors decide what waits here."
-                : "An Admin approves this."}
-          </p>
+          named.length > 0 && <p className="text-sm">{links}</p>
         )}
       </div>
     </>

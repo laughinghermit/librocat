@@ -51,7 +51,10 @@ export function DecisionBar({
   if (noting) {
     const words = NOTE[noting];
     return (
-      <form action={decideChange.bind(null, id, noting, back)} className="flex flex-col gap-inner">
+      <form
+        action={decideChange.bind(null, id, noting, back)}
+        className="flex flex-col gap-inner lg:w-96"
+      >
         <Field>
           <FieldLabel htmlFor="note">{words.label}</FieldLabel>
           <Textarea

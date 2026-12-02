@@ -20,6 +20,11 @@ change a tool argument. A patch version never does.
   the browser's viewer, text as plain text); Download, Copy link and
   Delete are beside it. `/dashboard/files/<kind>/<id>` goes to
   `/dashboard/files/<kind>?open=<id>`.
+- A change request's page uses the width: each change is one block with
+  Current and Proposed side by side on a wide screen (a changed line
+  opposite its replacement), the decision at the right of the title, and
+  diffs in the page's own face instead of monospace. A merge's page uses
+  the same block.
 - The side tree opens one level at a time: a folder shows what's directly
   in it, its own folders closed, and closing a folder forgets what was
   open under it.
