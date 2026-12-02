@@ -41,8 +41,6 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
   await expect(screen.getByText(/^\S+\/mcp$/).first()).toBeVisible();
   await expect(screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible();
   await expect(screen.getByText("npx skills add laughinghermit/librocat -g")).toBeVisible();
-  // The page is Home's panel, out of the bar.
-  await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
 });
 
 test("a person creates a second library and switches between them", async ({

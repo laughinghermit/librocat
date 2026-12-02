@@ -20,7 +20,7 @@ test("a new person signs up with the emailed code and lands on Home", async ({
   await screen.getByLabel("Verification code").pressSequentially(emailedCode(email) as string);
   await screen.getByRole("button", "Verify and continue").tap();
   await expect(browser).toHaveURL(/\/dashboard/, { timeout: 20_000 });
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible();
   // Their first library is named for them, so teammates read whose it is.
   await expect(screen.getByRole("button", /Gabriella's library/)).toBeVisible();
   // Teammates see the name given at sign-up, above the email.
@@ -42,7 +42,7 @@ test("a person signs in with a password, and a wrong one is refused", async ({
   await expect(browser).toHaveURL(/\/sign-in/);
   await screen.getByLabel("Password").fill(who.password);
   await screen.getByRole("button", "Sign in").tap();
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
     timeout: 20_000,
   });
 });
@@ -69,7 +69,7 @@ test("a person resets a forgotten password with the emailed code", async ({
   await screen.getByLabel(/code/i).pressSequentially(resetCode() as string);
   await screen.getByLabel("New password").fill(`fixture-${Date.now()}-new`);
   await screen.getByRole("button", "Set new password").tap();
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
     timeout: 20_000,
   });
 });

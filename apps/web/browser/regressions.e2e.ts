@@ -67,43 +67,33 @@ test("an unknown page says so, with a way home", async ({ app, screen }) => {
   await expect(screen.getByRole("link", "Go to the home page")).toBeVisible();
 });
 
-test("on a phone, the Library and its four tabs fit the screen, the tabs in one row", {
+test("on a phone, the explorer fits the screen: the pane alone, the tree in a drawer", {
   session: "library",
 }, async ({ app, browser, screen }) => {
-  for (const width of [360, 390, 430]) {
+  for (const width of [360, 390]) {
     await browser.setViewport({ width, height: 844 });
-    await app.open("/dashboard/concepts");
-    await expect(screen.getByRole("heading", "Library")).toBeVisible();
-    expect(await browser.evaluate(noSideScroll)).toBe(true);
-    const rows = await browser.evaluate(
-      () =>
-        new Set(
-          Array.from(document.querySelectorAll('nav[aria-label="Library"] a')).map((a) =>
-            Math.round(a.getBoundingClientRect().y),
-          ),
-        ).size,
-    );
-    expect(rows).toBe(1);
-    // All four on the screen, History's right edge inside it.
-    const right = await browser.evaluate(
-      () =>
-        document.querySelector('nav[aria-label="Library"] a:last-child')?.getBoundingClientRect()
-          .right ?? 0,
-    );
-    expect(right).toBeLessThanOrEqual(width);
-    for (const tab of [/^Files \d/, /^Needs you \d/, /^History$/, /^Concepts \d/]) {
-      await screen.getByRole("link", tab).tap();
-      expect(await browser.evaluate(noSideScroll)).toBe(true);
+    for (const path of [
+      "/dashboard/concepts",
+      "/dashboard/folders/auth",
+      "/dashboard/concepts/auth/token-refresh",
+      "/dashboard/needs",
+      "/dashboard/files",
+      "/dashboard/history",
+      "/dashboard/search?q=deploy",
+    ]) {
+      await app.open(path);
+      await expect(screen.getByLabel("Search this library")).toBeVisible();
+      expect(await browser.evaluate(noSideScroll), `${path} at ${width}`).toBe(true);
     }
   }
-});
-
-test("on a phone, the Library and a search fit the screen", {
-  session: "library",
-}, async ({ app, browser, screen }) => {
-  await browser.setViewport({ width: 390, height: 844 });
-  await app.open("/dashboard/concepts?q=deploy");
-  await expect(screen.getByRole("heading", "Library")).toBeVisible();
+  // The tree isn't beside the pane on a phone: its button opens it over the screen.
+  await app.open("/dashboard/concepts");
+  await expect(screen.getByRole("link", /^Files, \d+ files?$/)).toBeHidden();
+  await screen.getByRole("button", "Folders").tap();
+  await screen.getByRole("link", /^Files, \d+ files?$/).tap();
+  await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
+  // Choosing a place closes it.
+  await expect(screen.getByRole("link", /^Needs you, \d+ items?$/)).toBeHidden();
   expect(await browser.evaluate(noSideScroll)).toBe(true);
 });
 
@@ -126,20 +116,14 @@ test("on a phone, Connect's tabs and copy blocks fit", { session: "library" }, a
   expect(overflowing).toEqual([]);
 });
 
-test("on a phone, the Library and its connect panel fit the screen", {
+test("on a phone, Connect fits the screen from the Library's bar", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   await browser.setViewport({ width: 390, height: 844 });
   await app.open("/dashboard");
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
+  await screen.getByRole("link", "Connect").tap();
+  await expect(screen.getByRole("heading", "Connect an agent")).toBeVisible({ timeout: 20_000 });
   expect(await browser.evaluate(noSideScroll)).toBe(true);
-  await screen.getByRole("button", "Connect an agent").tap();
-  await expect(screen.getByRole("dialog", "Connect an agent")).toBeVisible();
-  const wide = await browser.evaluate(() => {
-    const d = document.querySelector('[role="dialog"]')?.getBoundingClientRect();
-    return d ? d.right > window.innerWidth || d.left < 0 : true;
-  });
-  expect(wide).toBe(false);
 });
 
 test("a concept's page, and a link to another concept opens that one", {
@@ -147,7 +131,7 @@ test("a concept's page, and a link to another concept opens that one", {
 }, async ({ app, screen, browser }) => {
   await app.open("/dashboard/concepts/auth/token-refresh");
   const link = screen.getByRole("link", "sessions");
-  await expect(link).toHaveAttribute("href", "/dashboard/concepts/auth/sessions?tab=concepts");
+  await expect(link).toHaveAttribute("href", "/dashboard/concepts/auth/sessions");
   await link.tap();
   // It opens that concept's page.
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/auth\/sessions/);
@@ -173,18 +157,13 @@ test("on a phone, Team keeps a member's badges on screen", { session: "library" 
   expect(clipped).toEqual([]);
 });
 
-test("the dashboard's address opens the Library, with the two places in the bar", {
+test("the dashboard's address opens the Library, with Settings in the bar", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   await app.open("/dashboard");
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
-  const places = await browser.evaluate(() =>
-    Array.from(
-      document.querySelectorAll('nav[aria-label="Dashboard"] [data-slot="nav-label"]'),
-    ).map((a) => a.textContent?.trim()),
-  );
-  expect(places).toEqual(["Library", "Settings"]);
-  await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
+  await expect(browser).toHaveURL(/\/dashboard\/(concepts|needs)$/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", "Settings")).toBeVisible();
+  await expect(screen.getByRole("tree", "Library")).toBeVisible();
   const concept = await browser.evaluate(() =>
     fetch("/dashboard/concepts/ops/deploy").then((r) => r.text()),
   );
@@ -201,13 +180,15 @@ test("the dashboard's address opens the Library, with the two places in the bar"
   for (const [from, to] of [
     ["/dashboard/team", /\/dashboard\/settings\/team$/],
     ["/dashboard/connect", /\/dashboard\/connect$/],
-    ["/dashboard/review", /\/dashboard\/review$/],
-    ["/dashboard?tab=files", /\/dashboard\?tab=files$/],
-    ["/dashboard?tab=concepts", /\/dashboard\?tab=concepts$/],
-    ["/dashboard?tab=review", /\/dashboard\/review$/],
+    ["/dashboard/review", /\/dashboard\/needs$/],
+    ["/dashboard?tab=files", /\/dashboard\/files$/],
+    ["/dashboard?tab=concepts", /\/dashboard\/concepts$/],
+    ["/dashboard?tab=review", /\/dashboard\/needs$/],
+    ["/dashboard?tab=history", /\/dashboard\/history/],
     ["/dashboard/concepts", /\/dashboard\/concepts$/],
+    ["/dashboard/concepts?shelf=ops", /\/dashboard\/folders\/ops$/],
     ["/dashboard/concepts/ops/deploy", /\/dashboard\/concepts\/ops\/deploy$/],
-    ["/dashboard/sources", /\/dashboard\?tab=files$/],
+    ["/dashboard/sources", /\/dashboard\/files$/],
     ["/dashboard/billing", /\/dashboard\/billing$/],
     ["/dashboard/account", /\/dashboard\/account$/],
   ] as const) {

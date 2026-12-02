@@ -77,7 +77,7 @@ export async function signIn(
 }
 
 /**
- * For `browser.evaluate`: the Library list on screen, once it has measured
+ * For `browser.evaluate`: the explorer's list on screen, once it has measured
  * its window. `rows` on the page, `over` px the page scrolls (0: it fits),
  * `foot` px from the page numbers to the window's last line.
  */
@@ -94,7 +94,7 @@ export const fitted = () =>
         return;
       }
       done({
-        rows: seen('[data-slot="library-row"]').length,
+        rows: seen("[data-fit-row]").length,
         over: document.documentElement.scrollHeight - window.innerHeight,
         foot: Math.round(window.innerHeight - pager.getBoundingClientRect().bottom),
       });
