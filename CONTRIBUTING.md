@@ -21,18 +21,22 @@ Agent Skills, and the hosted service's code all live in this repository.
 3. Run `pnpm run lint && pnpm run typecheck && pnpm run build && pnpm test`
    and `pnpm run skills`. CI runs the same. The end-to-end suites, browser
    tests included ([apps/web/browser](./apps/web/browser/README.md)), run on
-   GitHub for every pull request (the `e2e` check), on a throwaway stack:
-   push the branch, open the pull request, and read the run. A draft runs
-   nothing; marking it ready runs every suite once. The run's summary lists
-   each suite and the failing tests; the logs are its `e2e-logs` artifact.
-   After a fix, retest only what failed:
-   `gh workflow run e2e --ref <branch> -f suites="limits dashboard"`.
-   You needn't run them yourself. To debug a failure locally, run
-   one suite: `pnpm run e2e browser`, or `pnpm run e2e mcp limits` (the
-   names are the files in `apps/web/tests`, without `.e2e.test.ts`, and
-   `browser`); `pnpm run e2e` alone runs them all in a few minutes. One
-   run per machine: a second stops at once, and a run refuses to start
-   without enough free memory (`E2E_JOBS`, in `apps/web/scripts/e2e.sh`).
+   GitHub for every pull request (the `e2e` check: two jobs, the browser
+   suite on one runner and the API suites on another), on a throwaway
+   stack: push the branch, open the pull request, and read the run. A draft
+   runs nothing; marking it ready runs every suite once. The run's summary
+   lists each suite and the failing tests; the logs and the browser tests'
+   traces are its `e2e-logs-*` artifacts. After a fix, retest only what
+   failed, by suite or by browser file:
+   `gh workflow run e2e --ref <branch> -f suites="limits dashboard tree"`.
+   You needn't run them yourself. To debug a failure locally, run one
+   suite: `pnpm run e2e mcp` (the names are the files in `apps/web/tests`,
+   without `.e2e.test.ts`), or one browser file: `pnpm run e2e tree` (a
+   file in `apps/web/browser`, without `.e2e.ts`); `pnpm run e2e browser`
+   is every browser file, and `pnpm run e2e api` every API suite. Locally,
+   prefer `E2E_JOBS=1`. One run per machine: a second stops at once, and a
+   run refuses to start without enough free memory (`E2E_JOBS`, in
+   `apps/web/scripts/e2e.sh`).
 4. Open a pull request that says what changed and why. User-facing changes
    get a line in [CHANGELOG.md](./CHANGELOG.md) under Unreleased.
 

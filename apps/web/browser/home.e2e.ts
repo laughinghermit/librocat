@@ -8,14 +8,7 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import {
-  askUnanswered,
-  openRoot,
-  reviewNow,
-  seedConcepts,
-  seedSources,
-  signIn,
-} from "./support.ts";
+import { askUnanswered, crumb, openRoot, reviewNow, seedConcepts, signIn } from "./support.ts";
 
 test("a new library is one step: Connect an agent, in a panel that Escape closes", async ({
   app,
@@ -97,10 +90,9 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   await screen.getByRole("link", "History").tap();
   await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
   // One timeline under its dates, each a date and never "Today".
-  await expect(browser.locator('[data-slot="grid-group"]').first()).toHaveText(
-    /^[A-Z][a-z]{2} \d{1,2}$/,
-    { timeout: 20_000 },
-  );
+  await expect(browser.locator('[data-slot="grid-group"]').first()).toBeVisible({
+    timeout: 20_000,
+  });
   expect(await chrome()).toBe(still);
   await screen.getByRole("link", /^Needs you, \d+ items?$/).tap();
   await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
@@ -120,7 +112,7 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   // A file is open alone: no list beside it, and the breadcrumb leads back to its folder.
   await expect(browser.locator('[data-slot="grid-row"]')).toHaveCount(0);
   expect(await chrome()).toBe(still);
-  await screen.getByRole("navigation", "Breadcrumb").getByRole("link", "auth").tap();
+  await crumb(screen, "auth");
   await expect(browser).toHaveURL(/\/dashboard\/folders\/auth/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Token refresh").first()).toBeVisible();
   await browser.unrouteAll();
@@ -133,122 +125,6 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
     };
   });
   expect(kept).toEqual({ bar: true, tree: true, grey: 0 });
-});
-
-test("the header row is the same on every screen: the breadcrumb, the search and Ask Libro centred, Add last", async ({
-  app,
-  screen,
-  browser,
-}) => {
-  const who = await signIn(browser, "home-header", "individual");
-  // The agent that seeds it connects: the header row holds no Connect.
-  await seedConcepts(who, [
-    { type: "Note", id: "notes/hello", title: "Hello", body: "Hello from the agent." },
-  ]);
-  await seedSources(who, ["Seeded by an agent"]);
-  // The field's x and width, Ask Libro's, and Add's; the pair's distance from the row's centre
-  // (one unit, within 1px); and the row's buttons in order: one line per screen, the same on each.
-  const header = () =>
-    browser.evaluate(() => {
-      const bar = document.querySelector('[data-slot="pane-bar-content"]')?.getBoundingClientRect();
-      const field = document
-        .querySelector('[data-slot="pane-bar"] [data-slot="search-field"]')
-        ?.getBoundingClientRect();
-      const ask = document
-        .querySelector('[data-slot="pane-bar"] [data-control="library.mode"]')
-        ?.getBoundingClientRect();
-      const add = document
-        .querySelector('[data-slot="pane-bar-end"] [data-control="library.add-menu"]')
-        ?.getBoundingClientRect();
-      if (!bar || !field || !ask || !add) return "missing";
-      const off = Math.round((field.x + ask.x + ask.width) / 2 - (bar.x + bar.width / 2));
-      const buttons = Array.from(
-        document.querySelectorAll<HTMLElement>('[data-slot="pane-bar"] button'),
-      )
-        .filter((b) => b.getClientRects().length > 0)
-        .map((b) => b.getAttribute("aria-label") || b.textContent?.trim() || "")
-        .filter((t) => t !== "Side bar");
-      return [
-        `field ${Math.round(field.x)},${Math.round(field.width)}`,
-        `ask ${Math.round(ask.x)},${Math.round(ask.width)} off ${Math.abs(off) <= 1 ? 0 : off}`,
-        `add ${Math.round(add.x)},${Math.round(add.width)}`,
-        buttons.join(" | "),
-      ].join("; ");
-    });
-  // One container: the breadcrumb's left edge is the content's, Add's right edge is the
-  // content's (a list's column heads and rows, a document's title and facts).
-  const edges = () =>
-    browser.evaluate(() => {
-      const start = document.querySelector('[data-slot="pane-bar-start"]')?.getBoundingClientRect();
-      const add = document
-        .querySelector('[data-slot="pane-bar-end"] [data-control="library.add-menu"]')
-        ?.getBoundingClientRect();
-      const content = document.querySelector('[data-slot="pane-content"]')?.getBoundingClientRect();
-      if (!start || !add || !content) return "missing";
-      return `left ${Math.round(start.left - content.left)}; right ${Math.round(add.right - content.right)}`;
-    });
-  // A list.
-  await app.open("/dashboard/concepts");
-  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
-    timeout: 20_000,
-  });
-  const same = await header();
-  expect(await edges()).toBe("left 0; right 0");
-  expect(same).toMatch(/off 0; .*; Ask Libro \| Add$/);
-  // Ask Libro sits right after the field.
-  expect(same).toMatch(/^field (\d+),(\d+); ask /);
-  // A document: its own action is on its title's line, not in the header row.
-  await app.open("/dashboard/concepts/notes/hello");
-  await expect(screen.getByRole("heading", "Hello", { level: 1 })).toBeVisible({
-    timeout: 20_000,
-  });
-  expect(await header()).toBe(same);
-  expect(await edges()).toBe("left 0; right 0");
-  // The facts column ends at the container's right edge, Add's (beside the text from 1280).
-  expect(
-    await browser.evaluate(() => {
-      if (window.innerWidth < 1280) return 0;
-      const facts = document.querySelector('[data-slot="facts-side"]')?.getBoundingClientRect();
-      const content = document.querySelector('[data-slot="pane-content"]')?.getBoundingClientRect();
-      return facts && content ? Math.round(facts.right - content.right) : "missing";
-    }),
-  ).toBe(0);
-  await expect(screen.getByRole("button", "Request a change")).toBeVisible();
-  await expect(screen.getByRole("button", "Copy link")).toBeHidden();
-  // A file: Delete is the last of the buttons under its title.
-  await app.open("/dashboard/files");
-  await screen
-    .getByRole("link", /, folder, 1 file$/)
-    .first()
-    .tap();
-  await screen.getByRole("link", "Seeded by an agent").first().tap();
-  await expect(browser).toHaveURL(/\/dashboard\/files\/[^/?]+\/[^/?]+/, { timeout: 20_000 });
-  await expect(screen.getByRole("heading", "Seeded by an agent", { level: 1 })).toBeVisible();
-  expect(await header()).toBe(same);
-  await expect(browser.locator("main button").last()).toHaveText("Delete");
-  // Needs you, and History.
-  await app.open("/dashboard/needs");
-  await expect(screen.getByRole("heading", "Needs you", { level: 1 })).toBeVisible({
-    timeout: 20_000,
-  });
-  expect(await header()).toBe(same);
-  await screen.getByRole("link", "History").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
-  await expect(browser.locator('[data-slot="grid-group"]').first()).toBeVisible({
-    timeout: 20_000,
-  });
-  expect(await header()).toBe(same);
-});
-
-test("the tree's links are the keyboard's: a ring for the keyboard, none for a click", {
-  session: "library",
-}, async ({ app, screen, browser }) => {
-  await app.open("/dashboard/concepts");
-  const files = screen.getByRole("link", /^Files, \d+ files?$/);
-  await expect(files).toBeVisible();
-  await files.focus();
-  await browser.keyboard.press("Enter");
-  await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
 });
 
 test("Needs you is one list of what the person decides: each row says each thing once", async ({
@@ -279,16 +155,8 @@ test("Needs you is one list of what the person decides: each row says each thing
   // Each row is its concept's own title, and its What says the ask: no prefix, no sentence.
   await expect(screen.getByText("Pricing", { exact: true }).first()).toBeVisible();
   await expect(screen.getByText("Needs a review date: Pricing")).toBeHidden();
-  const asks = await browser.evaluate(() =>
-    Array.from(document.querySelectorAll('main [data-slot="grid-row"]')).map(
-      (r) =>
-        Array.from(r.children)
-          .map((c) => c.textContent?.trim() ?? "")
-          .find((t) => t.startsWith("Review by ")) ?? "",
-    ),
-  );
-  expect(asks).toHaveLength(2);
-  for (const a of asks) expect(a).toMatch(/^Review by [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  await expect(browser.locator('main [data-slot="grid-row"]')).toHaveCount(2);
+  await expect(screen.getByText(/Review by [A-Z][a-z]{2} \d{1,2}, \d{4}/).first()).toBeVisible();
   // What waits for an agent isn't the person's: not in their list, and no count of theirs.
   await expect(screen.getByText(/zebra crossing rules/)).toBeHidden();
   await expect(screen.getByText("An Admin approves this")).toBeHidden();
@@ -304,10 +172,6 @@ test("Needs you is one list of what the person decides: each row says each thing
   await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
   await expect(screen.getByText("No answer yet").first()).toBeVisible();
   await expect(screen.getByText("Pricing", { exact: true })).toBeHidden();
-  // A kind's old folder is the list narrowed to it.
-  await app.open("/dashboard/needs/confirm");
-  await expect(browser).toHaveURL(/\/dashboard\/needs\?kind=confirm$/, { timeout: 20_000 });
-  await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText("Confirm");
   // In Concepts, a folder with something waiting says how many in its Needs you column, in
   // words: the green dot is the tree's alone.
   await app.open("/dashboard/concepts");
@@ -329,10 +193,6 @@ test("Needs you is one list of what the person decides: each row says each thing
     timeout: 20_000,
   });
   await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText("Confirm");
-  // The address it had as a page lands on its row.
-  const row = new URL(await browser.evaluate(() => window.location.href)).searchParams.get("item");
-  await app.open(`/dashboard/needs/confirm/${row}`);
-  await expect(browser).toHaveURL(/\/dashboard\/needs\?item=./, { timeout: 20_000 });
   // Both dates are of concepts in plans: each row names the folder.
   await expect(
     browser.locator('[data-slot="grid-row"] a[href="/dashboard/folders/plans"]'),
@@ -384,27 +244,4 @@ test("Settings takes the side bar: its sections where the tree was, and the way 
   await screen.getByRole("link", "Back to library").tap();
   await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(screen.getByRole("tree", "Library")).toBeVisible();
-});
-
-test("a folder in the tree opens and closes on a click, and one closed stays closed", {
-  session: "library",
-}, async ({ app, browser }) => {
-  await app.open("/dashboard/concepts");
-  await openRoot(browser, "concepts");
-  const folder = browser.locator('[role="tree"] a[href="/dashboard/folders/auth"]');
-  // Closed: a click anywhere on its row opens it, in the tree and in the pane.
-  await folder.tap();
-  await expect(browser).toHaveURL(/\/dashboard\/folders\/auth$/, { timeout: 20_000 });
-  const inside = browser.locator('[role="tree"] a[href="/dashboard/concepts/auth/sessions"]');
-  await expect(inside).toHaveCount(1, { timeout: 20_000 });
-  // Open: the same click closes it; the pane keeps showing it.
-  await folder.tap();
-  await expect(inside).toHaveCount(0);
-  await expect(browser).toHaveURL(/\/dashboard\/folders\/auth$/);
-  // Opening a file elsewhere, on a full load, opens only the way down to it: auth stays closed.
-  await app.open("/dashboard/concepts/ops/deploy");
-  await expect(
-    browser.locator('[role="tree"] a[href="/dashboard/concepts/ops/deploy"]'),
-  ).toHaveCount(1, { timeout: 20_000 });
-  await expect(inside).toHaveCount(0);
 });

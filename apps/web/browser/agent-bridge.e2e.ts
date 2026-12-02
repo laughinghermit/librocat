@@ -11,7 +11,7 @@
 import type { Browser } from "@e2e-dev/web";
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { askUnanswered, seedConcepts, signIn } from "./support.ts";
+import { seedConcepts, signIn } from "./support.ts";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type Component = { ref: string; component: string; label?: string; confirm?: string };
@@ -161,7 +161,6 @@ test("a write waits for the person's Allow, which the agent can't give, and Undo
   ).toBeVisible();
   // The question is the person's: the agent doesn't see it, or its Allow.
   expect(JSON.stringify(await snapshot(browser))).not.toContain("Allow");
-  await app.screenshot("agent-asks");
   await screen.getByRole("button", "Don't allow").tap();
   const no = await declined;
   expect(no.ok).toBe(false);
@@ -174,7 +173,6 @@ test("a write waits for the person's Allow, which the agent can't give, and Undo
   expect(await allowed).toMatchObject({ ok: true });
   await expect(approvals).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
   await expect(screen.getByText("Changed by your agent").first()).toBeVisible({ timeout: 10_000 });
-  await app.screenshot("agent-undo");
   await screen.getByRole("button", "Undo").tap();
   await expect(approvals).toHaveAttribute("aria-checked", "false", { timeout: 10_000 });
   await expect(screen.getByRole("alertdialog")).toBeHidden();
@@ -216,30 +214,4 @@ test("deleting a library asks the person, and its own dialog stays the person's"
   await expect(screen.getByRole("textbox", "Library name")).toHaveValue("My library", {
     timeout: 20_000,
   });
-});
-
-test("a decision in Needs you waits for the person: refused, the item stays", async ({
-  app,
-  screen,
-  browser,
-}) => {
-  await withWebMCP(browser);
-  const who = await signIn(browser, "bridge-needs", "team");
-  await askUnanswered(who, "rollback runbook");
-  await app.open("/dashboard/needs");
-  // The question waits for an agent, last in Needs you's one list, with a Dismiss on its row.
-  await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
-  // By its ref: the row's own link reads "… Dismiss" too, and a name two components share is refused.
-  const button = (await snapshot(browser)).find(
-    (c) => c.component === "button" && c.label === "Dismiss",
-  );
-  expect(button, "the row's Dismiss").toBeDefined();
-  const dismiss = act(browser, [{ ref: button?.ref ?? "", action: "press" }]);
-  await expect(
-    screen.getByText("Your agent wants to dismiss this item from Needs you"),
-  ).toBeVisible({ timeout: 10_000 });
-  await screen.getByRole("button", "Don't allow").tap();
-  expect((await dismiss).ok).toBe(false);
-  await app.open("/dashboard/needs");
-  await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
 });

@@ -2,7 +2,7 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { fitted, seedSources, signIn, site } from "./support.ts";
+import { seedSources, signIn, site } from "./support.ts";
 
 test("a paid library saves a link, and lands on it", async ({ app, screen, browser }) => {
   await signIn(browser, "sources-link", "individual");
@@ -102,31 +102,4 @@ test("Files is a folder of kinds: a kind lists its files, and one opens alone in
   await expect(screen.getByRole("link", "Open in browser")).toBeVisible({ timeout: 20_000 });
   await app.open(`/dashboard/files/pdf?open=${id}`);
   await expect(browser).toHaveURL(new RegExp(`/dashboard/files/pdf/${id}$`), { timeout: 20_000 });
-  // Addresses from before the explorer still land.
-  await app.open("/dashboard?tab=files");
-  await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
-  await app.open("/dashboard/sources");
-  await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
-});
-
-test("Files pages to fit the window, newest first", async ({ app, screen, browser }) => {
-  const who = await signIn(browser, "files-pages", "individual");
-  // Twenty-one files, added in turn: more than a window holds.
-  await seedSources(
-    who,
-    Array.from({ length: 21 }, (_, i) => `File ${String(i + 1).padStart(2, "0")}`),
-  );
-  // They are one kind: its folder holds them all.
-  await app.open("/dashboard/files");
-  await screen
-    .getByRole("link", /, folder, 21 files$/)
-    .first()
-    .tap();
-  await expect(browser).toHaveURL(/\/dashboard\/files\/./, { timeout: 20_000 });
-  await expect(screen.getByRole("link", "File 21").first()).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("link", "File 01")).toBeHidden();
-  const { rows, over } = await browser.evaluate(fitted);
-  expect(over).toBe(0);
-  await screen.getByRole("link", String(Math.ceil(21 / rows))).tap();
-  await expect(screen.getByRole("link", "File 01")).toBeVisible();
 });

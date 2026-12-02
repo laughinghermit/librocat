@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Browser } from "@e2e-dev/web";
 import { ConvexHttpClient } from "convex/browser";
+import type { Screen } from "e2e";
 import { api } from "../convex/_generated/api";
 import { runDev as runDevOnce } from "../tests/e2e-dev.ts";
 
@@ -87,6 +88,18 @@ export async function signIn(
  */
 export async function openRoot(browser: Browser, root: "needs" | "concepts" | "files") {
   await browser.locator(`[role="tree"] a[href="/dashboard/${root}"] > :first-child`).tap();
+}
+
+/**
+ * Taps the breadcrumb's step `name`: its link when it shows, else the item
+ * in "More of the path", the menu a long path folds its middle into.
+ */
+export async function crumb(screen: Screen, name: string | RegExp) {
+  const bar = screen.getByRole("navigation", "Breadcrumb");
+  const link = bar.getByRole("link", name);
+  if (await link.isVisible()) return link.tap();
+  await bar.getByRole("button", "More of the path").tap();
+  await screen.getByRole("menuitem", name).tap();
 }
 
 export const fitted = (paged = true) =>

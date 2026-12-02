@@ -2,31 +2,38 @@
 # Every e2e suite in one pass, on a throwaway local stack: a git
 # worktree of REF (default HEAD) with its own install, an anonymous local
 # Convex backend, the fake AI Gateway (tests/fake-gateway.ts), and the
-# site (`next dev`). The worktree leaves this checkout's apps/web/.env.local
-# alone. Everything stops and the worktree goes when the run ends; the logs
-# stay unless every suite passes. docs/cloud.md §Local development has the
-# same steps by hand.
-# It runs on GitHub for every pull request (.github/workflows/e2e.yml); run
-# it here to debug a failure, one suite if you can. One run per machine:
-# a second stops at once.
+# site, built and served. The worktree leaves this checkout's
+# apps/web/.env.local alone. Everything stops and the worktree goes when the
+# run ends; the logs stay unless every suite passes. docs/cloud.md §Local
+# development has the same steps by hand.
+# It runs on GitHub for every pull request (.github/workflows/e2e.yml: the
+# browser suite and the API suites in two jobs); run it here to debug a
+# failure, one suite or browser file if you can, with E2E_JOBS=1. One run
+# per machine: a second stops at once.
 #   pnpm run e2e                  # HEAD: a worktree sees commits only
 #   pnpm run e2e origin/<branch>  # a pull request's branch, after git fetch
-#   pnpm run e2e browser mcp      # only these suites (names below), of HEAD
+#   pnpm run e2e mcp limits       # only these suites (names below), of HEAD
+#   pnpm run e2e tree team        # only these browser files (browser/<name>.e2e.ts)
+#   pnpm run e2e browser          # every browser file; `api`: every other suite
 #   E2E_SERVE=1 pnpm run e2e      # start the stack and keep it up, for a bug
 #                                 # bash (browser/README.md); Ctrl-C stops it
 # The suites run side by side, in two waves: those that use the fake
-# gateway, then, with its key removed, those that expect no cataloging;
-# the browser suite runs through both. Each makes its own people and
-# libraries, so none waits on another.
+# gateway, then, with its key removed, those that expect no cataloging.
+# The browser suite needs the key (it asks Libro), so it is in the first.
+# Each makes its own people and libraries, so none waits on another.
 # The browser suite (browser/, TesterArmy's e2e) uses exact steps only, so
 # it calls no model and needs no token: it runs with --strict-cache, and an
 # agent step added to it fails instead of reaching a model. Agents are for
 # the bug bash (`e2e explore`, browser/README.md).
-# Needs ports 3210, 3211 and 8787 free, and one of 3100, 3200 or 3300 for
+# Takes the first free of 3210, 3230 or 3250 (and the next port) for Convex,
+# of 8787, 8797 or 8807 for the fake gateway, and of 3100, 3200 or 3300 for
 # the site (3000 and 3001 are left to dev servers).
 #   E2E_JOBS=3       test files at once, and browsers at once (each about
 #                    1 GB at peak); the run refuses to start without
 #                    3 GB + 1 GB a job of free memory
+#   E2E_NEXT=build   the site built and served (default); dev: `next dev`,
+#                    which starts sooner but compiles each page on its first visit
+#   E2E_IN_PLACE=1   run in this checkout, already installed (GitHub)
 #   E2E_MEMORY_MAX=8G  the ceiling of the run's systemd scope, where there is one
 #   E2E_RUN_DIR      where the run's files go (~/.cache/le2e; never /tmp,
 #                    which is often memory)

@@ -9,22 +9,46 @@ what nobody wrote a test for: the bug bash below.
 
 ## Run them
 
-`pnpm run e2e` runs this suite beside the others, on its throwaway stack, on
-the desktop target, with `--strict-cache`: an agent step added to a test
-fails rather than reaching a model. GitHub runs it on every pull request;
-`pnpm run e2e browser` runs it alone, here. A file's tests run in turn, on
-one worker (a browser), and `E2E_JOBS` (3) workers take the files: keep a
-file to a few tests, so no one file holds up the run.
+`pnpm run e2e` runs this suite beside the others, on its throwaway stack
+(the site built with `next build` and served, so no page waits on a
+compile), on the desktop target, with `--strict-cache`: an agent step added
+to a test fails rather than reaching a model. GitHub runs it on every pull
+request, in a job of its own. `E2E_JOBS` workers (3) share the tests, those
+of one file too (`fullyParallel`), so every test makes its own person or
+only reads a saved session.
+
+Locally, one file at a time, with one worker:
+
+```bash
+E2E_JOBS=1 pnpm run e2e -- tree       # browser/tree.e2e.ts alone
+E2E_JOBS=1 pnpm run e2e -- tree team  # two files
+E2E_JOBS=1 pnpm run e2e -- browser    # every file
+```
+
 Phone layouts are checked by resizing inside desktop tests
-(`regressions.e2e.ts`) and by `--tag screens`.
+(`regressions.e2e.ts`) and by `--tag screens`. A failed test leaves a trace
+page (`.e2e/results/<test>/trace.md`: its steps, the screen as text, a
+screenshot); on GitHub it is in the `e2e-logs-browser` artifact.
 
 To work on a test against a running stack:
 
 ```bash
-E2E_SERVE=1 pnpm run e2e       # prints the URLs and env to use; Ctrl-C stops it
-cd apps/web && LIBROCAT_E2E_CLI_CWD=… LIBROCAT_E2E_SITE_URL=… LIBROCAT_E2E_CONVEX_LOG=… \
-  pnpm exec e2e run browser/billing.e2e.ts --target phone
+E2E_SERVE=1 E2E_NEXT=dev pnpm run e2e   # prints the URLs and env to use; Ctrl-C stops it
+cd apps/web && LIBROCAT_E2E_CLI_CWD=… LIBROCAT_E2E_SITE_URL=… LIBROCAT_E2E_CONVEX_URL=… \
+  LIBROCAT_E2E_CONVEX_LOG=… pnpm exec e2e run tree --target desktop --workers 1
 ```
+
+## What belongs here
+
+One thin test per screen or flow a person uses, located by role and
+accessible name (not by a column's position or a pixel), proving the
+screen keeps its contract: sign-in, connecting an agent, write then find,
+a change request decided, the tree and the pane, attaching a file,
+import and export, the team, billing's upgrade path, the agent bridge's
+three answers, and a phone-width smoke. Rules, limits and permissions are
+the API suites' (`apps/web/tests/*.e2e.test.ts`) and the unit tests'; an
+old address that must still land goes in the one list in
+`regressions.e2e.ts`.
 
 ## How the tests work
 
@@ -36,7 +60,9 @@ cd apps/web && LIBROCAT_E2E_CLI_CWD=… LIBROCAT_E2E_SITE_URL=… LIBROCAT_E2E_C
 - `sessions.e2e.ts` saves signed-in sessions (`free`, `individual`, `team`,
   and `library` with concepts) for `e2e explore --session`.
 - `regressions.e2e.ts` holds the bug bash's findings, each a test that failed
-  before its fix.
+  before its fix, the phone smoke, and the old addresses that still land.
+- `crumb` taps a breadcrumb step, in the "More of the path" menu when a
+  long path folds it.
 
 ## Screenshots for a review
 
@@ -48,7 +74,7 @@ The pictures land in `apps/web/.e2e/artifacts/<target>/`.
 
 ## A bug bash
 
-`npx e2e guide bug-bash` has the method: charters (one area, one posture
+`pnpm exec e2e guide bug-bash` has the method: charters (one area, one posture
 each) run with `e2e explore`, findings triaged, and every confirmed bug
 proven by a test that fails until it is fixed. `apps/web/e2e.bugbash.config.ts`
 holds the explorers' budgets and personas (`default`, `skeptic`, `fuzzer`).

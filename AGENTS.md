@@ -10,10 +10,11 @@ this file keeps what an agent tends to forget.
   && pnpm test` and `pnpm run skills`. The e2e suites run on GitHub, once
   a pull request is ready (a draft runs nothing): one branch and one PR a
   session, so every suite runs once. Read the `e2e` run (CONTRIBUTING.md);
-  after a fix, retest only what failed:
-  `gh workflow run e2e --ref <branch> -f suites="limits dashboard"`.
+  after a fix, retest only what failed, by suite or browser file:
+  `gh workflow run e2e --ref <branch> -f suites="limits dashboard tree"`.
   Don't run the full `pnpm run e2e` locally as a matter of course; to debug
-  a failure, run one suite (`pnpm run e2e -- <suite>`).
+  a failure, run one suite or one browser file with one worker
+  (`E2E_JOBS=1 pnpm run e2e -- mcp`, `E2E_JOBS=1 pnpm run e2e -- tree`).
 - One e2e run per machine at a time: `e2e.sh` takes a machine-wide lock and
   checks free memory. If it says another run holds the lock, wait for it;
   never start a second stack, on other ports or otherwise.
@@ -21,7 +22,10 @@ this file keeps what an agent tends to forget.
   Write them with exact steps (locators), not `agent.*`: they call no model
   and need no token, and an agent step fails the run. The model is for a bug
   bash (`e2e explore`, browser/README.md), with a Vercel OIDC token in
-  `apps/web/.env.e2e.local` (`vercel env pull .env.e2e.local`).
+  `apps/web/.env.e2e.local` (`vercel env pull .env.e2e.local`). Keep them
+  few: one thin test per screen or flow a person uses, located by role and
+  name; rules, limits and permissions belong in the API suites
+  (`apps/web/tests/*.e2e.test.ts`) and unit tests, not in a browser.
 - A deployed browser tab stays on the site deployment it loaded, and its
   server keeps calling the one Convex backend with that release's
   arguments. So a change to a Convex function the site (or `/mcp`) calls
