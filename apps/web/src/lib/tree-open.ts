@@ -4,8 +4,26 @@
  * opens at a time. Opening a folder adds it alone, so its own folders show
  * closed; closing one forgets everything under it, so it opens again one
  * level deep; and only the way down to where the screen is opens by itself.
- * Pure.
+ * With nothing remembered every folder is closed, the four roots too: the
+ * tree is four rows until the person opens one, or lands on a deep address
+ * (an IDE's "reveal": the folders above it open, nothing else). Pure.
  */
+
+/**
+ * Where what's open is remembered (sessionStorage, by library). The number
+ * goes up when the default changes, so nothing kept under an older rule
+ * (roots that opened by themselves) comes back.
+ */
+export const OPEN_STORE = "librocat:tree3";
+
+/** What was remembered, held to the rule; nothing (or nothing readable): all closed. */
+export function rememberedOpen(kept: unknown): string[] {
+  if (!Array.isArray(kept)) return [];
+  return settleOpen(
+    [],
+    kept.filter((v): v is string => typeof v === "string"),
+  );
+}
 
 /** Whether `value` is somewhere under the folder `over`. */
 const under = (value: string, over: string) => value.startsWith(`${over}/`);

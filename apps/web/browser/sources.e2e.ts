@@ -80,7 +80,9 @@ test("Files is a folder of kinds: a kind lists its files, and one opens alone in
   await expect(browser).toHaveURL(/\/dashboard\/files\/pdf\/[^/?]+/, { timeout: 20_000 });
   // No concept cites it yet, and an agent is connected (it seeded the
   // library): its page says it waits for the agent, with no prompt to carry.
-  await expect(screen.getByText(/^No concept yet\. It's waiting for your agent/)).toBeVisible({
+  await expect(
+    screen.getByText(/^No concept cites this yet\. It's waiting for your agent/),
+  ).toBeVisible({
     timeout: 20_000,
   });
   await expect(screen.getByRole("button", "Copy prompt")).toBeHidden();

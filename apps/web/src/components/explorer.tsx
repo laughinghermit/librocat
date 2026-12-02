@@ -81,7 +81,14 @@ import {
 import { LIBRARY } from "@/lib/hrefs";
 import { readReturn } from "@/lib/return-to";
 import { settingsNav } from "@/lib/site";
-import { closeFolder, openFolder, revealWay, settleOpen } from "@/lib/tree-open";
+import {
+  closeFolder,
+  OPEN_STORE,
+  openFolder,
+  rememberedOpen,
+  revealWay,
+  settleOpen,
+} from "@/lib/tree-open";
 
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
 export type TreeRoots = {
@@ -125,8 +132,6 @@ type Explorer = {
   account: ReactNode;
   /** The folders open in the tree (their values), kept as the person moves and across a reload. */
   expanded: string[] | null;
-  /** Nothing was remembered for this library in this tab: the tree opens the root the screen is in. */
-  fresh: boolean;
   setExpanded: (next: (was: string[]) => string[]) => void;
 };
 
@@ -194,27 +199,18 @@ export function ExplorerShell({
   // What's open in the tree is the person's: kept in this tab (sessionStorage, by
   // library), so a folder they closed stays closed as they move, and across a reload.
   // One level opens at a time (lib/tree-open.ts): a folder closed forgets what was open under it.
-  // Null until read; with nothing remembered the tree opens the root the screen is in.
+  // Null until read; with nothing remembered every folder is closed, the roots too.
   const [expanded, setOpen] = useState<string[] | null>(null);
-  const [fresh, setFresh] = useState(false);
-  const store = `librocat:tree2:${roots.library}`;
+  const store = `${OPEN_STORE}:${roots.library}`;
   useEffect(() => {
     let kept: unknown = null;
     try {
       kept = JSON.parse(window.sessionStorage.getItem(store) ?? "null");
     } catch {
-      // No storage (a private window): the tree starts from where the screen is.
+      // No storage (a private window): the tree starts closed.
     }
-    setFresh(!Array.isArray(kept));
     // Held to the rule: no folder open under a closed one.
-    setOpen(
-      Array.isArray(kept)
-        ? settleOpen(
-            [],
-            kept.filter((v) => typeof v === "string"),
-          )
-        : [],
-    );
+    setOpen(rememberedOpen(kept));
   }, [store]);
   const setExpanded = useCallback(
     (next: (was: string[]) => string[]) => {
@@ -242,10 +238,9 @@ export function ExplorerShell({
       setDrawer,
       account,
       expanded,
-      fresh,
       setExpanded,
     }),
-    [roots, known, learn, here, panes, drawer, account, expanded, fresh, setExpanded],
+    [roots, known, learn, here, panes, drawer, account, expanded, setExpanded],
   );
   // The explorer's places bring their own header row and fill the pane; any other page is one framed column under a row of its own.
   const explorer = pathname === LIBRARY || placeOf(pathname) !== null;
@@ -295,14 +290,14 @@ export function ExplorerShell({
                 ) : (
                   <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
                 )}
-                <div className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
+                <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
                   {settings || pathname === "/dashboard/library/new" ? (
                     // A work page fills the pane, as a list does: the same edges, left and right.
                     <div className="px-4 pb-16 md:pr-2">{children}</div>
                   ) : (
                     <div className="frame pb-16">{children}</div>
                   )}
-                </div>
+                </main>
               </>
             )}
           </ResizablePanel>
@@ -472,6 +467,8 @@ export function PaneBar({
             {actions}
           </div>
         )}
+        {/* Settings shows no field, and Ctrl or ⌘ K opens the same dialog there. */}
+        {bare && <HeaderSearch known={known} quiet />}
         {!bare && (
           <>
             <HeaderSearch known={known} />
@@ -624,16 +621,7 @@ const ROOTS = [
  * it.
  */
 function ExplorerTree() {
-  const {
-    roots,
-    known,
-    learn,
-    here,
-    setDrawer,
-    expanded: open,
-    fresh,
-    setExpanded,
-  } = useExplorer();
+  const { roots, known, learn, here, setDrawer, expanded: open, setExpanded } = useExplorer();
   // Open in the tree: what the person left open, of the folders it has read. One
   // remembered from before but not read since shows closed, and reads when pressed.
   const expanded = (open ?? []).filter((v) => known[v]);
@@ -668,11 +656,9 @@ function ExplorerTree() {
   // The way down to where the screen is opens, and nothing else: each
   // folder above it, once the tree knows what's inside (one it hasn't read,
   // on a link straight to a deep place, is read once). A folder the person
-  // closed elsewhere stays closed. The first time, with nothing remembered,
-  // the root the screen is in opens too.
-  const root = place?.value ? (place.parent ?? place.value).split("/")[0] : null;
+  // closed elsewhere stays closed. A root's own screen (the landing too)
+  // marks its row and opens nothing.
   const ready = above.filter((v) => known[v]).join("|");
-  const first = useRef(true);
   const read = open !== null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new place, and as its folders are read
   useEffect(() => {
@@ -682,11 +668,9 @@ function ExplorerTree() {
       if (!known[v] && v !== "history") void load(v).catch(() => {});
     }
     const way = above.filter((v) => known[v]);
-    const start = first.current && fresh && root && known[root] ? [root] : [];
-    if (root) first.current = false;
-    if (way.length + start.length === 0) return;
-    setExpanded((was) => revealWay(was, [...start, ...way]));
-  }, [read, value, ready, root]);
+    if (way.length === 0) return;
+    setExpanded((was) => revealWay(was, way));
+  }, [read, value, ready]);
   // A folder pressed while closed opens here once the tree knows what's inside (its own screen says).
   const [wanted, setWanted] = useState<string | null>(null);
   useEffect(() => {
@@ -899,6 +883,10 @@ function ExplorerTree() {
                 {r.icon}
                 <span className="truncate">{r.name}</span>
                 <Count n={n} waiting={r.value === "needs" && roots.decides} />
+                {/* Closed, Concepts still says something waits inside it. */}
+                {r.value === "concepts" && roots.marks.concepts.length > 0 && (
+                  <NeedsDot label={needsMark(roots.marks.concepts.length, true) ?? "Needs you"} />
+                )}
                 <LinkPending />
               </TreeItemLabel>
               {branch && known[r.value] && <TreeGroup>{inside(r.value)}</TreeGroup>}

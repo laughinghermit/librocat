@@ -9,7 +9,7 @@ import {
   History,
   Paperclip,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Paged } from "@/components/paged";
 import {
   Grid,
@@ -114,8 +114,10 @@ export function ExplorerList({
       focus={focus ? rows.findIndex((r) => r.key === focus) : undefined}
       render={(from, to) => (
         <>
-          <ListRows head={head} rows={rows} from={from} to={to} focus={focus} />
-          {to >= rows.length && under}
+          <ListRows key="rows" head={head} rows={rows} from={from} to={to} focus={focus} />
+          {/* Alone in a keyed fragment: what the server made may still be on its way when this
+              renders, and React then asks a keyless child of a list for its key. */}
+          {to >= rows.length && <Fragment key="under">{under}</Fragment>}
         </>
       )}
     />

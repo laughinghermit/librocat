@@ -42,11 +42,11 @@ export function stampOf(at: number, recent: boolean, now = Date.now(), timeZone 
 
 /**
  * A row's stamp where no day heading stands over it (a list that pages, a
- * shelf, a filtered list): "2:14 pm" today, "Yesterday", then its date.
+ * shelf, a filtered list): "2:14 pm" today, else its date ("Dec 1"; never
+ * "Yesterday": one rule everywhere, a time for today and a date before).
  */
 export function plainStampOf(at: number, now = Date.now(), timeZone = "UTC"): string {
   const days = dayNumber(now, timeZone) - dayNumber(at, timeZone);
-  if (days === 1) return "Yesterday";
   return stampOf(at, days <= 0, now, timeZone);
 }
 

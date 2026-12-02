@@ -1,3 +1,4 @@
+import { Capped } from "@/components/capped";
 import {
   Item,
   ItemActions,
@@ -177,6 +178,30 @@ export function Facts({
     </dl>
   ) : (
     <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">{children}</dl>
+  );
+}
+
+/**
+ * A fact with several values (a concept's links, its versions, a file's
+ * sources), as an IDE's outline lists them: one a row, cut with an
+ * ellipsis (`FactItem`'s `title` says it whole), the first five and then
+ * "Show all N".
+ */
+export function FactList({ children }: { children: React.ReactNode }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      <Capped limit={5} list>
+        {children}
+      </Capped>
+    </ul>
+  );
+}
+
+export function FactItem({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <li title={title} className="truncate">
+      {children}
+    </li>
   );
 }
 

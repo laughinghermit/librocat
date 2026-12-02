@@ -1,15 +1,13 @@
 import { sentenceOf } from "@librocat/core/history";
 import { CONCEPT_SOFT_LIMIT } from "@librocat/core/library";
-import { AlertTriangle, Download, History } from "lucide-react";
-import { cache, Fragment } from "react";
-import { Capped } from "@/components/capped";
+import { cache } from "react";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
-import { LocalDate, LocalMoment } from "@/components/local-date";
+import { FileNotice } from "@/components/file-notice";
+import { LocalDate, LocalMoment, Stamp } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
 import { RevisionChanges } from "@/components/revision-changes";
-import { Fact, Facts } from "@/components/section";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Fact, FactItem, FactList, Facts } from "@/components/section";
 import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
 import { changeHref, dirOf, fileHref, folderHref, todayFor } from "@/lib/explorer";
@@ -23,7 +21,7 @@ export const conceptPage = cache((id: string, rev?: string) => getConceptPage(id
 type Page = NonNullable<Awaited<ReturnType<typeof getConceptPage>>["data"]>;
 
 /** The versions a concept's facts list at first; "Show all" brings the rest. */
-const VERSIONS_BESIDE = 5;
+const _VERSIONS_BESIDE = 5;
 
 /** What waits on a concept, as its page's one line names it. */
 export const WAITS: Record<string, string> = {
@@ -62,37 +60,35 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
   );
   return (
     <div className="flex flex-col gap-6 pb-6">
-      {waiting.length > 0 && (
-        <Alert>
-          <AlertTriangle />
-          <AlertDescription>
-            Needs you:{" "}
-            {waiting.map((p, i) => (
-              <Fragment key={p.id}>
-                {i > 0 && ", "}
-                <NavLink href={itemHref(p)} prefetch={false}>
-                  {WAITS[p.kind] ?? "a decision"}
-                </NavLink>
-              </Fragment>
-            ))}
-            .
-          </AlertDescription>
-        </Alert>
+      {(waiting.length > 0 || (read && snapshot)) && (
+        <div className="flex flex-col gap-2">
+          {waiting.map((p) => (
+            <FileNotice
+              key={p.id}
+              action={
+                <ButtonLink href={itemHref(p)} variant="outline" size="sm" prefetch={false}>
+                  Review
+                </ButtonLink>
+              }
+            >
+              Needs you: {WAITS[p.kind] ?? "a decision"}.
+            </FileNotice>
+          ))}
+          {read && snapshot && (
+            <FileNotice
+              waits={false}
+              action={
+                <ButtonLink href={conceptHref(id)} variant="outline" size="sm" prefetch={false}>
+                  Current version
+                </ButtonLink>
+              }
+            >
+              Version {snapshot.revision}, from <LocalMoment at={snapshot.at} />.
+            </FileNotice>
+          )}
+        </div>
       )}
-      {read && snapshot && (
-        <>
-          <Alert>
-            <History />
-            <AlertDescription>
-              Version {snapshot.revision}, from <LocalMoment at={snapshot.at} />.{" "}
-              <NavLink href={conceptHref(id)} prefetch={false}>
-                The current version
-              </NavLink>
-            </AlertDescription>
-          </Alert>
-          <RevisionChanges changes={read.changes} />
-        </>
-      )}
+      {read && snapshot && <RevisionChanges changes={read.changes} />}
       {body ? (
         <ConceptBody id={id} body={body} />
       ) : (
@@ -126,32 +122,34 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
   const titleOf = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.title || nid;
   const exists = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.exists ?? false;
   const revisions = page.history?.revisions ?? [];
-  const downloads = page.downloads ?? {};
+  const _downloads = page.downloads ?? {};
   const dir = dirOf(concept.id);
   const read = page.revision ?? null;
+  // The version shown: the one read, else the newest.
+  const shown = read?.snapshot.revision ?? String(revisions[0]?.revision ?? "");
   const versions = revisions.length > 0 && (
     <Fact name="Versions">
-      <ol className="flex flex-col gap-2">
-        <Capped limit={VERSIONS_BESIDE} list>
-          {revisions.map((r) => (
-            <li key={r.revision}>
+      <FactList>
+        {revisions.map((r) => {
+          const said = `${sentenceOf(r, r.changed.summary)}${r.approver ? ` Approved by ${r.approver}.` : ""}${r.imported_at ? ` Imported ${formatDate(r.imported_at)}.` : ""}`;
+          return (
+            <FactItem key={r.revision} title={said}>
               <NavLink
                 href={changeHref(todayFor(0, r.at), r.revision, id)}
                 prefetch={false}
-                aria-current={read?.snapshot.revision === String(r.revision) ? "page" : undefined}
-                className="underline-offset-4 hover:underline aria-[current=page]:font-medium"
+                aria-current={shown === String(r.revision) ? "true" : undefined}
+                className="underline-offset-4 hover:underline aria-[current=true]:font-medium"
               >
-                {sentenceOf(r, r.changed.summary)}
+                <Stamp at={r.at} />
+                <span className="text-muted-foreground">
+                  {" · "}
+                  {r.libro ? "Libro" : [r.person, r.agent].filter(Boolean).join(", ") || "An agent"}
+                </span>
               </NavLink>
-              {r.approver && ` Approved by ${r.approver}.`}
-              {r.imported_at && ` Imported ${formatDate(r.imported_at)}.`}{" "}
-              <span className="text-muted-foreground">
-                <LocalDate at={r.at} />
-              </span>
-            </li>
-          ))}
-        </Capped>
-      </ol>
+            </FactItem>
+          );
+        })}
+      </FactList>
     </Fact>
   );
   const folder = (
@@ -196,32 +194,27 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
       )}
       {concept.stored_sources.length > 0 && (
         <Fact name="Sources">
-          <ul className="flex flex-col gap-1">
+          <FactList>
             {concept.stored_sources.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-3">
+              <FactItem key={s.id} title={s.title}>
                 <NavLink href={fileHref(s.id)} prefetch={false} className={link}>
                   {s.title}
                 </NavLink>
-                {downloads[s.id] && (
-                  <ButtonLink href={downloads[s.id] ?? ""} variant="ghost" size="xs" download>
-                    <Download /> Download
-                  </ButtonLink>
-                )}
-              </li>
+              </FactItem>
             ))}
-          </ul>
+          </FactList>
         </Fact>
       )}
       {outbound.length > 0 && (
         <Fact name="Links to">
-          <Joined
+          <Linked
             items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
           />
         </Fact>
       )}
       {inbound.length > 0 && (
         <Fact name="Linked from">
-          <Joined items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
+          <Linked items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
         </Fact>
       )}
       {versions}
@@ -278,12 +271,15 @@ function writtenBy(authors: string[] | undefined): string | null {
   return people.length || agents.length ? whoWrote(uniq(people), uniq(agents)) : null;
 }
 
-/** Concepts named in a line, comma-separated, each a link to it. */
-function Joined({ items }: { items: { id: string; title: string; ok: boolean }[] }) {
-  return items.map((l, i) => (
-    <Fragment key={l.id}>
-      {i > 0 && ", "}
-      {l.ok ? <ConceptLink id={l.id}>{l.title}</ConceptLink> : <span>{l.id} (missing)</span>}
-    </Fragment>
-  ));
+/** Concepts named in a fact, one a row, each a link to it. */
+function Linked({ items }: { items: { id: string; title: string; ok: boolean }[] }) {
+  return (
+    <FactList>
+      {items.map((l) => (
+        <FactItem key={l.id} title={l.ok ? l.title : `${l.id} (missing)`}>
+          {l.ok ? <ConceptLink id={l.id}>{l.title}</ConceptLink> : `${l.id} (missing)`}
+        </FactItem>
+      ))}
+    </FactList>
+  );
 }

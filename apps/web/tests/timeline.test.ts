@@ -27,11 +27,11 @@ describe("the timeline", () => {
 
   test("with no heading over it, a row says its own day", () => {
     expect(plainStampOf(NOW - 60_000, NOW)).toBe("2:59 pm");
-    expect(plainStampOf(NOW - DAY, NOW)).toBe("Yesterday");
+    expect(plainStampOf(NOW - DAY, NOW)).toBe("Nov 30");
     expect(plainStampOf(NOW - 3 * DAY, NOW)).toBe("Nov 28");
     expect(plainStampOf(Date.UTC(2025, 9, 22), NOW)).toBe("Oct 22, 2025");
     // 01:30 UTC on Dec 1 is still Nov 30 in New York: yesterday there at 3 pm UTC.
-    expect(plainStampOf(Date.UTC(2026, 11, 1, 1, 30), NOW, "America/New_York")).toBe("Yesterday");
+    expect(plainStampOf(Date.UTC(2026, 11, 1, 1, 30), NOW, "America/New_York")).toBe("Nov 30");
   });
 
   test("who wrote a concept: the person and the agent, either alone, or Libro", () => {

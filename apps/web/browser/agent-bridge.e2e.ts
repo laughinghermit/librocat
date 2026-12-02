@@ -200,7 +200,12 @@ test("a decision in Needs you waits for the person: refused, the item stays", as
   await app.open("/dashboard/needs/agent");
   // The question waits for an agent, in its own folder, with a Dismiss on its row.
   await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
-  const dismiss = act(browser, [{ ref: "Dismiss", action: "press" }]);
+  // By its ref: the row's own link reads "… Dismiss" too, and a name two components share is refused.
+  const button = (await snapshot(browser)).find(
+    (c) => c.component === "button" && c.label === "Dismiss",
+  );
+  expect(button, "the row's Dismiss").toBeDefined();
+  const dismiss = act(browser, [{ ref: button?.ref ?? "", action: "press" }]);
   await expect(
     screen.getByText("Your agent wants to dismiss this item from Needs you"),
   ).toBeVisible({ timeout: 10_000 });

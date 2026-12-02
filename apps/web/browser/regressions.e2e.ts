@@ -140,19 +140,22 @@ test("a concept's address shows it, and a link to another concept shows that one
   await expect(screen.getByText(/Signing out ends every session/)).toBeVisible();
 });
 
-test("on a phone, Team keeps a member's badges on screen", { session: "library" }, async ({
+test("on a phone, Team keeps a member's role on screen", { session: "library" }, async ({
   app,
   browser,
   screen,
 }) => {
   await browser.setViewport({ width: 390, height: 844 });
   await app.open("/dashboard/settings/team");
-  await expect(screen.getByText("You")).toBeVisible();
+  // A phone's row is the name and the role: the quiet badges beside a name (You) need the width.
+  await expect(screen.getByRole("main").getByText("Owner", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   const clipped = await browser.evaluate(() =>
-    Array.from(document.querySelectorAll('[data-slot="item"] [data-slot="badge"]'))
+    Array.from(document.querySelectorAll('main [data-slot="badge"]'))
       .filter((b) => {
-        const item = b.closest('[data-slot="item"]')?.getBoundingClientRect();
-        return item && b.getBoundingClientRect().right > item.right + 1;
+        const box = b.getBoundingClientRect();
+        return box.width > 0 && box.right > window.innerWidth + 1;
       })
       .map((b) => b.textContent),
   );
@@ -163,7 +166,7 @@ test("the dashboard's address opens the Library, with Settings in the account me
   session: "library",
 }, async ({ app, browser, screen }) => {
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/(concepts|needs)$/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(screen.getByRole("tree", "Library")).toBeVisible();
   // The account, at the side bar's foot: Settings' sections, then Sign out.
   await screen.getByRole("button", /^Account, /).tap();

@@ -237,7 +237,12 @@ export default async function TeamPage({
               title="Agents"
               action={all.length > 1 ? <SortOrder /> : undefined}
             >
-              <ConnectedAgents agents={listed} page={Number(page) || 1} />
+              {/* A new order starts from its first page: the pager keeps its place otherwise. */}
+              <ConnectedAgents
+                key={sort === "oldest" ? "oldest" : "newest"}
+                agents={listed}
+                page={Number(page) || 1}
+              />
             </SettingsSection>
           )}
         </Sections>

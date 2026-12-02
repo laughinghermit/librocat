@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageSquarePlus } from "lucide-react";
 import { useState, useTransition } from "react";
 import { askChange } from "@/app/dashboard/note-actions";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ export function RequestChange({ target }: { target: { id: string } | { dir: stri
       <DialogTrigger
         render={<Button variant="outline" size="sm" {...agentMark("library.add-menu")} />}
       >
-        Request a change
+        <MessageSquarePlus /> Request a change
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>

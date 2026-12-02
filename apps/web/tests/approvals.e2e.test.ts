@@ -75,7 +75,8 @@ run(
       body: "No deploys on Fridays after noon.\n\nAsk the on-call first.",
     })) as { id: string; proposed?: boolean; request?: Id<"proposals">; url?: string };
     expect(held).toMatchObject({ id: "ops/deploy-freeze", proposed: true });
-    expect(held.url).toMatch(/\/dashboard\/libro\//);
+    // The request's own page, under Needs you (the old /dashboard/libro/<id> still lands on it).
+    expect(held.url).toMatch(/\/dashboard\/needs\/approve\//);
     const request = held.request as Id<"proposals">;
     const find = async () =>
       (await editor.agent.mutation(api.mcp.searchWords, { ...library, query: "deploy freeze" }))

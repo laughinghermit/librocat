@@ -1,5 +1,6 @@
 import { isUrl } from "@librocat/core/sources";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
 import { CountOnce } from "@/components/counted";
@@ -13,7 +14,7 @@ import { ButtonLink } from "@/components/nav-button-link";
 import { RefreshWhile } from "@/components/refresh-while";
 import { Fact, Facts } from "@/components/section";
 import { agentMark } from "@/lib/agent-policy";
-import { counted, FILES, fileHref, filesHref } from "@/lib/explorer";
+import { FILES, fileHref, filesHref } from "@/lib/explorer";
 import { fileKindWords } from "@/lib/groups";
 import { getMe, type IndexCredits, originOf, readSource } from "@/lib/librocat";
 import { siteOrigin } from "@/lib/site-origin";
@@ -38,21 +39,24 @@ function waitingWhy(credits: IndexCredits | null | undefined): string {
 const derivePrompt = (title: string) =>
   `Read the source '${title}' in librocat and save what matters as concepts.`;
 
+// The page and its tab title share one counted call per request.
+export const filePage = cache((id: string) => readSource(id));
+
 /** What a file's address did, from `?done=`. */
 const DONE = { saved: "Link saved. Libro is reading it." };
 
 /**
  * A kept file, the document in the explorer's pane (`/dashboard/files/<kind>/<id>`):
  * none of its text shows here, the browser shows it. In the reading column:
- * its name, one quiet line, how far Libro has read it, its ways out (Open
+ * its name, how far Libro has read it, its ways out (Open
  * in browser: a saved page's own address, else the file in a tab of its
  * own by a file link with `?inline=1`, which convex/files.ts shows only
  * when it can't script, or the text held as plain text; Download; Copy
- * link), and the concepts that cite it. Its facts in the right side bar;
- * Delete in the header row. One counted call (convex/sources.ts read).
+ * link), and the concepts that cite it. Its facts in the right side bar
+ * (kind, size, origin, added, by), each said once; Delete in the header row. One counted call (convex/sources.ts read).
  */
 export async function FileView({ id, done }: { id: string; done?: string }) {
-  const [{ data: src, error }, { data: me }] = await Promise.all([readSource(id), getMe()]);
+  const [{ data: src, error }, { data: me }] = await Promise.all([filePage(id), getMe()]);
   const top: Crumb = { label: "Files", href: FILES };
   if (!src) {
     // No such file (an old link, a deleted one): the dashboard says so.
@@ -99,11 +103,7 @@ export async function FileView({ id, done }: { id: string; done?: string }) {
           <Fact name="Added">
             <LocalDate at={src.updated_at} />
           </Fact>
-          {src.cited_by && (
-            <Fact name="Cited by">
-              {cited.length > 0 ? counted(cited.length, "concept") : "No concept yet"}
-            </Fact>
-          )}
+          {"added_by" in src && src.added_by && <Fact name="By">{src.added_by}</Fact>}
         </Facts>
       }
     >
@@ -112,14 +112,7 @@ export async function FileView({ id, done }: { id: string; done?: string }) {
       <DoneToast messages={DONE} />
       {/* A file just attached is still being read: the page fills in when it's done. */}
       <RefreshWhile active={reading} />
-      <FileHead
-        title={src.title}
-        meta={
-          <>
-            {kind}, {size}. Added <LocalDate at={src.updated_at} />.
-          </>
-        }
-      />
+      <FileHead title={src.title} />
       <div className="flex flex-col gap-6 pb-6 text-sm">
         {(src.note || "file_transfer" in src) && (
           <p className="text-muted-foreground">
@@ -193,12 +186,12 @@ export async function FileView({ id, done }: { id: string; done?: string }) {
               </ul>
             ) : src.agent_connected ? (
               <p className="text-muted-foreground">
-                No concept yet. It's waiting for your agent, which saves what matters from it as
-                concepts.
+                No concept cites this yet. It's waiting for your agent, which saves what matters
+                from it as concepts.
               </p>
             ) : (
               <div className="flex flex-col items-start gap-2 text-muted-foreground">
-                <p>No concept yet. Tell your agent: “{prompt}”</p>
+                <p>No concept cites this yet. Tell your agent: “{prompt}”</p>
                 <CopyButton value={prompt} text="Copy prompt" />
               </div>
             )}
