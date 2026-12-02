@@ -520,7 +520,7 @@ describe("addresses", () => {
     expect(locationHref({ root: "files", kind: "pdf" })).toBe("/dashboard/files/pdf");
     expect(locationHref({ root: "files", file: "s1" })).toBe("/dashboard/files/all/s1");
     expect(locationHref({ root: "history", day: "2026-12-01", tz: 480 })).toBe(
-      "/dashboard/history?day=2026-12-01&tz=480",
+      "/dashboard/history?from=2026-12-01&to=2026-12-01&tz=480",
     );
     expect(locationHref({ root: "search", q: "roll back" })).toBe(
       "/dashboard/search?q=roll%20back",

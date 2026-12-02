@@ -81,35 +81,47 @@ export function startAgentBridge(): void {
     },
   });
 
-  // What a switch held before the agent changed it, while its toast shows:
-  // a slow save can flip the switch more than once (its optimistic value,
+  // What a control held before the agent changed it, while its toast shows:
+  // a slow save can flip a switch more than once (its optimistic value,
   // then the page's), and Undo goes back to this, not to the last flip.
   const before = new Map<string, unknown>();
 
-  // A change the person allowed that a switch can take back: say so, with Undo.
+  // One Undo for what the agent did, only where it truly goes back without
+  // anything new on the server (UI SDK's "Undo the Agent's Changes", kept to
+  // these controls: `undoSource` would also put back the search, a list's
+  // order and the tree, which are moving around, not changes):
+  // - a form's field the agent filled (`form.field`), before it's saved:
+  //   the text it held comes back;
+  // - a switch the person allowed (`undo` in agent-policy.ts): it's set
+  //   back the same way, through the same save.
+  // A decision (Approve, Dismiss, Delete) is a server write with no way
+  // back in the page, so it gets no Undo: the person allowed it first.
   bridge.subscribe((change) => {
     if (change.source !== "agent" || undoing?.ref === change.ref) return;
-    if (change.key !== "checked" || !undoable(controlOf(change.ref))) return;
+    const id = controlOf(change.ref);
+    const field = change.key === "value" && id === "form.field";
+    const flip = change.key === "checked" && undoable(id);
+    // A private value is never put back (nor shown): its field stays as it is.
+    if ((!field && !flip) || change.previous === "[redacted]") return;
     const ref = change.ref;
+    const action = field ? "setValue" : "setChecked";
     if (!before.has(ref)) before.set(ref, change.previous);
     const previous = before.get(ref);
-    // One toast per switch, however many times it flipped.
-    toast("Changed by your agent", {
+    // One toast per control, however many times it changed.
+    toast(field ? "Filled in by your agent" : "Changed by your agent", {
       id: `agent-undo:${ref}`,
       onDismiss: () => before.delete(ref),
       action: {
         label: "Undo",
         onAction: async () => {
-          undoing = { ref, action: "setChecked" };
+          undoing = { ref, action };
           try {
             // A switch is disabled while its save runs: put it back once it can be.
             await settled(ref);
-            const r = await bridge.act({
-              steps: [{ ref, action: "setChecked", args: [previous] }],
-            });
+            const r = await bridge.act({ steps: [{ ref, action, args: [previous ?? ""] }] });
             if (!r.ok) toast.error("Couldn't undo that. Change it back yourself.");
             // Its own save's flips are the person's, not the agent's.
-            else await settled(ref);
+            else if (flip) await settled(ref);
           } finally {
             undoing = null;
             before.delete(ref);

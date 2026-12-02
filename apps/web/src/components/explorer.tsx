@@ -614,7 +614,9 @@ function ExplorerTree() {
   useEffect(() => setTz(new Date().getTimezoneOffset()), []);
   const asked = useRef(new Map<string, Promise<void>>());
   const load = useCallback(
-    (item: string) => {
+    (value: string) => {
+      // A week of History is read with its month: one read brings the month's weeks and days.
+      const item = value.startsWith("week:") ? `month:${value.slice(5, 12)}` : value;
       const was = asked.current.get(item);
       if (was) return was;
       const read = treeChildren(item, new Date().getTimezoneOffset()).then(learn, (exc) => {
@@ -856,7 +858,7 @@ function ExplorerTree() {
         loadChildren={(item: string) => load(item)}
       >
         {ROOTS.map((r) => {
-          // Needs you's kinds, Concepts' and Files' folders came with the tree; History's days
+          // Needs you's kinds, Concepts' and Files' folders came with the tree; History's years
           // are read when it opens.
           const branch = r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
           const n = counts[r.value];

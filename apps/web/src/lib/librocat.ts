@@ -149,13 +149,21 @@ export type Needs = FunctionReturnType<typeof api.explorer.needs>;
 export type Need = Needs["items"][number];
 
 /** History: a page of the library's changes with its days, or one day's. One counted call. */
-export const getHistory = (opts: { day?: string; cursor?: string; offset: number }) =>
+export const getHistory = (opts: { from?: string; to?: string; cursor?: string; offset: number }) =>
   mutate(api.explorer.history, {
-    ...(opts.day ? { day: opts.day } : {}),
+    ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}),
     ...(opts.cursor ? { cursor: opts.cursor } : {}),
     offset: opts.offset,
   });
 export type HistoryRows = FunctionReturnType<typeof api.explorer.history>;
+
+/** Which of History's years, a year's months, or a month's days hold changes (the tree's branches): one counted call. */
+export const getHistoryPeriods = (
+  unit: "year" | "month" | "day",
+  of: string | undefined,
+  offset: number,
+) => mutate(api.explorer.historyPeriods, { unit, ...(of ? { of } : {}), offset });
+export type HistoryPeriods = FunctionReturnType<typeof api.explorer.historyPeriods>;
 
 /** A word search over the library's concepts (convex/dashboard.ts library): one counted call, no credit. */
 export const searchLibrary = (query: string) =>

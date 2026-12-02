@@ -7,6 +7,17 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Your browser agent can now run a search on the dashboard, not only
+  type it (asking Libro still asks you first, since it spends a
+  credit). When it fills in a field for you, you get one Undo to put
+  the text back before anything is saved. The rows' menu has a name it
+  can read, and Settings › Team's Newest/Oldest reports its change
+  correctly.
+- History is filed like folders: by year, then month, then week, then
+  day, newest first, only where something changed. Weeks start on
+  Monday and stay inside their month. Choosing any of them narrows the
+  timeline to it, and the breadcrumb leads back up (History › 2026 ›
+  December › Dec 1 – 6 › Dec 2, 2026). Old day links still work.
 - The dashboard reads as one system: the header row, lists, documents
   and Settings share one centred column, so the breadcrumb, the rows and
   a document start on the same line and Add ends where they end. Tree

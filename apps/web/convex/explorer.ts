@@ -16,6 +16,15 @@
 import { THESAURUS_ID } from "@librocat/core/library";
 import { ConvexError, v } from "convex/values";
 import { fileKindWords } from "../src/lib/groups";
+import {
+  dayStartAt,
+  lastDay,
+  periodAt,
+  periodStartAt,
+  spanOf,
+  type Unit,
+  unitUnder,
+} from "../src/lib/history-periods";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
@@ -598,40 +607,129 @@ export function daysOf(rows: { at: number }[], offset = 0) {
     .sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
+/** The most periods one read lists: years ever, months of a year (12), days of a month (31). */
+export const PERIODS_MAX = 60;
+
+/**
+ * Which years, months or days hold changes, newest first, between `lo`
+ * and `hi` (ms, `hi` excluded): by when each change was written here
+ * (`_creationTime`, the index's order), one index seek a period: the
+ * newest change before the bound names its period, and the next seek
+ * starts where that period begins. O(periods found), never a scan. `tz`:
+ * the viewer's minutes behind UTC.
+ */
+export async function periodsBetween(
+  ctx: QueryCtx,
+  ws: Id<"workspaces">,
+  unit: Unit,
+  tz: number,
+  lo?: number,
+  hi?: number,
+): Promise<string[]> {
+  const out: string[] = [];
+  let bound = hi;
+  while (out.length < PERIODS_MAX) {
+    const end = bound;
+    const r = await ctx.db
+      .query("revisions")
+      .withIndex("by_workspace", (q) => {
+        const w = q.eq("workspaceId", ws);
+        const from = lo === undefined ? w : w.gte("_creationTime", lo);
+        return end === undefined ? from : from.lt("_creationTime", end);
+      })
+      .order("desc")
+      .first();
+    if (!r) break;
+    const key = periodAt(r._creationTime, unit, tz);
+    out.push(key);
+    bound = periodStartAt(key, tz);
+  }
+  return out;
+}
+
+/** A unit's periods inside a span of days (`from`..`to`, inclusive), or all years. */
+const periodsIn = (
+  ctx: QueryCtx,
+  ws: Id<"workspaces">,
+  unit: Unit,
+  tz: number,
+  span?: { from: string; to: string },
+) =>
+  periodsBetween(
+    ctx,
+    ws,
+    unit,
+    tz,
+    span ? dayStartAt(span.from, tz) : undefined,
+    span ? dayStartAt(span.to, tz) + DAY : undefined,
+  );
+
 /**
  * History: the library's changes newest first, a page at a time (as the
  * Library's History tab reads them, model.ts libraryHistory), with the
  * days the page holds and how many changes each (by when each was
- * written, `at`). With `day`, that day's changes alone: read from that
- * day on, at most HISTORY_DAY_SCAN (`capped` past it), so an imported
- * change (written then, placed here later) shows on its own day too.
- * `offset`: the person's minutes east of UTC, for where days begin.
+ * written, `at`). With `from` and `to` (days, inclusive), the changes
+ * written into the library in that span (a year, a month, a week, a day:
+ * `_creationTime`, as History's periods are found), paged the same way.
+ * Its first page also says which periods lie under it, for the tree
+ * (`periods`: History's years, a year's months, a month's days; none
+ * under a week or a day). `offset`: the person's minutes east of UTC, for
+ * where days begin.
+ *
+ * `day`: kept for tabs opened before 2026-12-02 (History by year, month,
+ * week and day; a day is `from` = `to` now): that day's changes by when
+ * each was made, read from that day on, at most HISTORY_DAY_SCAN
+ * (`capped` past it). Remove it in a later release.
  */
 export const history = mutation({
   args: {
     day: v.optional(v.string()),
+    from: v.optional(v.string()),
+    to: v.optional(v.string()),
     cursor: v.optional(v.union(v.string(), v.null())),
     offset: v.optional(v.number()),
   },
-  handler: async (ctx, { day, cursor, offset }) => {
+  handler: async (ctx, { day, from, to, cursor, offset }) => {
     const ws = await requireWorkspace(ctx);
     const admin = (await viewer(ctx, ws)).role === "admin";
     const tz = Math.max(-14 * 60, Math.min(14 * 60, Math.round(offset ?? 0)));
+    const span = spanOf(from, to);
+    if ((from !== undefined || to !== undefined) && !span) {
+      throw new ConvexError("from and to are days, YYYY-MM-DD, from first");
+    }
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         if (!day) {
-          const page = await model.libraryHistory(c, ws._id, cursor ?? null, admin, "newest");
-          return { days: daysOf(page.rows, tz), rows: page.rows, cursor: page.cursor };
+          const range = span
+            ? { since: dayStartAt(span.from, -tz), until: dayStartAt(span.to, -tz) + DAY }
+            : {};
+          const page = await model.libraryHistory(
+            c,
+            ws._id,
+            cursor ?? null,
+            admin,
+            "newest",
+            range,
+          );
+          const unit = cursor ? undefined : unitUnder(span);
+          return {
+            days: daysOf(page.rows, tz),
+            rows: page.rows,
+            cursor: page.cursor,
+            ...(unit
+              ? { periods: { unit, keys: await periodsIn(c, ws._id, unit, -tz, span) } }
+              : {}),
+          };
         }
-        const from = dayStart(day, tz);
+        const start = dayStart(day, tz);
         // A change written that day was placed here then or later (an import's, later).
         const revs = await c.db
           .query("revisions")
-          .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id).gte("_creationTime", from))
+          .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id).gte("_creationTime", start))
           .take(HISTORY_DAY_SCAN);
         const on = revs.filter((r) => {
           const at = model.revisionAt(r);
-          return at >= from && at < from + DAY;
+          return at >= start && at < start + DAY;
         });
         const rows = (await model.historyRows(c, on, admin)).sort((a, b) => b.at - a.at);
         return {
@@ -641,6 +739,42 @@ export const history = mutation({
           capped: revs.length === HISTORY_DAY_SCAN,
         };
       }),
+    );
+  },
+});
+
+/**
+ * Which periods of History hold changes, for a branch opened in the tree:
+ * `year` (none: History's years), `month` (a year's months, "YYYY"), or
+ * `day` (a month's days, "YYYY-MM", from which its weeks are told). One
+ * counted call, one index seek a period found (periodsBetween).
+ * `offset`: the person's minutes east of UTC.
+ */
+export const historyPeriods = mutation({
+  args: {
+    unit: v.union(v.literal("year"), v.literal("month"), v.literal("day")),
+    of: v.optional(v.string()),
+    offset: v.optional(v.number()),
+  },
+  handler: async (ctx, { unit, of, offset }) => {
+    const ws = await requireWorkspace(ctx);
+    const tz = -Math.max(-14 * 60, Math.min(14 * 60, Math.round(offset ?? 0)));
+    const span =
+      unit === "year"
+        ? undefined
+        : unit === "month" && of && /^\d{4}$/.test(of)
+          ? { from: `${of}-01-01`, to: `${of}-12-31` }
+          : unit === "day" && of && spanOf(`${of}-01`, `${of}-01`)
+            ? { from: `${of}-01`, to: lastDay(of) }
+            : null;
+    if (span === null)
+      throw new ConvexError("of is a year (YYYY) for months, a month (YYYY-MM) for days");
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => ({
+        unit,
+        of: of ?? null,
+        keys: await periodsIn(c, ws._id, unit, tz, span),
+      })),
     );
   },
 });

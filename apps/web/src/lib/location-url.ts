@@ -13,8 +13,9 @@
  *   /dashboard/files[/<kind>]          Files, one kind
  *   /dashboard/files/<kind>/<id>       a kept file, the file (`/files/all/<id>` when its kind
  *                                      isn't known: the page reads it and says)
- *   /dashboard/history                 History, one timeline (?day=YYYY-MM-DD: that day's changes;
- *                                      ?tz= the viewer's minutes behind UTC)
+ *   /dashboard/history                 History, one timeline (?from=&to=YYYY-MM-DD: a year, a month,
+ *                                      a week or a day of it; ?tz= the viewer's minutes behind UTC;
+ *                                      the old ?day= is a span of one day)
  *   /dashboard/history/<day>/<rev>/<id>  a concept as that version left it
  *   /dashboard/search?q=               what a search found   (&ask=1: with Libro's answer)
  *
@@ -45,8 +46,10 @@ export type Location =
   // `change`: one change of a request of several: its section on the request's page.
   | { root: "needs"; group?: NeedSlug; item?: string; row?: boolean; change?: string }
   | { root: "files"; kind?: string; file?: string }
-  // `change`: one change of that day, the concept as that version left it.
-  | { root: "history"; day?: string; tz?: number; change?: string }
+  // `from`, `to`: the days the timeline narrows to (a year, a month, a week, a day), inclusive.
+  // `day` alone is a span of that one day. `change`: one change of `day`, the concept as that
+  // version left it.
+  | { root: "history"; day?: string; from?: string; to?: string; tz?: number; change?: string }
   | { root: "search"; q: string; ask?: boolean };
 
 const seg = (s: string) => s.split("/").map(encodeURIComponent).join("/");
@@ -75,14 +78,18 @@ export function locationHref(to: Location): string {
       }
       return `/dashboard/files${to.kind ? `/${encodeURIComponent(to.kind)}` : ""}`;
     }
-    case "history":
-      // One timeline: a day is where it starts (`?day=`), a change is a concept at a version.
+    case "history": {
+      // One timeline, narrowed to a span (`?from=&to=`); a change is a concept at a version.
       if (to.day && to.change) {
         return `/dashboard/history/${to.day}/${seg(to.change)}${to.tz ? `?tz=${to.tz}` : ""}`;
       }
-      return `/dashboard/history${
-        to.day ? `?day=${to.day}${to.tz ? `&tz=${to.tz}` : ""}` : to.tz ? `?tz=${to.tz}` : ""
-      }`;
+      const from = to.from ?? to.day;
+      const q = [
+        ...(from ? [`from=${from}`, `to=${to.to ?? from}`] : []),
+        ...(to.tz ? [`tz=${to.tz}`] : []),
+      ];
+      return `/dashboard/history${q.length ? `?${q.join("&")}` : ""}`;
+    }
     case "search":
       return `/dashboard/search?q=${encodeURIComponent(to.q)}${to.ask ? "&ask=1" : ""}`;
   }

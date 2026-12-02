@@ -1,9 +1,9 @@
 "use server";
 
 import { folderOfValue, type TreeChildren, UNFILED } from "@/lib/explorer";
-import { getChildren, getFiles, getHistory } from "@/lib/librocat";
+import { getChildren, getFiles, getHistoryPeriods } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
-import { fileKids, folderKids, historyKids } from "@/lib/tree-nodes";
+import { fileKids, folderKids, periodKids } from "@/lib/tree-nodes";
 
 /**
  * What's inside a folder of the explorer's tree, for a branch opened
@@ -30,12 +30,23 @@ export async function treeChildren(value: string, tz = 0): Promise<Record<string
     if (!data) return fail(error, "files");
     return fileKids(kind, data);
   }
-  if (v === "history") {
-    // History's days: the timeline's first page says them. `tz`: the viewer's minutes behind UTC.
+  // History's periods: its years, a year's months, a month's weeks and days (a week's days
+  // come with its month's). `tz`: the viewer's minutes behind UTC.
+  const period =
+    v === "history"
+      ? { unit: "year" as const, of: undefined }
+      : /^year:\d{4}$/.test(v)
+        ? { unit: "month" as const, of: v.slice(5) }
+        : /^month:\d{4}-\d{2}$/.test(v)
+          ? { unit: "day" as const, of: v.slice(6) }
+          : /^week:\d{4}-\d{2}-\d{2}$/.test(v)
+            ? { unit: "day" as const, of: v.slice(5, 12) }
+            : null;
+  if (period) {
     const offset = Math.max(-840, Math.min(840, Math.round(Number(tz) || 0)));
-    const { data, error } = await getHistory({ offset: -offset });
+    const { data, error } = await getHistoryPeriods(period.unit, period.of, -offset);
     if (!data) return fail(error, "history");
-    return historyKids(data, offset);
+    return periodKids(data.unit, data.of, data.keys, offset);
   }
   return {};
 }

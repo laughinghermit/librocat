@@ -44,6 +44,7 @@ import {
   kindNodes,
   needKids,
   needKinds,
+  periodKids,
 } from "../src/lib/tree-nodes";
 
 describe("one URL builder", () => {
@@ -58,8 +59,8 @@ describe("one URL builder", () => {
       locationHref({ root: "needs", group: "merges", item: "p 1" }),
     );
     expect(fileHref("s1", "pdf")).toBe(locationHref({ root: "files", kind: "pdf", file: "s1" }));
-    expect(historyHref("2026-12-01", 300)).toBe(
-      locationHref({ root: "history", day: "2026-12-01", tz: 300 }),
+    expect(historyHref({ from: "2026-12-01", to: "2026-12-06", tz: 300 })).toBe(
+      locationHref({ root: "history", from: "2026-12-01", to: "2026-12-06", tz: 300 }),
     );
     expect(searchHref("roll back", true)).toBe(
       locationHref({ root: "search", q: "roll back", ask: true }),
@@ -76,7 +77,7 @@ describe("one URL builder", () => {
     expect(hrefOf({ root: "needs", group: "approve" })).toBe("/dashboard/needs?kind=approve");
     expect(placeOf("/dashboard/needs")?.value).toBe("needs");
     expect(hrefOf({ root: "history", day: "2026-12-01" })).toBe(
-      "/dashboard/history?day=2026-12-01",
+      "/dashboard/history?from=2026-12-01&to=2026-12-01",
     );
     expect(placeOf("/dashboard/history")?.value).toBe("history");
   });
@@ -239,36 +240,52 @@ describe("the tree's folders and files", () => {
     expect(decidesHere(t(true, "admin"))).toBe(true);
   });
 
-  test("History opens one level: its days, each a leaf with its date, then Older", () => {
-    const days = Array.from({ length: 16 }, (_, i) => ({
-      day: `2026-11-${String(30 - i).padStart(2, "0")}`,
-      count: i + 1,
-    }));
-    const kids = historyKids(
-      { days: [{ day: "2026-12-02", count: 3 }, ...days], rows: [], cursor: "c1" } as never,
-      0,
+  test("History opens by year, then month, then week, then day", () => {
+    const years = periodKids("year", null, ["2026", "2025"], 0);
+    expect(years.history?.nodes.map((n) => [n.value, n.name, n.kind, n.branch])).toEqual([
+      ["year:2026", "2026", "folder", true],
+      ["year:2025", "2025", "folder", true],
+    ]);
+    expect(years.history?.nodes[0]?.href).toBe("/dashboard/history?from=2026-01-01&to=2026-12-31");
+    const months = periodKids("month", "2026", ["2026-12", "2026-11"], 300);
+    expect(months["year:2026"]?.nodes.map((n) => [n.value, n.name, n.label])).toEqual([
+      ["month:2026-12", "December", "December 2026"],
+      ["month:2026-11", "November", "November 2026"],
+    ]);
+    expect(months["year:2026"]?.nodes[1]?.href).toBe(
+      "/dashboard/history?from=2026-11-01&to=2026-11-30&tz=300",
     );
-    expect(Object.keys(kids)).toEqual(["history"]);
-    expect(kids.history?.nodes).toHaveLength(14);
-    expect(kids.history?.nodes[0]).toMatchObject({
-      value: "day:2026-12-02",
-      href: "/dashboard/history?day=2026-12-02",
-      kind: "file",
-      icon: "day",
-      label: "Dec 2, 2026, 3 changes",
-    });
-    expect(kids.history?.nodes[0]?.name).toMatch(/^Dec 2/);
-    expect(kids.history?.nodes[0]?.name).not.toMatch(/Today|Yesterday/);
-    expect(kids.history?.nodes[0]?.label).toMatch(/, 3 changes$/);
-    expect(kids.history?.more).toEqual({
-      href: "/dashboard/history?after=c1",
-      total: 17,
-      label: "Older",
-    });
-    // A short history has no more to go to.
+    // A month's days come in one read: its weeks, and each week's days, newest first.
+    const days = periodKids("day", "2026-12", ["2026-12-09", "2026-12-02", "2026-12-01"], 0);
+    expect(Object.keys(days)).toEqual(["month:2026-12", "week:2026-12-07", "week:2026-12-01"]);
+    expect(days["month:2026-12"]?.nodes.map((n) => [n.value, n.name, n.kind])).toEqual([
+      ["week:2026-12-07", "Dec 7 – 13", "folder"],
+      ["week:2026-12-01", "Dec 1 – 6", "folder"],
+    ]);
+    expect(days["week:2026-12-01"]?.nodes.map((n) => [n.value, n.name, n.kind, n.icon])).toEqual([
+      ["day:2026-12-02", "Dec 2, 2026", "file", "day"],
+      ["day:2026-12-01", "Dec 1, 2026", "file", "day"],
+    ]);
+    expect(days["week:2026-12-01"]?.nodes[0]?.href).toBe(
+      "/dashboard/history?from=2026-12-02&to=2026-12-02",
+    );
+    expect(days["month:2026-12"]?.nodes[1]?.label).toBe("Week of Dec 1 – 6, 2026");
+    // No counts on a period's row.
+    expect(days["month:2026-12"]?.nodes.every((n) => n.needs === undefined)).toBe(true);
+  });
+
+  test("a History screen's first read teaches the tree what lies under it", () => {
+    const data = {
+      days: [],
+      rows: [],
+      cursor: null,
+      periods: { unit: "month", keys: ["2026-12"] },
+    };
+    expect(historyKids(data as never, { from: "2026-01-01", to: "2026-12-31" }, 0)).toEqual(
+      periodKids("month", "2026", ["2026-12"], 0),
+    );
     expect(
-      historyKids({ days: [{ day: "2026-12-02", count: 1 }], rows: [], cursor: null } as never, 0)
-        .history?.more,
+      historyKids({ days: [], rows: [], cursor: null } as never, undefined, 0),
     ).toBeUndefined();
   });
 
@@ -508,11 +525,11 @@ describe("change requests in the tree, as an editor's source control", () => {
     expect(changeHref("2026-12-02", 3, "api/keys")).toBe(
       "/dashboard/history/2026-12-02/3/api/keys",
     );
-    // A version's address names its day: that day is marked, under History.
+    // A version's address names its day: that day is marked, under its week.
     expect(placeOf("/dashboard/history/2026-12-02/3/api/keys")).toEqual({
       root: "history",
       value: "day:2026-12-02",
-      parent: "history",
+      parent: "week:2026-12-01",
     });
   });
 

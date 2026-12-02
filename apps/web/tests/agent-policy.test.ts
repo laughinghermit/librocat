@@ -110,7 +110,8 @@ describe("what a step on each control does", () => {
 
   test.each(ASK as ControlId[])("%s asks the person, in their words", (id) => {
     expect(confirmOf(id)).toMatch(/^Asks the person first: .+\.$/);
-    const d = decide(stepOn(id));
+    // A box that asks only on its own action (the search pair's submit) is asked on that.
+    const d = decide(stepOn(id, id === "library.ask" ? "submit" : "press"));
     expect(d).toEqual({ ask: (CONTROLS[id] as { does: string }).does, control: id });
   });
 
@@ -159,6 +160,29 @@ describe("default-deny", () => {
     expect(
       decide({ action: "press", control: "account.menu", confirm: confirmOf("account.sign-out") }),
     ).toMatchObject({ ask: "Sign out" });
+  });
+});
+
+describe("the search pair in Libro's mode", () => {
+  // The pair carries library.ask's mark, which covers the field and Ask Libro inside it.
+  const inside = (action: string, control: string) =>
+    decide({ action, control, confirm: confirmOf("library.ask") });
+
+  test("its submit asks: a question spends a credit", () => {
+    expect(inside("submit", "library.ask")).toEqual({
+      ask: "Ask Libro this question (one credit)",
+      control: "library.ask",
+    });
+  });
+
+  test("filling the field and the mode stay free: nothing is spent", () => {
+    expect(inside("setValue", "library.search")).toEqual({ run: true });
+    expect(inside("clear", "library.search")).toEqual({ run: true });
+    expect(inside("setPressed", "library.mode")).toEqual({ run: true });
+  });
+
+  test("a word search's submit runs", () => {
+    expect(decide({ action: "submit", control: "library.search" })).toEqual({ run: true });
   });
 });
 

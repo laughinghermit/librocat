@@ -79,14 +79,18 @@ does (it is not there in a production build):
 agent.snapshot()                              // every control: component, label, row, actions
 await agent.query({ text: "Approve" })        // find by label or row text
 await agent.act({ steps: [{ ref: "Add", action: "setOpen", args: [true] }] }) // a write still asks in the page
+await agent.act({ steps: [                    // the search: fill, then the pair's submit (Enter)
+  { ref: "Search", action: "setValue", args: ["deploy"] },
+  { ref: "search-bar", action: "submit" },
+] })
 ```
 
 After changing a screen, take its snapshot and check four things:
 
 1. Every control you can see is in it. One that is missing has no
    `agentMark`, or is not a UI SDK component.
-2. Nothing has an empty `label`, except the rows' right-click menu, which
-   has no trigger to take a name from.
+2. Nothing has an empty `label` (the rows' right-click menu reads "Row
+   menu": its content stays mounted, hidden, to name it).
 3. The same action has the same label on every screen (Add, Connect,
    Approve, Dismiss, Remove), and a label that repeats on one screen is
    told apart by its `row`.

@@ -10,25 +10,53 @@ import {
   AutocompleteItem as AutocompleteItemPrimitive,
   AutocompleteList as AutocompleteListPrimitive,
 } from "@ui-sdk/react/autocomplete"
+import { definePrimitive } from "@ui-sdk/core"
+import { createParts } from "@ui-sdk/react/primitive"
 import { SearchIcon, SparklesIcon } from "lucide-react"
 import { Toggle } from "@/components/ui/toggle"
 import { cn } from "@/lib/utils"
 
 /**
+ * The search as one thing an agent can use (UI SDK's agent key): the
+ * bridge can fill the field (its Autocomplete's `setValue`) but has no
+ * Enter, so the pair offers `submit`, which does what Enter does: a word
+ * search, or in Libro's mode a question (the caller marks it ask-first).
+ * No new control on the screen: it is the pair's own box.
+ */
+const searchBox = definePrimitive({
+  name: "search-bar",
+  options: { onSearch: "callback" },
+  state: (_options: { onSearch?: () => void }) => ({}),
+  api: (context) => ({
+    submit: () => {
+      context.options().onSearch?.()
+    },
+  }),
+  slots: (slot) => ({
+    root: slot({ role: "search" }),
+  }),
+  agent: { actions: ["submit"] },
+})
+
+const SearchBox = createParts(searchBox, { root: "div" }).Root
+
+/**
  * The header row's search: a field and, right beside it, Ask Libro, one
  * unit centred in the row. From `md` up it's always there; below, it
  * shows (`open`) across the whole row, over the breadcrumb and Add, until
- * it's closed.
+ * it's closed. `onSearch`: what Enter does, for an agent's `submit`.
  */
 function SearchBar({
   open = false,
+  onSearch,
   className,
   ...props
-}: React.ComponentProps<"div"> & { open?: boolean }) {
+}: React.ComponentProps<"div"> & { open?: boolean; onSearch?: () => void }) {
   return (
-    <div
+    <SearchBox
       data-slot="search-bar"
       data-open={open ? "" : undefined}
+      onSearch={onSearch}
       className={cn(
         "flex shrink-0 items-center gap-2 max-md:hidden max-md:data-open:absolute max-md:data-open:inset-0 max-md:data-open:z-20 max-md:data-open:flex max-md:data-open:bg-background",
         className

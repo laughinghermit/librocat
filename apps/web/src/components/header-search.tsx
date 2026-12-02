@@ -94,7 +94,14 @@ export function HeaderSearch() {
       >
         <Search />
       </Button>
-      <SearchBar open={wide}>
+      <SearchBar
+        open={wide}
+        // An agent's Enter (`submit`): the bridge fills the field but can't press a key. A word
+        // search is free; in Libro's mode it asks the person first (one credit).
+        onSearch={() => go(input.current?.value ?? text)}
+        aria-label={libro ? "Ask Libro a question" : "Search the library"}
+        {...agentMark(libro ? "library.ask" : "library.search")}
+      >
         <SearchField
           value={text}
           onValueChange={(next) => {
@@ -133,8 +140,8 @@ export function HeaderSearch() {
               input.current?.blur();
               setWide(false);
             },
-            // Searching is free; in Libro's mode Enter spends a credit, so it asks first.
-            ...agentMark(libro ? "library.ask" : "library.search"),
+            // Filling the field is free in both modes; what asks is the pair's submit (above).
+            ...agentMark("library.search"),
           }}
         />
         <SearchModeToggle

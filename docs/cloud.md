@@ -256,8 +256,8 @@ person makes (access, billing, approvals).
   `needs.groups` and `needs.agent`: the tree shows groups, the pane
   shows items), **Concepts** (its folders to any depth, then
   the concepts), **Files** (its kinds, then the files) and **History**
-  (the days of the timeline's first page, "Dec 2, 2026", at most 14, then "Older"; a day narrows the timeline to it,
-  `?day=`). The tree starts closed, four rows, no counts; a
+  (by year, month, week and day: "2026", "December", "Dec 1 – 6", "Dec 2, 2026"; weeks start
+  Monday and are clipped to their month; any level narrows the timeline to it, `?from=&to=`). The tree starts closed, four rows, no counts; a
   folder opens and closes on a click, one level at a time (its chevron
   opens it in the tree alone), and landing on a deep address opens just the folders
   above it. What's open is kept in the browser tab (`sessionStorage`,
@@ -284,14 +284,14 @@ person makes (access, billing, approvals).
   | A concept | `/dashboard/concepts/<id>`: the document alone in the pane, its facts beside the text (`/dashboard/folders/<dir>?open=<id>` goes there) | `dashboard.concept` |
   | Needs you, one kind, an item | `/dashboard/needs`, `?kind=<approve\|merges\|confirm\|retire\|agent>` (one kind; `/needs/<group>` redirects there), `/needs/approve/<request>` and `/needs/merges/<id>` (an item with a diff or a draft to read), `?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
   | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (the file alone in the pane; `/files/all/<id>` when its kind isn't known, and `/files/<kind>?open=<id>` goes there) | `explorer.files`; a file `sources.read` |
-  | History, a day | `/dashboard/history`, `?day=<YYYY-MM-DD>&tz=` (the old `/history/<day>` redirects there) | `explorer.history` |
+  | History, a year, month, week or day | `/dashboard/history`, `?from=<YYYY-MM-DD>&to=<YYYY-MM-DD>&tz=` (the old `?day=` and `/history/<day>` redirect to that day's span) | `explorer.history` |
   | A search | `/dashboard/search?q=` (`&ask=1` asks Libro) | `dashboard.library`, or `dashboard.ask` |
 
   The tree's roots (`explorer.tree`) are read once a navigation, by the
   layout, and shared with the page. A folder's children in the tree load
   the first time its branch is opened (`explorer.children`, a server
-  action; History's days are `explorer.history`'s first page, or come
-  with the History screen's own read) and are kept; nothing loads on hover. `/dashboard` shows
+  action; History's years, a year's months, a month's weeks and days are
+  `explorer.historyPeriods`, or come with that History screen's own read) and are kept; nothing loads on hover. `/dashboard` shows
   Needs you in place while something waits for the person to decide
   (never for a Reader, nor an Editor who doesn't approve), else Concepts. Addresses from before the explorer (`?tab=`,
   `?shelf=`, `/dashboard/review`, `/dashboard/libro/<id>`,
@@ -403,8 +403,9 @@ person makes (access, billing, approvals).
   and the body's lines removed and added (the same diff as a change
   request's page). The explorer's History is one timeline, newest
   first, paged, under date headings in the viewer's own days (`tz`,
-  their minutes behind UTC, in the address); `?day=` starts it at that
-  day. What
+  their minutes behind UTC, in the address); `?from=&to=` narrows it to
+  a year, a month, a week or a day, by when each change was written into
+  the library. What
   changed is computed on read from two adjacent revisions
   (`@librocat/core/history`); when the version before is no longer kept
   (each concept keeps its last 100, the library its plan's share), the
@@ -473,8 +474,9 @@ without the person:
   folders and kinds are links; opening a branch, showing the tree on a
   narrow window), a list's rows, a column heading that sorts, a row's
   menu (Open, Copy link, Copy id, a folder's Request a change), pages,
-  the breadcrumb, a file's Details, the search field and its "Copy link
-  to this page", Settings' tabs, "Show all", the library selector,
+  the breadcrumb, a file's Details, the search field (filling it, and
+  the search pair's own `submit`, the Enter the bridge can't press:
+  a word search), Settings' tabs, "Show all", the library selector,
   Connect (wherever it opens) and its copy buttons, opening Request a
   change (its Send asks), typing in a
   form's field (it saves nothing), and the Reload a tab left open over a
@@ -486,8 +488,9 @@ without the person:
   (`data-agent-hidden`), so it can't answer, and nothing is remembered
   from one step to the next. Needs you's decisions (one, or a change
   request's Approve and Reject on its row), a change request's
-  Approve, Send back, Reject, Withdraw and Revert, Ask Libro (it spends a
-  credit), the library's name, Approve changes, Editors can approve too, Add,
+  Approve, Send back, Reject, Withdraw and Revert, Ask Libro (the search
+  pair's `submit` in Libro's mode, and "Ask Libro this": each spends a
+  credit; filling the field stays free), the library's name, Approve changes, Editors can approve too, Add,
   Import, Export, the invite link and who it's for, a member's role, your
   name, Libro's review by email, pay-as-you-go; and deleting your account,
   deleting, emptying or leaving a library, removing a member,
@@ -496,16 +499,44 @@ without the person:
   library, plans, seats, checkout, the billing portal and its cap, and
   signing out. A control with a confirmation of its own (`ConfirmButton`'s
   dialog) keeps it: the agent's ask opens it, and the dialog is
-  `data-agent-hidden`, so the person confirms it themselves. An allowed
-  switch shows "Changed by your agent" with Undo, which puts it back as
-  the person (`agent.subscribe`); a decision says nothing more, since it
-  can't be undone.
+  `data-agent-hidden`, so the person confirms it themselves.
+
+One Undo for what the agent did, only where it truly goes back with
+nothing new on the server (`agent.subscribe`, UI SDK's "Undo the Agent's
+Changes" kept to these controls): a form's field the agent filled shows
+"Filled in by your agent" with Undo, which puts the text back before
+anything is saved; an allowed switch shows "Changed by your agent" with
+Undo, which sets it back through the same save. A decision (Approve,
+Dismiss, Delete) is a server write with no way back in the page, so it
+gets no Undo; the person allowed it first. `undoSource("agent")` isn't
+used as is: it would also put back the search, a list's order and the
+tree, which are moving around, not changes.
+
+How the page reads to the agent, from UI SDK's own parts: every list's
+rows are `role="row"`, so a row's buttons (Approve, Dismiss) carry the
+row's text and stay told apart (`{ ref: "<row text>", action: "press",
+args: ["Dismiss"] }`); the tree is UI SDK's Tree and the pager its
+Pagination, so `query` lists a branch's items and `act` looks through
+the other pages for a row; the rows' one right-click menu is named
+"Row menu" (its content stays in the page, hidden, while closed); the
+search pair is a primitive of ours (`ui/search-bar.tsx`, agent key
+`submit`). Settings › Team's Newest/Oldest shows the choice at once while
+the page follows the address, so a `setValue` takes. WebMCP's tool hints
+come from UI SDK (`snapshot` read-only, all three untrusted content,
+`act` consequential). Not used: `stageChanges` (an agent's browser
+reaches only `snapshot`, `query` and `act`, so trying a suggestion would
+need a keep-or-revert control of its own; filling the real field with
+its Undo does the same), `createHistory` (the targeted Undo above), and
+running the model on librocat's servers (there is no web chat: the
+agent is the person's).
 
 Anything without an id, or with one not on the lists, is refused
 (default-deny: an unlabelled control is a bug, not a permission), and an
 ask id is checked again in the `allow`
 `registerTools` takes. The invite link itself is `data-agent-hidden`: the
-agent can ask for a new one but never reads it. A person's own clicks and
+agent can ask for a new one but never reads it, and it is in no
+`snapshot`, `act` result or change event. Password and one-time-code
+fields are on the sign-in screens, where the bridge isn't. A person's own clicks and
 typing never pass through the policy. `browser/agent-bridge.e2e.ts` gives
 Chromium a stand-in `document.modelContext` and drives the tools as a
 browser agent would.
@@ -1020,9 +1051,19 @@ allowed:
 - `needs({ group? })`: the groups with counts, what waits for an agent, and
   the open shelf's items (libro.ts `openShelf`, every kind) with their
   route, group, folder, and a change request's title, changes and state.
-- `history({ day?, cursor?, offset? })`: the History tab's page with the days
-  it holds; a `day` reads that day alone (at most 300 changes placed from it
-  on), by when each was written, so an import's changes show on their day.
+- `history({ from?, to?, cursor?, offset? })`: the History tab's page with
+  the days it holds; `from`/`to` (days, inclusive) narrow it to a span by
+  when each change was written into the library (`_creationTime`, the
+  index). Its first page also says which periods lie under the span
+  (`periods`: History's years, a year's months, a month's days). `day`:
+  kept for tabs opened before 2026-12-02, that day alone (at most 300
+  changes placed from it on), by when each was made; removed in a later
+  release.
+- `historyPeriods({ unit, of?, offset? })`: which years, a year's months
+  (`of` "YYYY"), or a month's days (`of` "YYYY-MM") hold changes, newest
+  first: one index seek a period found (the newest change before a
+  bound names its period; the next seek starts where it begins), so
+  O(periods), never a scan, at most 60.
 - `map()`: the top folders (the 60 largest) and the pairs between them (the
   300 most connected), deeper folders rolled up to their top ones, both
   ways summed. Nothing calls it since 2026-12-02 (the dashboard's Map view

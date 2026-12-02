@@ -111,8 +111,11 @@ function Grid({
         }}
       >
         <MenuContentPrimitive
-          // Named for a screen reader and the agent bridge: a row's right-click menu.
+          // Named for a screen reader and the agent bridge: a row's right-click menu. Its
+          // triggers are the rows themselves, so nothing else names it: the content, kept in
+          // the page while closed (hidden), does (UI SDK reads a popup's content for its name).
           aria-label="Row menu"
+          keepMounted
           className="z-50 min-w-40 origin-(--transform-origin) rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none"
         >
           <MenuItemPrimitive value="open" data-control="library.row-menu" className={MENU_ITEM}>
