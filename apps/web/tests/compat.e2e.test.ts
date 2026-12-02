@@ -50,4 +50,8 @@ run("the calls of sites deployed before 2026-12-01 still succeed", async () => {
   expect(home.members).toHaveLength(1);
   expect(home.week.added).toBe(1);
   expect(home.needs).toEqual({ changes: 0, shelf: 0, stale: 0, capped: false });
+
+  // The map of folders (removed from the dashboard 2026-12-02): a tab still on it reads it.
+  const map = await client.mutation(api.explorer.map, {});
+  expect(Array.isArray(map.nodes)).toBe(true);
 });

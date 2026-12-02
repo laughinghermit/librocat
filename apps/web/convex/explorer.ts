@@ -598,6 +598,10 @@ export const history = mutation({
  * largest) and how many links and see-alsos join each pair (at most
  * MAP_EDGES, the most first), deeper folders rolled up to their top ones.
  * Reads the top folders and the folder pairs (at most MAP_SCAN rows).
+ *
+ * Kept for tabs opened before 2026-12-02: the dashboard's Map view is gone
+ * (each folder's "Connected to" is the graph now) and nothing calls this.
+ * Remove it in a later release; `folderLinks` stays, "Connected to" reads it.
  */
 export const map = mutation({
   args: {},

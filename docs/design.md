@@ -88,7 +88,7 @@ it or quieten it.
     `src/lib/agent-policy.ts` spread as `agentMark("…")` (a menu's on its
     trigger). A dashboard link is a `NavLink` (`ui/nav-link.tsx`;
     `ButtonLink` from `nav-button-link.tsx`, `TabLink`, `Paged`, the tree, a
-    grid's rows and the map's folders use it);
+    grid's rows use it);
     collapsibles and tabs are marked in their wrappers, `SaveField` and
     `ConfirmButton` take a `control`. A new control takes an id from the
     right tier (free, or ask first for anything that changes something)
@@ -204,7 +204,6 @@ Buttons in one row are one size.
 - `Paged`: numbered pages under a list, fitted to the window (below).
 - `Details` (`ui/collapsible.tsx`): a file's one quiet disclosure, closed
   until asked for.
-- `FolderMap` (`ui/folder-map.tsx`): the map of folders (below).
 - `Capped`: a short list that isn't paged; "Show all N" brings the rest.
 - `EmptyLine`, `PaneLine`: a place with nothing says so in one muted line
   ("Nothing needs you."). `Empty size="page"`: the whole library is empty:
@@ -245,8 +244,8 @@ Buttons in one row are one size.
 
 - `PageHeader`, `PageBody` (Settings; templates below).
 - Tabs (`ui/tabs.tsx`): `line` for a page's tabs (Settings, a file's
-  Preview and Text); `pill` for a choice of a few (Concepts' List or Map,
-  `ToggleGroup`, Monthly or Annual).
+  Preview and Text); `pill` for a choice of a few (a concept's Current or
+  Proposed, `ToggleGroup`, Monthly or Annual).
 - `Badge`: `outline` for a status worth a glance (Draft, Waiting, You,
   Owner); `destructive` for a failure. One a row.
 - `Who`: a person or "person with agent", short.
@@ -308,7 +307,7 @@ any of them:
 
 | Place | Address |
 | --- | --- |
-| Concepts' root, its map | `/dashboard/concepts`, `?view=map` |
+| Concepts' root | `/dashboard/concepts` |
 | A folder | `/dashboard/folders/<path>` |
 | A concept, one of its versions | `/dashboard/concepts/<id>`, `?rev=` |
 | Needs you, a group, an item with a page, an item on its row | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>`, `/needs/<group>?item=<id>` |
@@ -368,14 +367,9 @@ Pane crumbs = the way back ("Concepts › deploys › Release process")   action
 The breadcrumb's folder goes back to the list on the page the person
 left (`return-to.ts`).
 
-**The map** is Concepts' root seen another way (List | Map, two pills
-among the header row's actions; a wide screen only): each top folder a circle
-sized by its concepts, a line between two folders for the links between
-their concepts, in three weights (few, some, many); a circle's tooltip
-says what the folder is about, and labels sit outside the lines. The layout is computed, the same every
-time (`mapLayout`). A circle is a link to its folder, named as its row
-is; hover or focus one and its lines darken. Under it the same folders
-list as rows with what each connects to, which is all a phone shows.
+There is no map of folders (removed 2026-12-02): what a folder is
+connected to is the last line of its own list ("Connected to"), which is
+the graph in the explorer. `?view=map` goes to the list.
 
 **Search is the header row's field** (a button on a phone, which opens it over the row): Enter runs a word search over the
 library (one call, no credit) and the results fill the pane as file rows,
@@ -502,7 +496,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | `button` | `hit-area`; `quiet` variant; `link` is always underlined | 44px touch; text links look one way |
 | `tabs`, `toggle-group` | `line` and `pill` looks only; `ToggleGroup` is the pill | Two tab looks for the whole app |
 | `item` | `flush`, `line`, `row` variants with hairlines and 44px rows; `ItemEntry`, `ItemMeta`, `ItemGroupLabel`; `ItemActions wrap` a column of one width from `sm`; no `outline`/`muted` | Sections' rows are hairline rows |
-| `tree`, `resizable`, `drawer`, `breadcrumb`, `grid`, `folder-map` | Ours, with no shadcn recipe to match for `grid` and `folder-map`: hairlines, `bg-muted` for the place that's open, 28px tree rows (44px to touch) | The explorer |
+| `tree`, `resizable`, `drawer`, `breadcrumb`, `grid` | Ours, with no shadcn recipe to match for `grid`: hairlines, `bg-muted` for the place that's open, 28px tree rows (44px to touch) | The explorer |
 | `collapsible` | `Details`: a quiet 44px trigger with a chevron | A file's one disclosure |
 | `dialog` | `max-w-lg`, roomier padding, scrolls inside the viewport, title in `type-subtitle`, no footer bar | It holds the Connect panel |
 | `progress` | 6px track in `bg-input` | An empty meter still shows its track |

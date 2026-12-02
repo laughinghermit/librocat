@@ -7,7 +7,7 @@
  * tiers:
  *
  * - `free`: reading and moving around (the explorer's tree, its rows and
- *   their menu, a column's order, the map, search, pages, switching
+ *   their menu, a column's order, search, pages, switching
  *   library, Connect, copying a prompt). Runs.
  * - `ask`: anything that changes something, deleting, access and billing
  *   included. The person is asked in the page, Allow or Don't allow, before
@@ -43,7 +43,7 @@ export const CONTROLS = {
   "library.sort": { tier: "free" }, // a column's name: the list's order
   "library.row-menu": { tier: "free" }, // a row's menu: Open, Copy link, Copy id
   "library.row": { tier: "free" }, // a disclosure: a file's Details, a short list's "Show all"
-  "library.view": { tier: "free" }, // a file's Preview and Text, Concepts' List and Map, a plan's Monthly or Annual
+  "library.view": { tier: "free" }, // a file's Preview and Text, a change's Proposed, a plan's Monthly or Annual
   "account.menu": { tier: "free" }, // the top bar's account menu (its Sign out asks)
   "connect.open": { tier: "free" }, // Connect an agent, its agents' tabs
   "copy.prompt": { tier: "free" }, // Copy prompt, a command to copy

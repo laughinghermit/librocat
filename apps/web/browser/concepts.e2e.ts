@@ -1,7 +1,7 @@
 /**
  * Concepts in the explorer: folders at any depth, a folder's list and its
  * columns' order, a concept opened alone and the way back to its page, a
- * row's menu, the map, the search in the top bar, and Ask Libro.
+ * row's menu, the search in the top bar, and Ask Libro.
  */
 
 import { test } from "@e2e-dev/web";
@@ -140,7 +140,7 @@ test("a folder's list fits the window at two heights, pages in place, sorts from
   await expect(screen.getByRole("link", pad(25))).toBeVisible({ timeout: 20_000 });
 });
 
-test("a row's menu, and the map of folders", { session: "library" }, async ({
+test("a row's menu; the map's old address is the list", { session: "library" }, async ({
   app,
   screen,
   browser,
@@ -152,13 +152,10 @@ test("a row's menu, and the map of folders", { session: "library" }, async ({
   await expect(screen.getByRole("menuitem", "Copy id")).toBeVisible();
   await screen.getByRole("menuitem", "Open").tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/auth\/sessions$/, { timeout: 20_000 });
-  // The map is Concepts' root, another way: each top folder a link to it.
-  await app.open("/dashboard/concepts");
-  await screen.getByRole("link", "Map").tap();
-  await expect(browser).toHaveURL(/view=map/, { timeout: 20_000 });
-  await expect(browser.locator('svg a[aria-label="auth, folder, 2 concepts"]')).toHaveCount(1);
-  await browser.locator('svg a[aria-label="ops, folder, 2 concepts"]').tap();
-  await expect(browser).toHaveURL(/\/dashboard\/folders\/ops$/, { timeout: 20_000 });
+  // The map of folders is gone: its old address is the list.
+  await app.open("/dashboard/concepts?view=map");
+  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", "Map")).toBeHidden();
 });
 
 test("the search is a word search; Libro answers only when asked, over the other matches", async ({

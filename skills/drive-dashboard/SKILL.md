@@ -49,7 +49,7 @@ snapshot says which, before you try.
   Settings, under `"Back to library"`); open a folder, a concept, a file, a
   change request, a Needs you item or a day of History, and come back by
   the breadcrumb; a column heading that sorts the list (Name, Changed);
-  pages; a row's menu (Open, Copy link, Copy id); Concepts' List and Map;
+  pages; a row's menu (Open, Copy link, Copy id);
   a file's Details; the search field; switch library; open Connect
   (`"Connect"`, a panel: pick the agent's tab, copy its one command); type in a form's field; the Reload a page
   offers when librocat has a new version.
@@ -120,9 +120,7 @@ Anything else on the page is refused too. A refused step comes back with
    the user's sentence for agents (it asks the user first); as an agent,
    write the change yourself with librocat's tools instead. any other item is its row, at
    `/dashboard/needs/<group>?item=<id>`.
-   Work what waits for an agent with `review_shelf`, not the page. The
-   map (`"Map"` on Concepts) shows the top folders as links, each named
-   as its row is.
+   Work what waits for an agent with `review_shelf`, not the page.
 5. For a change the user confirms, put it in its own `act`, after the steps
    that get you there, and read the result: `ok: false` with "said no" is
    the user's answer. Don't ask again unless they tell you to.

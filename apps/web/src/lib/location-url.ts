@@ -4,7 +4,7 @@
  * agent's `show` (convex/show.ts, the MCP tool) all name. Pure, no React and
  * no request, so Convex imports it too.
  *
- *   /dashboard/concepts                Concepts' root        (?view=map: the map)
+ *   /dashboard/concepts                Concepts' root
  *   /dashboard/folders/<path>          a folder, at any depth
  *   /dashboard/concepts/<id>           a concept, the file
  *   /dashboard/needs[/<group>]         Needs you, a group    (approve, merges, confirm, retire, agent)
@@ -35,6 +35,7 @@ export const needHasPage = (kind: string): boolean =>
   (NEED_PAGE_KINDS as readonly string[]).includes(kind);
 
 export type Location =
+  // `map`: the map of folders, removed 2026-12-02: accepted, and it is Concepts' root.
   | { root: "concepts"; folder?: string; file?: string; map?: boolean }
   // `row`: the item has no page (needHasPage): its address is its group's, with its row brought out.
   // `change`: one change of a request of several: its section on the request's page.
@@ -52,7 +53,7 @@ export function locationHref(to: Location): string {
     case "concepts": {
       if (to.file) return `/dashboard/concepts/${seg(to.file)}`;
       const folder = to.folder ? `/dashboard/folders/${seg(to.folder)}` : "/dashboard/concepts";
-      return `${folder}${to.map && !to.folder ? "?view=map" : ""}`;
+      return folder;
     }
     case "needs": {
       const group = to.group ? `/${to.group}` : "";
