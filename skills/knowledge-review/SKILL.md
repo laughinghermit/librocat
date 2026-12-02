@@ -21,14 +21,32 @@ Part of this runs by itself: Libro, the library cat, reviews the library
 every week, reads each file a person adds, and puts what it finds on the
 review shelf, which the dashboard calls Needs you (`status` reports
 `review_shelf`, the open count). Libro fills in a description and
-tags a concept was saved without, and proposes the rest. You do the
-writing, with the user deciding. For how to write a concept, follow the
+tags a concept was saved without, and proposes the rest. Nothing on the
+shelf changes the library by itself: Libro and agents prepare, a person
+approves. You do the writing, with the user deciding. For how to write a concept, follow the
 **librocat-write** skill. A Reader (`status` gives `library.role`) can read
 the shelf, but not `propose`, `decide`, or change a concept.
 
 ## Pass 0: the review shelf
 
-Run `review_shelf`. For each proposal, oldest first:
+Every item says who works it next (`route`):
+
+- **`agent`**: it needs writing or checking first: a question no concept
+  answered, a file no concept cites, a pair Libro thinks says the same
+  thing but isn't sure the newer says everything (a merge to draft), a
+  concept to verify (`stale`). `status` counts them as `libro.for_agents`.
+  When that is above 0 and your task allows, work them without being
+  asked: `review_shelf` with `route: "agent"` and `take: true` claims
+  them for an hour, so another agent doesn't do the same work. What you
+  write or propose waits for the person; tell them briefly what you left.
+- **`person`**: ready to decide (`libro.for_person`). Never decide these on
+  your own: show the user, and `decide` only on their yes. `sure: true`
+  means Libro is sure enough that the user may approve a group of that
+  kind at once, on the dashboard; it is still their call.
+
+`shelf` says which shelf an item is on, `group` what the person is asked
+to do (`approve_change`, `check_merge`, `confirm`, `retire`), and
+`done_by` which agent did its part. For each proposal, oldest first:
 
 - **`supersede`** (two concepts that likely say the same thing; `reason`
   says whether Libro found it): read both with `get_concept`. When `target`
@@ -57,12 +75,21 @@ Run `review_shelf`. For each proposal, oldest first:
   for either word finds both.
 - **`deprecate`**: retire the concept. Ask first: retiring is the user's
   call.
+- **`related`** (see also: two distinct concepts a reader of one likely
+  wants next): approving adds `target` to `subject`'s `related`, shown
+  beside its links and in `graph`. Check they're distinct subjects; if
+  they say the same thing, propose a merge instead.
+- **`shelve`** (a concept on no shelf that belongs on one of the
+  library's): approving moves it to `<shelf>/<id>` and rewrites every link
+  to it. Check the shelf fits.
 
 Show the user what each changes, and call `decide` only on their yes, one
 proposal at a time. For a merge, `propose` it with your draft first, then
-`decide` on the proposal it returns. When the user isn't there, `propose`
-your merges and stop: the user decides in the dashboard's Library, under Needs you. Never
-decide on your own.
+`decide` on the proposal it returns. When the user isn't there, do the
+`agent` items, `propose` your merges, and stop: the user decides in the
+dashboard's Library, under Needs you. Never decide on your own; `verify`
+on a `stale` concept you checked and found still true is the one
+exception, since it changes nothing but its review date.
 
 When the library approves changes (a write returns `proposed: true`),
 `decide` is refused: an admin decides every proposal on the dashboard,

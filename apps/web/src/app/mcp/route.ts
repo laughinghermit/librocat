@@ -43,11 +43,16 @@ const PERSONS_OWN = [
 // The craft (what to write, and how) is the skills'; the last sentence is for
 // hosts that don't load skills from MCP.
 const INSTRUCTIONS =
-  "librocat is this library's knowledge base. Search it before you write. If `ingest` " +
+  "librocat is this library's knowledge base. Before answering a question about the " +
+  "project, `ask` it (or `search` for exact words); search before you write. When a " +
+  "decision is made, offer to save it. If `ingest` " +
   "returns `possible_duplicates` about the same subject, update that concept or propose a " +
   "merge. Put a kept source's `cite` in the `sources` of each concept written from it. " +
-  "After a commit, call `files_changed` with the changed paths. Work `review_shelf` with " +
-  "the person, and `decide` only on their yes. A write that returns `proposed: true` waits " +
+  "After a commit, call `files_changed` with the changed paths. When `status` shows " +
+  "`libro.for_agents` above 0 and your task allows, work `review_shelf` with " +
+  '`route: "agent"` and `take: true` without being asked; what you write or propose waits ' +
+  "for the person. `decide` only on the person's yes (`verify` on a `stale` item you " +
+  "checked is yours). A write that returns `proposed: true` waits " +
   "for an admin's approval: tell the person, give them its `url`, and don't write it again. " +
   "If `status` gives your `library.role` as " +
   "`reader`, only read: tell the person their admins can make them an Editor. " +

@@ -533,7 +533,8 @@ how). Libro is the same on every plan, and self-hosted:
   per run or metered. The person's own agent does the writing, the reading
   of files, the reasoning in several steps, the talking with the person,
   and the judgments made at write time (`possible_duplicates` on `ingest`),
-  at no cost to librocat. There is no Jev call per search or per write.
+  at no cost to librocat. There is no Jev call per search or per write;
+  Ask Libro (below) is one request per question asked, for a credit.
 - **Jev's screens, every plan**, after every review, when the deployment
   has Jev (`AI_GATEWAY_API_KEY`). No generative model; a fraction of a cent
   a run.
@@ -567,6 +568,27 @@ how). Libro is the same on every plan, and self-hosted:
     used one (or under the preferred one). Approving files it as a
     `use_for` in the thesaurus and retags the library, so search finds
     either word.
+  - **Coverage** (in `libro.pairsScreen`): for up to 5 pairs Jev is 95%
+    sure of, a second request checks each part of the older concept
+    against the newer one's text (`draftParts`). A pair whose least-covered
+    part is at 90% or more is marked `sure` and goes to the person as a
+    plain supersede; the rest go to an agent to draft a merge.
+  - **See also** (`libro.relatedScreen`): concepts changed since the last
+    review (up to 20), each with its 3 nearest by words, leaving out pairs
+    already linked, related, or proposed. Jev judges up to 20 pairs in one
+    request ("distinct subjects a reader of one would want next?"); at 80%
+    a `related` proposal is filed, `sure` at 90%.
+  - **Shelving** (`libro.shelveScreen`, libraries with two or more named
+    shelves): up to 20 concepts on no shelf, changed since the last review.
+    Jev picks one of up to 50 shelves (each named with three titles) or
+    none, in one request; at 80% a `shelve` proposal is filed, `sure` at
+    90%.
+  - **Sure:** each judgment that clears a higher bar is marked `sure`
+    (synonyms 95%, review dates 90% or written out, merges 90% support),
+    and Needs you can approve a group of sure items of one kind together
+    (`libro.approveAll` with `sure: true`: one kind, at most 20 moves or
+    rewrites a time; an item that no longer applies is left). Nothing is
+    applied without a person.
   - **Failures:** when a call fails, nothing is marked done, and the next
     review retries.
   - **Checking the live model:** `npx convex run --prod probe:models`.
@@ -582,8 +604,46 @@ how). Libro is the same on every plan, and self-hosted:
   source concepts (`libro.checkDraft`) and the shelf shows the result:
   "The draft matches its sources (95%).", or a warning to read both first
   when it is under 80 %.
+- **Who works each item** (`convex/routing.ts`, pure): `routeOf` sends a
+  `stale` concept and a supersede Libro isn't sure of to an agent, with
+  the shelf's questions and files no concept cites; everything else is
+  the person's. `status.libro` counts them (`for_agents`, `for_person`,
+  `done_this_week`), and the MCP instructions tell a connected agent to
+  work the agent items unasked when its task allows (`review_shelf` with
+  `route: "agent"` and `take: true`, a claim that lapses after an hour)
+  and leave the results for the person. An item decided through an agent
+  records which (`done_by`). While an agent's merge of a pair waits, the
+  pair's supersede is hidden; dismissing the merge brings it back.
+- **For the dashboard:** `dashboard.library` with `kinds: "all"` returns
+  the new kinds (`related`, `shelve`; older tabs never see them), each
+  item's `shelf`, `route`, `group`, `sure`, `done_by`, a `shelf_needs`
+  count per shelf, and `source_counts` (kept sources by kind, a counter
+  kept in step; `migrations:countSourceKinds` fills it for older
+  libraries).
 
 ## The reference desk and Libro's report
+
+**Ask Libro** (`convex/ask.ts`; MCP `ask`, `dashboard.ask`). One question,
+one Jev request:
+
+- **Candidates:** word search (as `search`) finds up to 8 live concepts,
+  plus the ready-reference answer. Code cuts each body into blocks
+  (paragraphs, a heading with its paragraph, at most 600 characters) and
+  keeps the 3 that share most of the question's words.
+- **The judgment:** for each concept, "does it answer the question?", and
+  one choice of the passage that does (or none). At 70% it is the answer,
+  with its passage ("Libro is 92% sure"); 30% to 70% is a maybe; under 30%
+  nothing. Thresholds held by the judge's `ask` cases (`probe:judge`).
+- **Cost:** one Libro credit, taken from at most half the month's included
+  credits, then pay-as-you-go where the plan has it (as a file read is).
+  Free: the same question (its content words) answered in the last 30 days
+  whose concept hasn't changed (`reused: true`), a question nothing
+  matches, and one that looks like it carries a secret (word results only,
+  nothing kept). With no credit left, or Jev down (the credit comes back),
+  the word results come back with a `fallback`.
+- **Kept:** in the ready-reference file, with Libro's answer (`libro`: the
+  concept, its probability, the passage). A question Libro couldn't answer
+  counts as unanswered, so it waits in Needs you for an agent.
 
 **The ready-reference file** (`convex/reference.ts`). Every MCP `search` is
 a question put to the library, so `search` files it in the same mutation
@@ -605,7 +665,8 @@ How questions are grouped and counted:
   (`foldQuestion`), so "rotate the Stripe keys" and "Stripe key: rotate"
   are one question. A rewording in other words is a new question. No model
   groups questions, and none judges a search.
-- **Unanswered** means it found nothing.
+- **Unanswered** means it found nothing, or Libro found no answer in what
+  it found.
 
 What it gives back:
 

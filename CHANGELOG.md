@@ -7,6 +7,27 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Ask Libro: the new `ask` tool answers a
+  question from the library with the concept and the passage that answer
+  it, how sure Libro is, and what else came close. One Libro credit; the
+  same question again within 30 days is free while its concept is
+  unchanged, and so is a question nothing matches, which waits in Needs
+  you for an agent to answer. `search` stays free.
+- Libro and agents prepare, a person approves. Every item in Needs you
+  now says who works it next: an agent (a question to answer, a file to
+  cite, a merge to draft, a concept to check) or the person (ready to
+  decide). `status` counts both (`libro`), connected agents do their part
+  without being asked when their task allows (`review_shelf` with
+  `route: "agent"` and `take: true`), and nothing is applied without a
+  person. Items Libro is sure of are marked `sure`, and a group of one
+  kind can be approved at once.
+- Libro proposes two more things: a see-also between two concepts a
+  reader of one would want next (`related`, a new frontmatter list shown
+  with a concept's links and in `graph`, and settable with `update`), and
+  a shelf for a concept on none (`shelve`, a move that rewrites its links).
+  Before proposing a plain supersede, Libro now checks the newer concept
+  says everything the older one does.
+
 - An Admin's agent can manage the library through the MCP: the new
   `manage_library` tool renames it, turns Approve changes on (off stays
   on the dashboard),

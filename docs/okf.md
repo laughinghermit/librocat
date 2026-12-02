@@ -60,6 +60,21 @@ Only Markdown links to `.md` targets become graph edges:
 External URLs and anchors are ignored. `get_concept`'s `links` and `graph` see
 exactly the links you write, so link generously.
 
+### See also: `related`
+
+A librocat extension, kept in the frontmatter like any unknown key: a list
+of concept ids a reader of this one may want next, at most 10.
+
+```yaml
+related: [platform/rollback-checklist, billing/stripe-webhooks]
+```
+
+It is read both ways: `get_concept`'s `links.related` lists the ids this
+concept names and the concepts that name it, and `graph` draws each as one
+undirected edge (`kind: "related"`). Moving a concept (`new_id`) rewrites
+the `related` lists that name it. Another OKF reader keeps it as an unknown
+key.
+
 ## Reserved files
 
 `index.md` and `log.md` are reserved (directory listing and update log). They are
