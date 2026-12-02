@@ -162,7 +162,7 @@ describe("the tree's folders and files", () => {
     });
   });
 
-  test("History opens one level: its days, each a leaf with its date and its count, then Older", () => {
+  test("History opens one level: its days, each a leaf with its date, then Older", () => {
     const days = Array.from({ length: 16 }, (_, i) => ({
       day: `2026-11-${String(30 - i).padStart(2, "0")}`,
       count: i + 1,
@@ -178,7 +178,7 @@ describe("the tree's folders and files", () => {
       href: "/dashboard/history?day=2026-12-02",
       kind: "file",
       icon: "day",
-      count: 3,
+      label: "Dec 2, 3 changes",
     });
     expect(kids.history?.nodes[0]?.name).toMatch(/^Dec 2/);
     expect(kids.history?.nodes[0]?.name).not.toMatch(/Today|Yesterday/);

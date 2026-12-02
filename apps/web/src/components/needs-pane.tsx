@@ -108,7 +108,9 @@ function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...
   if (p.kind === "date" && p.target) {
     return [
       {
-        label: `Set ${formatDate(p.target)}`,
+        // The date is in the row's sentence; the button's name and tooltip say it too.
+        label: "Set date",
+        says: `Set review date: ${formatDate(p.target)}`,
         run: decide("approve"),
         control: "needs.decide",
         fields: { date: p.target },
@@ -196,7 +198,8 @@ export async function NeedsPane({
   }
 
   const here = needsHref(named?.slug);
-  const who = reader ? "" : "An Admin approves this";
+  // No answer of this person's: said where the first button would start, cut with its tooltip.
+  const who = reader ? "" : <span title="An Admin approves this">An Admin approves this</span>;
   const itemRow = (p: Need): ListRow => {
     const [primary, ...more] = actionsOf(p, here, null);
     const worked = workedBy(p);
@@ -264,11 +267,13 @@ export async function NeedsPane({
   const dismissRow = (kind: "question" | "source", key: string) =>
     reader ? undefined : (
       <NeedActions
-        primary={{
-          label: "Dismiss",
-          run: dismissGap.bind(null, kind, key),
-          control: "needs.dismiss",
-        }}
+        more={[
+          {
+            label: "Dismiss",
+            run: dismissGap.bind(null, kind, key),
+            control: "needs.dismiss",
+          },
+        ]}
       />
     );
   // What an agent writes or checks first, the next time it works: last, and said so in Kind.
@@ -308,11 +313,13 @@ export async function NeedsPane({
         ],
         actions: reader ? undefined : (
           <NeedActions
-            primary={{
-              label: "Dismiss",
-              run: dismissNote.bind(null, n.id),
-              control: "needs.dismiss",
-            }}
+            more={[
+              {
+                label: "Dismiss",
+                run: dismissNote.bind(null, n.id),
+                control: "needs.dismiss",
+              },
+            ]}
           />
         ),
       }),
@@ -408,7 +415,7 @@ export async function NeedsPane({
             { label: "Kind", kind: "where" },
             { label: "Where", kind: "where" },
             { label: "Since", kind: "date" },
-            { label: "Decide", kind: "actions" },
+            { label: "Decide", kind: "decide" },
           ]}
           rows={rows}
           base={here}

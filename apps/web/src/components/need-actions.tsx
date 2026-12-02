@@ -17,16 +17,21 @@ export type NeedAction = {
   label: string;
   run: (form: FormData) => Promise<void>;
   control: ControlId;
+  /** Its full name when the word is short ("Set date" says which date): its tooltip and its name. */
+  says?: string;
   /** What the action's form carries (a review date). */
   fields?: Record<string, string>;
 };
 
 /**
- * A Needs you row's decisions, in the grid's last column: the one it
- * suggests as a button, then the other in a fixed slot at the row's end
- * (a quiet button, so the buttons line up down the column); "⋯" only when
- * there are two or more others. Each is the same server action the item's
- * own page offers; the row leaves the list once made.
+ * A Needs you row's decision, in the grid's `decide` column: two slots of
+ * fixed widths, so every row's buttons start and end on the same lines.
+ * The first holds the answer the row suggests, a button as wide as its
+ * slot; the second the other answer, quiet (Reject, Dismiss; "⋯" when
+ * there are several). A row whose one answer is Dismiss has it in the
+ * second slot, where every other Dismiss is. Each is the same server
+ * action the item's own page offers; the row leaves the list once made.
+ * On a phone the buttons sit under the name, in the same order.
  */
 export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more?: NeedAction[] }) {
   const [pending, start] = useTransition();
@@ -36,39 +41,41 @@ export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more
       for (const [k, v] of Object.entries(a.fields ?? {})) form.set(k, v);
       await a.run(form);
     });
+  const [other] = more;
   return (
     <>
-      {primary && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={() => run(primary)}
-          {...agentMark(primary.control)}
-        >
-          {pending && <Spinner />}
-          {primary.label}
-        </Button>
-      )}
-      {more.length === 1 && more[0] && (
-        <span className="flex w-20 shrink-0 justify-start">
+      <span className={primary ? "flex w-24 shrink-0" : "w-24 shrink-0 max-md:hidden"}>
+        {primary && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="w-full"
+            disabled={pending}
+            title={primary.says}
+            aria-label={primary.says}
+            onClick={() => run(primary)}
+            {...agentMark(primary.control)}
+          >
+            {pending && <Spinner />}
+            {primary.label}
+          </Button>
+        )}
+      </span>
+      <span className="flex w-20 shrink-0 justify-start empty:max-md:hidden">
+        {more.length === 1 && other && (
           <Button
             type="button"
             size="sm"
             variant="ghost"
             disabled={pending}
-            onClick={() => more[0] && run(more[0])}
-            {...agentMark(more[0].control)}
+            onClick={() => run(other)}
+            {...agentMark(other.control)}
           >
-            {more[0].label}
+            {other.label}
           </Button>
-        </span>
-      )}
-      {/* The same room on a row with one decision: the first buttons end on one line. */}
-      {primary && more.length === 0 && <span aria-hidden="true" className="w-20 shrink-0" />}
-      {more.length > 1 && (
-        <span className="flex w-20 shrink-0 justify-start">
+        )}
+        {more.length > 1 && (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -92,8 +99,8 @@ export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </span>
-      )}
+        )}
+      </span>
     </>
   );
 }

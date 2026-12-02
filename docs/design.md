@@ -138,7 +138,7 @@ it or quieten it.
 | Secondary | `text-muted-foreground` | Meta lines, notes, a row's line, who and when |
 | Hairline | `border` (one colour) | Between rows and sections, around controls |
 | Hover, chosen pill | `bg-muted` | Rows (`/40`), ghost buttons, the chosen pill |
-| Accent | `bg-primary`, `text-primary`, `ring` | The one filled button, links, focus, progress, Needs you's count |
+| Accent | `bg-primary`, `text-primary`, `ring` | The one filled button, links, focus, progress, the Needs you dot |
 | Failure | `text-destructive`, `Badge variant="destructive"`, `Alert variant="destructive"` | What failed, a limit that is near; the confirm step of something that can't be undone |
 | Radius | `rounded-lg` 10px controls and boxes; small controls 8px; `rounded-xl` 14px cards and dialogs (a ring, not a border) | From the wrappers; never on a page |
 
@@ -245,8 +245,7 @@ Buttons in one row are one size.
   level: Needs you to its items, Concepts to folders and files, Files to
   kinds, History to days. History's days are those of the timeline's
   first page, dates only ("Dec 2", with the year when not this year),
-  each a leaf with a calendar icon and its count of changes at the
-  right, at most 14, then "Older" (on down the timeline). A day opens the
+  each a leaf with a calendar icon, at most 14, then "Older" (on down the timeline). A day opens the
   timeline narrowed to it (`?day=`) and is marked; a version's address
   reveals and marks its day; History itself is the whole timeline. The
   days are read when the root first opens, or learned from the History
@@ -256,9 +255,12 @@ Buttons in one row are one size.
   tree reads what's inside, once). A folder's children are read once,
   the first time it opens, the first 20 files with a "Show all N" row.
   **The tree starts closed.** With nothing remembered every folder is
-  closed, the four roots too: four rows, with their counts (the green
-  count on Needs you, a green dot on Concepts when something waits
-  inside). A root's own screen, and `/dashboard`, marks its row without
+  closed, the four roots too: four rows. **The tree shows no counts**, as
+  an editor's doesn't: a row's right end holds only the green dot or a
+  change's letter (the dot on Needs you while something waits, on
+  Concepts when something waits inside). How many is in a row's name for
+  a screen reader and the bridge ("Needs you, 11 items"), and in the
+  lists' Items column. A root's own screen, and `/dashboard`, marks its row without
   opening it; folders open only when the person clicks. The one
   exception is an IDE's "reveal": landing on a deep address (a concept,
   a file, a request, a folder) opens just the folders above it. One
@@ -461,7 +463,13 @@ diff), a merge (two concepts and the draft) and a replacement open
 alone. Every other kind (a tag pair, a see-also link, a review date, a
 move, retiring) has no page: its row carries its name, its one sentence
 on its one line after the name, the concept to check in Where, Since, and in Decide
-its primary button with its other answer beside it. Its name links to
+its two slots (`decide` cell, `NeedActions`): the suggested answer, an
+outline button filling a fixed slot, so every one starts and ends on the
+same two lines and the heading starts there too; then the other answer,
+quiet, in a second fixed slot (Reject, Dismiss). A row whose only answer
+is Dismiss has it in the second slot; a row this person can't decide
+says who does, from the first slot's edge. A long word is shortened
+("Set date"; its tooltip and name say the date). Its name links to
 the concept it is about. In the tree it is still a file under Needs you;
 choosing it opens the list with that row brought out (`?item=<id>`: its
 page shows, the row shaded). Its old `/needs/<group>/<id>` address

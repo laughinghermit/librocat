@@ -237,8 +237,6 @@ export type TreeNode = {
   kind: "folder" | "file";
   /** A file's icon: what it is. */
   icon?: "concept" | "file" | "change" | "question" | "revision" | "day";
-  /** How many it stands for, quiet at the row's end (a day's changes). */
-  count?: number;
   /** A folder with something inside: it opens. */
   branch?: boolean;
   /** A change waiting for approval: what it does to the file. */
