@@ -1943,6 +1943,9 @@ export type Writer =
       approvedBy?: string;
       /** An imported change request's asker, as recorded text, when no member here is them. */
       person?: string;
+      /** A change request's write: the change, and the request of several it was part of. */
+      request?: Id<"proposals">;
+      batch?: Id<"changeRequests">;
     };
 
 function writerFields(w: Writer): {
@@ -1951,6 +1954,8 @@ function writerFields(w: Writer): {
   client?: string;
   approvedBy?: string;
   person?: string;
+  request?: Id<"proposals">;
+  batch?: Id<"changeRequests">;
 } {
   return typeof w === "string" ? { by: w } : w;
 }
@@ -2665,7 +2670,7 @@ export async function fileProposal(
     )
     .first();
   if (existing) return null;
-  const { approvedBy: _, ...who } = writerFields(by);
+  const { approvedBy: _, request: _r, batch: _b, ...who } = writerFields(by);
   const { sure, ...rest } = p;
   return await ctx.db.insert("proposals", {
     workspaceId: ws,

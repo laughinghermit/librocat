@@ -73,12 +73,17 @@ export default defineSchema({
     // REVISIONS_KEPT; unset on a library from before the count.
     revisionCount: v.optional(v.number()),
     // "Approve changes" (convex/changes.ts): every agent write that changes
-    // a concept waits as a change request until an Admin approves it on the
+    // a concept waits as a change request until someone who approves does, on the
     // dashboard. Off when unset, on every plan.
     approvals: v.optional(v.boolean()),
-    // When the Admins were last emailed that a change request arrived
-    // (changes.ts noticeAdmins): at most one such email a day.
+    // "Editors can approve too" (changes.ts mayApprove): its Editors approve
+    // change requests as its Admins do, never their own. Off when unset.
+    editorApprovals: v.optional(v.boolean()),
+    // When those who approve were last emailed that change requests wait
+    // (changes.ts noticeApprovers), and when the next such email is due, if
+    // one is scheduled: at most one an hour, and none while one is on its way.
     approvalNoticeAt: v.optional(v.number()),
+    approvalNoticeDue: v.optional(v.number()),
     // Its sources counted by kind (facetCounts `source_kind`) by
     // migrations.ts countSourceKinds; a library made since counts as it goes.
     sourceKindsCounted: v.optional(v.boolean()),
@@ -459,6 +464,16 @@ export default defineSchema({
     ),
     base: v.optional(v.number()),
     note: v.optional(v.string()),
+    // A change request (add, edit, delete) that is one of several an agent
+    // grouped (convex/changes.ts): their title and message are the batch's.
+    batch: v.optional(v.id("changeRequests")),
+    // A change request still open but not waiting for a reviewer: sent back
+    // with a note (`note`) for its agent to fix and send again, or out of
+    // date (`conflict` says how: the concept changed, is gone, or its id
+    // was taken), for its agent to redo or a reviewer to reject. Unset: it
+    // waits for a reviewer.
+    state: v.optional(v.union(v.literal("changes_requested"), v.literal("out_of_date"))),
+    conflict: v.optional(v.union(v.literal("changed"), v.literal("gone"), v.literal("taken"))),
     // merge: Jev's probability that everything the draft says is in its two
     // source concepts (libro.ts checkDraft). Unset until checked, or when Jev
     // could not be asked.
@@ -509,7 +524,23 @@ export default defineSchema({
     // A person's own requests, newest first (review_shelf `your_requests`).
     .index("by_workspace_user", ["workspaceId", "userId"])
     // What agents did lately (status `libro.done_this_week`).
-    .index("by_workspace_done", ["workspaceId", "doneAt"]),
+    .index("by_workspace_done", ["workspaceId", "doneAt"])
+    // The changes of one grouped request (convex/changes.ts).
+    .index("by_batch", ["batch"]),
+
+  // A change request of several changes (convex/changes.ts): an agent's
+  // related writes, held together while the library approves changes, with
+  // the agent's own title and message for the reviewer. Each change is a
+  // `proposals` row whose `batch` is this; who filed it is as theirs.
+  changeRequests: defineTable({
+    workspaceId: v.id("workspaces"),
+    title: v.string(),
+    message: v.optional(v.string()),
+    by: v.string(),
+    userId: v.optional(v.string()),
+    client: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_workspace", ["workspaceId"]),
 
   // The ready-reference file (convex/reference.ts): the questions agents ask
   // the library (MCP `search` queries) and the concept that answered each, so
@@ -665,8 +696,11 @@ export default defineSchema({
     // the OAuth client (the agent) that made it, e.g. "Claude Code".
     userId: v.optional(v.string()),
     client: v.optional(v.string()),
-    // A change request's write (convex/changes.ts): the Admin who approved it.
+    // A change request's write (convex/changes.ts): who approved it, the
+    // request (its change), and the grouped request it was part of.
     approvedBy: v.optional(v.string()),
+    request: v.optional(v.id("proposals")),
+    batch: v.optional(v.id("changeRequests")),
     // An imported revision (an export's history.jsonl, convex/importZip.ts):
     // when it was first written, in the library it came from; who it was
     // written for and who approved it as that library recorded them (e.g.

@@ -1,6 +1,6 @@
 /**
- * Managing a library: its name, Approve changes, inviting people, and their
- * roles. One set of rules for both doors: the dashboard's own mutations
+ * Managing a library: its name, Approve changes (and whether Editors
+ * approve too), inviting people, and their roles. One set of rules for both doors: the dashboard's own mutations
  * (workspaces.renameLibrary, changes.setApprovals, team.setRole,
  * team.revokeEmailInvite), which a
  * person runs, and the MCP's `manage_library` (mcp.ts manage), which their
@@ -41,6 +41,7 @@ export const INVITES_NEED_TEAM = "invites need the Team plan: choose it on the B
 export type ManageRequest =
   | { action: "rename"; name: string }
   | { action: "set_approvals"; on: boolean }
+  | { action: "set_editor_approvals"; on: boolean }
   | { action: "invite"; email: string; role: "editor" | "reader" }
   | { action: "revoke_invite"; email: string }
   | { action: "set_role"; person: string; role: Role };
@@ -49,6 +50,7 @@ export type ManageRequest =
 const VERBS: Record<ManageRequest["action"], string> = {
   rename: "rename it",
   set_approvals: "turn Approve changes on or off",
+  set_editor_approvals: "let Editors approve changes, or stop them",
   invite: "invite people",
   revoke_invite: "revoke an invite",
   set_role: "change someone's role",
@@ -177,9 +179,15 @@ export function previewOf(
     case "set_approvals":
       return req.on
         ? `Turn Approve changes on for ${lib}: every agent's write to a concept, yours too, ` +
-            "waits for an admin's approval on the dashboard, and isn't searchable until then."
+            "waits for approval on the dashboard, and isn't searchable until then."
         : `Turn Approve changes off for ${lib}: agents' writes go in at once, with no admin's ` +
             "approval. Change requests already waiting stay for an admin to decide.";
+    case "set_editor_approvals":
+      return req.on
+        ? `Let the Editors of ${lib} approve change requests too, as its admins do: never ` +
+            "their own."
+        : `Stop the Editors of ${lib} approving change requests: only its admins approve ` +
+            "them. Requests already waiting stay for an admin to decide.";
     case "invite": {
       const s = facts.seats as Seats;
       const free = s.total - s.used - s.waiting;
@@ -288,6 +296,17 @@ export async function setApprovalsIn(
 ): Promise<void> {
   await requireAdminIn(ctx, ws, userId, "set_approvals");
   await ctx.db.patch(ws._id, { approvals: enabled });
+}
+
+/** Let Editors approve change requests too, or stop them: an Admin's change. */
+export async function setEditorApprovalsIn(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  userId: string,
+  enabled: boolean,
+): Promise<void> {
+  await requireAdminIn(ctx, ws, userId, "set_editor_approvals");
+  await ctx.db.patch(ws._id, { editorApprovals: enabled });
 }
 
 /** The library's people with their roles, as set_role finds them. */
@@ -460,6 +479,14 @@ const previewed = (preview: string) => ({
 export const APPROVALS_OFF_IN_DASHBOARD =
   "Turning approvals off is done by an Admin in the dashboard: Settings › Library.";
 
+/**
+ * What an agent asking to let Editors approve is told: more people
+ * approving loosens the check on agents' writes, so an agent never turns
+ * it on; turning it off, which tightens it, it may.
+ */
+export const EDITOR_APPROVALS_ON_IN_DASHBOARD =
+  "Letting Editors approve changes is done by an Admin in the dashboard: Settings › Library.";
+
 /** The request a call's arguments make, or what it lacks. Pure. */
 export function requestOf(a: {
   action: ManageRequest["action"];
@@ -478,6 +505,10 @@ export function requestOf(a: {
       if (a.on === undefined) throw need("on");
       if (!a.on) throw new ConvexError(APPROVALS_OFF_IN_DASHBOARD);
       return { action: "set_approvals", on: a.on };
+    case "set_editor_approvals":
+      if (a.on === undefined) throw need("on");
+      if (a.on) throw new ConvexError(EDITOR_APPROVALS_ON_IN_DASHBOARD);
+      return { action: "set_editor_approvals", on: a.on };
     case "invite":
       if (a.email === undefined) throw need("email");
       if (a.role === "admin") {
@@ -526,6 +557,17 @@ export async function manageIn(
       if (!confirm) return previewed(previewOf(req, { library }));
       await setApprovalsIn(ctx, ws, userId, req.on);
       return { done: true, approvals: req.on };
+    }
+    case "set_editor_approvals": {
+      if ((ws.editorApprovals === true) === req.on) {
+        return {
+          unchanged: true,
+          note: `Editors ${req.on ? "already" : "already don't"} approve changes here.`,
+        };
+      }
+      if (!confirm) return previewed(previewOf(req, { library }));
+      await setEditorApprovalsIn(ctx, ws, userId, req.on);
+      return { done: true, editor_approvals: req.on };
     }
     case "set_role": {
       const target = findMember(await membersOf(ctx, ws), req.person);

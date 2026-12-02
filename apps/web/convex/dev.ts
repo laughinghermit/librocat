@@ -817,7 +817,7 @@ export const seedDemoData = internalMutation({
       });
     }
     // Approve changes on, and one teammate's agent's edit waiting for an Admin.
-    await ctx.db.patch(wsId, { approvals: true, approvalNoticeAt: now });
+    await ctx.db.patch(wsId, { approvals: true, approvalNoticeAt: now, approvalNoticeDue: now });
     await requestChange(ctx, await fresh(), writer(DEMO_CHANGE.by, DEMO_CHANGE.agent), {
       kind: "edit",
       id: DEMO_CHANGE.id,

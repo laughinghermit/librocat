@@ -53,7 +53,8 @@ const INSTRUCTIONS =
   '`route: "agent"` and `take: true` without being asked; what you write or propose waits ' +
   "for the person. `decide` only on the person's yes (`verify` on a `stale` item you " +
   "checked is yours). A write that returns `proposed: true` waits " +
-  "for an admin's approval: tell the person, give them its `url`, and don't write it again. " +
+  "for approval: tell the person and give them its `url`; group related writes with " +
+  "`request`, and send one back to you again with `request_id`. " +
   "If `status` gives your `library.role` as " +
   "`reader`, only read: tell the person their admins can make them an Editor. " +
   "`manage_library` changes the library itself, only when the person asks: show them its " +

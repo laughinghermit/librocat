@@ -76,7 +76,7 @@ export function convexBackend(token: string, library?: string): Backend {
     graph: (id, { depth }) => fetchMutation(api.mcp.graph, { ...lib, id, depth }, auth),
     ingestText: (o, lookup) => fetchMutation(api.mcp.ingest, { ...lib, ...o, ...lookup }, auth),
     update: (id, o) => fetchMutation(api.mcp.update, { ...lib, id, ...o }, auth),
-    deleteConcept: (id) => fetchMutation(api.mcp.remove, { ...lib, id }, auth),
+    deleteConcept: (id, held) => fetchMutation(api.mcp.remove, { ...lib, id, ...held }, auth),
     filesChanged: (paths, o) => fetchMutation(api.mcp.changed, { ...lib, paths, ...o }, auth),
     thesaurus: () => fetchMutation(api.mcp.thesaurus, { ...lib }, auth),
     setTerm: (tag, term) => fetchMutation(api.mcp.setTerm, { ...lib, tag, term }, auth),
