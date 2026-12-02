@@ -271,6 +271,16 @@ start convex node_modules/.bin/convex dev --typecheck=disable \
   --local-cloud-port "$convex_port" --local-site-port "$((convex_port + 1))"
 wait_for 300 "the local Convex backend" curl -sf "$convex_url/version"
 wait_for 60 "the local deployment in .env.local" grep -q '^CONVEX_DEPLOYMENT=' .env.local
+wait_for 60 "the deployment's URL in .env.local" grep -q '^NEXT_PUBLIC_CONVEX_URL=' .env.local
+# The site builds (E2E_NEXT=build, the default) while the functions push: it
+# needs only the deployment's URL. No page waits on a compile in a test.
+build=""
+if [ "${E2E_NEXT:-build}" = build ]; then
+  built_from=$SECONDS
+  node_modules/.bin/next build >"$logs/build.log" 2>&1 &
+  build=$!
+  pids+=("$build")
+fi
 convex env set SITE_URL "$site"
 convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
 convex env set AUTH_DEV_LOG_CODES 1
@@ -287,16 +297,14 @@ pushed() { tail -c +"$((offset + 1))" "$logs/convex.log" | grep 'Convex function
 wait_for 120 "the Convex functions" pushed
 
 LIBROCAT_FAKE_GATEWAY_PORT=$gateway_port start fake-gateway node tests/fake-gateway.ts
-# The site: built and served (E2E_NEXT=build, the default), so no page waits
-# on a compile the first time a test opens it; or under `next dev`
-# (E2E_NEXT=dev), which starts sooner, for E2E_SERVE and a quick local look.
-if [ "${E2E_NEXT:-build}" = build ]; then
-  from=$SECONDS
-  node_modules/.bin/next build >"$logs/build.log" 2>&1 || {
+# The site: served from its build, or under `next dev` (E2E_NEXT=dev), which
+# starts sooner but compiles each page on its first visit.
+if [ -n "$build" ]; then
+  wait "$build" || {
     echo "e2e: next build failed, see build.log" >&2
     exit 1
   }
-  echo "e2e: the site built in $((SECONDS - from))s"
+  echo "e2e: the site built in $((SECONDS - built_from))s"
   start next node_modules/.bin/next start -p "$site_port"
 else
   start next node_modules/.bin/next dev -p "$site_port"
