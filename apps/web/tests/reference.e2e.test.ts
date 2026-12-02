@@ -111,5 +111,4 @@ run(
     await client.mutation(api.report.setReportEmail, { enabled: true });
     expect(await client.query(api.report.myReportEmail, {})).toBe(true);
   },
-  90_000,
 );

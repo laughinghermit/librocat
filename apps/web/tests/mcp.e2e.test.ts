@@ -112,393 +112,382 @@ runDiscovery("an agent without a token is sent through OAuth discovery", async (
   expect(client.client_secret).toBeUndefined();
 });
 
-run(
-  "the hosted tool surface works end to end over Streamable HTTP",
-  async () => {
-    const client = await connect(token as string);
-    expect(client.getServerVersion()?.name).toBe("librocat");
+run("the hosted tool surface works end to end over Streamable HTTP", async () => {
+  const client = await connect(token as string);
+  expect(client.getServerVersion()?.name).toBe("librocat");
 
-    const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual([
-      "add_source",
-      "decide",
-      "delete",
-      "files_changed",
-      "get_concept",
-      "get_source",
-      "graph",
-      "ingest",
-      "list",
-      "propose",
-      "review_shelf",
-      "search",
-      "set_term",
-      "status",
-      "thesaurus",
-      "update",
-    ]);
+  const names = (await client.listTools()).tools.map((t) => t.name).sort();
+  expect(names).toEqual([
+    "add_source",
+    "decide",
+    "delete",
+    "files_changed",
+    "get_concept",
+    "get_source",
+    "graph",
+    "ingest",
+    "list",
+    "propose",
+    "review_shelf",
+    "search",
+    "set_term",
+    "status",
+    "thesaurus",
+    "update",
+  ]);
 
-    const stamp = Date.now();
-    const a = `e2e/${stamp}/decision`;
-    const b = `e2e/${stamp}/note`;
-    const before = await call(client, "status", {});
-    expect(before.backend).toBe("convex");
-    expect(before.index_credits.included).toBeGreaterThanOrEqual(0);
+  const stamp = Date.now();
+  const a = `e2e/${stamp}/decision`;
+  const b = `e2e/${stamp}/note`;
+  const before = await call(client, "status", {});
+  expect(before.backend).toBe("convex");
+  expect(before.index_credits.included).toBeGreaterThanOrEqual(0);
 
-    await call(client, "ingest", {
-      type: "Decision",
-      id: a,
-      title: "Use Convex for the hosted index",
-      description: "The Cloud tier stores concepts in Convex with a search index.",
-      body: `# Decision\nConvex.\n\nSee [the note](/${b}.md).`,
-      tags: ["convex", "cloud"],
-      status: "draft",
-    });
-    // No description, no tags: the writer left the catalog record blank.
-    // Batch form: one call, one result per item; a bad item never blocks the rest.
-    const batch = await call(client, "ingest", {
-      concepts: [
-        { type: "Note", id: b, title: "Kickoff", body: "We chose Convex." },
-        { type: "Note", id: "thesaurus", title: "Reserved id" },
-      ],
-    });
-    expect(batch.written).toBe(1);
-    expect(batch.results[0].result.id).toBe(b);
-    expect(batch.results[1].ok).toBe(false);
+  await call(client, "ingest", {
+    type: "Decision",
+    id: a,
+    title: "Use Convex for the hosted index",
+    description: "The Cloud tier stores concepts in Convex with a search index.",
+    body: `# Decision\nConvex.\n\nSee [the note](/${b}.md).`,
+    tags: ["convex", "cloud"],
+    status: "draft",
+  });
+  // No description, no tags: the writer left the catalog record blank.
+  // Batch form: one call, one result per item; a bad item never blocks the rest.
+  const batch = await call(client, "ingest", {
+    concepts: [
+      { type: "Note", id: b, title: "Kickoff", body: "We chose Convex." },
+      { type: "Note", id: "thesaurus", title: "Reserved id" },
+    ],
+  });
+  expect(batch.written).toBe(1);
+  expect(batch.results[0].result.id).toBe(b);
+  expect(batch.results[1].ok).toBe(false);
 
-    const hits = await call(client, "search", { query: "convex hosted index" });
-    expect(hits.some((h: { id: string }) => h.id === a)).toBe(true);
+  const hits = await call(client, "search", { query: "convex hosted index" });
+  expect(hits.some((h: { id: string }) => h.id === a)).toBe(true);
 
-    const full = await call(client, "get_concept", { id: a });
-    expect(full.status).toBe("draft");
-    expect(full.access_count).toBeGreaterThanOrEqual(1);
-    expect(full.links.outbound.map((o: { id: string }) => o.id)).toEqual([b]);
-    expect((await call(client, "get_concept", { id: b })).links.inbound).toEqual([
-      { id: a, title: "Use Convex for the hosted index", exists: true },
-    ]);
+  const full = await call(client, "get_concept", { id: a });
+  expect(full.status).toBe("draft");
+  expect(full.access_count).toBeGreaterThanOrEqual(1);
+  expect(full.links.outbound.map((o: { id: string }) => o.id)).toEqual([b]);
+  expect((await call(client, "get_concept", { id: b })).links.inbound).toEqual([
+    { id: a, title: "Use Convex for the hosted index", exists: true },
+  ]);
 
-    const g = await call(client, "graph", { id: a, depth: 2 });
-    expect(g.nodes.map((n: { id: string }) => n.id).sort()).toEqual([a, b].sort());
-    const drafts = await call(client, "list", { status: "draft", limit: 500 });
-    expect(drafts.map((c: { id: string }) => c.id)).toContain(a);
+  const g = await call(client, "graph", { id: a, depth: 2 });
+  expect(g.nodes.map((n: { id: string }) => n.id).sort()).toEqual([a, b].sort());
+  const drafts = await call(client, "list", { status: "draft", limit: 500 });
+  expect(drafts.map((c: { id: string }) => c.id)).toContain(a);
 
-    await call(client, "update", { id: a, status: "stable" });
-    expect((await call(client, "get_concept", { id: a })).status).toBe("stable");
+  await call(client, "update", { id: a, status: "stable" });
+  expect((await call(client, "get_concept", { id: a })).status).toBe("stable");
 
-    // Code links over the wire: a concept that names its code comes up for
-    // review when that code changes.
-    await call(client, "update", { id: a, sources: [`e2e/${stamp}/src/index.ts`] });
-    const changed = await call(client, "files_changed", {
-      paths: [`e2e/${stamp}/src/index.ts`],
-      commit: "e2e",
-    });
-    expect(changed.marked).toEqual([{ id: a, sources: [`e2e/${stamp}/src/index.ts`] }]);
-    expect((await call(client, "get_concept", { id: a })).stale).toBe(true);
+  // Code links over the wire: a concept that names its code comes up for
+  // review when that code changes.
+  await call(client, "update", { id: a, sources: [`e2e/${stamp}/src/index.ts`] });
+  const changed = await call(client, "files_changed", {
+    paths: [`e2e/${stamp}/src/index.ts`],
+    commit: "e2e",
+  });
+  expect(changed.marked).toEqual([{ id: a, sources: [`e2e/${stamp}/src/index.ts`] }]);
+  expect((await call(client, "get_concept", { id: a })).stale).toBe(true);
 
-    // A move is an `update` with `new_id`; the other fields land at the new id.
-    const renamed = await call(client, "update", {
-      id: b,
-      new_id: `${b}-2`,
-      title: "Kickoff call",
-    });
-    expect(renamed.id).toBe(`${b}-2`);
-    expect(renamed.relinked).toBe(1);
-    expect((await call(client, "get_concept", { id: `${b}-2` })).title).toBe("Kickoff call");
-    const relinked = await call(client, "get_concept", { id: a });
-    expect(relinked.links.outbound.map((o: { id: string }) => o.id)).toEqual([`${b}-2`]);
+  // A move is an `update` with `new_id`; the other fields land at the new id.
+  const renamed = await call(client, "update", {
+    id: b,
+    new_id: `${b}-2`,
+    title: "Kickoff call",
+  });
+  expect(renamed.id).toBe(`${b}-2`);
+  expect(renamed.relinked).toBe(1);
+  expect((await call(client, "get_concept", { id: `${b}-2` })).title).toBe("Kickoff call");
+  const relinked = await call(client, "get_concept", { id: a });
+  expect(relinked.links.outbound.map((o: { id: string }) => o.id)).toEqual([`${b}-2`]);
 
-    const bad = await client.callTool({
-      name: "ingest",
-      arguments: { type: "Note", status: "nope" },
-    });
-    expect(bad.isError).toBe(true);
-    const huge = await call(client, "ingest", { type: "Note", body: "x".repeat(70_000) });
-    expect(huge.error).toContain("16 KB");
+  const bad = await client.callTool({
+    name: "ingest",
+    arguments: { type: "Note", status: "nope" },
+  });
+  expect(bad.isError).toBe(true);
+  const huge = await call(client, "ingest", { type: "Note", body: "x".repeat(70_000) });
+  expect(huge.error).toContain("16 KB");
 
-    // Library science over the wire: thesaurus (normalizes tags on write,
-    // expands queries), supersession, weeding report, finding aids.
-    await call(client, "set_term", {
-      tag: "convex",
-      use_for: ["convexdb"],
-      narrower: ["scheduler"],
-    });
-    expect((await call(client, "thesaurus", {})).convex.use_for).toEqual(["convexdb"]);
-    const c = `e2e/${stamp}/synonym`;
+  // Library science over the wire: thesaurus (normalizes tags on write,
+  // expands queries), supersession, weeding report, finding aids.
+  await call(client, "set_term", {
+    tag: "convex",
+    use_for: ["convexdb"],
+    narrower: ["scheduler"],
+  });
+  expect((await call(client, "thesaurus", {})).convex.use_for).toEqual(["convexdb"]);
+  const c = `e2e/${stamp}/synonym`;
+  await call(client, "ingest", {
+    type: "Note",
+    id: c,
+    title: "Scheduler notes",
+    description: "How the Convex scheduler runs jobs.",
+    tags: ["ConvexDB", "scheduler"],
+    body: "scheduler details",
+  });
+  expect((await call(client, "get_concept", { id: c })).tags).toEqual(["convex", "scheduler"]);
+  await call(client, "update", { id: a, superseded_by: c });
+  const retired = await call(client, "get_concept", { id: a });
+  expect(retired.status).toBe("deprecated");
+  expect(retired.superseded_by).toBe(c);
+  const ranked = await call(client, "search", { query: "convex", limit: 50 });
+  const rankedIds = ranked.map((h: { id: string }) => h.id);
+  expect(rankedIds.indexOf(c)).toBeLessThan(rankedIds.indexOf(a)); // deprecated sinks
+  const { weeding: weed } = await call(client, "review_shelf", { days: 90, limit: 100 });
+  expect(weed.deprecated).toContain(a);
+  expect(weed.counts.deprecated).toBeGreaterThanOrEqual(1);
+  expect(Array.isArray(weed.never_retrieved)).toBe(true);
+  expect(weed.never_retrieved).not.toContain(c); // too young to count as never retrieved
+  expect(weed.most_retrieved.some((m: { id: string }) => m.id === a)).toBe(true);
+  // The hosted guards: reserved thesaurus id, canonical ids, missing supersession target.
+  expect((await call(client, "ingest", { type: "Note", id: "thesaurus" })).error).toContain(
+    "thesaurus",
+  );
+  expect((await call(client, "update", { id: a, superseded_by: "e2e/nope" })).error).toContain(
+    "not found",
+  );
+  const canon = await call(client, "ingest", {
+    type: "Note",
+    id: `e2e/${stamp}/x/../canon`,
+    description: "Canonical id check.",
+    tags: ["e2e"],
+    body: "z",
+  });
+  expect(canon.id).toBe(`e2e/${stamp}/canon`);
+  const facet = await call(client, "search", { query: "scheduler", tag: "ConvexDB", limit: 10 });
+  expect(facet.map((h: { id: string }) => h.id)).toContain(c);
+  const aid = await call(client, "list", { format: "markdown", dir: `e2e/${stamp}` });
+  expect(aid.aids.some((x: { markdown: string }) => x.markdown.includes(`(/${c}.md)`))).toBe(true);
+  await call(client, "update", { id: a, status: "stable" }); // back to live for the rest
+
+  // History: create → update → the "commit log" of the hosted tier, and a
+  // past revision is readable (the sources, `files_changed`, and status
+  // writes above are the updates). Then weed the concept out.
+  const { history } = await call(client, "get_concept", { id: a, history: true });
+  expect(history.map((r: { kind: string }) => r.kind)).toEqual([
+    "update",
+    "update",
+    "update",
+    "update",
+    "update",
+    "create",
+  ]);
+  const first = await call(client, "get_concept", { id: a, revision: history[5].revision });
+  expect(first.revision.frontmatter.status).toBe("draft");
+  expect(first.revision.body).toContain("Convex");
+  // Who wrote each, and what it changed: the first created it; the last brought it back to stable.
+  expect(history[5].changed.summary).toBe("created this concept");
+  expect(first.revision.changed.summary).toBe("created this concept");
+  expect(history[0].changed.fields).toContain("status");
+  const last = await call(client, "get_concept", { id: a, revision: history[0].revision });
+  expect(last.revision.changed.values.status).toEqual({ from: "deprecated", to: "stable" });
+  expect(last.revision.person).toEqual(expect.any(String));
+  const renamedHistory = await call(client, "get_concept", { id: `${b}-2`, history: true });
+  const kinds = renamedHistory.history.map((r: { kind: string }) => r.kind);
+  expect(kinds).toContain("rename"); // the indexer may have added "index" on top by now
+  expect(kinds).toContain("create");
+  expect(await call(client, "delete", { id: a })).toEqual({ deleted: a });
+  expect((await call(client, "get_concept", { id: a })).error).toContain("not found");
+  const missing = await call(client, "get_concept", { id: a, history: true });
+  expect(missing.error).toContain("not found");
+
+  if (fakeGateway) {
+    // Jev catalogs from the concept's own words: a sentence of its body as
+    // the description, tags from the library's vocabulary. Nothing is written.
+    const j = `e2e/${stamp}/jev`;
     await call(client, "ingest", {
       type: "Note",
-      id: c,
-      title: "Scheduler notes",
-      description: "How the Convex scheduler runs jobs.",
-      tags: ["ConvexDB", "scheduler"],
-      body: "scheduler details",
+      id: j,
+      title: "Jev path",
+      body: "Jev picks this sentence as the concept summary. The rest is detail.",
     });
-    expect((await call(client, "get_concept", { id: c })).tags).toEqual(["convex", "scheduler"]);
-    await call(client, "update", { id: a, superseded_by: c });
-    const retired = await call(client, "get_concept", { id: a });
-    expect(retired.status).toBe("deprecated");
-    expect(retired.superseded_by).toBe(c);
-    const ranked = await call(client, "search", { query: "convex", limit: 50 });
-    const rankedIds = ranked.map((h: { id: string }) => h.id);
-    expect(rankedIds.indexOf(c)).toBeLessThan(rankedIds.indexOf(a)); // deprecated sinks
-    const { weeding: weed } = await call(client, "review_shelf", { days: 90, limit: 100 });
-    expect(weed.deprecated).toContain(a);
-    expect(weed.counts.deprecated).toBeGreaterThanOrEqual(1);
-    expect(Array.isArray(weed.never_retrieved)).toBe(true);
-    expect(weed.never_retrieved).not.toContain(c); // too young to count as never retrieved
-    expect(weed.most_retrieved.some((m: { id: string }) => m.id === a)).toBe(true);
-    // The hosted guards: reserved thesaurus id, canonical ids, missing supersession target.
-    expect((await call(client, "ingest", { type: "Note", id: "thesaurus" })).error).toContain(
-      "thesaurus",
-    );
-    expect((await call(client, "update", { id: a, superseded_by: "e2e/nope" })).error).toContain(
-      "not found",
-    );
-    const canon = await call(client, "ingest", {
-      type: "Note",
-      id: `e2e/${stamp}/x/../canon`,
-      description: "Canonical id check.",
-      tags: ["e2e"],
-      body: "z",
-    });
-    expect(canon.id).toBe(`e2e/${stamp}/canon`);
-    const facet = await call(client, "search", { query: "scheduler", tag: "ConvexDB", limit: 10 });
-    expect(facet.map((h: { id: string }) => h.id)).toContain(c);
-    const aid = await call(client, "list", { format: "markdown", dir: `e2e/${stamp}` });
-    expect(aid.aids.some((x: { markdown: string }) => x.markdown.includes(`(/${c}.md)`))).toBe(
-      true,
-    );
-    await call(client, "update", { id: a, status: "stable" }); // back to live for the rest
-
-    // History: create → update → the "commit log" of the hosted tier, and a
-    // past revision is readable (the sources, `files_changed`, and status
-    // writes above are the updates). Then weed the concept out.
-    const { history } = await call(client, "get_concept", { id: a, history: true });
-    expect(history.map((r: { kind: string }) => r.kind)).toEqual([
-      "update",
-      "update",
-      "update",
-      "update",
-      "update",
-      "create",
-    ]);
-    const first = await call(client, "get_concept", { id: a, revision: history[5].revision });
-    expect(first.revision.frontmatter.status).toBe("draft");
-    expect(first.revision.body).toContain("Convex");
-    // Who wrote each, and what it changed: the first created it; the last brought it back to stable.
-    expect(history[5].changed.summary).toBe("created this concept");
-    expect(first.revision.changed.summary).toBe("created this concept");
-    expect(history[0].changed.fields).toContain("status");
-    const last = await call(client, "get_concept", { id: a, revision: history[0].revision });
-    expect(last.revision.changed.values.status).toEqual({ from: "deprecated", to: "stable" });
-    expect(last.revision.person).toEqual(expect.any(String));
-    const renamedHistory = await call(client, "get_concept", { id: `${b}-2`, history: true });
-    const kinds = renamedHistory.history.map((r: { kind: string }) => r.kind);
-    expect(kinds).toContain("rename"); // the indexer may have added "index" on top by now
-    expect(kinds).toContain("create");
-    expect(await call(client, "delete", { id: a })).toEqual({ deleted: a });
-    expect((await call(client, "get_concept", { id: a })).error).toContain("not found");
-    const missing = await call(client, "get_concept", { id: a, history: true });
-    expect(missing.error).toContain("not found");
-
-    if (fakeGateway) {
-      // Jev catalogs from the concept's own words: a sentence of its body as
-      // the description, tags from the library's vocabulary. Nothing is written.
-      const j = `e2e/${stamp}/jev`;
-      await call(client, "ingest", {
-        type: "Note",
-        id: j,
-        title: "Jev path",
-        body: "Jev picks this sentence as the concept summary. The rest is detail.",
-      });
-      let viaJev: {
-        description: string | null;
-        tags: string[];
-        indexed_at: number | null;
-        frontmatter: { cataloged?: Record<string, unknown> };
-      } | null = null;
-      for (let i = 0; i < 20 && !viaJev?.indexed_at; i++) {
-        await sleep(500);
-        viaJev = await call(client, "get_concept", { id: j });
-      }
-      expect(viaJev?.description).toBe("Jev picks this sentence as the concept summary.");
-      expect(viaJev?.tags).toHaveLength(2);
-      // Selected, not written: transcribed from the concept, tags from the vocabulary.
-      expect(viaJev?.frontmatter.cataloged).toMatchObject({
-        description: "transcribed",
-        tags: "selected",
-        by: ["typesafe-ai/jev"],
-      });
-
-      // What Jev can't pick stays blank, for the agent to write, and its
-      // credit comes back: only the concept Jev cataloged spent one.
-      const blank = await call(client, "get_concept", { id: `${b}-2` });
-      expect(blank.description ?? null).toBeNull();
-      expect(blank.tags).toEqual([]);
-      expect(blank.indexed_at).toBeNull();
-      const after = await call(client, "status", {});
-      expect(after.index_credits.used).toBe(before.index_credits.used + 1);
-
-      // Once a writer sets a field the cataloger filled, it is the writer's.
-      await call(client, "update", { id: j, tags: ["mine"] });
-      const owned = await call(client, "get_concept", { id: j });
-      expect(owned.frontmatter.cataloged.tags).toBeUndefined();
-      expect(owned.frontmatter.cataloged.description).toBe("transcribed");
+    let viaJev: {
+      description: string | null;
+      tags: string[];
+      indexed_at: number | null;
+      frontmatter: { cataloged?: Record<string, unknown> };
+    } | null = null;
+    for (let i = 0; i < 20 && !viaJev?.indexed_at; i++) {
+      await sleep(500);
+      viaJev = await call(client, "get_concept", { id: j });
     }
-
-    // Libro's review shelf, worked by the agent: it drafts a merge, and on
-    // the person's yes carries it out.
-    const older = `e2e/${stamp}/deploy`;
-    const newer = `e2e/${stamp}/deploy-current`;
-    for (const [id, title] of [
-      [older, "Deploy steps"],
-      [newer, "Deploy steps, current"],
-    ]) {
-      await call(client, "ingest", {
-        type: "Runbook",
-        id,
-        title,
-        description: "How to deploy.",
-        tags: ["deploy"],
-        body: "Push to main.",
-      });
-    }
-    const filed = await call(client, "propose", {
-      kind: "merge",
-      subject: older,
-      target: newer,
-      reason: "One runbook, told twice.",
-      draft: {
-        title: "Deploy steps",
-        description: "How to deploy.",
-        tags: ["deploy"],
-        body: "Push to main; CI deploys it.",
-      },
+    expect(viaJev?.description).toBe("Jev picks this sentence as the concept summary.");
+    expect(viaJev?.tags).toHaveLength(2);
+    // Selected, not written: transcribed from the concept, tags from the vocabulary.
+    expect(viaJev?.frontmatter.cataloged).toMatchObject({
+      description: "transcribed",
+      tags: "selected",
+      by: ["typesafe-ai/jev"],
     });
-    expect(filed.filed).toBe(true);
-    const shelf = await call(client, "review_shelf", { kind: "merge" });
-    const merge = shelf.proposals.find((p: { subject: string }) => p.subject === older);
-    expect(merge).toMatchObject({ kind: "merge", target: newer, by: "agent" });
-    expect(await call(client, "decide", { id: merge.id, decision: "approve" })).toEqual({
-      status: "approved",
-    });
-    expect((await call(client, "get_concept", { id: newer })).body).toContain("CI deploys it");
-    expect((await call(client, "get_concept", { id: older })).superseded_by).toBe(newer);
-    expect((await call(client, "decide", { id: "nope", decision: "approve" })).error).toContain(
-      "no proposal",
-    );
 
-    // A credential is refused, with what to store instead.
-    const secret = await call(client, "ingest", {
-      type: "Note",
-      id: `e2e/${stamp}/keys`,
-      title: "Keys",
-      body: `The live key is ${"sk_live_"}${"x".repeat(24)}.`,
-    });
-    expect(secret.error).toContain("never stores secrets");
-    await client.close();
-  },
-  60_000,
-);
+    // What Jev can't pick stays blank, for the agent to write, and its
+    // credit comes back: only the concept Jev cataloged spent one.
+    const blank = await call(client, "get_concept", { id: `${b}-2` });
+    expect(blank.description ?? null).toBeNull();
+    expect(blank.tags).toEqual([]);
+    expect(blank.indexed_at).toBeNull();
+    const after = await call(client, "status", {});
+    expect(after.index_credits.used).toBe(before.index_credits.used + 1);
 
-run(
-  "source copies: kept, read by part and by passage, cited, replaced, and deleted",
-  async () => {
-    const client = await connect(token as string);
-    const tag = Date.now().toString(36);
-    const filler = "Filler about something else entirely. ".repeat(40).trim();
-    const text = [
-      `# Refund policy ${tag}`,
-      "Customers may ask for a refund within 30 days of purchase.",
-      ...Array(20).fill(filler),
-      `The zebra clause ${tag}: refunds go back to the original card.`,
-    ].join("\n\n");
-    const url = `https://example.com/refunds-${tag}#top`;
-    const kept = await call(client, "add_source", {
-      title: `Refund policy ${tag}`,
-      text,
-      location: url,
-    });
-    expect(kept.cite).toBe(`https://example.com/refunds-${tag}`);
-    expect(kept.kind).toBe("html");
-    expect(kept.parts).toBeGreaterThan(1);
-    // The same text again is the same copy.
-    const again = await call(client, "add_source", { title: "Again", text, location: kept.cite });
-    expect(again).toMatchObject({ id: kept.id, existing: true });
+    // Once a writer sets a field the cataloger filled, it is the writer's.
+    await call(client, "update", { id: j, tags: ["mine"] });
+    const owned = await call(client, "get_concept", { id: j });
+    expect(owned.frontmatter.cataloged.tags).toBeUndefined();
+    expect(owned.frontmatter.cataloged.description).toBe("transcribed");
+  }
 
-    // A concept cites it: get_concept lists the copy, and get_source names the concept.
-    const cid = `e2e/${tag}/refunds`;
+  // Libro's review shelf, worked by the agent: it drafts a merge, and on
+  // the person's yes carries it out.
+  const older = `e2e/${stamp}/deploy`;
+  const newer = `e2e/${stamp}/deploy-current`;
+  for (const [id, title] of [
+    [older, "Deploy steps"],
+    [newer, "Deploy steps, current"],
+  ]) {
     await call(client, "ingest", {
-      type: "Policy",
-      id: cid,
-      title: "Refunds",
-      description: "Refunds within 30 days, back to the card.",
-      body: "Refunds within 30 days.",
-      sources: [kept.cite],
+      type: "Runbook",
+      id,
+      title,
+      description: "How to deploy.",
+      tags: ["deploy"],
+      body: "Push to main.",
     });
-    const concept = await call(client, "get_concept", { id: cid });
-    expect(concept.stored_sources).toEqual([
-      { cite: kept.cite, id: kept.id, title: `Refund policy ${tag}`, parts: kept.parts },
-    ]);
-    const first = await call(client, "get_source", { ref: kept.cite });
-    expect(first).toMatchObject({ id: kept.id, part: 1, next_part: 2, cited_by: [cid] });
-    expect(first.text).toContain("within 30 days");
-    const last = await call(client, "get_source", { ref: `source:${kept.id}`, part: kept.parts });
-    expect(last.text).toContain(`zebra clause ${tag}`);
-    expect(last.next_part).toBeUndefined();
-    expect(last.cited_by).toBeUndefined();
-    expect((await call(client, "get_source", { ref: kept.id, part: 999 })).error).toMatch(
-      /has parts 1 to/,
-    );
-    // Several parts in one read, and every source a page at a time (what `pull` does).
-    const both = await call(client, "get_source", { ref: kept.id, part: 1, parts: 2 });
-    expect(both).toMatchObject({ part: 1, to_part: 2 });
-    expect(both.text.startsWith(first.text)).toBe(true);
-    const everything = await call(client, "get_source", { cursor: "", limit: 200 });
-    expect(everything.sources.map((s: { id: string }) => s.id)).toContain(kept.id);
+  }
+  const filed = await call(client, "propose", {
+    kind: "merge",
+    subject: older,
+    target: newer,
+    reason: "One runbook, told twice.",
+    draft: {
+      title: "Deploy steps",
+      description: "How to deploy.",
+      tags: ["deploy"],
+      body: "Push to main; CI deploys it.",
+    },
+  });
+  expect(filed.filed).toBe(true);
+  const shelf = await call(client, "review_shelf", { kind: "merge" });
+  const merge = shelf.proposals.find((p: { subject: string }) => p.subject === older);
+  expect(merge).toMatchObject({ kind: "merge", target: newer, by: "agent" });
+  expect(await call(client, "decide", { id: merge.id, decision: "approve" })).toEqual({
+    status: "approved",
+  });
+  expect((await call(client, "get_concept", { id: newer })).body).toContain("CI deploys it");
+  expect((await call(client, "get_concept", { id: older })).superseded_by).toBe(newer);
+  expect((await call(client, "decide", { id: "nope", decision: "approve" })).error).toContain(
+    "no proposal",
+  );
 
-    // Passages, in one source and across them all.
-    let passages: { id: string; part: number; text: string }[] = [];
-    for (let i = 0; i < 20 && passages.length === 0; i++) {
-      passages = (await call(client, "get_source", { ref: kept.id, query: `zebra ${tag}` }))
-        .passages;
-      if (passages.length === 0) await sleep(250);
-    }
-    expect(passages[0]).toMatchObject({ id: kept.id, part: kept.parts });
-    const across = await call(client, "get_source", { query: `zebra ${tag}` });
-    expect(across.passages[0].id).toBe(kept.id);
-    const listed = (await call(client, "get_source", {})).sources.find(
-      (s: { id: string }) => s.id === kept.id,
-    );
-    expect(listed.unread).toBe(false);
-    expect((await call(client, "status", {})).sources.count).toBeGreaterThanOrEqual(1);
+  // A credential is refused, with what to store instead.
+  const secret = await call(client, "ingest", {
+    type: "Note",
+    id: `e2e/${stamp}/keys`,
+    title: "Keys",
+    body: `The live key is ${"sk_live_"}${"x".repeat(24)}.`,
+  });
+  expect(secret.error).toContain("never stores secrets");
+  await client.close();
+});
 
-    // The page changed: the copy is replaced, and the concept citing it comes up for review.
-    const changed = await call(client, "add_source", {
-      title: `Refund policy ${tag}`,
-      text: text.replace("30 days", "14 days"),
-      location: kept.cite,
-    });
-    expect(changed).toMatchObject({ id: kept.id, replaced: true, marked: [cid] });
-    expect((await call(client, "get_concept", { id: cid })).stale).toBe(true);
+run("source copies: kept, read by part and by passage, cited, replaced, and deleted", async () => {
+  const client = await connect(token as string);
+  const tag = Date.now().toString(36);
+  const filler = "Filler about something else entirely. ".repeat(40).trim();
+  const text = [
+    `# Refund policy ${tag}`,
+    "Customers may ask for a refund within 30 days of purchase.",
+    ...Array(20).fill(filler),
+    `The zebra clause ${tag}: refunds go back to the original card.`,
+  ].join("\n\n");
+  const url = `https://example.com/refunds-${tag}#top`;
+  const kept = await call(client, "add_source", {
+    title: `Refund policy ${tag}`,
+    text,
+    location: url,
+  });
+  expect(kept.cite).toBe(`https://example.com/refunds-${tag}`);
+  expect(kept.kind).toBe("html");
+  expect(kept.parts).toBeGreaterThan(1);
+  // The same text again is the same copy.
+  const again = await call(client, "add_source", { title: "Again", text, location: kept.cite });
+  expect(again).toMatchObject({ id: kept.id, existing: true });
 
-    // Secrets are refused, with their line.
-    const secret = await call(client, "add_source", {
-      title: "Env",
-      text: `A\nB\nSTRIPE=${"sk_live_"}${"y".repeat(24)}`,
-    });
-    expect(secret.error).toMatch(/line 3 looks like a Stripe secret key/);
+  // A concept cites it: get_concept lists the copy, and get_source names the concept.
+  const cid = `e2e/${tag}/refunds`;
+  await call(client, "ingest", {
+    type: "Policy",
+    id: cid,
+    title: "Refunds",
+    description: "Refunds within 30 days, back to the card.",
+    body: "Refunds within 30 days.",
+    sources: [kept.cite],
+  });
+  const concept = await call(client, "get_concept", { id: cid });
+  expect(concept.stored_sources).toEqual([
+    { cite: kept.cite, id: kept.id, title: `Refund policy ${tag}`, parts: kept.parts },
+  ]);
+  const first = await call(client, "get_source", { ref: kept.cite });
+  expect(first).toMatchObject({ id: kept.id, part: 1, next_part: 2, cited_by: [cid] });
+  expect(first.text).toContain("within 30 days");
+  const last = await call(client, "get_source", { ref: `source:${kept.id}`, part: kept.parts });
+  expect(last.text).toContain(`zebra clause ${tag}`);
+  expect(last.next_part).toBeUndefined();
+  expect(last.cited_by).toBeUndefined();
+  expect((await call(client, "get_source", { ref: kept.id, part: 999 })).error).toMatch(
+    /has parts 1 to/,
+  );
+  // Several parts in one read, and every source a page at a time (what `pull` does).
+  const both = await call(client, "get_source", { ref: kept.id, part: 1, parts: 2 });
+  expect(both).toMatchObject({ part: 1, to_part: 2 });
+  expect(both.text.startsWith(first.text)).toBe(true);
+  const everything = await call(client, "get_source", { cursor: "", limit: 200 });
+  expect(everything.sources.map((s: { id: string }) => s.id)).toContain(kept.id);
 
-    // Deleting it takes its text; the concept keeps its citation, which stops resolving.
-    expect(await call(client, "delete", { id: `source:${kept.id}` })).toEqual({
-      deleted: kept.id,
-      cite: kept.cite,
-    });
-    expect((await call(client, "get_source", { ref: kept.cite })).error).toMatch(/no kept source/);
-    expect((await call(client, "get_concept", { id: cid })).stored_sources).toEqual([]);
-    await client.close();
-  },
-  60_000,
-);
+  // Passages, in one source and across them all.
+  let passages: { id: string; part: number; text: string }[] = [];
+  for (let i = 0; i < 20 && passages.length === 0; i++) {
+    passages = (await call(client, "get_source", { ref: kept.id, query: `zebra ${tag}` })).passages;
+    if (passages.length === 0) await sleep(250);
+  }
+  expect(passages[0]).toMatchObject({ id: kept.id, part: kept.parts });
+  const across = await call(client, "get_source", { query: `zebra ${tag}` });
+  expect(across.passages[0].id).toBe(kept.id);
+  const listed = (await call(client, "get_source", {})).sources.find(
+    (s: { id: string }) => s.id === kept.id,
+  );
+  expect(listed.unread).toBe(false);
+  expect((await call(client, "status", {})).sources.count).toBeGreaterThanOrEqual(1);
+
+  // The page changed: the copy is replaced, and the concept citing it comes up for review.
+  const changed = await call(client, "add_source", {
+    title: `Refund policy ${tag}`,
+    text: text.replace("30 days", "14 days"),
+    location: kept.cite,
+  });
+  expect(changed).toMatchObject({ id: kept.id, replaced: true, marked: [cid] });
+  expect((await call(client, "get_concept", { id: cid })).stale).toBe(true);
+
+  // Secrets are refused, with their line.
+  const secret = await call(client, "add_source", {
+    title: "Env",
+    text: `A\nB\nSTRIPE=${"sk_live_"}${"y".repeat(24)}`,
+  });
+  expect(secret.error).toMatch(/line 3 looks like a Stripe secret key/);
+
+  // Deleting it takes its text; the concept keeps its citation, which stops resolving.
+  expect(await call(client, "delete", { id: `source:${kept.id}` })).toEqual({
+    deleted: kept.id,
+    cite: kept.cite,
+  });
+  expect((await call(client, "get_source", { ref: kept.cite })).error).toMatch(/no kept source/);
+  expect((await call(client, "get_concept", { id: cid })).stored_sources).toEqual([]);
+  await client.close();
+});
 
 runLibraries("a library keeps source text up to its plan's cap", async () => {
   const sub = JSON.parse(
@@ -574,7 +563,6 @@ runLibraries(
       server.close();
     }
   },
-  60_000,
 );
 
 runLibraries(
@@ -601,7 +589,6 @@ runLibraries(
       /no library "not-a-library-000000" that you belong to/,
     );
   },
-  60_000,
 );
 
 runLibraries(
@@ -638,7 +625,6 @@ runLibraries(
       server.close();
     }
   },
-  60_000,
 );
 
 /** An 8×8 green PNG, and a one-page PDF that says "Rotating the Stripe secret key". */
@@ -682,103 +668,93 @@ async function whenRead(client: Client, cite: string) {
   return src as Record<string, unknown> & { status?: string };
 }
 
-run(
-  "files: attached in two steps, read, found by their title, and seen as an image",
-  async () => {
-    const client = await connect(token as string);
-    const tag = Date.now().toString(36);
-    const picture = await attach(
-      client,
-      `pipeline-${tag}.png`,
-      "image/png",
-      PNG,
-      `Release pipeline diagram ${tag}`,
-    );
-    expect(picture).toMatchObject({
-      status: "processing",
-      kind: "image",
-      file: { name: `pipeline-${tag}.png`, mime: "image/png", bytes: PNG.length },
-    });
-    const read = await whenRead(client, picture.cite);
-    expect(read.status).toBe("ready");
-    const media = read.media as { mime: string; download_url: string }[];
-    expect(media[0]).toMatchObject({ mime: "image/png" });
-    expect(
-      Buffer.from(await (await fetch(media[0]?.download_url as string)).arrayBuffer()),
-    ).toEqual(PNG);
-    // A picture comes back as an image too, for an agent that reads images.
-    const raw = (await client.callTool({
-      name: "get_source",
-      arguments: { ref: picture.cite },
-    })) as {
-      content: { type: string; mimeType?: string }[];
-    };
-    expect(raw.content.find((c) => c.type === "image")).toMatchObject({ mimeType: "image/png" });
+run("files: attached in two steps, read, found by their title, and seen as an image", async () => {
+  const client = await connect(token as string);
+  const tag = Date.now().toString(36);
+  const picture = await attach(
+    client,
+    `pipeline-${tag}.png`,
+    "image/png",
+    PNG,
+    `Release pipeline diagram ${tag}`,
+  );
+  expect(picture).toMatchObject({
+    status: "processing",
+    kind: "image",
+    file: { name: `pipeline-${tag}.png`, mime: "image/png", bytes: PNG.length },
+  });
+  const read = await whenRead(client, picture.cite);
+  expect(read.status).toBe("ready");
+  const media = read.media as { mime: string; download_url: string }[];
+  expect(media[0]).toMatchObject({ mime: "image/png" });
+  expect(Buffer.from(await (await fetch(media[0]?.download_url as string)).arrayBuffer())).toEqual(
+    PNG,
+  );
+  // A picture comes back as an image too, for an agent that reads images.
+  const raw = (await client.callTool({
+    name: "get_source",
+    arguments: { ref: picture.cite },
+  })) as {
+    content: { type: string; mimeType?: string }[];
+  };
+  expect(raw.content.find((c) => c.type === "image")).toMatchObject({ mimeType: "image/png" });
 
-    // Search finds the picture by its title, in any form of its words, after the concepts.
-    let hits: { id: string; type?: string; part?: number; file?: { mime: string } }[] = [];
-    for (let i = 0; i < 40; i++) {
-      hits = await call(client, "search", { query: `releasing pipelines diagrams ${tag}` });
-      if (hits.some((h) => h.type === "Source")) break;
-      await sleep(250);
-    }
-    expect(hits.find((h) => h.type === "Source")).toMatchObject({
-      id: picture.cite,
-      part: 1,
-      file: { mime: "image/png" },
-    });
-    // Concepts only, when asked.
-    const conceptsOnly = await call(client, "search", {
-      query: `release pipeline diagram ${tag}`,
-      sources: false,
-    });
-    expect(conceptsOnly.some((h: { type?: string }) => h.type === "Source")).toBe(false);
+  // Search finds the picture by its title, in any form of its words, after the concepts.
+  let hits: { id: string; type?: string; part?: number; file?: { mime: string } }[] = [];
+  for (let i = 0; i < 40; i++) {
+    hits = await call(client, "search", { query: `releasing pipelines diagrams ${tag}` });
+    if (hits.some((h) => h.type === "Source")) break;
+    await sleep(250);
+  }
+  expect(hits.find((h) => h.type === "Source")).toMatchObject({
+    id: picture.cite,
+    part: 1,
+    file: { mime: "image/png" },
+  });
+  // Concepts only, when asked.
+  const conceptsOnly = await call(client, "search", {
+    query: `release pipeline diagram ${tag}`,
+    sources: false,
+  });
+  expect(conceptsOnly.some((h: { type?: string }) => h.type === "Source")).toBe(false);
 
-    // The same file again is the same source.
-    const again = await attach(client, `copy-${tag}.png`, "image/png", PNG, "Again");
-    expect(again).toMatchObject({ id: picture.id, existing: true });
+  // The same file again is the same source.
+  const again = await attach(client, `copy-${tag}.png`, "image/png", PNG, "Again");
+  expect(again).toMatchObject({ id: picture.id, existing: true });
 
-    // A PDF: librocat reads its text, so a passage quotes it.
-    const pdf = await attach(
-      client,
-      `runbook-${tag}.pdf`,
-      "application/pdf",
-      PDF,
-      `Runbook ${tag}`,
-    );
-    const pdfRead = await whenRead(client, pdf.cite);
-    expect(pdfRead.status).toBe("ready");
-    expect(pdfRead.text).toContain("Rotating the Stripe secret key");
+  // A PDF: librocat reads its text, so a passage quotes it.
+  const pdf = await attach(client, `runbook-${tag}.pdf`, "application/pdf", PDF, `Runbook ${tag}`);
+  const pdfRead = await whenRead(client, pdf.cite);
+  expect(pdfRead.status).toBe("ready");
+  expect(pdfRead.text).toContain("Rotating the Stripe secret key");
 
-    // Bigger than the plan's largest file: refused before any upload.
-    const huge = await call(client, "add_source", {
-      file: { name: "manual.pdf", type: "application/pdf", size: 300_000_000 },
-    });
-    expect(huge.error).toMatch(/attaches files of up to 200\.0 MB/);
-    // Text and pictures only: a recording or another binary is refused, with what to keep instead.
-    const talk = await call(client, "add_source", {
-      file: { name: "talk.mp4", type: "video/mp4", size: 5_000_000 },
-    });
-    expect(talk.error).toMatch(/not video\/mp4 files: .*for a recording, its transcript/);
-    const memo = await call(client, "add_source", {
-      file: { name: "memo.m4a", size: 900_000 },
-    });
-    expect(memo.error).toMatch(/keeps text and pictures/);
-    const zip = await call(client, "add_source", {
-      file: { name: "bundle.zip", type: "application/zip", size: 1_000 },
-    });
-    expect(zip.error).toMatch(/keeps text and pictures/);
+  // Bigger than the plan's largest file: refused before any upload.
+  const huge = await call(client, "add_source", {
+    file: { name: "manual.pdf", type: "application/pdf", size: 300_000_000 },
+  });
+  expect(huge.error).toMatch(/attaches files of up to 200\.0 MB/);
+  // Text and pictures only: a recording or another binary is refused, with what to keep instead.
+  const talk = await call(client, "add_source", {
+    file: { name: "talk.mp4", type: "video/mp4", size: 5_000_000 },
+  });
+  expect(talk.error).toMatch(/not video\/mp4 files: .*for a recording, its transcript/);
+  const memo = await call(client, "add_source", {
+    file: { name: "memo.m4a", size: 900_000 },
+  });
+  expect(memo.error).toMatch(/keeps text and pictures/);
+  const zip = await call(client, "add_source", {
+    file: { name: "bundle.zip", type: "application/zip", size: 1_000 },
+  });
+  expect(zip.error).toMatch(/keeps text and pictures/);
 
-    // Deleting a source deletes its file.
-    expect(await call(client, "delete", { id: picture.cite })).toMatchObject({
-      deleted: picture.id,
-    });
-    expect((await fetch(media[0]?.download_url as string)).status).toBe(404);
-    await call(client, "delete", { id: pdf.cite });
-    await client.close();
-  },
-  60_000,
-);
+  // Deleting a source deletes its file.
+  expect(await call(client, "delete", { id: picture.cite })).toMatchObject({
+    deleted: picture.id,
+  });
+  expect((await fetch(media[0]?.download_url as string)).status).toBe(404);
+  await call(client, "delete", { id: pdf.cite });
+  await client.close();
+});
 
 run(
   "review_shelf lists what's missing, a question no concept answered and a file no concept cites, until the work is done",
@@ -814,68 +790,61 @@ run(
     expect(after.missing.questions.map((q: { text: string }) => q.text)).not.toContain(question);
     expect(after.missing.files.map((f: { cite: string }) => f.cite)).not.toContain(file.cite);
   },
-  60_000,
 );
 
-run(
-  "a new concept that rewords an existing one returns it in possible_duplicates",
-  async () => {
-    const client = await connect(token as string);
-    // A made-up word, so only this test's concepts share it.
-    const w = `zq${Date.now().toString(36)}`;
-    const keys = `e2e/${w}/keys`;
-    const drain = `e2e/${w}/drain`;
-    await call(client, "ingest", {
-      type: "Runbook",
-      id: keys,
-      title: `Rotating the ${w} signing keys`,
-      description: "Replace the signing keys every quarter.",
-      tags: ["e2e"],
-      body: "Generate, publish, then retire the old key.",
-    });
-    // A synonym through the thesaurus: the new concept says "swarm" for the "fleet" tag.
-    await call(client, "set_term", { tag: `${w}fleet`, use_for: [`${w}swarm`] });
-    await call(client, "ingest", {
-      type: "Runbook",
-      id: drain,
-      title: "Draining nodes",
-      description: "Move the work off a node before it stops.",
-      tags: [`${w}fleet`],
-      body: "Cordon, drain, stop.",
-    });
+run("a new concept that rewords an existing one returns it in possible_duplicates", async () => {
+  const client = await connect(token as string);
+  // A made-up word, so only this test's concepts share it.
+  const w = `zq${Date.now().toString(36)}`;
+  const keys = `e2e/${w}/keys`;
+  const drain = `e2e/${w}/drain`;
+  await call(client, "ingest", {
+    type: "Runbook",
+    id: keys,
+    title: `Rotating the ${w} signing keys`,
+    description: "Replace the signing keys every quarter.",
+    tags: ["e2e"],
+    body: "Generate, publish, then retire the old key.",
+  });
+  // A synonym through the thesaurus: the new concept says "swarm" for the "fleet" tag.
+  await call(client, "set_term", { tag: `${w}fleet`, use_for: [`${w}swarm`] });
+  await call(client, "ingest", {
+    type: "Runbook",
+    id: drain,
+    title: "Draining nodes",
+    description: "Move the work off a node before it stops.",
+    tags: [`${w}fleet`],
+    body: "Cordon, drain, stop.",
+  });
 
-    // The same subject in other words: it shares a stem ("rotate", "key").
-    const reworded = await call(client, "ingest", {
-      type: "Runbook",
-      title: `How to rotate ${w} keys`,
-      body: "Make a new key, publish it, retire the old one.",
-    });
-    expect(reworded.possible_duplicates.find((d: { id: string }) => d.id === keys)).toEqual({
-      id: keys,
-      title: `Rotating the ${w} signing keys`,
-      description: "Replace the signing keys every quarter.",
-    });
-    expect(reworded.possible_duplicates.map((d: { id: string }) => d.id)).not.toContain(
-      reworded.id,
-    );
-    const synonym = await call(client, "ingest", { type: "Note", title: `${w}swarm upkeep` });
-    expect(synonym.possible_duplicates.map((d: { id: string }) => d.id)).toContain(drain);
+  // The same subject in other words: it shares a stem ("rotate", "key").
+  const reworded = await call(client, "ingest", {
+    type: "Runbook",
+    title: `How to rotate ${w} keys`,
+    body: "Make a new key, publish it, retire the old one.",
+  });
+  expect(reworded.possible_duplicates.find((d: { id: string }) => d.id === keys)).toEqual({
+    id: keys,
+    title: `Rotating the ${w} signing keys`,
+    description: "Replace the signing keys every quarter.",
+  });
+  expect(reworded.possible_duplicates.map((d: { id: string }) => d.id)).not.toContain(reworded.id);
+  const synonym = await call(client, "ingest", { type: "Note", title: `${w}swarm upkeep` });
+  expect(synonym.possible_duplicates.map((d: { id: string }) => d.id)).toContain(drain);
 
-    // A write to an existing concept is not a new one: no lookup.
-    const updated = await call(client, "update", { id: reworded.id, title: `Rotating ${w} keys` });
-    expect(updated.possible_duplicates).toBeUndefined();
-    const overwritten = await call(client, "ingest", {
-      type: "Runbook",
-      id: keys,
-      title: `Rotating the ${w} signing keys`,
-    });
-    expect(overwritten.possible_duplicates).toBeUndefined();
+  // A write to an existing concept is not a new one: no lookup.
+  const updated = await call(client, "update", { id: reworded.id, title: `Rotating ${w} keys` });
+  expect(updated.possible_duplicates).toBeUndefined();
+  const overwritten = await call(client, "ingest", {
+    type: "Runbook",
+    id: keys,
+    title: `Rotating the ${w} signing keys`,
+  });
+  expect(overwritten.possible_duplicates).toBeUndefined();
 
-    for (const id of [keys, drain, reworded.id, synonym.id]) await call(client, "delete", { id });
-    await client.close();
-  },
-  60_000,
-);
+  for (const id of [keys, drain, reworded.id, synonym.id]) await call(client, "delete", { id });
+  await client.close();
+});
 
 run(
   "files code reads or converts: a spreadsheet read as CSV, a WebP kept as a JPEG too",
@@ -914,5 +883,4 @@ run(
     await call(client, "delete", { id: sheet.cite });
     await client.close();
   },
-  60_000,
 );

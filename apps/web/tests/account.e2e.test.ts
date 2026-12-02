@@ -147,7 +147,6 @@ run(
     await expect(owner.mutation(api.mcp.status, {})).rejects.toThrow(/disconnected/);
     expect((await refresh(s)).ok).toBe(false);
   },
-  90_000,
 );
 
 run("the daily cleanup deletes Better Auth's expired rows, and only those", async () => {

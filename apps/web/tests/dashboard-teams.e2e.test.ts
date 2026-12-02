@@ -47,7 +47,6 @@ run(
       expect.objectContaining({ app: "ChatGPT", person: "Gabriella" }),
     );
   },
-  120_000,
 );
 
 run(
@@ -117,7 +116,6 @@ run(
       person(owner).mutation(api.team.setRole, { userId: ownerId, role: "reader" }),
     ).rejects.toThrow(/owner/);
   },
-  60_000,
 );
 
 run(
@@ -205,7 +203,6 @@ run(
     expect(left[0].id).not.toBe(first);
     expect(ids((await client.mutation(api.concepts.list, { cursor: null })).concepts)).toEqual([]);
   },
-  60_000,
 );
 
 run(
@@ -312,7 +309,6 @@ run(
     expect(after?.workspaceId).not.toBe(wsId);
     expect(after?.name).toBe("My library");
   },
-  60_000,
 );
 
 run(
@@ -348,7 +344,6 @@ run(
     expect(await ids(owner)).not.toContain(wsId);
     expect(await ids(helper)).not.toContain(wsId);
   },
-  60_000,
 );
 
 run(
@@ -489,5 +484,4 @@ run(
     expect((await person(mate).query(api.workspaces.me, {}))?.paused).toEqual([]);
     expect((await owner.query(api.team.overview, {})).members.some((m) => m.paused)).toBe(false);
   },
-  120_000,
 );

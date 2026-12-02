@@ -59,103 +59,98 @@ run(
     expect(status).not.toHaveProperty("meaning_searches");
     expect(status.monthly?.calls.included).toBe(30_000);
   },
-  60_000,
 );
 
-run(
-  "past a Free library's calls per minute, the agent is told when to try again",
-  async () => {
-    const { client } = freeLibrary("calls");
-    const from = Date.now();
-    await client.mutation(api.mcp.ingest, { type: "Note", id: "n/one", title: "One" });
-    let ok = 1;
-    let refused: Error | null = null;
-    for (let i = 0; i < 150 && !refused; i++) {
-      try {
-        await client.mutation(api.mcp.get, { id: "n/one" });
-        ok += 1;
-      } catch (e) {
-        refused = e as Error;
-      }
-    }
-    // 60 a minute, refilled as it goes (one a second): as many more get
-    // through as the loop took seconds, however busy the stack is.
-    const refilled = Math.ceil((Date.now() - from) / 1000);
-    expect(refused?.message).toMatch(
-      /Too many calls to this library: try again in \d+ s\. Free allows 60 a minute/,
+run("past a Free library's calls per minute, the agent is told when to try again", async () => {
+  const { client } = freeLibrary("calls");
+  const from = Date.now();
+  await client.mutation(api.mcp.ingest, { type: "Note", id: "n/one", title: "One" });
+  let ok = 1;
+  let refused: Error | null = null;
+  // The bucket refills one a second, so calls one after another never
+  // empty it on a stack slow enough to take a second each. Four at a time
+  // empty it at any speed; a failure that isn't the refusal still fails.
+  for (let round = 0; round < 60 && !refused; round++) {
+    const calls = await Promise.allSettled(
+      [0, 1, 2, 3].map(() => client.mutation(api.mcp.get, { id: "n/one" }, { skipQueue: true })),
     );
-    expect(ok).toBeGreaterThanOrEqual(60);
-    expect(ok).toBeLessThanOrEqual(60 + refilled + 5);
-  },
-  60_000,
-);
-
-run(
-  "pay-as-you-go stops at the library's monthly cap, and its admins hear of it",
-  async () => {
-    const client = new ConvexHttpClient(url as string);
-    // Its person, on the dashboard: pay-as-you-go is theirs to turn on.
-    const { token, workspaceId } = runDev("dev:issueTestAccessToken", {
-      email: `limits-cap-${Date.now()}@example.com`,
-      plan: "individual",
-      person: true,
-    });
-    client.setAuth(token);
-    await client.mutation(api.workspaces.setPayAsYouGo, { enabled: true });
-    // Whole dollars, from $1 to $1,000.
-    for (const dollars of [0, 2.5, 1_001]) {
-      await expect(client.mutation(api.workspaces.setPayAsYouGoCap, { dollars })).rejects.toThrow(
-        /whole number of dollars from 1 to 1,000/,
-      );
+    for (const c of calls) {
+      if (c.status === "fulfilled") ok += 1;
+      else refused ??= c.reason as Error;
     }
-    expect(await client.mutation(api.workspaces.setPayAsYouGoCap, { dollars: 1 })).toBe(100);
+  }
+  // 60 a minute, refilled as it goes (one a second): as many more get
+  // through as the loop took seconds, however busy the stack is.
+  const refilled = Math.ceil((Date.now() - from) / 1000);
+  expect(refused?.message).toMatch(
+    /Too many calls to this library: try again in \d+ s\. Free allows 60 a minute/,
+  );
+  expect(ok).toBeGreaterThanOrEqual(60);
+  expect(ok).toBeLessThanOrEqual(60 + refilled + 5);
+});
 
-    const credits = async () => (await client.mutation(api.mcp.status, {})).index_credits;
-    // The fake Jev catalogs a concept whose title names it.
-    const blank = (id: string, body: string) =>
-      client.mutation(api.mcp.ingest, { type: "Note", id, title: `Jev ${id}`, body });
-    const cataloged = async (id: string) => {
-      for (let i = 0; i < 20; i++) {
-        if ((await client.mutation(api.mcp.get, { id }))?.indexed_at) return true;
-        await sleep(500);
-      }
-      return false;
-    };
-    /** Its cataloging once it has an outcome: cataloged, or waiting for credits. */
-    const outcome = async (cid: string) => {
-      let state = runDev("dev:catalogState", { workspaceId, cid });
-      for (let i = 0; i < 40 && !state?.waiting && !state?.cataloged; i++) {
-        await sleep(250);
-        state = runDev("dev:catalogState", { workspaceId, cid });
-      }
-      return state;
-    };
+run("pay-as-you-go stops at the library's monthly cap, and its admins hear of it", async () => {
+  const client = new ConvexHttpClient(url as string);
+  // Its person, on the dashboard: pay-as-you-go is theirs to turn on.
+  const { token, workspaceId } = runDev("dev:issueTestAccessToken", {
+    email: `limits-cap-${Date.now()}@example.com`,
+    plan: "individual",
+    person: true,
+  });
+  client.setAuth(token);
+  await client.mutation(api.workspaces.setPayAsYouGo, { enabled: true });
+  // Whole dollars, from $1 to $1,000.
+  for (const dollars of [0, 2.5, 1_001]) {
+    await expect(client.mutation(api.workspaces.setPayAsYouGoCap, { dollars })).rejects.toThrow(
+      /whole number of dollars from 1 to 1,000/,
+    );
+  }
+  expect(await client.mutation(api.workspaces.setPayAsYouGoCap, { dollars: 1 })).toBe(100);
 
-    // The included credits are spent, and $0.99 of the $1 cap.
-    runDev("dev:setIndexUsage", { workspaceId, used: 500, overage: 99 });
-    // The last cent under the cap: cataloged, and the cap email goes out.
-    await blank("cap/one", "Jev picks this sentence as the summary. The rest is detail.");
-    expect(await cataloged("cap/one")).toBe(true);
-    expect(await credits()).toMatchObject({ overage: 100, overage_cents: 100, cap_cents: 100 });
-    expect(runDev("dev:capState", { workspaceId }).notice).toMatchObject({ level: 100 });
+  const credits = async () => (await client.mutation(api.mcp.status, {})).index_credits;
+  // The fake Jev catalogs a concept whose title names it.
+  const blank = (id: string, body: string) =>
+    client.mutation(api.mcp.ingest, { type: "Note", id, title: `Jev ${id}`, body });
+  const cataloged = async (id: string) => {
+    for (let i = 0; i < 20; i++) {
+      if ((await client.mutation(api.mcp.get, { id }))?.indexed_at) return true;
+      await sleep(500);
+    }
+    return false;
+  };
+  /** Its cataloging once it has an outcome: cataloged, or waiting for credits. */
+  const outcome = async (cid: string) => {
+    let state = runDev("dev:catalogState", { workspaceId, cid });
+    for (let i = 0; i < 40 && !state?.waiting && !state?.cataloged; i++) {
+      await sleep(250);
+      state = runDev("dev:catalogState", { workspaceId, cid });
+    }
+    return state;
+  };
 
-    // At the cap: the next concept waits, uncataloged, and nothing more is spent.
-    await blank("cap/two", "Jev picks this sentence as the summary. It waits for credits.");
-    expect(await outcome("cap/two")).toMatchObject({ waiting: true, cataloged: false });
-    expect((await credits())?.overage).toBe(100);
+  // The included credits are spent, and $0.99 of the $1 cap.
+  runDev("dev:setIndexUsage", { workspaceId, used: 500, overage: 99 });
+  // The last cent under the cap: cataloged, and the cap email goes out.
+  await blank("cap/one", "Jev picks this sentence as the summary. The rest is detail.");
+  expect(await cataloged("cap/one")).toBe(true);
+  expect(await credits()).toMatchObject({ overage: 100, overage_cents: 100, cap_cents: 100 });
+  expect(runDev("dev:capState", { workspaceId }).notice).toMatchObject({ level: 100 });
 
-    // A higher cap: the next write is cataloged, and the cap emails start over.
-    await client.mutation(api.workspaces.setPayAsYouGoCap, { dollars: 2 });
-    expect(runDev("dev:capState", { workspaceId })).toEqual({ capCents: 200, notice: null });
-    await client.mutation(api.mcp.update, {
-      id: "cap/two",
-      body: "Jev picks this sentence as the summary. Now there is room under the cap.",
-    });
-    expect(await cataloged("cap/two")).toBe(true);
-    expect((await credits())?.overage).toBe(101);
-  },
-  60_000,
-);
+  // At the cap: the next concept waits, uncataloged, and nothing more is spent.
+  await blank("cap/two", "Jev picks this sentence as the summary. It waits for credits.");
+  expect(await outcome("cap/two")).toMatchObject({ waiting: true, cataloged: false });
+  expect((await credits())?.overage).toBe(100);
+
+  // A higher cap: the next write is cataloged, and the cap emails start over.
+  await client.mutation(api.workspaces.setPayAsYouGoCap, { dollars: 2 });
+  expect(runDev("dev:capState", { workspaceId })).toEqual({ capCents: 200, notice: null });
+  await client.mutation(api.mcp.update, {
+    id: "cap/two",
+    body: "Jev picks this sentence as the summary. Now there is room under the cap.",
+  });
+  expect(await cataloged("cap/two")).toBe(true);
+  expect((await credits())?.overage).toBe(101);
+});
 
 run(
   "a library storing more than its plan's transfer (back on Free from Team) can move every file once in 30 days",
@@ -165,38 +160,33 @@ run(
     const { monthly } = await client.mutation(api.mcp.status, {});
     expect(monthly?.transfer_bytes).toEqual({ included: 3_000_000_000, left: 3_000_000_000 });
   },
-  60_000,
 );
 
-run(
-  "a library past its calls or writes a month is told which, and when it can go on",
-  async () => {
-    const { client, workspaceId } = freeLibrary("monthly");
-    await client.mutation(api.mcp.ingest, { type: "Note", id: "m/one", title: "One" });
-    const { monthly } = await client.mutation(api.mcp.status, {});
-    expect(monthly).toMatchObject({
-      calls: { included: 10_000 },
-      writes: { included: 1_500 },
-      transfer_bytes: { included: 1_000_000_000 },
-    });
-    expect(monthly?.writes.left).toBeLessThan(1_500);
+run("a library past its calls or writes a month is told which, and when it can go on", async () => {
+  const { client, workspaceId } = freeLibrary("monthly");
+  await client.mutation(api.mcp.ingest, { type: "Note", id: "m/one", title: "One" });
+  const { monthly } = await client.mutation(api.mcp.status, {});
+  expect(monthly).toMatchObject({
+    calls: { included: 10_000 },
+    writes: { included: 1_500 },
+    transfer_bytes: { included: 1_000_000_000 },
+  });
+  expect(monthly?.writes.left).toBeLessThan(1_500);
 
-    // Writes used up: a write is refused, and a read still goes.
-    runDev("dev:drainMonthly", { workspaceId, which: "writes" });
-    await expect(
-      client.mutation(api.mcp.ingest, { type: "Note", id: "m/two", title: "Two" }),
-    ).rejects.toThrow(/used its writes for now: Free allows 1,500 a month, refilled day by day/);
-    expect((await client.mutation(api.mcp.get, { id: "m/one" }))?.id).toBe("m/one");
+  // Writes used up: a write is refused, and a read still goes.
+  runDev("dev:drainMonthly", { workspaceId, which: "writes" });
+  await expect(
+    client.mutation(api.mcp.ingest, { type: "Note", id: "m/two", title: "Two" }),
+  ).rejects.toThrow(/used its writes for now: Free allows 1,500 a month, refilled day by day/);
+  expect((await client.mutation(api.mcp.get, { id: "m/one" }))?.id).toBe("m/one");
 
-    // Calls used up: reads too, through the meter the read tools go through.
-    runDev("dev:drainMonthly", { workspaceId, which: "calls" });
-    await expect(client.mutation(api.mcp.get, { id: "m/one" })).rejects.toThrow(
-      /used its calls for now: Free allows 10,000 a month/,
-    );
-    await expect(client.mutation(api.mcp.meter, {})).rejects.toThrow(/used its calls for now/);
-  },
-  60_000,
-);
+  // Calls used up: reads too, through the meter the read tools go through.
+  runDev("dev:drainMonthly", { workspaceId, which: "calls" });
+  await expect(client.mutation(api.mcp.get, { id: "m/one" })).rejects.toThrow(
+    /used its calls for now: Free allows 10,000 a month/,
+  );
+  await expect(client.mutation(api.mcp.meter, {})).rejects.toThrow(/used its calls for now/);
+});
 
 run(
   "file transfer counts what's attached and what links serve; past it, links answer 429 and attaching waits",
@@ -251,7 +241,6 @@ run(
       }),
     ).rejects.toThrow(/used its file transfer for now \(1 GB a month[^)]*\): more comes back in/);
   },
-  60_000,
 );
 
 run(
@@ -278,7 +267,6 @@ run(
     expect(src).toMatchObject({ status: "ready", bytes: 0 });
     expect(src.note).toMatch(/Its text isn't kept: text quota reached/);
   },
-  60_000,
 );
 
 run(
@@ -329,7 +317,6 @@ run(
     });
     expect(await plan()).toEqual({ plan: "individual", paused: false });
   },
-  60_000,
 );
 
 run(
@@ -362,5 +349,4 @@ run(
     runDev("dev:drainMonthly", { workspaceId, which: "calls" });
     await expect(client.mutation(api.mcp.list, {})).rejects.toThrow(/used its calls/);
   },
-  120_000,
 );
