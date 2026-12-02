@@ -41,7 +41,9 @@ Ask before storing personal data or anything the user may not want shared.
 
 1. `search` for the subject in the words a concept about it would use: your
    project's shelf first (`shelf`), then the whole library. If a concept
-   already covers it, `update` that one.
+   already covers it, `update` that one. (To answer a question rather than
+   write, `ask` gives the concept and passage that answer it, for a Libro
+   credit; `search` is free.)
 2. `status` for the live vocabulary (`by_type`, `by_tag`), and `thesaurus`
    for the preferred tags and their scope notes. If its `library.role` is
    `reader`, the person can read this library but not change it: don't
@@ -59,7 +61,9 @@ Ask before storing personal data or anything the user may not want shared.
 - Link related concepts with Markdown links to `.md` targets:
   `[the index layer](/architecture/index.md)` from the bundle root, or
   `./sibling.md`. Those links are the graph (`get_concept`'s `links`,
-  `graph`); prose mentions are not.
+  `graph`); prose mentions are not. For a distinct concept a reader may
+  want next without a sentence to link it from, `update` with `related`
+  (ids, at most 10): a see-also.
 
 ## Types
 
@@ -129,6 +133,8 @@ library's cataloger; one you write yourself is better.
   `shelf`, then `update` what the change made wrong, or `verify` what still
   holds.
 - Tell the user what you saved: each id and title.
+- When the conversation settles a decision or a fact the library lacks,
+  offer to save it; write it on the user's yes.
 
 ## When a write waits for approval
 
