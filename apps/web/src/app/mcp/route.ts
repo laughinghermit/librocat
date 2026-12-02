@@ -31,7 +31,7 @@ const SITE = configuredOrigin() ?? "https://librocat.com";
 
 // What only the person does, on the dashboard: an agent gives the link (#154).
 const PERSONS_OWN = [
-  `team and roles ${SITE}/dashboard/settings/team`,
+  `inviting and removing people ${SITE}/dashboard/settings/team`,
   ...(selfHost ? [] : [`billing ${SITE}/dashboard/billing`]),
   `deleting the library ${SITE}/dashboard/settings`,
   `their account ${SITE}/dashboard/account`,
@@ -50,7 +50,9 @@ const INSTRUCTIONS =
   "the person, and `decide` only on their yes. A write that returns `proposed: true` waits " +
   "for an admin's approval: tell the person, give them its `url`, and don't write it again. " +
   "If `status` gives your `library.role` as " +
-  "`reader`, only read: tell the person their admins can make them an Editor. These are " +
+  "`reader`, only read: tell the person their admins can make them an Editor. " +
+  "`manage_library` changes the library itself, only when the person asks: show them its " +
+  "`preview` and confirm only on their yes. These are " +
   `the person's own, on the dashboard, so give them the link: ${PERSONS_OWN}. If your host ` +
   `hasn't loaded librocat's skills, read the resource ${WRITE_SKILL_URI} before your first ` +
   'write. In short: one concept per idea (a title that needs "and" is two), and a complete ' +

@@ -44,6 +44,7 @@ import {
 } from "./_generated/server";
 import { sendEmail } from "./email";
 import { authUserId, personId } from "./identity";
+import { setApprovalsIn } from "./manage";
 import { pausedIn, roleIn } from "./membership";
 import * as model from "./model";
 import { requireWorkspace } from "./workspaces";
@@ -405,18 +406,20 @@ export async function requestsOf(ctx: QueryCtx, ws: Id<"workspaces">, userId: st
 
 // ---- the switch ------------------------------------------------------------------
 
-/** Turn "Approve changes" on or off for the library the dashboard shows. Admins only, in person. */
+/**
+ * Turn "Approve changes" on or off for the library the dashboard shows.
+ * Admins only (manage.ts setApprovalsIn). This door is the person's: it
+ * refuses an agent's token (personId); an Admin's agent asks through the
+ * MCP's `manage_library` instead, which previews it first (mcp.ts manage).
+ */
 export const setApprovals = mutation({
   args: { enabled: v.boolean() },
   returns: v.null(),
   handler: async (ctx, { enabled }) => {
     const ws = await requireWorkspace(ctx);
-    // An agent can never flip it (personId refuses an agent's token).
     const userId = await personId(ctx);
-    if (!userId || (await roleIn(ctx, ws, userId)) !== "admin") {
-      throw new ConvexError("Only an admin of this library can turn Approve changes on or off.");
-    }
-    await ctx.db.patch(ws._id, { approvals: enabled });
+    if (!userId) throw new ConvexError("not signed in");
+    await setApprovalsIn(ctx, ws, userId, enabled);
     return null;
   },
 });

@@ -7,6 +7,7 @@ import { authComponent } from "./auth";
 import { graceFor, resumeRoom, startGrace } from "./grace";
 import { authUserId, personId } from "./identity";
 import { writesLeft } from "./limits";
+import { cleanName, renameIn } from "./manage";
 import {
   createLibraryFor,
   currentWorkspaceForUserId,
@@ -121,13 +122,6 @@ export const libraries = query({
   },
 });
 
-const cleanName = (name: string) => {
-  const n = name.replace(/\s+/g, " ").trim();
-  if (!n) throw new ConvexError("give the library a name");
-  if (n.length > 60) throw new ConvexError("a library name is at most 60 characters");
-  return n;
-};
-
 /**
  * A new library, on the Free plan, with the caller as its admin; the
  * dashboard switches to it. A person owns at most FREE_LIBRARIES free ones
@@ -177,18 +171,17 @@ export const switchLibrary = mutation({
   },
 });
 
-/** Rename the dashboard's library. Admins only; the slug, and so every agent's URL, stays. */
+/**
+ * Rename the dashboard's library. Admins only (manage.ts renameIn, the rule
+ * an Admin's agent follows too); the slug, and so every agent's URL, stays.
+ */
 export const renameLibrary = mutation({
   args: { name: v.string() },
   handler: async (ctx, { name }) => {
     const userId = await requireUserId(ctx);
     const ws = await currentWorkspaceForUserId(ctx, userId);
     if (!ws) throw new ConvexError("no library yet");
-    const me = (await librariesOf(ctx, userId)).find((l) => l.ws._id === ws._id);
-    if (me?.member.role !== "admin" && ws.ownerId !== userId) {
-      throw new ConvexError("only an admin of this library can rename it");
-    }
-    await ctx.db.patch(ws._id, { name: cleanName(name) });
+    await renameIn(ctx, ws, userId, name);
     return null;
   },
 });

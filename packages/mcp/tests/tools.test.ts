@@ -110,3 +110,20 @@ test("files_changed reports the paths and the commit", async () => {
   expect(res.result).toEqual({ called: "filesChanged" });
   await client.close();
 });
+
+test("manage_library passes the action, its fields, and confirm only when given", async () => {
+  const { client, call } = await connected();
+  expect(
+    (
+      await call("manage_library", {
+        action: "set_role",
+        person: "maya@example.com",
+        role: "reader",
+      })
+    ).calls,
+  ).toEqual([["manage", [{ action: "set_role", person: "maya@example.com", role: "reader" }]]]);
+  expect(
+    (await call("manage_library", { action: "set_approvals", on: true, confirm: true })).calls,
+  ).toEqual([["manage", [{ action: "set_approvals", on: true, confirm: true }]]]);
+  await client.close();
+});

@@ -13,6 +13,7 @@ import { mutation, query } from "./_generated/server";
 import { appLabel } from "./apps";
 import { authComponent } from "./auth";
 import { authUserId, personId } from "./identity";
+import { setRoleIn } from "./manage";
 import {
   currentWorkspaceForUserId,
   ensureWorkspace,
@@ -271,7 +272,8 @@ export const accept = mutation({
  * Change what someone may do in the library: an admin runs it, an Editor
  * (member) and their agents change it, a Reader and their agents only read
  * it. Admins only; the owner is always an admin, and an admin doesn't
- * change their own role (another admin does), so a library always keeps one.
+ * change their own role (another admin does), so a library always keeps one
+ * (manage.ts setRoleIn, the rule an Admin's agent follows too).
  */
 export const setRole = mutation({
   args: {
@@ -280,11 +282,7 @@ export const setRole = mutation({
   },
   handler: async (ctx, { userId, role }) => {
     const { userId: me, ws } = await requireAdmin(ctx);
-    if (userId === ws.ownerId) throw new ConvexError("the library's owner is always an admin");
-    if (userId === me) throw new ConvexError("another admin changes your role");
-    const m = await membership(ctx, ws._id, userId);
-    if (!m) throw new ConvexError("they're not in this library");
-    await ctx.db.patch(m._id, { role });
+    await setRoleIn(ctx, ws, me, userId, role === "member" ? "editor" : role);
     return null;
   },
 });
