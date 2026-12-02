@@ -44,8 +44,10 @@ import {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
+  BreadcrumbMeasure,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  useFold,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
@@ -394,32 +396,38 @@ export function PaneBar({
   file?: boolean;
 }) {
   const { roots } = useExplorer();
+  // The breadcrumb says where; the page says what. A document's ends at what holds it (its
+  // folder, kind or period), every step a link: its title is the heading right below. A
+  // page of one step (Connect) keeps it.
+  const way = file && crumbs.length > 1 ? crumbs.slice(0, -1) : crumbs;
+  const fold = useFold(way.length);
   const trail = (
-    <Breadcrumb className="min-w-0 flex-1 max-lg:ml-1">
+    <Breadcrumb ref={fold.room} className="min-w-0 flex-1 max-lg:ml-1">
+      <BreadcrumbMeasure ref={fold.natural} labels={way.map((c) => c.label)} />
       <BreadcrumbList>
-        {crumbs.map((c, i) => {
-          // The first step and the place stay; the middle folds into "…" (ui/breadcrumb.tsx):
-          // a way of five or more always, a shorter one while the breadcrumb is narrow.
-          const last = i === crumbs.length - 1;
-          const middle = i > 0 && !last;
-          const always = crumbs.length > 4;
-          const folded = (
-            <Fragment key="folded">
-              <BreadcrumbSeparator folded={!always} />
-              <BreadcrumbEllipsis
-                always={always}
-                steps={crumbs.slice(1, -1).map((x) => ({ label: x.label, href: x.href }))}
-              />
-            </Fragment>
-          );
-          if (middle && always) return i === 1 ? folded : null;
+        {way.map((c, i) => {
+          // All of it when it fits; else the first step and the last stay and the middle folds
+          // into "…" (ui/breadcrumb.tsx useFold, measured).
+          const last = i === way.length - 1;
+          if (fold.folded && i > 0 && !last) {
+            return i === 1 ? (
+              <Fragment key="folded">
+                <BreadcrumbSeparator />
+                <BreadcrumbEllipsis
+                  steps={way.slice(1, -1).map((x) => ({ label: x.label, href: x.href }))}
+                />
+              </Fragment>
+            ) : null;
+          }
           return (
             <Fragment key={`${c.label}:${c.href ?? ""}`}>
-              {i === 1 && !always && crumbs.length > 2 && folded}
-              {i > 0 && <BreadcrumbSeparator middle={middle} />}
-              <BreadcrumbItem parent={!last} middle={middle}>
+              {i > 0 && <BreadcrumbSeparator />}
+              <BreadcrumbItem parent={!last}>
                 {c.href ? (
-                  <CrumbLink href={c.href}>{c.label}</CrumbLink>
+                  // The last step is cut only as a last resort: its whole name is its tooltip.
+                  <CrumbLink href={c.href} title={last ? c.label : undefined}>
+                    {c.label}
+                  </CrumbLink>
                 ) : !last ? (
                   // A step that isn't a place of its own ("Settings"): words only.
                   <span>{c.label}</span>
@@ -492,10 +500,22 @@ export function useGoTo() {
  * list the person left (lib/return-to.ts), its first page when this tab
  * doesn't remember.
  */
-export function CrumbLink({ href, children }: { href: string; children: ReactNode }) {
+export function CrumbLink({
+  href,
+  title,
+  children,
+}: {
+  href: string;
+  title?: string;
+  children: ReactNode;
+}) {
   const [to, setTo] = useState(href);
   useEffect(() => setTo(readReturn(href) ?? href), [href]);
-  return <BreadcrumbLink href={to}>{children}</BreadcrumbLink>;
+  return (
+    <BreadcrumbLink href={to} title={title}>
+      {children}
+    </BreadcrumbLink>
+  );
 }
 
 /**

@@ -258,7 +258,7 @@ Buttons in one row are one size.
   (`grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`): the breadcrumb's cell (after the menu
   button and a short rule below `lg`) has the row up to the search, the
   field and Ask Libro sit centred as one unit (the field 14rem from `md`,
-  16rem from 1280, 24rem from 1440, so the breadcrumb gains room first), and the right cell holds Add, the
+  18rem from `lg`, 24rem from `2xl`), and the right cell holds Add, the
   last thing on every screen (a Reader has none). The one exception:
   while no agent has ever connected to this library, a green (default)
   "Connect" sits just left of Add; once one has, nothing. Every control
@@ -625,12 +625,21 @@ Needs you's What, `NEED_WORDS`)
 and no dot. No warning triangle. A body over the soft limit (2,000 characters,
 `CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask your agent
 to split it." and scrolls with the pane. In a tight header row the
-steps are whole or folded, never cut (shadcn's Collapsed breadcrumb): a
-way of three or more steps keeps its first step and the title and folds
-the middle into "…", a menu of the folded steps ("More of the path"),
-while the breadcrumb is under 30rem (a container query, so the server
-paints the same), and always from five steps. The title is cut only as
-a last resort, its whole text in its tooltip.
+breadcrumb says where and the page says what: on a document (a concept,
+a kept file, a version, a change request or Needs you item, a History
+change) it ends at what holds it ("Concepts › deploys › runbooks", a
+kind, a period), every step a link, and doesn't repeat the title, which
+is the heading right below; on a list its last step is the list itself
+(`aria-current="page"`). A phone shows the last step alone: the way back
+up on a document, the list's name on a list. Steps are whole or folded,
+never cut (shadcn's Collapsed breadcrumb): all of them while they fit;
+when they're wider than the room (measured against a hidden copy of the
+whole way, before the paint and as the row resizes), the first and last
+stay and the middle folds into "…", a menu of the folded steps ("More of
+the path", a 24px press area). The server paints a way of five steps or
+more folded and a shorter one whole, which is right unless the way is
+the exception. The last step is cut only as a last resort, its whole
+name in its tooltip.
 
 *The facts* (`facts-side.tsx`, `Facts stacked`) are part of the
 document, never a pane: from `xl` a column beside the text, as a docs

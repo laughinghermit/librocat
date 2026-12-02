@@ -121,7 +121,7 @@ function SearchField({
       <div
         data-slot="search-field"
         data-libro={libro ? "" : undefined}
-        className="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2.5 text-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 data-libro:border-primary data-libro:ring-3 data-libro:ring-primary/25 max-md:flex-1 md:w-56 xl:w-64 min-[90rem]:w-96"
+        className="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2.5 text-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 data-libro:border-primary data-libro:ring-3 data-libro:ring-primary/25 max-md:flex-1 md:w-56 lg:w-72 2xl:w-96"
       >
         {libro ? (
           <SparklesIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
