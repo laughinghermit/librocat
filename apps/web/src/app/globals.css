@@ -116,6 +116,12 @@
   margin-inline: auto;
   width: 100%;
   max-width: var(--container-pane);
+
+  /* A pane narrower than the container keeps 2rem at each side from `md` (its own 1rem
+     of padding and 1rem here); a phone keeps the 1rem. */
+  @media (width >= 48rem) {
+    max-width: min(var(--container-pane), calc(100% - 2rem));
+  }
 }
 
 @utility type-display {
@@ -243,7 +249,7 @@
    */
   --container-page: 75rem;
   /* The dashboard pane's one container (`pane-block`): header row, lists, documents, Settings. */
-  --container-pane: 72rem;
+  --container-pane: 80rem;
   --container-reading: 40rem;
   /* Inside a work page, which fills the pane: a description's measure, and a diff's. */
   --container-measure: 72ch;
