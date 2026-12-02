@@ -38,6 +38,12 @@ const CELL = {
   who: "w-56",
   /** A row's buttons: they end at the row's edge, and so does their heading. */
   actions: "w-56 justify-end text-right max-md:w-auto",
+  /**
+   * A row's decision, two slots that start on one line down the column: the
+   * suggested answer (w-24), a gap, the other (w-20). Its heading starts
+   * where the first slot does.
+   */
+  decide: "w-46 max-md:w-auto",
 } as const
 
 type GridCellKind = keyof typeof CELL
@@ -378,13 +384,18 @@ function GridCell({
 }
 
 /** A row's last cell when it holds buttons: over the row's link, ending at the row's edge. On a phone it's the row's second line, under the name. */
-function GridActions({ className, ...props }: React.ComponentProps<"div">) {
+function GridActions({
+  className,
+  kind = "actions",
+  ...props
+}: React.ComponentProps<"div"> & { kind?: "actions" | "decide" }) {
   return (
     <div
       role="cell"
       className={cn(
-        "relative z-10 flex min-w-0 shrink-0 items-center gap-1 max-md:w-full max-md:justify-start max-md:pl-7.5",
-        CELL.actions,
+        "relative z-10 flex min-w-0 shrink-0 items-center max-md:w-full max-md:justify-start max-md:pl-7.5",
+        kind === "decide" ? "gap-2" : "gap-1",
+        CELL[kind],
         className
       )}
       {...props}

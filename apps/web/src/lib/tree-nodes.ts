@@ -204,7 +204,8 @@ export function fileKids(kind: string, data: Files): Kids {
 
 /**
  * History's days, as the timeline's first page has them: each a leaf named
- * by its date (never "Today") with how many changes, the latest TREE_DAYS;
+ * by its date (never "Today"; how many changes is in its name for a screen
+ * reader, not on the row), the latest TREE_DAYS;
  * "Older" goes on down the timeline. `tz`: the viewer's minutes behind UTC.
  */
 export function historyKids(data: HistoryRows, tz: number): Kids {
@@ -219,7 +220,6 @@ export function historyKids(data: HistoryRows, tz: number): Kids {
       label: `${name}, ${d.count.toLocaleString("en-US")} change${d.count === 1 ? "" : "s"}`,
       kind: "file",
       icon: "day",
-      count: d.count,
     };
   });
   const older =

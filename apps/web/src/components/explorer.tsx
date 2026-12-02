@@ -539,22 +539,6 @@ export function Here({
   return null;
 }
 
-/** A root's count, quiet at the row's end; green when it waits for the person. */
-function Count({ n, waiting = false }: { n: number; waiting?: boolean }) {
-  if (n === 0) return null;
-  return (
-    <span
-      className={
-        waiting
-          ? "ml-auto pl-2 text-xs font-medium text-primary tabular-nums"
-          : "ml-auto pl-2 text-xs text-muted-foreground tabular-nums"
-      }
-    >
-      {n.toLocaleString("en-US")}
-    </span>
-  );
-}
-
 /** A chevron inside a row that is a link: it opens the branch, and doesn't follow the link. */
 const stay = (e: React.MouseEvent) => e.preventDefault();
 
@@ -770,7 +754,6 @@ function ExplorerTree() {
                   <TreeItemSpacer />
                   {FILE_ICONS[n.icon ?? "concept"]}
                   <span className="truncate">{n.name}</span>
-                  {n.count !== undefined && <Count n={n.count} />}
                   {/* One slot at the row's right edge, as an editor's decorations: its letter, else its dot. */}
                   {(n.mark || mark) && (
                     <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
@@ -856,6 +839,12 @@ function ExplorerTree() {
               : // History's days are read when it opens, like Needs you's items.
                 r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
           const n = counts[r.value];
+          const waits =
+            r.value === "needs"
+              ? roots.needs
+              : r.value === "concepts"
+                ? roots.marks.concepts.length
+                : 0;
           return (
             <TreeItem key={r.value} value={r.value} branch={branch} label={r.name}>
               <TreeItemLabel
@@ -877,11 +866,11 @@ function ExplorerTree() {
                 {branch ? <TreeItemIndicator onClick={stay} /> : <TreeItemSpacer />}
                 {r.icon}
                 <span className="truncate">{r.name}</span>
-                <Count n={n} waiting={r.value === "needs" && roots.decides} />
-                {/* Closed, Concepts still says something waits inside it. */}
-                {r.value === "concepts" && roots.marks.concepts.length > 0 && (
-                  <span className="flex w-4 shrink-0 items-center justify-center">
-                    <NeedsDot label={needsMark(roots.marks.concepts.length, true) ?? "Needs you"} />
+                {/* No counts, as an editor's tree: the row's end holds only the dot. Needs you has
+                    it while something waits; closed, Concepts still says something waits inside. */}
+                {waits > 0 && (
+                  <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
+                    <NeedsDot label={needsMark(waits, true) ?? "Needs you"} />
                   </span>
                 )}
                 <LinkPending />

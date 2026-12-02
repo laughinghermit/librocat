@@ -179,7 +179,11 @@ export function ListRows({
   const shown = head
     .slice(1)
     .map((c, i) => ({ ...c, i }))
-    .filter((c) => rows.some((r) => (c.kind === "actions" && r.actions) || !blank(r.cells[c.i])));
+    .filter((c) =>
+      rows.some(
+        (r) => ((c.kind === "actions" || c.kind === "decide") && r.actions) || !blank(r.cells[c.i]),
+      ),
+    );
   // A folder's row ends in a chevron: it goes there. The others keep the room.
   const opens = rows.some((r) => r.icon === "folder");
   return (
@@ -224,8 +228,10 @@ export function ListRows({
               {r.name}
             </GridName>
             {shown.map((c) =>
-              c.kind === "actions" && r.actions ? (
-                <GridActions key={c.label}>{r.actions}</GridActions>
+              (c.kind === "actions" || c.kind === "decide") && r.actions ? (
+                <GridActions key={c.label} kind={c.kind}>
+                  {r.actions}
+                </GridActions>
               ) : (
                 <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
                   {r.cells[c.i]}
