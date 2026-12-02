@@ -6,7 +6,7 @@ import { ConceptLink } from "@/components/concept-link";
 import { ErrorAlert } from "@/components/error-alert";
 import type { Entry } from "@/components/history-entry";
 import { HistoryToggle } from "@/components/history-toggle";
-import { LocalMoment } from "@/components/local-date";
+import { LocalDate, LocalMoment } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
 import { ReviewShelf } from "@/components/review-shelf";
 import { RevisionChanges } from "@/components/revision-changes";
@@ -260,7 +260,13 @@ export function ConceptMeta({
   if (!at && !by) return null;
   return (
     <>
-      {at ? `Updated ${formatDate(at)}` : "Written"}
+      {at ? (
+        <>
+          Updated <LocalDate at={at} />
+        </>
+      ) : (
+        "Written"
+      )}
       {by && (
         <>
           {" "}

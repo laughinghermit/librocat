@@ -20,7 +20,7 @@ import { NavLink } from "@/components/ui/nav-link";
 import { agentMark } from "@/lib/agent-policy";
 import { type Gap, type Proposal, sourceHref, type Waiting } from "@/lib/librocat";
 import type { Group } from "@/lib/review-groups";
-import { entryLink } from "@/lib/utils";
+import { entryLink, formatDate } from "@/lib/utils";
 
 /** Each kind of proposal in a person's words, in the order the shelf shows them. */
 export const KIND: Record<Proposal["kind"], string> = {
@@ -199,7 +199,7 @@ function proposalRow(
   const actions = waiting ? (
     <span className="text-sm text-muted-foreground">Waiting for an admin.</span>
   ) : readOnly ? null : (
-    <Decide proposal={p} back={back} />
+    <Decide proposal={p} back={back} inRow={self === undefined} />
   );
   if (self !== undefined || p.kind === "synonym") {
     return (
@@ -387,7 +387,20 @@ function Subjects({
   );
 }
 
-function Decide({ proposal: p, back }: { proposal: Proposal; back: string }) {
+/**
+ * A proposal's buttons, at most two. In a Needs you row an Outdated item
+ * sets the suggested review date in one press; another date is picked on
+ * the concept's own page, where its shelf has the date field.
+ */
+function Decide({
+  proposal: p,
+  back,
+  inRow = false,
+}: {
+  proposal: Proposal;
+  back: string;
+  inRow?: boolean;
+}) {
   if (p.kind === "stale") {
     return (
       <>
@@ -406,7 +419,14 @@ function Decide({ proposal: p, back }: { proposal: Proposal; back: string }) {
   }
   return (
     <>
-      {p.kind === "date" && p.target ? (
+      {p.kind === "date" && p.target && inRow ? (
+        <form action={decideProposal.bind(null, p.id, "approve", back)}>
+          <input type="hidden" name="date" value={p.target} />
+          <Button type="submit" size="sm" variant="outline" {...agentMark("needs.decide")}>
+            Set {formatDate(p.target)}
+          </Button>
+        </form>
+      ) : p.kind === "date" && p.target ? (
         // The suggested date, which the person may change before setting it
         // (convex/libro.ts decideProposal checks it is after today).
         <form

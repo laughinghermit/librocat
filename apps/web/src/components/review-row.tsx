@@ -1,17 +1,15 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { openConcept } from "@/app/dashboard/concepts/actions";
 import { useLazyView } from "@/components/lazy-view";
 import { PendingBar } from "@/components/link-pending";
-import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Item, ItemActions, ItemContent } from "@/components/ui/item";
 
 /**
  * A Needs you row that opens under itself, as a concept's row does: its
- * text (the title, its kind, one line) and its chevron open it; its
+ * text (the title, its kind, one line) opens it; its
  * buttons decide. What opens is `shown` (a merge's draft, already here) or
  * the concept `concept` names, fetched once (one counted call) and kept.
  */
@@ -57,16 +55,7 @@ export function ReviewRow({
       <Collapsible open={open} onOpenChange={toggle}>
         <Item variant="line" size="sm">
           <CollapsibleTrigger render={<ItemContent />}>{head}</CollapsibleTrigger>
-          <ItemActions wrap>
-            {actions}
-            <CollapsibleTrigger
-              render={
-                <Button variant="ghost" size="icon" aria-label={open ? "Show less" : "Show more"} />
-              }
-            >
-              <ChevronRight className="transition-transform in-data-open:rotate-90" />
-            </CollapsibleTrigger>
-          </ItemActions>
+          {actions && <ItemActions wrap>{actions}</ItemActions>}
         </Item>
         <CollapsibleContent>
           <div className="pb-4">{view}</div>
