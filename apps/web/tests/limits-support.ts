@@ -18,7 +18,9 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Jev's evaluations the fake gateway was asked for that named `word`. */
 export const evaluationsNaming = (word: string) =>
-  fetch(`http://127.0.0.1:8787/calls?mentioning=${encodeURIComponent(word)}`)
+  fetch(
+    `${process.env.LIBROCAT_FAKE_GATEWAY_URL ?? "http://127.0.0.1:8787"}/calls?mentioning=${encodeURIComponent(word)}`,
+  )
     .then((r) => r.json() as Promise<{ evaluations: number }>)
     .then((c) => c.evaluations);
 

@@ -4,6 +4,7 @@
  * librocat uses, in TypeSafe's request and reply shapes (a yes/no is a "noul").
  *
  *   node tests/fake-gateway.ts                   # serves http://127.0.0.1:8787/v1
+ *   (LIBROCAT_FAKE_GATEWAY_PORT picks another port; pnpm run e2e sets it)
  *   pnpm exec convex env set AI_GATEWAY_API_KEY test
  *   pnpm exec convex env set LIBROCAT_AI_GATEWAY_URL http://127.0.0.1:8787/v1
  *
@@ -34,6 +35,7 @@ let evaluations = 0;
 /** Evaluations that asked for zero data retention, from TypeSafe only. */
 let zdr = 0;
 /** Every evaluation request, lowercased, for `/calls?mentioning=`. */
+const port = Number(process.env.LIBROCAT_FAKE_GATEWAY_PORT || 8787);
 const asked: string[] = [];
 /** The "jev-flaky" states that already failed once. */
 const flaked = new Set<string>();
@@ -209,6 +211,6 @@ createServer((req, res) => {
       }),
     );
   });
-}).listen(8787, "127.0.0.1", () => {
-  console.log("fake AI gateway on http://127.0.0.1:8787/v1 (Jev at /typesafe/v1/systemone)");
+}).listen(port, "127.0.0.1", () => {
+  console.log(`fake AI gateway on http://127.0.0.1:${port}/v1 (Jev at /typesafe/v1/systemone)`);
 });
