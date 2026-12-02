@@ -420,7 +420,7 @@ export const sendReport = internalAction({
       if (!unsubscribeUrl) continue;
       const email = renderReport(report, {
         library: data.library,
-        dashboardUrl: `${siteUrl()}/dashboard/review`,
+        dashboardUrl: `${siteUrl()}/dashboard/needs`,
         unsubscribeUrl,
       });
       subject = email.subject;

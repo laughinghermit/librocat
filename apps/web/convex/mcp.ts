@@ -96,8 +96,8 @@ async function requireIdentity(ctx: QueryCtx) {
 
 /** What an agent in a library its person is paused in (membership.ts pausedIn) is told. */
 const AGENT_PAUSED =
-  `${PAUSED} Meanwhile, to use another library, disconnect this agent on the dashboard's ` +
-  "Connect page, then sign in again to pick one.";
+  `${PAUSED} Meanwhile, to use another library, disconnect this agent in the dashboard's ` +
+  "Settings, under Team, then sign in again to pick one.";
 
 /** The library a slug names, if the user belongs to it; the error says what to check. */
 async function namedLibrary(ctx: QueryCtx, userId: string, slug: string) {
@@ -129,8 +129,8 @@ async function pickedLibrary(ctx: QueryCtx, userId: string, clientId?: string) {
     const picked = await ctx.db.get(pick.workspaceId);
     if (picked && (await pausedMember(ctx, userId, picked))) throw new ConvexError(AGENT_PAUSED);
     throw new ConvexError(
-      "this agent's library is gone, or you're no longer in it: disconnect the agent on " +
-        "the dashboard's Connect page, then sign in again to pick a library",
+      "this agent's library is gone, or you're no longer in it: disconnect the agent in " +
+        "the dashboard's Settings, under Team, then sign in again to pick a library",
     );
   }
   return ws;

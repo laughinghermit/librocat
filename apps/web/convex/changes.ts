@@ -180,7 +180,7 @@ const siteUrl = () => (process.env.SITE_URL ?? "https://librocat.com").replace(/
 
 /** A change request's page on the dashboard (a change's, or a request of several). */
 export const requestUrl = (id: Id<"proposals"> | Id<"changeRequests"> | string) =>
-  `${siteUrl()}/dashboard/libro/${id}`;
+  `${siteUrl()}/dashboard/needs/approve/${id}`;
 
 // ---- pure ------------------------------------------------------------------
 
@@ -1368,7 +1368,7 @@ export const claimNotice = internalMutation({
       recipients,
       count,
       titles,
-      url: `${siteUrl()}/dashboard/review`,
+      url: `${siteUrl()}/dashboard/needs/approve`,
     };
   },
 });
@@ -1480,7 +1480,7 @@ export async function tellApproved(
       userId,
       decision: "approve",
       title: one ? one.reason : `${mine.length} changes`,
-      url: one ? requestUrl(one._id) : `${siteUrl()}/dashboard/review`,
+      url: one ? requestUrl(one._id) : `${siteUrl()}/dashboard/needs/approve`,
     });
   }
 }

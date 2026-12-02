@@ -2,8 +2,8 @@
  * The landing page's pictures of the product (src/app/page.tsx), one beside
  * each promise, taken from a throwaway local stack with the demo library:
  * Acme engineering (convex/demo.ts), four fictional teammates at
- * example.com, their agents in several apps, a change request waiting, and
- * two months of changes. From the repository root:
+ * example.com, their agents in several apps, change requests waiting, and
+ * two months of changes, in its folders. From the repository root:
  *
  *   pnpm run shots              # HEAD: the stack is a worktree of a commit
  *
@@ -43,25 +43,40 @@ const SCALE = 3;
  * that shows `from` to the one that shows `until` (the page's main column
  * when absent).
  */
-const SHOTS: { name: string; path: string; open?: string; from?: string; until?: string }[] = [
-  // Change agents, keep your memory: the Library's title and tabs over its
-  // timeline, who wrote what, with which agent, from today back a few days.
+const SHOTS: {
+  name: string;
+  path: string;
+  open?: string;
+  from?: string;
+  until?: string;
+  /** `from` and `until` name rows of a list, not sections: from the one's top to the other's bottom. */
+  rows?: boolean;
+}[] = [
+  // Change agents, keep your memory: Concepts, the library's folders and the
+  // files beside them, as an explorer lists them.
   {
     name: "library",
     path: "/dashboard/concepts",
-    from: "Library",
-    until: "100 requests a minute per API key",
+    from: "Name",
+    until: "Start here: how this library is organized",
+    rows: true,
   },
-  // Your whole team, in sync: the people, each with their own agents, in Settings › Team.
-  { name: "team", path: "/dashboard/settings/team", from: "Members", until: "Members" },
+  // Your whole team, in sync: the people in Settings › Team, the demo's four.
+  {
+    name: "team",
+    path: "/dashboard/settings/team",
+    from: "Name",
+    until: "omar@example.com",
+    rows: true,
+  },
   // Libro keeps it current: a teammate's agent's change, line by line, waiting for an Admin.
   {
     name: "changes",
-    path: "/dashboard/review",
-    open: "Edit: deploys/runbooks/rollback",
-    // From its title: the way back to Needs you over it isn't the picture.
-    from: "Edit: Rolling back a bad release",
-    until: "Lines removed are marked",
+    path: "/dashboard/concepts/deploys/runbooks/rollback",
+    open: "A change is waiting.",
+    // From its title (the badge beside it): the header row over it isn't the picture.
+    from: "Waiting",
+    until: "Proposed",
   },
 ];
 
@@ -119,10 +134,11 @@ function runDev<T>(cwd: string, fn: string, args: Record<string, unknown>): T {
  * one that shows `until`, as wide as the page's main column; either end, the
  * main column's own when absent.
  */
-async function part(page: Page, from?: string, until?: string): Promise<Box> {
-  if (until) await page.getByText(until).first().waitFor();
+async function part(page: Page, from?: string, until?: string, rows = false): Promise<Box> {
+  // The one on screen: a phone keeps the tree, which may say it too, in a closed drawer.
+  if (until) await page.getByText(until).locator("visible=true").first().waitFor();
   const box = await page.evaluate(
-    ([top, bottom]) => {
+    ([top, bottom, byRow]) => {
       const main = document.querySelector("main") ?? document.body;
       // A text exactly `needle`, else the first that holds it.
       const find = (needle: string) => {
@@ -130,7 +146,9 @@ async function part(page: Page, from?: string, until?: string): Promise<Box> {
           const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
           for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             const t = n.textContent?.trim() ?? "";
-            if (exact ? t === needle : t.includes(needle)) return n.parentElement;
+            const el = n.parentElement;
+            if (!el || el.getClientRects().length === 0) continue;
+            if (exact ? t === needle : t.includes(needle)) return el;
           }
         }
         return null;
@@ -139,7 +157,7 @@ async function part(page: Page, from?: string, until?: string): Promise<Box> {
       const around = (needle: string | undefined) => {
         if (!needle) return main;
         const el = find(needle);
-        return el?.closest("section") ?? el;
+        return (byRow ? el?.closest('[role="row"]') : el?.closest("section")) ?? el;
       };
       const a = around(top);
       const b = around(bottom);
@@ -170,7 +188,7 @@ async function part(page: Page, from?: string, until?: string): Promise<Box> {
           y,
       };
     },
-    [from, until] as const,
+    [from, until, rows] as const,
   );
   if (!box) throw new Error(`nothing on ${page.url()} shows "${from}" and "${until}"`);
   return box;
@@ -179,7 +197,8 @@ async function part(page: Page, from?: string, until?: string): Promise<Box> {
 // Maya, the demo's owner, with a password, then the demo around her.
 // SHOTS_SITE and SHOTS_PASSWORD: a stack already up, the demo seeded and Maya
 // given that password; nothing is started, seeded, or stopped here.
-const email = "maya@example.com";
+// SHOTS_EMAIL: who signs in on a stack already up (an Admin of the demo library).
+const email = process.env.SHOTS_EMAIL ?? "maya@example.com";
 let site = process.env.SHOTS_SITE ?? "";
 let password = process.env.SHOTS_PASSWORD ?? "";
 if (!site || !password) {
@@ -236,7 +255,7 @@ try {
     }
     const png = await page.screenshot({
       fullPage: true,
-      clip: await part(page, shot.from, shot.until),
+      clip: await part(page, shot.from, shot.until, shot.rows),
       animations: "disabled",
       caret: "hide",
     });

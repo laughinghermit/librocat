@@ -45,8 +45,8 @@ the dashboard calls it General); the thesaurus is on none. The table is
 derived: every write, rename and delete keeps it in step, and
 `shelves:rebuildShelves` (one library) or `migrations:backfillShelves`
 (every library; `force: true` to recount all) builds it again from the
-concepts. The Library's Shelves view and `list` with `format: "shelves"`
-read it, so listing shelves costs as many rows as there are shelves. It is
+concepts. `list` with `format: "shelves"`
+reads it, so listing shelves costs as many rows as there are shelves. It is
 not part of the OKF bundle: an export carries the ids, and an import
 counts them again.
 

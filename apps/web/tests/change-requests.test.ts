@@ -255,7 +255,7 @@ describe("one request, several changes", () => {
     });
     expect(a.request_id).toMatch(/^changeRequests:/);
     expect(a.title).toBe("Document the cache");
-    expect(a.url).toContain(`/dashboard/libro/${a.request_id}`);
+    expect(a.url).toContain(`/dashboard/needs/approve/${a.request_id}`);
     const b = await requestChange(ctx, ws, claude, edit("ops/cache", "Cache, in full"), {
       held: { request_id: a.request_id },
     });

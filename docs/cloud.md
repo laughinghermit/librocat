@@ -547,8 +547,8 @@ Stripe collects. Only a library's admins change
 pay-as-you-go and its cap. `status` reports `index_credits` (`included`,
 `used`, `remaining`, `overage`, `pay_as_you_go`, `overage_cents`,
 `cap_cents`, `period`); Settings › Billing shows them as "Libro catalogs
-concepts and reads your files", and on a paid plan has the switch (in the
-Pay-as-you-go card's header), the month's spend as a meter against the
+concepts and reads your files", and on a paid plan has the switch (a row
+under Pay-as-you-go), the month's spend as a meter against the
 cap, and the cap in dollars. Agents that already catalog fully (the
 librocat-write skill) spend nothing, and so does a file an agent attaches; a
 file a person adds is read for credits (`convex/fileCatalog.ts`).
@@ -991,7 +991,7 @@ the way Notion's and Linear's MCPs pick a workspace:
   is picked first; `agentLibraries` in `convex/schema.ts`). An agent
   approved with one library, or before the pick existed, reaches the
   **default** library, the first you joined. So agents, which all use
-  this URL, reach any library, and the dashboard's Connect page is the same
+  this URL, reach any library, and the dashboard's Connect is the same
   on every library.
 - An agent never changes library by itself. Installing it again keeps the
   library it has; to move it, disconnect it on Connect, and its next
