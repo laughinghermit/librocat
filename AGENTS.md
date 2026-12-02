@@ -7,8 +7,13 @@ this file keeps what an agent tends to forget.
 ## Before you change anything
 
 - Check a change with `pnpm run lint && pnpm run typecheck && pnpm run build
-  && pnpm test` and `pnpm run skills`. For the hosted service, also run
-  `pnpm run e2e` (CONTRIBUTING.md).
+  && pnpm test` and `pnpm run skills`. The e2e suites run on GitHub for
+  every pull request: push the branch, open the PR, read the `e2e` run
+  (CONTRIBUTING.md). Don't run the full `pnpm run e2e` locally as a matter
+  of course; to debug a failure, run one suite (`pnpm run e2e -- <suite>`).
+- One e2e run per machine at a time: `e2e.sh` takes a machine-wide lock and
+  checks free memory. If it says another run holds the lock, wait for it;
+  never start a second stack, on other ports or otherwise.
 - Browser tests (`apps/web/browser`, TesterArmy's e2e) run in `pnpm run e2e`.
   Write them with exact steps (locators), not `agent.*`: they call no model
   and need no token, and an agent step fails the run. The model is for a bug

@@ -1,15 +1,26 @@
 name: e2e
-# Every e2e suite (scripts/e2e.sh), on demand: Actions, e2e, Run workflow, on
-# any branch. It runs on the runner alone: an anonymous local Convex backend,
-# the fake AI Gateway, and the browser suite's exact steps. It costs nothing:
-# no secret is passed, so no model is called and no cloud deployment is
-# touched. Keep it that way: browser tests use locators, not agent steps.
+# Every e2e suite (apps/web/scripts/e2e.sh) on every pull request to main,
+# and on demand (Actions, e2e, Run workflow). This is where the e2e runs;
+# a local run is for debugging a failure (CONTRIBUTING.md).
+# It runs only against a throwaway stack on the runner: an anonymous local
+# Convex backend, the fake AI Gateway, and the site built from the pull
+# request. Never point it at librocat.com or any cloud deployment: the tests
+# make accounts and data. It needs no secret and gets none (so a fork's pull
+# request is safe to run), calls no model, and costs nothing on a public
+# repo. Keep it that way: browser tests use locators, not agent steps; and
+# never switch this to pull_request_target.
 on:
+  pull_request:
+    branches: [main]
+    # Prose only: no page or test reads these.
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: e2e
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
   TURBO_TELEMETRY_DISABLED: 1
@@ -20,9 +31,13 @@ env:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
+      # Actions are pinned by commit (the repo requires it); Dependabot
+      # updates the pins monthly.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # reads the pnpm version from packageManager
       - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
         with:
@@ -31,13 +46,16 @@ jobs:
           install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      # 4 cores and 16 GB: three suites and three browsers at once fit both.
+      # The suites' pass or fail lines and failing tests go in the summary.
       - run: pnpm run e2e
         env:
-          TMPDIR: ${{ runner.temp }}
+          E2E_JOBS: 3
+          E2E_RUN_DIR: ${{ runner.temp }}/le2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-logs
-          path: ${{ runner.temp }}/librocat-e2e.*/*.log
-          retention-days: 3
+          path: ${{ runner.temp }}/le2e/*/*.log
+          retention-days: 7
           if-no-files-found: ignore

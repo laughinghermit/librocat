@@ -19,10 +19,17 @@ Agent Skills, and the hosted service's code all live in this repository.
    After editing a skill in `skills/`, run `node scripts/skills.ts` to rebundle
    it into the server.
 3. Run `pnpm run lint && pnpm run typecheck && pnpm run build && pnpm test`
-   and `pnpm run skills`. CI runs the same. A change to the hosted service
-   also runs `pnpm run e2e`, the end-to-end suites on a throwaway local stack,
-   browser tests included ([apps/web/browser](./apps/web/browser/README.md)),
-   or the same in CI from Actions, e2e, Run workflow.
+   and `pnpm run skills`. CI runs the same. The end-to-end suites, browser
+   tests included ([apps/web/browser](./apps/web/browser/README.md)), run on
+   GitHub for every pull request (the `e2e` check), on a throwaway stack:
+   push the branch, open the pull request, and read the run. Its summary
+   lists each suite and the failing tests; the logs are its `e2e-logs`
+   artifact. You needn't run them yourself. To debug a failure locally, run
+   one suite: `pnpm run e2e browser`, or `pnpm run e2e mcp limits` (the
+   names are the files in `apps/web/tests`, without `.e2e.test.ts`, and
+   `browser`); `pnpm run e2e` alone runs them all in a few minutes. One
+   run per machine: a second stops at once, and a run refuses to start
+   without enough free memory (`E2E_JOBS`, in `apps/web/scripts/e2e.sh`).
 4. Open a pull request that says what changed and why. User-facing changes
    get a line in [CHANGELOG.md](./CHANGELOG.md) under Unreleased.
 
