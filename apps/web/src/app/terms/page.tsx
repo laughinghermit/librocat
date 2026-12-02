@@ -17,7 +17,7 @@ const sections = [
   },
   {
     title: "Your account",
-    body: `You need an account to use librocat. You must be at least 16, and old enough to enter a contract where you live. You may not use librocat from a country under US embargo, or if you are on a US sanctions list. Use a real email address, keep your password and sign-in codes secret, and tell us at ${site.contact} if someone else got in. Anything done with your account, or by an agent you approved, is on your account. Disconnect an agent on the Connect page when you no longer trust it.`,
+    body: `You need an account to use librocat. You must be at least 16, and old enough to enter a contract where you live. You may not use librocat from a country under US embargo, or if you are on a US sanctions list. Use a real email address, keep your password and sign-in codes secret, and tell us at ${site.contact} if someone else got in. Anything done with your account, or by an agent you approved, is on your account. Disconnect an agent in Settings, under Team, when you no longer trust it.`,
   },
   {
     title: "Plans and limits",

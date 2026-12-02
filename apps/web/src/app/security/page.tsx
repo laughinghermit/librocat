@@ -46,7 +46,7 @@ const sections: { title: string; body: React.ReactNode }[] = [
   },
   {
     title: "Access: your sign-in, and the agents you approve",
-    body: "Agents connect over OAuth 2.1. An agent's first call opens your browser: you sign in and approve that agent, and it receives a signed access token bound to librocat's MCP endpoint and to your account, valid for one hour and renewed with a refresh token. Every call is checked twice, by the endpoint and by the database, and each call also checks that you still approve that agent: disconnect it on the Connect page and it is cut off on its next call. There is no API key to copy, paste, or leak. The dashboard signs you in with your email and password, once an emailed code has verified your address, and each sign-in session records the IP address and browser it came from.",
+    body: "Agents connect over OAuth 2.1. An agent's first call opens your browser: you sign in and approve that agent, and it receives a signed access token bound to librocat's MCP endpoint and to your account, valid for one hour and renewed with a refresh token. Every call is checked twice, by the endpoint and by the database, and each call also checks that you still approve that agent: disconnect it in Settings, under Team, and it is cut off on its next call. There is no API key to copy, paste, or leak. The dashboard signs you in with your email and password, once an emailed code has verified your address, and each sign-in session records the IP address and browser it came from.",
   },
   {
     title: "Who can see your data",
