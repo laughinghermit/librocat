@@ -81,7 +81,7 @@ test("the Library to a browser agent: its shelves, tabs, search and rows; a view
   for (const tab of ["Needs you 0", "Concepts 2", "Files 0", "History"]) {
     expect(labels, `the ${tab} tab`).toContain(tab);
   }
-  expect(page.find((c) => c.label === "Search concepts")).toMatchObject({ component: "input" });
+  expect(page.find((c) => c.label === "Search or ask Libro")).toMatchObject({ component: "input" });
   const rows = page.filter((c) => c.component === "collapsible").map((c) => c.label ?? "");
   expect(rows.some((r) => r.startsWith("How we deploy"))).toBe(true);
   expect(rows.some((r) => r.startsWith("Sessions last a week"))).toBe(true);
@@ -92,9 +92,9 @@ test("the Library to a browser agent: its shelves, tabs, search and rows; a view
   await expect(screen.getByRole("textbox", "Search files")).toBeVisible({ timeout: 10_000 });
   // A tab is a link: its panel's search is on the page once it has opened.
   expect(await act(browser, [{ ref: "Concepts 2", action: "press" }])).toMatchObject({ ok: true });
-  await expect(screen.getByRole("textbox", "Search concepts")).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByRole("textbox", "Search or ask Libro")).toBeVisible({ timeout: 10_000 });
   expect(
-    await act(browser, [{ ref: "Search concepts", action: "setValue", args: ["deploy"] }]),
+    await act(browser, [{ ref: "Search or ask Libro", action: "setValue", args: ["deploy"] }]),
   ).toMatchObject({ ok: true });
   await expect(screen.getByText("How we deploy")).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByText("Sessions last a week")).toBeHidden();
@@ -189,6 +189,10 @@ test("a decision in Needs you waits for the person: refused, the item stays", as
   const who = await signIn(browser, "bridge-needs", "team");
   await askUnanswered(who, "rollback runbook");
   await app.open("/dashboard/review");
+  // The question waits for an agent: one line, which opens to its row.
+  const waiting = screen.getByRole("button", /^1 waiting for (your|an) agent/);
+  await expect(waiting).toBeVisible({ timeout: 20_000 });
+  await waiting.tap();
   await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
   const dismiss = act(browser, [{ ref: "Dismiss", action: "press" }]);
   await expect(
@@ -197,5 +201,7 @@ test("a decision in Needs you waits for the person: refused, the item stays", as
   await screen.getByRole("button", "Don't allow").tap();
   expect((await dismiss).ok).toBe(false);
   await app.open("/dashboard/review");
-  await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("button", /^1 waiting for (your|an) agent/)).toBeVisible({
+    timeout: 20_000,
+  });
 });
