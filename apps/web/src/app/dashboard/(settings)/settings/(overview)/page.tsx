@@ -89,7 +89,7 @@ export default async function LibrarySettingsPage({
             {admin && ws && (
               <Section
                 title="Approve changes"
-                note="When on, agents' new concepts, edits, and deletions wait for an Admin to approve them before anyone can search them."
+                note="Agents' changes wait for an Admin to approve them before anyone can search them."
                 action={<ApprovalsSwitch enabled={approvals} />}
               />
             )}

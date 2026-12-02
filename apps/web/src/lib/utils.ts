@@ -79,5 +79,16 @@ export const entryLink = "underline-offset-4 hover:underline";
 export const stillReading = (s: { status?: string; updated_at: number }) =>
   s.status === "processing" && Date.now() - s.updated_at < 10 * 60_000;
 
+const EMAIL = /([\w.+-]+)@[\w-]+(?:\.[\w-]+)+/g;
+
+/**
+ * People as rows and meta lines name them: a person with no name is the
+ * part of their email before the @ ("maya@acme.test with Claude Code"
+ * reads "maya with Claude Code"), so a long address never fills a row or
+ * truncates. `Who` (components/who.tsx) keeps the whole of it in a title;
+ * Settings › Team keeps the email on a member's second line.
+ */
+export const shortWho = (text: string) => text.replace(EMAIL, "$1");
+
 /** A message as a sentence: Convex's errors start lowercase so they read inside others. */
 export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

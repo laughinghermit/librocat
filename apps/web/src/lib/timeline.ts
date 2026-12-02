@@ -9,8 +9,11 @@
  * the same zone, so a heading and the time under it always agree.
  */
 
-/** Rows a page of the timeline holds (concept-list.tsx); headings group each page's own. */
-export const TIMELINE_PAGE = 20;
+/**
+ * Rows a page of the timeline holds, on every Library tab: about one screen,
+ * read at a glance (docs/design.md); headings group each page's own.
+ */
+export const TIMELINE_PAGE = 10;
 
 /**
  * The page number the next read starts at: a read's `rows` page on from

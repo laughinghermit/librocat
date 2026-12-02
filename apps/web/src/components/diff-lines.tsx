@@ -33,7 +33,7 @@ export function DiffLines({ lines, context }: { lines: DiffLine[]; context?: num
   return (
     <pre
       data-slot="diff"
-      className="overflow-x-auto rounded-lg border p-4 font-mono text-sm whitespace-pre-wrap"
+      className="overflow-x-auto rounded-xl p-4 font-mono text-sm whitespace-pre-wrap ring-1 ring-foreground/10"
     >
       {shown.map((l, i) =>
         l.op === "fold" ? (

@@ -31,8 +31,8 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
   await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
   await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
   await expect(screen.getByText("New concept: ops/deploy-freeze")).toBeVisible({ timeout: 20_000 });
-  // Its Review opens the request's own page, with its diff, and a way back to Needs you.
-  await screen.getByRole("link", "Review").tap();
+  // Its title opens the request's own page, with its diff, and a way back to Needs you.
+  await screen.getByRole("link", "New concept: ops/deploy-freeze").tap();
   await expect(browser).toHaveURL(/\/dashboard\/libro\//, { timeout: 20_000 });
   await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you")).toHaveAttribute("href", "/dashboard/review");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Note, Step, Steps } from "@/components/connect-cards";
 import { CopyField } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,9 @@ const DESKTOP_WHERE: Record<(typeof desktopAgents)[number]["agent"], string> = {
   "Grok Bot": "Grok Bot: ask it to add this address as an MCP server",
 };
 
+/** Where this browser keeps the agent picked last (a convenience, nothing else reads it). */
+const LAST_AGENT = "librocat:connect-agent";
+
 /**
  * Every way to connect an agent, in one row of tabs: the four coding
  * agents (each its own command or config entry, then the skills where it
@@ -39,8 +43,30 @@ const DESKTOP_WHERE: Record<(typeof desktopAgents)[number]["agent"], string> = {
 export function ConnectTabs({ remote }: { remote: string }) {
   const coding = codingAgents(remote);
   const every = everyAgentCommands(remote)[0];
+  // The agent picked last time, in this browser, is the one that's open:
+  // open the panel, copy, two clicks.
+  const [agent, setAgent] = useState<string>(coding[0]?.agent ?? "other");
+  useEffect(() => {
+    try {
+      const last = window.localStorage.getItem(LAST_AGENT);
+      if (last && [...coding.map((c) => c.agent), "desktop", "other"].includes(last)) {
+        setAgent(last);
+      }
+    } catch {
+      // No storage (a private window): the first agent.
+    }
+    // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when the panel opens
+  }, []);
+  const pick = (next: unknown) => {
+    setAgent(String(next));
+    try {
+      window.localStorage.setItem(LAST_AGENT, String(next));
+    } catch {
+      // Not remembered, then.
+    }
+  };
   return (
-    <Tabs defaultValue={coding[0]?.agent}>
+    <Tabs value={agent} onValueChange={pick}>
       <TabsList>
         {coding.map((c) => (
           <TabsTrigger key={c.agent} value={c.agent}>

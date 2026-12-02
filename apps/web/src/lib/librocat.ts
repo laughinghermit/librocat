@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { api } from "../../convex/_generated/api";
 import { getToken } from "./auth-server";
+import { conceptKinds, conceptType } from "./filters";
 import { configuredOrigin } from "./oauth";
 import { failure } from "./skew";
 
@@ -123,6 +124,9 @@ export async function ensureWorkspace(): Promise<boolean> {
 /** The Library's filters, as its URL carries them. */
 export type LibraryFilters = {
   q?: string;
+  /** Concepts' kinds, `note,decision` (lib/filters.ts): the server's one `type` when just one. */
+  kind?: string;
+  /** An older link's one type (`Decision`): read as a kind. */
   type?: string;
   tag?: string;
   shelf?: string;
@@ -139,12 +143,14 @@ export type LibraryFilters = {
  */
 export const getLibrary = (
   // `from` only numbers the pages: not the call's.
-  { q, after, sort, from: _from, ...filters }: LibraryFilters,
+  { q, after, sort, from: _from, kind, type, ...filters }: LibraryFilters,
   { review = false }: { review?: boolean } = {},
 ) =>
   mutate(api.dashboard.library, {
     query: q?.trim() || undefined,
     ...filters,
+    // Two types: one picked is the server's filter, both (or none) are all.
+    type: conceptType(conceptKinds({ kind, type })),
     cursor: after ?? null,
     review,
     order: sort === "oldest" ? "oldest" : "newest",

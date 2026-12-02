@@ -2,8 +2,8 @@
  * The main screen, the Library: a new library's one step (Connect an agent,
  * in a panel over it), its four tabs (Needs you, Concepts, Files, History) and
  * which one `/dashboard` opens on, moving around without a reload or a
- * grey flash, and Needs you: its kinds in the Filter, the one in use a
- * chip, and a decision that keeps the screen.
+ * grey flash, and Needs you: its kinds in the Filter, the ones in use
+ * counted on its button, and a decision that keeps the screen.
  */
 
 import { test } from "@e2e-dev/web";
@@ -18,11 +18,10 @@ test("a new library is one step: Connect an agent, in a panel that Escape closes
   await signIn(browser, "home-fresh", "free");
   await app.open("/dashboard");
   await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible();
-  // Nothing waits, and no timeline yet: no tabs, one sentence and one button.
-  await expect(screen.getByText(/^Connect your first agent\./)).toBeVisible();
+  // Nothing waits, and no timeline yet: no tabs, the empty state's one sentence and one button.
+  await expect(screen.getByText("Connect your first agent")).toBeVisible();
   await expect(screen.getByRole("navigation", "Library")).toBeHidden();
   await expect(screen.getByLabel("Search concepts")).toBeHidden();
-  await expect(screen.getByText(/^Free plan\. 0 of 1,000 concepts/)).toBeVisible();
   // The panel opens over the screen, with the agents' tabs, and closes on Escape.
   await screen.getByRole("button", "Connect an agent").tap();
   await expect(screen.getByRole("dialog", "Connect an agent")).toBeVisible();
@@ -167,21 +166,23 @@ test("/dashboard opens on Needs you while something waits; Dismiss takes the row
   await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
   await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
   await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
-  // No filter in use: no chip under the search.
-  await expect(screen.getByRole("button", "Clear Missing")).toBeHidden();
-  // The kinds are in the Filter, with their counts: what the library is missing.
+  // No filter in use: the Filter counts none.
+  await expect(screen.getByRole("button", "Filter")).toBeVisible();
+  // The kinds are in the Filter, ticked any number, with their counts: what the library is missing.
   await screen.getByRole("button", "Filter").tap();
-  await screen.getByRole("menuitemradio", /^Missing/).tap();
+  await screen.getByRole("menuitemcheckbox", /^Missing/).tap();
   await expect(browser).toHaveURL(/kind=missing/);
+  await browser.keyboard.press("Escape");
   await expect(screen.getByText("zebra crossing rules")).toBeVisible();
   await expect(screen.getByText("Missing", { exact: true }).first()).toBeVisible();
-  // The kind in use shows as a chip under the search: one click clears it.
-  await screen.getByRole("button", "Clear Missing").tap();
+  // The Filter button counts what's ticked; Clear, at the menu's foot, unticks it all.
+  await screen.getByRole("button", "Filter 1").tap();
+  await screen.getByRole("menuitem", "Clear").tap();
   await expect(browser).not.toHaveURL(/kind=/);
-  await expect(screen.getByRole("button", "Clear Missing")).toBeHidden();
+  await expect(screen.getByRole("button", "Filter")).toBeVisible();
   // A link that names a kind still filters.
   await app.open("/dashboard/review?kind=missing");
-  await expect(screen.getByRole("button", "Clear Missing")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("button", "Filter 1")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByText("zebra crossing rules")).toBeVisible();
   // Under Today, its time on the right, as every tab's rows: when it was last asked.
   await expect(screen.getByRole("heading", "Today")).toBeVisible();
@@ -194,4 +195,18 @@ test("/dashboard opens on Needs you while something waits; Dismiss takes the row
   await app.open("/dashboard");
   await expect(browser).toHaveURL(/\/dashboard\/concepts/, { timeout: 20_000 });
   await expect(screen.getByRole("button", /^Hello/)).toBeVisible();
+});
+
+test("the logo is the home button: from Settings, one tap back to the Library", {
+  session: "library",
+}, async ({ app, screen, browser }) => {
+  await app.open("/dashboard/settings");
+  await expect(screen.getByRole("heading", "Settings", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  await screen.getByRole("link", "librocat, home").tap();
+  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(browser).toHaveURL(/\/dashboard(\/(concepts|review))?(\?|$)/);
 });

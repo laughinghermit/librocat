@@ -32,15 +32,21 @@ export function LogoMark({
   );
 }
 
-/** The lockup: the mark and the wordmark, a link home (`href`: the dashboard's Library, in its top bar). */
+/**
+ * The lockup: the mark and the wordmark, one link home (`href`: the
+ * dashboard's Library, whose `/dashboard` opens on its first tab, in its top
+ * bar). A home button: a quiet hover, the controls' focus ring, and a 44 px
+ * target on a touch screen (`hit-area`).
+ */
 export function Brand({ className, href = "/" }: { className?: string; href?: string }) {
   return (
     <Link
       href={href}
+      aria-label="librocat, home"
       // The dashboard's links never prefetch (AGENTS.md); the public header keeps Next's default.
       prefetch={href === "/" ? undefined : false}
       className={cn(
-        "inline-flex items-center gap-2.5 font-mono text-2xl font-semibold tracking-tight lowercase",
+        "hit-area relative inline-flex items-center gap-2.5 rounded-lg font-mono text-2xl font-semibold tracking-tight lowercase outline-none transition-opacity hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50",
         className,
       )}
     >

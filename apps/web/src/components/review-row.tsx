@@ -57,7 +57,7 @@ export function ReviewRow({
       <Collapsible open={open} onOpenChange={toggle}>
         <Item variant="line" size="sm">
           <CollapsibleTrigger render={<ItemContent />}>{head}</CollapsibleTrigger>
-          <ItemActions className="basis-full flex-wrap sm:basis-auto">
+          <ItemActions wrap>
             {actions}
             <CollapsibleTrigger
               render={

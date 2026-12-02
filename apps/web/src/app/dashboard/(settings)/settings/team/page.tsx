@@ -1,4 +1,5 @@
 import { ButtonLink } from "@/components/button-link";
+import { Capped } from "@/components/capped";
 import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
 import { CheckoutButton } from "@/components/plan-cards";
@@ -22,6 +23,7 @@ import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 import { usd } from "@/lib/site";
 import { siteOrigin } from "@/lib/site-origin";
+import { shortWho } from "@/lib/utils";
 
 export const metadata = { title: "Team | librocat" };
 
@@ -144,48 +146,55 @@ export default async function TeamPage({
             }
             note={
               paused
-                ? `${paused === 1 ? "Your teammate is" : `Your ${paused} teammates are`} paused: only you can use this library until it's on Team again, which brings them back with their roles.`
+                ? `${paused === 1 ? "Your teammate is" : `Your ${paused} teammates are`} paused until this library is on Team again.`
                 : undefined
             }
           >
             <ItemGroup>
-              {team.members.map((m) => (
-                <Item key={m.userId} variant="flush" size="sm">
-                  <ItemMedia>
-                    <Avatar>
-                      <AvatarFallback>
-                        {((m.name ?? m.email)[0] ?? "?").toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                  </ItemMedia>
-                  {/* min-w-0 and max-w-full let a long name or email truncate, so the badges and actions stay on a phone. */}
-                  <ItemContent className="min-w-0">
-                    <ItemTitle className="max-w-full">
-                      <span className="truncate">{m.name ?? m.email}</span>
-                      {m.you && <Badge variant="outline">You</Badge>}
-                      {m.paused && <Badge variant="outline">Paused</Badge>}
-                    </ItemTitle>
-                    {m.name && (
-                      <ItemDescription>
-                        <span className="block truncate">{m.email}</span>
-                      </ItemDescription>
-                    )}
-                    {!m.paused && <ItemDescription>{agentsSentence(m.agents)}</ItemDescription>}
-                  </ItemContent>
-                  {/* Every row's role in one place, on the right: an admin's menu on a
-                      teammate, else its word (the owner's says why it has no menu). */}
-                  <ItemActions>
-                    {team.admin && !m.owner && !m.you ? (
-                      <>
-                        <RoleMenu userId={m.userId} name={m.name ?? m.email} role={m.role} />
-                        <RemoveMember userId={m.userId} email={m.email} />
-                      </>
-                    ) : (
-                      <Badge variant="outline">{m.owner ? "Owner" : ROLE_LABEL[m.role]}</Badge>
-                    )}
-                  </ItemActions>
-                </Item>
-              ))}
+              <Capped limit={10}>
+                {team.members.map((m) => {
+                  // A person with no name goes by the part of their email before the @;
+                  // the email itself is the row's line, whole.
+                  const called = m.name ?? shortWho(m.email);
+                  const manages = team.admin && !m.owner && !m.you;
+                  return (
+                    <Item key={m.userId} variant="flush" size="sm">
+                      <ItemMedia>
+                        <Avatar>
+                          <AvatarFallback>{(called[0] ?? "?").toUpperCase()}</AvatarFallback>
+                        </Avatar>
+                      </ItemMedia>
+                      <ItemContent className="min-w-0">
+                        <ItemTitle className="max-w-full">
+                          <span className="truncate" title={m.email}>
+                            {called}
+                          </span>
+                          {m.you && <Badge variant="outline">You</Badge>}
+                          {m.paused && <Badge variant="outline">Paused</Badge>}
+                        </ItemTitle>
+                        {/* Their email whole (it wraps, never cut), then their agents. */}
+                        <ItemDescription>
+                          <span className="break-all">{m.email}</span>
+                        </ItemDescription>
+                        {!m.paused && <ItemDescription>{agentsSentence(m.agents)}</ItemDescription>}
+                      </ItemContent>
+                      {/* Every row's role in one place, on the right: an admin's menu on a
+                          teammate, else its word. On a phone the menu and Remove take their
+                          own line under the text, as Needs you's buttons do. */}
+                      <ItemActions wrap={manages}>
+                        {manages ? (
+                          <>
+                            <RoleMenu userId={m.userId} name={called} role={m.role} />
+                            <RemoveMember userId={m.userId} email={m.email} />
+                          </>
+                        ) : (
+                          <Badge variant="outline">{m.owner ? "Owner" : ROLE_LABEL[m.role]}</Badge>
+                        )}
+                      </ItemActions>
+                    </Item>
+                  );
+                })}
+              </Capped>
             </ItemGroup>
           </Section>
 

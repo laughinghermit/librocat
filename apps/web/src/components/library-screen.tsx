@@ -2,12 +2,13 @@ import { AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AttachProvider, DropZone } from "@/components/attach-files";
+import { LogoMark } from "@/components/brand";
 import { ButtonLink } from "@/components/button-link";
 import { ConceptList } from "@/components/concept-list";
 import { ConnectButton } from "@/components/connect-panel";
 import { DoneToast } from "@/components/done-toast";
 import { ErrorAlert } from "@/components/error-alert";
-import { FileList, FilesToolbar } from "@/components/file-list";
+import { FileList, type FileRow, FilesToolbar } from "@/components/file-list";
 import { LibraryAdd } from "@/components/library-add";
 import { HistoryTab } from "@/components/library-history";
 import { FirstConcept, Models, NeedsYou } from "@/components/library-status";
@@ -22,7 +23,16 @@ import { ConceptsToolbar } from "@/components/library-toolbar";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { EmptyLine } from "@/components/ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyLine,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { conceptKinds } from "@/lib/filters";
 import { planLine } from "@/lib/home";
 import { CONCEPTS, FILES, HISTORY, REVIEW } from "@/lib/hrefs";
 import {
@@ -72,6 +82,8 @@ export type LibraryParams = LibraryFilters & {
   error?: string;
   tab?: string;
   libro?: string;
+  /** Who, as Files, Needs you and History filter it on the page (lib/filters.ts). */
+  who?: string;
   /** History's next read, and the page it starts at. */
   hafter?: string;
   hfrom?: string;
@@ -84,11 +96,14 @@ export type LibraryParams = LibraryFilters & {
  */
 export async function libraryPage(params: LibraryParams, landing: boolean) {
   await requireSession();
-  const { error, tab, libro, q, type, tag, shelf, after, from, sort, hafter, hfrom } = params;
+  const { error, tab, libro, q, kind, type, who, tag, shelf, after, from, sort, hafter, hfrom } =
+    params;
   // Needs you was this page's tab (the weekly email linked it): it's its own address.
   if (tab === "review") {
     const keep = new URLSearchParams(
-      Object.entries({ libro, sort }).filter((e): e is [string, string] => Boolean(e[1])),
+      Object.entries({ libro, kind, who, sort }).filter((e): e is [string, string] =>
+        Boolean(e[1]),
+      ),
     );
     redirect(`${REVIEW}${keep.size ? `?${keep}` : ""}`);
   }
@@ -100,9 +115,15 @@ export async function libraryPage(params: LibraryParams, landing: boolean) {
         : tab === "concepts" || !landing
           ? "concepts"
           : undefined;
+  // Concepts' kinds (Notes, Decisions; an old `?type=Decision` is one), and
+  // only Concepts': Files' and History's filter their own rows on the page.
+  const kinds =
+    named === "files" || named === "history"
+      ? undefined
+      : conceptKinds({ kind, type }).join(",") || undefined;
   return (
     <LibraryScreen
-      filters={{ q, type, tag, shelf, after, from, sort }}
+      filters={{ q, kind: kinds, tag, shelf, after, from, sort }}
       error={error}
       tab={named}
       decision={libro}
@@ -296,15 +317,23 @@ export async function LibraryScreen({
             (empty ? (
               <DropZone disabled={reader}>
                 {noAgent ? (
-                  <div className="flex max-w-reading flex-col items-start gap-inner">
-                    <p className="type-lede">
-                      Connect your first agent. What it saves here, every agent you connect can
-                      search.
-                    </p>
-                    <ConnectButton remote={remote} />
-                  </div>
+                  // A new library's first screen: the mark, one sentence, the one step.
+                  <Empty size="page">
+                    <EmptyHeader>
+                      <EmptyMedia>
+                        <LogoMark className="size-12" />
+                      </EmptyMedia>
+                      <EmptyTitle>Connect your first agent</EmptyTitle>
+                      <EmptyDescription>
+                        What it saves here, every agent you connect can search.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      <ConnectButton remote={remote} />
+                    </EmptyContent>
+                  </Empty>
                 ) : (
-                  <FirstConcept reader={reader} />
+                  <FirstConcept reader={reader} page />
                 )}
               </DropZone>
             ) : (
@@ -339,7 +368,7 @@ export async function LibraryScreen({
                 </LibraryPanel>
                 <LibraryPanel tab="files">
                   <ListSearch tab="files">
-                    <FilesToolbar />
+                    <FilesToolbar files={fileRows(data.sources)} />
                     <Files sources={data.sources} reader={reader} />
                   </ListSearch>
                 </LibraryPanel>
@@ -363,11 +392,12 @@ export async function LibraryScreen({
               </>
             ))}
           {status?.models && <Models models={status.models} />}
-          {plan && (
+          {/* The plan's numbers are Billing's: here only the one quiet line when a limit is near. */}
+          {plan?.near && (
             <Link
               href="/dashboard/billing"
               prefetch={false}
-              className={cn(quiet, "self-start tabular-nums", plan.near && "text-destructive")}
+              className={cn(quiet, "self-start text-destructive tabular-nums")}
             >
               {plan.text}
             </Link>
@@ -390,23 +420,28 @@ function Files({ sources, reader }: { sources: Source[]; reader: boolean }) {
           No files yet. Attach documents and pictures from Add, or drop them here.
         </EmptyLine>
       ) : (
-        <FileList
-          files={sources.map((s) => {
-            const [kind = "File", ...rest] = originOf(s).split(" · ");
-            return {
-              id: s.id,
-              title: s.title,
-              ...(s.description ? { description: s.description } : {}),
-              line: [kind, ...rest, formatBytes(s.file ? s.file.bytes : s.bytes)].join(", "),
-              at: s.updated_at,
-              ...(s.status === "processing" || s.status === "failed"
-                ? { status: { label: statusOf(s), failed: s.status === "failed" } }
-                : {}),
-              href: sourceHref(s.id),
-            };
-          })}
-        />
+        <FileList files={fileRows(sources)} />
       )}
     </DropZone>
   );
+}
+
+/** Files' rows, for its list and its Filter alike. */
+function fileRows(sources: Source[]): FileRow[] {
+  return sources.map((s) => {
+    const [kind = "File", ...rest] = originOf(s).split(" · ");
+    return {
+      id: s.id,
+      title: s.title,
+      kind,
+      ...(s.description ? { description: s.description } : {}),
+      line: [kind, ...rest, formatBytes(s.file ? s.file.bytes : s.bytes)].join(", "),
+      who: s.by ?? null,
+      at: s.updated_at,
+      ...(s.status === "processing" || s.status === "failed"
+        ? { status: { label: statusOf(s), failed: s.status === "failed" } }
+        : {}),
+      href: sourceHref(s.id),
+    };
+  });
 }

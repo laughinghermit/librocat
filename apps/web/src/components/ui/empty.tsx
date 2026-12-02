@@ -1,17 +1,24 @@
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
-/** `outline` draws its dashed border, for an empty state that stands alone on the page. */
+/**
+ * shadcn/ui's Empty. `outline` draws its dashed border, for an empty state
+ * that stands alone on the page. `size="page"`: it is the whole screen (a
+ * new library's first step), so it stands clear of the header and its
+ * title is a subtitle.
+ */
 function Empty({
   className,
   outline = false,
+  size = "default",
   ...props
-}: React.ComponentProps<"div"> & { outline?: boolean }) {
+}: React.ComponentProps<"div"> & { outline?: boolean; size?: "default" | "page" }) {
   return (
     <div
       data-slot="empty"
+      data-size={size}
       className={cn(
-        "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border-dashed p-6 text-center text-balance",
+        "group/empty flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border-dashed p-6 text-center text-balance data-[size=page]:gap-6 data-[size=page]:py-12 sm:data-[size=page]:py-20",
         outline && "border",
         className
       )}
@@ -65,7 +72,7 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="empty-title"
       className={cn(
-        "font-heading text-sm font-medium tracking-tight",
+        "font-heading text-sm font-medium tracking-tight group-data-[size=page]/empty:type-subtitle",
         className
       )}
       {...props}

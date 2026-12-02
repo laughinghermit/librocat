@@ -64,7 +64,7 @@ test("the Library is the main screen: a timeline that narrows as you type, searc
   await expect(screen.getByText("Token refresh", { visible: true })).toBeVisible();
 });
 
-test("the timeline pages twenty rows at a time, and its order is in the Filter", async ({
+test("the timeline pages ten rows at a time, and its order is in the Filter", async ({
   app,
   screen,
   browser,
@@ -79,31 +79,60 @@ test("the timeline pages twenty rows at a time, and its order is in the Filter",
     })),
   );
   await app.open("/dashboard/concepts");
-  // Newest first: the last written leads, twenty a page.
+  // Newest first: the last written leads, ten a page.
   await expect(screen.getByRole("button", /Note 25/)).toBeVisible();
-  await expect(screen.getByRole("button", /Note 06/)).toBeVisible();
-  await expect(screen.getByRole("button", /Note 05/)).toBeHidden();
-  await screen.getByRole("link", "2").tap();
-  await expect(browser).toHaveURL(/page=2/);
+  await expect(screen.getByRole("button", /Note 16/)).toBeVisible();
+  await expect(screen.getByRole("button", /Note 15/)).toBeHidden();
+  // Where the title, the tabs and the search sit on the page: paging and
+  // coming back never move them.
+  const chrome = () =>
+    browser.evaluate(() =>
+      ["main h1", 'nav[aria-label="Library"]', 'input[aria-label="Search concepts"]']
+        .map((s) => {
+          const r = document.querySelector(s)?.getBoundingClientRect();
+          return r
+            ? `${Math.round(r.x)},${Math.round(r.y + window.scrollY)},${Math.round(r.width)}`
+            : "none";
+        })
+        .join(" "),
+    );
+  const still = await chrome();
+  await screen.getByRole("link", "3").tap();
+  await expect(browser).toHaveURL(/page=3/);
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
+  expect(await chrome()).toBe(still);
+  // A new page starts at the top of its list: its first row is on screen.
+  const firstRowTop = await browser.evaluate(
+    () => document.querySelector('[data-slot="library-row"]')?.getBoundingClientRect().top ?? -1,
+  );
+  expect(firstRowTop).toBeGreaterThanOrEqual(0);
   // A concept opens in place on its page; its address is its own page, whose
-  // way back returns to the list as it was left, on page 2.
+  // way back returns to the list as it was left, on page 3.
   await screen.getByRole("button", /Note 03/).tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/notes\/n03/, { timeout: 30_000 });
   await app.open("/dashboard/concepts/notes/n03");
   await expect(screen.getByRole("heading", "Note 03", { level: 1 })).toBeVisible();
   await screen.getByRole("link", "Concepts").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts\?page=2$/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/concepts\?page=3$/, { timeout: 20_000 });
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
+  expect(await chrome()).toBe(still);
   await screen.getByRole("link", "1").tap();
   await expect(screen.getByRole("button", /Note 25/)).toBeVisible();
   // Oldest first, from the Filter: the first written leads.
   await screen.getByRole("button", "Filter").tap();
   await screen.getByRole("menuitemradio", "Oldest first").tap();
   await expect(browser).toHaveURL(/sort=oldest/);
-  await expect(screen.getByRole("button", "Clear Oldest first")).toBeVisible({ timeout: 10_000 });
+  // The order shows once, in the Filter (no chip), and isn't a filter: the button counts none.
+  await browser.keyboard.press("Escape");
+  await screen.getByRole("button", "Filter").tap();
+  await expect(screen.getByRole("menuitemradio", "Oldest first")).toHaveAttribute(
+    "aria-checked",
+    "true",
+    { timeout: 10_000 },
+  );
+  await browser.keyboard.press("Escape");
   await expect(screen.getByRole("button", /Note 01/)).toBeVisible();
   await expect(screen.getByRole("button", /Note 25/)).toBeHidden();
 });

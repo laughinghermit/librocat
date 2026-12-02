@@ -33,8 +33,8 @@ this file keeps what an agent tends to forget.
 - UI: `pnpm run lint` also runs @shadcn/lint's design-system rules over
   `apps/web` (`apps/web/.oxlintrc.json`). Use a component's variants instead
   of restyling it; add a variant in `src/components/ui` only when the design
-  calls for one. The system (frame, type scale, spacing, the shared
-  components and five rules) is in docs/design.md: pages compose it.
+  calls for one. The system (the north, tokens, components, page templates
+  and rules, phone included) is in docs/design.md: pages compose it.
 - The components in `apps/web/src/components/ui` are our own files, shadcn's
   look and names over Vercel Labs' UI SDK (`@ui-sdk/react`, headless, pinned
   to an exact beta). They aren't added with `shadcn add` any more: write a

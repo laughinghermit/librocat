@@ -7,13 +7,20 @@ import { loadHistory } from "@/app/dashboard/concepts/actions";
 import { afterwords, RevisionRow } from "@/components/history-entry";
 import { DayGroups, RowText } from "@/components/library-list";
 import { useLibraryTab, usePrepareTab, useTyped } from "@/components/library-tabs";
-import { ChoiceGroup, matchesWords, OrderToolbar } from "@/components/library-toolbar";
+import {
+  LibraryToolbar,
+  matchesWords,
+  SearchBox,
+  useSelection,
+} from "@/components/library-toolbar";
 import { Paged } from "@/components/paged";
 import { Badge } from "@/components/ui/badge";
 import { EmptyLine } from "@/components/ui/empty";
+import { applySelection, type Facets, optionsOf, selectionQuery } from "@/lib/filters";
 import { HISTORY } from "@/lib/hrefs";
 import type { LibraryHistory } from "@/lib/librocat";
 import { TIMELINE_PAGE as PER_PAGE } from "@/lib/timeline";
+import { sentence, shortWho } from "@/lib/utils";
 
 type Row = LibraryHistory["rows"][number];
 
@@ -52,7 +59,29 @@ const KIND_WORD: Record<string, string> = {
 const whoOf = (r: Row) =>
   r.libro ? "Libro" : [r.person, r.agent].filter(Boolean).join(", ") || "An agent";
 
+/**
+ * A row's one line, as every tab's row has one, never repeating its badge:
+ * a new concept's description, or what the change touched ("The body and
+ * tags.", "From a to b."), as the row brings it (model.ts libraryHistory);
+ * else where the concept is. Then who approved it and whether it was
+ * imported.
+ */
+export function rowLine(r: Row): string {
+  const said = sentence((("summary" in r ? r.summary : null) ?? r.cid).trim());
+  return `${said}${/[.!?]$/.test(said) ? "" : "."}${afterwords(r)}`;
+}
+
 const kindOf = (r: Row, k: ChangeKind) => (k === "approved" ? Boolean(r.approver) : r.kind === k);
+
+/** The people and agents on a change (Libro, when it's Libro's), each a Who. */
+const whosOf = (r: Row): string[] =>
+  r.libro ? ["Libro"] : [r.person, r.agent].filter((w): w is string => Boolean(w));
+
+/** A change's Kinds (an approved update is both) and Who, for the Filter. */
+const FACETS: Facets<Row> = {
+  kind: (r) => CHANGE_KINDS.filter((k) => kindOf(r, k.value)).map((k) => k.value),
+  who: whosOf,
+};
 
 /**
  * The Library's History tab: every change to the library's concepts,
@@ -77,7 +106,8 @@ export function HistoryTab({
 }) {
   const [data, setData] = useState<LibraryHistory | null>(initial ?? null);
   const [failed, setFailed] = useState(false);
-  const [kind, setKind] = useState<ChangeKind | undefined>();
+  // The Filter's kinds and who, in the address (`?kind=create,update&who=Maya`).
+  const { sel, toggle, clear } = useSelection();
   const { typed, setTyped } = useTyped();
   // The order every tab's Filter sets (`?sort=oldest`): the page reads it again.
   const order = useSearchParams().get("sort") === "oldest" ? "oldest" : "newest";
@@ -117,46 +147,30 @@ export function HistoryTab({
   }
   if (!data) return null;
   const rows = data.rows;
-  const counts = Object.fromEntries(
-    CHANGE_KINDS.map((k) => [k.value, rows.filter((r) => kindOf(r, k.value)).length]),
-  ) as Record<ChangeKind, number>;
   const words = typed.trim();
-  const shown = rows
-    .filter((r) => !kind || kindOf(r, kind))
+  const filtered = selectionQuery({ ...sel, oldest: false });
+  const shown = applySelection(rows, sel, FACETS)
     .map((r) => ({ r, sentence: rowSentence(r) }))
     .filter(({ r, sentence }) => !words || matchesWords(`${sentence} ${r.cid}`, words));
-  const narrowing = Boolean(words || kind);
+  const narrowing = Boolean(words || filtered);
   const more = data.cursor
     ? `${HISTORY}${order === "oldest" ? "&sort=oldest" : ""}&hafter=${encodeURIComponent(data.cursor)}&hfrom=${offset + Math.max(1, Math.ceil(rows.length / PER_PAGE)) + 1}`
     : null;
   return (
     <>
-      <OrderToolbar
-        placeholder="Search history"
-        value={typed}
-        onChange={setTyped}
-        filters={
-          <ChoiceGroup
-            label="Change"
-            options={CHANGE_KINDS.map((k) => ({
-              value: k.value,
-              label: k.label,
-              count: counts[k.value],
-            }))}
-            value={kind}
-            onPick={(v) => setKind(v as ChangeKind | undefined)}
-          />
+      <LibraryToolbar
+        search={
+          <SearchBox value={typed} onChange={setTyped} placeholder="Search history" size="lg" />
         }
-        chips={
-          kind
-            ? [
-                {
-                  label: CHANGE_KINDS.find((k) => k.value === kind)?.label ?? kind,
-                  clear: () => setKind(undefined),
-                },
-              ]
-            : []
-        }
+        kind={CHANGE_KINDS.map((k) => ({
+          value: k.value,
+          label: k.label,
+          count: rows.filter((r) => kindOf(r, k.value)).length,
+        }))}
+        who={optionsOf(rows, whosOf, sel.who, shortWho)}
+        picked={sel}
+        onToggle={toggle}
+        onClear={clear}
       />
       {rows.length === 0 ? (
         <EmptyLine>No changes yet.</EmptyLine>
@@ -164,8 +178,8 @@ export function HistoryTab({
         <EmptyLine>Nothing matches.</EmptyLine>
       ) : (
         <Paged
-          key={`${words}:${kind ?? ""}`}
-          base={HISTORY}
+          key={`${words}:${filtered}`}
+          base={`${HISTORY}${sel.oldest || filtered ? `&${selectionQuery(sel)}` : ""}`}
           param="hpage"
           perPage={PER_PAGE}
           offset={narrowing ? 0 : offset}
@@ -184,10 +198,7 @@ export function HistoryTab({
                     badges={<Badge variant="outline">{KIND_WORD[r.kind] ?? "Changed"}</Badge>}
                     who={whoOf(r)}
                     when={r.at}
-                    line={
-                      `${r.kind === "rename" ? `Moved to ${r.cid}.` : ""}${afterwords(r)}`.trim() ||
-                      undefined
-                    }
+                    line={shortWho(rowLine(r))}
                   />
                 </RevisionRow>
               )}

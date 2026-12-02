@@ -7,8 +7,10 @@ import { useTyped } from "@/components/library-tabs";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -22,14 +24,25 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  conceptKinds,
+  type Facet,
+  type Option,
+  parseSelection,
+  shownOptions,
+  toggle,
+  withSelection,
+} from "@/lib/filters";
 import { CONCEPTS } from "@/lib/hrefs";
 
-/** The Library's filters, as its URL carries them. */
-const KEYS = ["q", "type", "tag", "shelf", "sort"] as const;
+export type { Option } from "@/lib/filters";
+
+/** Concepts' filters, as its URL carries them (an old `type=` is read as a kind). */
+const KEYS = ["q", "kind", "tag", "shelf", "sort"] as const;
 type Key = (typeof KEYS)[number];
 
-/** The pages a list keeps in the address; a new order starts each on its first. */
-const PAGES = ["page", "fpage", "rpage", "after", "from"];
+/** The pages and reads a list keeps in the address; a new order starts each on its first. */
+const PAGES = ["page", "fpage", "rpage", "hpage", "after", "from", "hafter", "hfrom"];
 
 /**
  * The order, newest or oldest first, for every list on the screen (one
@@ -52,19 +65,39 @@ function useOrder() {
 }
 
 /**
- * Concepts' search, and one Filter for the rest. Typing narrows the rows
- * already on the screen at once, asking nothing; Enter searches the whole
- * library (one request and one counted call), the list staying on screen
- * until the results arrive. The Filter holds the type and the order; a
- * filter in use shows under the search as a chip, one click from gone.
+ * A tab's Kind and Who as the address names them (`?kind=a,b&who=x`), for a
+ * list whose rows are on the page (Files, Needs you, History): a change
+ * rewrites the address in place, asking nothing, and starts the list on its
+ * first page. The way back (return-to.ts) keeps the address, so the filters too.
+ */
+export function useSelection() {
+  const sel = parseSelection(useSearchParams());
+  const set = (next: Partial<Record<Facet, string[]>>) => {
+    const here = `${window.location.pathname}${window.location.search}`;
+    window.history.replaceState(null, "", withSelection(here, { ...sel, ...next }));
+  };
+  return {
+    sel,
+    toggle: (facet: Facet, value: string) => set({ [facet]: toggle(sel[facet], value) }),
+    clear: () => set({ kind: [], who: [] }),
+  };
+}
+
+/**
+ * Concepts' search, and its Filter. Typing narrows the rows already on the
+ * screen at once, asking nothing; Enter searches the whole library (one
+ * request and one counted call), the list staying on screen until the
+ * results arrive. The Filter holds the kind (Notes, Decisions: the server
+ * filters by one type, so both are all) and the order; a tag or a shelf
+ * from a link elsewhere shows in it, ticked, to untick.
  */
 export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
   const router = useRouter();
   const params = useSearchParams();
   const { typed, setTyped } = useTyped();
   const [pending, start] = useTransition();
-  const order = useOrder();
-  const current = (key: Key) => params.get(key) ?? undefined;
+  const current = (key: Key) =>
+    key === "kind" ? conceptKinds(params).join(",") || undefined : (params.get(key) ?? undefined);
   const q = current("q") ?? "";
   // A search set elsewhere (Clear all, a link) is what the box shows.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new search only
@@ -77,10 +110,12 @@ export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
       const value = key in changes ? changes[key] : current(key);
       if (value) next.set(key, value);
     }
-    start(() => router.push(`${CONCEPTS}${next.size ? `?${next}` : ""}`, { scroll: false }));
+    // Commas plain, as every tab's address has them (`kind=note,decision`).
+    const query = next.toString().replace(/%2C/g, ",");
+    start(() => router.push(`${CONCEPTS}${query ? `?${query}` : ""}`, { scroll: false }));
   };
 
-  const type = current("type");
+  const kinds = conceptKinds(params);
   const tag = current("tag");
   const shelf = current("shelf");
   // Two types; a concept filed before there were two counts as a Note.
@@ -88,215 +123,176 @@ export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
   const notes = Object.entries(types)
     .filter(([t]) => t !== "Decision" && t !== "Thesaurus")
     .reduce((n, [, c]) => n + c, 0);
-  const chips: InUse[] = [
-    ...(type
-      ? [
-          {
-            label: type === "Decision" ? "Decisions" : "Notes",
-            clear: () => go({ type: undefined }),
-          },
-        ]
-      : []),
-    ...(tag ? [{ label: `Tag ${tag}`, clear: () => go({ tag: undefined }) }] : []),
-    ...(shelf ? [{ label: `Shelf ${shelf}`, clear: () => go({ shelf: undefined }) }] : []),
-    ...(order.oldest ? [{ label: "Oldest first", clear: () => order.setOldest(false) }] : []),
-  ];
 
   return (
-    <Toolbar chips={chips}>
-      <SearchBox
-        value={typed}
-        onChange={setTyped}
-        onEnter={() => {
-          if (typed.trim() !== q) go({ q: typed.trim() || undefined });
-        }}
-        onClear={() => q && go({ q: undefined })}
-        placeholder="Search concepts"
-        size="lg"
-      />
-      <FilterMenu pending={pending || order.pending}>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Type</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={type ?? "all"}
-            onValueChange={(v: unknown) => go({ type: v === "all" ? undefined : String(v) })}
-          >
-            <DropdownMenuRadioItem closeOnSelect value="all">
-              All
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem closeOnSelect value="Note">
-              Notes <Count n={notes} />
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem closeOnSelect value="Decision">
-              Decisions <Count n={decisions} />
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        {/* A search's results are by best match. */}
-        {!q && (
-          <>
-            <DropdownMenuSeparator />
-            <OrderGroup {...order} />
-          </>
-        )}
-      </FilterMenu>
-    </Toolbar>
+    <LibraryToolbar
+      search={
+        <SearchBox
+          value={typed}
+          onChange={setTyped}
+          onEnter={() => {
+            if (typed.trim() !== q) go({ q: typed.trim() || undefined });
+          }}
+          onClear={() => q && go({ q: undefined })}
+          placeholder="Search concepts"
+          size="lg"
+        />
+      }
+      kind={[
+        { value: "note", label: "Notes", count: notes },
+        { value: "decision", label: "Decisions", count: decisions },
+      ]}
+      picked={{ kind: kinds, who: [] }}
+      onToggle={(_, v) => go({ kind: toggle(kinds, v).join(",") || undefined })}
+      linked={[
+        ...(tag ? [{ label: `Tag ${tag}`, clear: () => go({ tag: undefined }) }] : []),
+        ...(shelf ? [{ label: `Shelf ${shelf}`, clear: () => go({ shelf: undefined }) }] : []),
+      ]}
+      onClear={() => go({ kind: undefined, tag: undefined, shelf: undefined })}
+      // A search's results are by best match.
+      order={!q}
+      pending={pending}
+    />
   );
 }
 
 /**
- * A tab's toolbar with the rows on the page (Files, Needs you): its search
- * narrows them as you type, asking nothing, and the Filter holds the
- * order, in the same place as on Concepts, after the list's own `filters`
- * (Needs you's kinds), whose `chips` show in use as Concepts' do.
+ * Every Library tab's toolbar, one shape: the search, and one Filter beside
+ * it. The Filter's sections, in this order, each only where it applies:
+ * Kind and Who (tick any: OR within a section, AND across, none ticked is
+ * all), then the order; a section's option with nothing to show is left out
+ * unless ticked. Ticking keeps the menu open and applies at once. The Filter
+ * button carries how many are ticked, and Clear, at the menu's foot, unticks
+ * them all (the order stays: it isn't a filter).
  */
-export function OrderToolbar({
-  placeholder,
-  value,
-  onChange,
-  filters,
-  chips = [],
+export function LibraryToolbar({
+  search,
+  kind,
+  who,
+  picked,
+  onToggle,
+  onClear,
+  linked = [],
+  order = true,
+  pending = false,
 }: {
-  placeholder: string;
-  value: string;
-  onChange: (value: string) => void;
-  /** The list's own groups in the Filter, before the order. */
-  filters?: ReactNode;
-  /** Those filters in use, each a chip that clears it. */
-  chips?: InUse[];
+  search: ReactNode;
+  /** The Kind section's options; none: no Kind on this tab. */
+  kind?: Option[];
+  /** The Who section's options; none: no Who on this tab. */
+  who?: Option[];
+  picked: Record<Facet, string[]>;
+  onToggle: (facet: Facet, value: string) => void;
+  onClear: () => void;
+  /** Filters a link elsewhere set (Concepts' tag, shelf): ticked, unticking clears one. */
+  linked?: { label: string; clear: () => void }[];
+  /** Whether the order applies (not to a search's best matches). */
+  order?: boolean;
+  pending?: boolean;
 }) {
-  const order = useOrder();
-  return (
-    <Toolbar
-      chips={[
-        ...chips,
-        ...(order.oldest ? [{ label: "Oldest first", clear: () => order.setOldest(false) }] : []),
-      ]}
-    >
-      <SearchBox value={value} onChange={onChange} placeholder={placeholder} size="lg" />
-      <FilterMenu pending={order.pending}>
-        {filters && (
-          <>
-            {filters}
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <OrderGroup {...order} />
-      </FilterMenu>
-    </Toolbar>
-  );
-}
+  const sorting = useOrder();
+  const count = picked.kind.length + picked.who.length + linked.length;
+  // The sections present, a rule between each.
+  const sections: ReactNode[] = [];
+  const add = (key: string, section: ReactNode) => {
+    if (sections.length > 0) sections.push(<DropdownMenuSeparator key={`${key}-rule`} />);
+    sections.push(section);
+  };
+  if (linked.length > 0) {
+    add(
+      "linked",
+      <DropdownMenuGroup key="linked">
+        {linked.map((l) => (
+          <DropdownMenuCheckboxItem
+            key={l.label}
+            value={l.label}
+            label={l.label}
+            checked
+            onCheckedChange={() => l.clear()}
+          >
+            {l.label}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuGroup>,
+    );
+  }
+  for (const [facet, label, options] of [
+    ["kind", "Kind", kind],
+    ["who", "Who", who],
+  ] as const) {
+    const shown = options ? shownOptions(options, picked[facet]) : [];
+    if (shown.length === 0) continue;
+    add(
+      facet,
+      <DropdownMenuGroup key={facet}>
+        <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        {shown.map((o) => (
+          <DropdownMenuCheckboxItem
+            key={o.value}
+            value={o.value}
+            label={o.label}
+            checked={picked[facet].some((p) => p.toLowerCase() === o.value.toLowerCase())}
+            onCheckedChange={() => onToggle(facet, o.value)}
+          >
+            {o.label} <Count n={o.count} />
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuGroup>,
+    );
+  }
+  if (order) {
+    add(
+      "order",
+      <DropdownMenuGroup key="order">
+        <DropdownMenuLabel>Order</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={sorting.oldest ? "oldest" : "newest"}
+          onValueChange={(v: unknown) => sorting.setOldest(v === "oldest")}
+        >
+          <DropdownMenuRadioItem value="newest">Newest first</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="oldest">Oldest first</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>,
+    );
+  }
 
-/** A filter in use, as a chip that clears it. */
-export type InUse = { label: string; clear: () => void };
-
-/** The search and its Filter in one row; under it, the filters in use as chips. */
-function Toolbar({ chips, children }: { chips: InUse[]; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">{children}</div>
-      {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {chips.map((c) => (
+    <div className="flex items-center gap-2">
+      {search}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
             <Button
-              key={c.label}
-              variant="secondary"
-              size="sm"
-              aria-label={`Clear ${c.label}`}
-              onClick={c.clear}
-            >
-              {c.label}
-              <X aria-hidden />
-            </Button>
-          ))}
-        </div>
-      )}
+              variant="outline"
+              size="lg"
+              aria-label={count > 0 ? `Filter ${count}` : "Filter"}
+            />
+          }
+        >
+          {pending || sorting.pending ? <Spinner /> : <SlidersHorizontal />}
+          <span className="hidden sm:inline">Filter</span>
+          {count > 0 && <span className="tabular-nums">{count}</span>}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" collisionPadding={16} className="min-w-52">
+          {sections}
+          {count > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onClear}>Clear</DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
 
-function FilterMenu({ pending, children }: { pending: boolean; children: ReactNode }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="lg" aria-label="Filter" />}>
-        {pending ? <Spinner /> : <SlidersHorizontal />}
-        <span className="hidden sm:inline">Filter</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function OrderGroup({
-  oldest,
-  setOldest,
-}: {
-  oldest: boolean;
-  setOldest: (oldest: boolean) => void;
-}) {
-  return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Order</DropdownMenuLabel>
-      <DropdownMenuRadioGroup
-        value={oldest ? "oldest" : "newest"}
-        onValueChange={(v: unknown) => setOldest(v === "oldest")}
-      >
-        <DropdownMenuRadioItem closeOnSelect value="newest">
-          Newest first
-        </DropdownMenuRadioItem>
-        <DropdownMenuRadioItem closeOnSelect value="oldest">
-          Oldest first
-        </DropdownMenuRadioItem>
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
-  );
-}
-
+/** An option's count, beside its word: seen, not part of its name. */
 function Count({ n }: { n: number }) {
   return (
-    <span className="ml-auto text-muted-foreground tabular-nums">{n.toLocaleString("en-US")}</span>
-  );
-}
-
-/** A filter's choice: its value, its word, and how many it would show. */
-export type Choice = { value: string; label: string; count: number };
-
-/**
- * A list's filter in the Filter menu (Needs you's kinds): All, then each
- * choice with its count. A choice with nothing to show is left out, unless
- * it's picked.
- */
-export function ChoiceGroup({
-  label,
-  options,
-  value,
-  onPick,
-}: {
-  label: string;
-  options: Choice[];
-  value?: string;
-  onPick: (value: string | undefined) => void;
-}) {
-  const shown = options.filter((o) => o.count > 0 || o.value === value);
-  return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>{label}</DropdownMenuLabel>
-      <DropdownMenuRadioGroup
-        value={value ?? "all"}
-        onValueChange={(v: unknown) => onPick(v === "all" ? undefined : String(v))}
-      >
-        <DropdownMenuRadioItem closeOnSelect value="all">
-          All
-        </DropdownMenuRadioItem>
-        {shown.map((o) => (
-          <DropdownMenuRadioItem key={o.value} closeOnSelect value={o.value}>
-            {o.label} <Count n={o.count} />
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
+    <span aria-hidden className="ml-auto text-muted-foreground tabular-nums">
+      {n.toLocaleString("en-US")}
+    </span>
   );
 }
 

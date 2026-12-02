@@ -68,7 +68,7 @@ function components(id: string): Components {
         (alt ?? null)
       ),
     pre: ({ children }) => (
-      <pre className="overflow-x-auto rounded-md bg-muted p-4 font-mono text-xs">{children}</pre>
+      <pre className="overflow-x-auto rounded-lg bg-muted p-4 font-mono text-xs">{children}</pre>
     ),
     // A fenced block's text ends in a newline; an inline code span's never does.
     code: ({ children }) =>

@@ -11,6 +11,7 @@ import {
   renameLibrary,
 } from "@/app/dashboard/library/actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { SaveField } from "@/components/save-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -119,30 +120,14 @@ export function NewPaidLibraryForm() {
 
 export function RenameLibraryForm({ name: initial }: { name: string }) {
   const { pending, act } = useAction();
-  const [name, setName] = useState(initial);
+  // No toast: the top bar's selector shows the new name, and Save goes.
   return (
-    <form
-      className="flex max-w-form gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        act(() => renameLibrary(name), "Renamed");
-      }}
-    >
-      <Input
-        aria-label="Library name"
-        value={name}
-        maxLength={60}
-        onChange={(e) => setName(e.target.value)}
-        required
-      />
-      <Button
-        type="submit"
-        variant="outline"
-        disabled={pending || !name.trim() || name.trim() === initial}
-      >
-        Save
-      </Button>
-    </form>
+    <SaveField
+      label="Library name"
+      initial={initial}
+      pending={pending}
+      onSave={(name) => act(() => renameLibrary(name))}
+    />
   );
 }
 

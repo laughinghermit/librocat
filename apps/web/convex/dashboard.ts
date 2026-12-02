@@ -281,7 +281,17 @@ export const library = mutation({
         // Files oldest first are a read of their own, only when asked.
         const files = order === "oldest" ? await newestSources(c, ws, LIST_SOURCES, true) : newest;
         const empty = status.concepts - (status.by_type.Thesaurus ?? 0) === 0;
-        const who = await whoOf(c, page.concepts);
+        // Who added a file, as a concept's authors are kept: the person it was
+        // added for and the agent that added it, when the file says.
+        const addedBy = (s: Doc<"sources">) => [
+          ...(s.userId ? [`human:${s.userId}`] : []),
+          ...(s.client ? [s.client] : []),
+        ];
+        // One read of the people this page names, its concepts' and its files'.
+        const who = await whoOf(c, [
+          ...page.concepts,
+          ...files.map((s) => ({ authors: addedBy(s) })),
+        ]);
         return {
           ...page,
           // The thesaurus is librocat's own (Libro keeps it): not a row of the list.
@@ -303,7 +313,8 @@ export const library = mutation({
           capped: query?.trim() ? page.concepts.length >= model.SEARCH_MAX : false,
           types: status.by_type,
           tags: status.by_tag,
-          sources: files.map(describe),
+          // Each file with who added it ("Maya, Claude Code"), when known.
+          sources: files.map((s) => ({ ...describe(s), by: who(addedBy(s)) })),
           // Of the library's room: on a Team, less what its other libraries keep.
           ...(await roomBytes(c, ws)),
           maxFileBytes: model.SELF_HOST ? null : model.maxFileBytes(ws.plan),

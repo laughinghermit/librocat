@@ -15,7 +15,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
       <div aria-hidden className="grow-2" />
       <main className="flex w-full max-w-form flex-col gap-6">
         <Link href="/" aria-label="librocat home" className="self-center">
-          <LogoMark line className="size-16" />
+          <LogoMark className="size-14" />
         </Link>
         {children}
         <p className="text-center text-xs text-balance text-muted-foreground">

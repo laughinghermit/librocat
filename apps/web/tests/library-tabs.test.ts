@@ -36,9 +36,9 @@ describe("the tab an address names", () => {
 });
 
 describe("the timeline's pages", () => {
-  test("a read of 100 rows is five pages: the next read starts at the sixth", () => {
-    expect(nextFrom(1, 100)).toBe(6);
-    expect(nextFrom(6, 99)).toBe(11);
+  test("a read of 100 rows is ten pages: the next read starts at the eleventh", () => {
+    expect(nextFrom(1, 100)).toBe(11);
+    expect(nextFrom(11, 99)).toBe(21);
     expect(nextFrom(1, 0)).toBe(2);
   });
 
