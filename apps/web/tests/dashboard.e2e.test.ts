@@ -24,214 +24,206 @@ import {
   url,
 } from "./dashboard-support";
 
-run(
-  "sign-up, workspace creation, credits, and the pay-as-you-go rule",
-  async () => {
-    const client = new ConvexHttpClient(url as string);
-    const { userId } = signIn(client, "dash");
+run("sign-up, workspace creation, credits, and the pay-as-you-go rule", async () => {
+  const client = new ConvexHttpClient(url as string);
+  const { userId } = signIn(client, "dash");
 
-    const wsId = await client.mutation(api.workspaces.ensure, {});
-    expect(wsId).toBeTruthy();
-    const me = await client.query(api.workspaces.me, {});
-    expect(me?.workspace?.plan).toBe("free");
-    // The free hosted plan: 1,000 concepts, cataloged by Jev.
-    expect(me?.workspace?.usage.maxConcepts).toBe(1000);
-    expect(me?.workspace?.indexCredits.included).toBe(200);
-    // The free plan stores concepts.
-    const free = await client.mutation(api.mcp.ingest, {
-      type: "Note",
-      id: "notes/free",
-      title: "On the free plan",
-    });
-    expect(free.id).toBe("notes/free");
-    await client.mutation(api.mcp.remove, { id: "notes/free" });
-    // Free gets the review shelf too (here, without Jev: the mechanical review).
-    for (const id of ["notes/free-double", "archive/free-double"]) {
-      await client.mutation(api.mcp.ingest, { type: "Note", id, title: "Free double" });
-    }
-    expect(await client.mutation(api.libro.runNow, {})).toEqual({ proposals: 1 });
-    // The weekly pass skips a free library nobody wrote to since its last review.
-    expect(runDevJson("libro:reviewOne", { workspaceId: wsId })).toEqual({
-      proposals: 0,
-      skipped: true,
-    });
-    const freeShelf = await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf);
-    expect(freeShelf.map((p) => [p.kind, p.subject])).toEqual([["supersede", "notes/free-double"]]);
-    await client.mutation(api.libro.decide, { id: freeShelf[0]?.id as never, decision: "dismiss" });
-    for (const id of ["notes/free-double", "archive/free-double"]) {
-      await client.mutation(api.mcp.remove, { id });
-    }
-    runDev("dev:clearLibroCooldown", { workspaceId: wsId });
-    // Pay-as-you-go needs a paid plan.
-    await expect(
-      person(client).mutation(api.workspaces.setPayAsYouGo, { enabled: true }),
-    ).rejects.toThrow(/paid plan/);
-    // Put the workspace on a plan the way the Stripe webhook would (internal
-    // mutation, so through the CLI against the local deployment).
-    runDev("dev:setPlan", { workspaceId: wsId, plan: "individual" });
+  const wsId = await client.mutation(api.workspaces.ensure, {});
+  expect(wsId).toBeTruthy();
+  const me = await client.query(api.workspaces.me, {});
+  expect(me?.workspace?.plan).toBe("free");
+  // The free hosted plan: 1,000 concepts, cataloged by Jev.
+  expect(me?.workspace?.usage.maxConcepts).toBe(1000);
+  expect(me?.workspace?.indexCredits.included).toBe(200);
+  // The free plan stores concepts.
+  const free = await client.mutation(api.mcp.ingest, {
+    type: "Note",
+    id: "notes/free",
+    title: "On the free plan",
+  });
+  expect(free.id).toBe("notes/free");
+  await client.mutation(api.mcp.remove, { id: "notes/free" });
+  // Free gets the review shelf too (here, without Jev: the mechanical review).
+  for (const id of ["notes/free-double", "archive/free-double"]) {
+    await client.mutation(api.mcp.ingest, { type: "Note", id, title: "Free double" });
+  }
+  expect(await client.mutation(api.libro.runNow, {})).toEqual({ proposals: 1 });
+  // The weekly pass skips a free library nobody wrote to since its last review.
+  expect(runDevJson("libro:reviewOne", { workspaceId: wsId })).toEqual({
+    proposals: 0,
+    skipped: true,
+  });
+  const freeShelf = await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf);
+  expect(freeShelf.map((p) => [p.kind, p.subject])).toEqual([["supersede", "notes/free-double"]]);
+  await client.mutation(api.libro.decide, { id: freeShelf[0]?.id as never, decision: "dismiss" });
+  for (const id of ["notes/free-double", "archive/free-double"]) {
+    await client.mutation(api.mcp.remove, { id });
+  }
+  runDev("dev:clearLibroCooldown", { workspaceId: wsId });
+  // Pay-as-you-go needs a paid plan.
+  await expect(
+    person(client).mutation(api.workspaces.setPayAsYouGo, { enabled: true }),
+  ).rejects.toThrow(/paid plan/);
+  // Put the workspace on a plan the way the Stripe webhook would (internal
+  // mutation, so through the CLI against the local deployment).
+  runDev("dev:setPlan", { workspaceId: wsId, plan: "individual" });
 
-    const status = await client.mutation(api.dashboard.overview, {}).then((o) => o.status);
-    expect(status.backend).toBe("convex");
-    expect(status.index_credits?.period).toMatch(/^\d{4}-\d{2}$/);
-    expect((await client.mutation(api.concepts.exportPage, { cursor: null })).concepts).toEqual([]);
+  const status = await client.mutation(api.dashboard.overview, {}).then((o) => o.status);
+  expect(status.backend).toBe("convex");
+  expect(status.index_credits?.period).toMatch(/^\d{4}-\d{2}$/);
+  expect((await client.mutation(api.concepts.exportPage, { cursor: null })).concepts).toEqual([]);
 
-    // Write through the MCP functions as the approved agent, then the
-    // control plane sees it: finding aids for the export, the weeding report.
+  // Write through the MCP functions as the approved agent, then the
+  // control plane sees it: finding aids for the export, the weeding report.
+  await client.mutation(api.mcp.ingest, {
+    type: "Note",
+    id: "notes/hello",
+    title: "Hello",
+    description: "First note.",
+    body: "hi",
+  });
+  // Libro, the library cat: plant a duplicate title and a plural tag, run the
+  // review, approve both, and see the changes land as revisions by "libro".
+  await client.mutation(api.mcp.ingest, {
+    type: "Note",
+    id: "archive/hello",
+    title: "Hello",
+    description: "Same title on another shelf.",
+    tags: ["notes"],
+    body: "dup",
+  });
+  await client.mutation(api.mcp.ingest, {
+    type: "Note",
+    id: "notes/tags",
+    title: "Tag spelling",
+    description: "Carries the plural tag.",
+    tags: ["note"],
+    body: "x",
+  });
+  const run = await client.mutation(api.libro.runNow, {});
+  expect(run.proposals).toBeGreaterThanOrEqual(2);
+  const shelf = await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf);
+  const sup = shelf.find((p) => p.kind === "supersede");
+  const syn = shelf.find((p) => p.kind === "synonym");
+  expect(sup?.subject).toBe("notes/hello");
+  expect(sup?.target).toBe("archive/hello");
+  expect(syn).toBeTruthy();
+  await client.mutation(api.libro.decide, { id: sup?.id as never, decision: "approve" });
+  await client.mutation(api.libro.decide, { id: syn?.id as never, decision: "dismiss" });
+  expect((await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).length).toBe(0);
+  const retired = await client.mutation(api.mcp.get, { id: "notes/hello" });
+  expect(retired?.status).toBe("deprecated");
+  expect(retired?.superseded_by).toBe("archive/hello");
+  // One revision per approval, attributed to Libro (not a phantom agent write).
+  const hist = await historyOf(client, { id: "notes/hello" });
+  expect(hist.revisions.map((r) => r.by)).toEqual(["libro", "agent"]);
+  // Running again does not re-propose what was decided — clear the
+  // just-set cooldown first (convex/libro.ts RUN_COOLDOWN_MS) so this
+  // second call exercises that logic instead of the cooldown.
+  runDev("dev:clearLibroCooldown", { workspaceId: wsId });
+  expect((await client.mutation(api.libro.runNow, {})).proposals).toBe(0);
+
+  // Libro keeps the library current: a concept past its review date goes
+  // on the shelf. "Still true" records the person's check (OKF verified)
+  // and moves the date a cycle ahead; "Retire" deprecates it.
+  for (const id of ["plans/launch", "plans/pricing"]) {
     await client.mutation(api.mcp.ingest, {
-      type: "Note",
-      id: "notes/hello",
-      title: "Hello",
-      description: "First note.",
-      body: "hi",
+      type: "Plan",
+      id,
+      title: id,
+      description: "Time-bound.",
+      tags: ["plan"],
+      body: "Until spring.",
+      stale_after: "2020-01-01",
     });
-    // Libro, the library cat: plant a duplicate title and a plural tag, run the
-    // review, approve both, and see the changes land as revisions by "libro".
-    await client.mutation(api.mcp.ingest, {
-      type: "Note",
-      id: "archive/hello",
-      title: "Hello",
-      description: "Same title on another shelf.",
-      tags: ["notes"],
-      body: "dup",
-    });
-    await client.mutation(api.mcp.ingest, {
-      type: "Note",
-      id: "notes/tags",
-      title: "Tag spelling",
-      description: "Carries the plural tag.",
-      tags: ["note"],
-      body: "x",
-    });
-    const run = await client.mutation(api.libro.runNow, {});
-    expect(run.proposals).toBeGreaterThanOrEqual(2);
-    const shelf = await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf);
-    const sup = shelf.find((p) => p.kind === "supersede");
-    const syn = shelf.find((p) => p.kind === "synonym");
-    expect(sup?.subject).toBe("notes/hello");
-    expect(sup?.target).toBe("archive/hello");
-    expect(syn).toBeTruthy();
-    await client.mutation(api.libro.decide, { id: sup?.id as never, decision: "approve" });
-    await client.mutation(api.libro.decide, { id: syn?.id as never, decision: "dismiss" });
-    expect((await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).length).toBe(0);
-    const retired = await client.mutation(api.mcp.get, { id: "notes/hello" });
-    expect(retired?.status).toBe("deprecated");
-    expect(retired?.superseded_by).toBe("archive/hello");
-    // One revision per approval, attributed to Libro (not a phantom agent write).
-    const hist = await historyOf(client, { id: "notes/hello" });
-    expect(hist.revisions.map((r) => r.by)).toEqual(["libro", "agent"]);
-    // Running again does not re-propose what was decided — clear the
-    // just-set cooldown first (convex/libro.ts RUN_COOLDOWN_MS) so this
-    // second call exercises that logic instead of the cooldown.
-    runDev("dev:clearLibroCooldown", { workspaceId: wsId });
-    expect((await client.mutation(api.libro.runNow, {})).proposals).toBe(0);
-
-    // Libro keeps the library current: a concept past its review date goes
-    // on the shelf. "Still true" records the person's check (OKF verified)
-    // and moves the date a cycle ahead; "Retire" deprecates it.
-    for (const id of ["plans/launch", "plans/pricing"]) {
-      await client.mutation(api.mcp.ingest, {
-        type: "Plan",
-        id,
-        title: id,
-        description: "Time-bound.",
-        tags: ["plan"],
-        body: "Until spring.",
-        stale_after: "2020-01-01",
-      });
-    }
-    runDev("dev:clearLibroCooldown", { workspaceId: wsId });
-    await client.mutation(api.libro.runNow, {});
-    const due = (await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).filter(
+  }
+  runDev("dev:clearLibroCooldown", { workspaceId: wsId });
+  await client.mutation(api.libro.runNow, {});
+  const due = (await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).filter(
+    (p) => p.kind === "stale",
+  );
+  expect(due.map((p) => p.subject).sort()).toEqual(["plans/launch", "plans/pricing"]);
+  const byId = Object.fromEntries(due.map((p) => [p.subject, p.id]));
+  expect(
+    (
+      await client.mutation(api.libro.decide, {
+        id: byId["plans/launch"] as never,
+        decision: "verify",
+      })
+    ).status,
+  ).toBe("verified");
+  await client.mutation(api.libro.decide, {
+    id: byId["plans/pricing"] as never,
+    decision: "approve",
+  });
+  const checked = await client.mutation(api.mcp.get, { id: "plans/launch" });
+  const fm = checked?.frontmatter as { verified?: { by: string }[]; stale_after?: string };
+  expect(fm.verified?.[0]?.by).toMatch(/^human:/);
+  expect(Date.parse(String(fm.stale_after))).toBeGreaterThan(Date.now());
+  expect(checked?.stale).toBe(false);
+  expect((await client.mutation(api.mcp.get, { id: "plans/pricing" }))?.status).toBe("deprecated");
+  // Verified is not re-proposed until its new date passes.
+  runDev("dev:clearLibroCooldown", { workspaceId: wsId });
+  await client.mutation(api.libro.runNow, {});
+  expect(
+    (await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).filter(
       (p) => p.kind === "stale",
-    );
-    expect(due.map((p) => p.subject).sort()).toEqual(["plans/launch", "plans/pricing"]);
-    const byId = Object.fromEntries(due.map((p) => [p.subject, p.id]));
-    expect(
-      (
-        await client.mutation(api.libro.decide, {
-          id: byId["plans/launch"] as never,
-          decision: "verify",
-        })
-      ).status,
-    ).toBe("verified");
-    await client.mutation(api.libro.decide, {
-      id: byId["plans/pricing"] as never,
-      decision: "approve",
-    });
-    const checked = await client.mutation(api.mcp.get, { id: "plans/launch" });
-    const fm = checked?.frontmatter as { verified?: { by: string }[]; stale_after?: string };
-    expect(fm.verified?.[0]?.by).toMatch(/^human:/);
-    expect(Date.parse(String(fm.stale_after))).toBeGreaterThan(Date.now());
-    expect(checked?.stale).toBe(false);
-    expect((await client.mutation(api.mcp.get, { id: "plans/pricing" }))?.status).toBe(
-      "deprecated",
-    );
-    // Verified is not re-proposed until its new date passes.
-    runDev("dev:clearLibroCooldown", { workspaceId: wsId });
-    await client.mutation(api.libro.runNow, {});
-    expect(
-      (await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).filter(
-        (p) => p.kind === "stale",
-      ),
-    ).toEqual([]);
-    for (const id of ["plans/launch", "plans/pricing"]) {
-      await client.mutation(api.mcp.remove, { id });
-    }
+    ),
+  ).toEqual([]);
+  for (const id of ["plans/launch", "plans/pricing"]) {
+    await client.mutation(api.mcp.remove, { id });
+  }
 
-    const aids = await client.mutation(api.mcp.findingAid, {}).then((r) => r.aids);
-    expect(aids.map((a) => a.dir)).toEqual(["", "archive", "notes"]);
-    // The front page opens with the list of additions: all of these are new.
-    expect(aids[0]?.markdown).toMatch(/## New in the last 7 days[\s\S]*\(\/notes\/hello\.md\)/);
-    expect(aids[2]?.markdown).toContain("[Hello](/notes/hello.md)");
-    const weed = await client.mutation(api.mcp.weedReport, {});
-    expect(weed.no_tags).toEqual(["notes/hello"]);
-    expect(weed.deprecated).toEqual(["notes/hello"]);
+  const aids = await client.mutation(api.mcp.findingAid, {}).then((r) => r.aids);
+  expect(aids.map((a) => a.dir)).toEqual(["", "archive", "notes"]);
+  // The front page opens with the list of additions: all of these are new.
+  expect(aids[0]?.markdown).toMatch(/## New in the last 7 days[\s\S]*\(\/notes\/hello\.md\)/);
+  expect(aids[2]?.markdown).toContain("[Hello](/notes/hello.md)");
+  const weed = await client.mutation(api.mcp.weedReport, {});
+  expect(weed.no_tags).toEqual(["notes/hello"]);
+  expect(weed.deprecated).toEqual(["notes/hello"]);
 
-    // The export walks pages and carries bodies; delete-all empties the workspace.
-    const page = await client.mutation(api.concepts.exportPage, { cursor: null });
-    expect(page.cursor).toBeNull();
-    expect(page.concepts.find((c) => c.cid === "notes/hello")?.body).toBe("hi");
-    await person(client).mutation(api.concepts.deleteAll, {});
-    expect((await client.mutation(api.dashboard.overview, {}).then((o) => o.status)).concepts).toBe(
-      0,
-    );
-    expect((await client.query(api.workspaces.me, {}))?.workspace?.conceptCount).toBe(0);
+  // The export walks pages and carries bodies; delete-all empties the workspace.
+  const page = await client.mutation(api.concepts.exportPage, { cursor: null });
+  expect(page.cursor).toBeNull();
+  expect(page.concepts.find((c) => c.cid === "notes/hello")?.body).toBe("hi");
+  await person(client).mutation(api.concepts.deleteAll, {});
+  expect((await client.mutation(api.dashboard.overview, {}).then((o) => o.status)).concepts).toBe(
+    0,
+  );
+  expect((await client.query(api.workspaces.me, {}))?.workspace?.conceptCount).toBe(0);
 
-    // Disconnecting the agent cuts it off on its next call, token or not.
-    // Connect lists it: its app, its person, its library, and its use just now.
-    const [agent, ...others] = await client.query(api.agents.list, {});
-    expect(others).toEqual([]);
-    expect(agent).toMatchObject({ app: "librocat", you: true, library: expect.any(String) });
-    expect(agent?.usedAt).toBeGreaterThan(Date.now() - 60 * 60_000);
-    // Its use is written at most hourly: another call leaves it as it was.
-    await client.mutation(api.mcp.status, {});
-    expect((await client.query(api.agents.list, {}))[0]?.usedAt).toBe(agent?.usedAt);
-    // Its person disconnects it: an agent can't, nor do any of its person's own
-    // dashboard changes (identity.ts personId).
-    await expect(client.mutation(api.agents.revoke, { clientId: "librocat-e2e" })).rejects.toThrow(
-      /Only you can do this/,
-    );
-    await expect(client.mutation(api.concepts.deleteAll, {})).rejects.toThrow(
-      /Only you can do this/,
-    );
-    await expect(
-      client.mutation(api.workspaces.createLibrary, { name: "By an agent" }),
-    ).rejects.toThrow(/Only you can do this/);
-    await expect(client.mutation(api.workspaces.setPayAsYouGo, { enabled: true })).rejects.toThrow(
-      /Only you can do this/,
-    );
-    await expect(client.mutation(api.account.deleteAccount, {})).rejects.toThrow(
-      /Only you can do this/,
-    );
-    await person(client).mutation(api.agents.revoke, { clientId: "librocat-e2e" });
-    await expect(client.mutation(api.mcp.status, {})).rejects.toThrow(/disconnected/);
-    expect(await client.query(api.agents.list, {})).toEqual([]);
-    // Approving it again (what /consent records) lets it back in.
-    runDev("dev:grantTestClient", { userId });
-    expect((await client.mutation(api.mcp.status, {})).plan).toBe("individual");
-  },
-  60_000,
-);
+  // Disconnecting the agent cuts it off on its next call, token or not.
+  // Connect lists it: its app, its person, its library, and its use just now.
+  const [agent, ...others] = await client.query(api.agents.list, {});
+  expect(others).toEqual([]);
+  expect(agent).toMatchObject({ app: "librocat", you: true, library: expect.any(String) });
+  expect(agent?.usedAt).toBeGreaterThan(Date.now() - 60 * 60_000);
+  // Its use is written at most hourly: another call leaves it as it was.
+  await client.mutation(api.mcp.status, {});
+  expect((await client.query(api.agents.list, {}))[0]?.usedAt).toBe(agent?.usedAt);
+  // Its person disconnects it: an agent can't, nor do any of its person's own
+  // dashboard changes (identity.ts personId).
+  await expect(client.mutation(api.agents.revoke, { clientId: "librocat-e2e" })).rejects.toThrow(
+    /Only you can do this/,
+  );
+  await expect(client.mutation(api.concepts.deleteAll, {})).rejects.toThrow(/Only you can do this/);
+  await expect(
+    client.mutation(api.workspaces.createLibrary, { name: "By an agent" }),
+  ).rejects.toThrow(/Only you can do this/);
+  await expect(client.mutation(api.workspaces.setPayAsYouGo, { enabled: true })).rejects.toThrow(
+    /Only you can do this/,
+  );
+  await expect(client.mutation(api.account.deleteAccount, {})).rejects.toThrow(
+    /Only you can do this/,
+  );
+  await person(client).mutation(api.agents.revoke, { clientId: "librocat-e2e" });
+  await expect(client.mutation(api.mcp.status, {})).rejects.toThrow(/disconnected/);
+  expect(await client.query(api.agents.list, {})).toEqual([]);
+  // Approving it again (what /consent records) lets it back in.
+  runDev("dev:grantTestClient", { userId });
+  expect((await client.mutation(api.mcp.status, {})).plan).toBe("individual");
+});
 
 run("search matches a word's other forms, and a catalog match comes first", async () => {
   const client = new ConvexHttpClient(url as string);
@@ -468,102 +460,94 @@ run(
   },
 );
 
-run(
-  "the Library in one call: its list, its filters, and its files",
-  async () => {
-    const client = new ConvexHttpClient(url as string);
-    signIn(client, "library");
-    await client.mutation(api.workspaces.ensure, {});
-    const kept = (await client.mutation(api.mcp.addSource, {
-      title: "Runbook notes",
-      text: "Deploys go out from main after review.",
-    })) as { id: string; cite: string };
+run("the Library in one call: its list, its filters, and its files", async () => {
+  const client = new ConvexHttpClient(url as string);
+  signIn(client, "library");
+  await client.mutation(api.workspaces.ensure, {});
+  const kept = (await client.mutation(api.mcp.addSource, {
+    title: "Runbook notes",
+    text: "Deploys go out from main after review.",
+  })) as { id: string; cite: string };
+  await client.mutation(api.mcp.ingest, {
+    type: "Decision",
+    id: "ops/deploy",
+    title: "Deploying",
+    tags: ["deploys"],
+    sources: [kept.cite],
+  });
+  // Two types: whatever an agent calls it, a concept that isn't a Decision is a Note.
+  await client.mutation(api.mcp.ingest, { type: "Runbook", id: "ops/oncall", title: "On call" });
+
+  const all = await client.mutation(api.dashboard.library, { cursor: null });
+  expect(all.concepts.map((c) => c.id)).toEqual(["ops/deploy", "ops/oncall"]);
+  expect(all.types).toEqual({ Decision: 1, Note: 1 });
+  // Needs you is read only when asked; the counts always.
+  expect(all.review).toBeNull();
+  expect(all.status.concepts).toBe(2);
+  const first = await client.mutation(api.dashboard.library, { cursor: null, review: true });
+  expect(first.review?.shelf).toEqual([]);
+  // A search past its 50 best says so; this one is far below.
+  expect(all.capped).toBe(false);
+  const found = await client.mutation(api.dashboard.library, { query: "call", cursor: null });
+  expect(found.capped).toBe(false);
+  expect(all.sources.map((s) => s.id)).toEqual([kept.id]);
+  const ids = (r: { concepts: { id: string }[] }) => r.concepts.map((c) => c.id);
+  expect(ids(await client.mutation(api.dashboard.library, { type: "Note", cursor: null }))).toEqual(
+    ["ops/oncall"],
+  );
+});
+
+run("the Library sorts newest or oldest first, by last change, a page at a time", async () => {
+  const client = new ConvexHttpClient(url as string);
+  signIn(client, "sort");
+  const wsId = await client.mutation(api.workspaces.ensure, {});
+  // Written in turn, s/n1 first; the even ones are Decisions; n1 and n4 carry a rare tag.
+  const written = ["s/n1", "s/n2", "s/n3", "s/n4", "s/n5"];
+  for (const [i, id] of written.entries()) {
     await client.mutation(api.mcp.ingest, {
-      type: "Decision",
-      id: "ops/deploy",
-      title: "Deploying",
-      tags: ["deploys"],
-      sources: [kept.cite],
+      type: i % 2 ? "Decision" : "Note",
+      id,
+      title: `Sorted ${i + 1}`,
+      tags: i === 0 || i === 3 ? ["rare-sort"] : [],
     });
-    // Two types: whatever an agent calls it, a concept that isn't a Decision is a Note.
-    await client.mutation(api.mcp.ingest, { type: "Runbook", id: "ops/oncall", title: "On call" });
-
-    const all = await client.mutation(api.dashboard.library, { cursor: null });
-    expect(all.concepts.map((c) => c.id)).toEqual(["ops/deploy", "ops/oncall"]);
-    expect(all.types).toEqual({ Decision: 1, Note: 1 });
-    // Needs you is read only when asked; the counts always.
-    expect(all.review).toBeNull();
-    expect(all.status.concepts).toBe(2);
-    const first = await client.mutation(api.dashboard.library, { cursor: null, review: true });
-    expect(first.review?.shelf).toEqual([]);
-    // A search past its 50 best says so; this one is far below.
-    expect(all.capped).toBe(false);
-    const found = await client.mutation(api.dashboard.library, { query: "call", cursor: null });
-    expect(found.capped).toBe(false);
-    expect(all.sources.map((s) => s.id)).toEqual([kept.id]);
-    const ids = (r: { concepts: { id: string }[] }) => r.concepts.map((c) => c.id);
-    expect(
-      ids(await client.mutation(api.dashboard.library, { type: "Note", cursor: null })),
-    ).toEqual(["ops/oncall"]);
-  },
-  60_000,
-);
-
-run(
-  "the Library sorts newest or oldest first, by last change, a page at a time",
-  async () => {
-    const client = new ConvexHttpClient(url as string);
-    signIn(client, "sort");
-    const wsId = await client.mutation(api.workspaces.ensure, {});
-    // Written in turn, s/n1 first; the even ones are Decisions; n1 and n4 carry a rare tag.
-    const written = ["s/n1", "s/n2", "s/n3", "s/n4", "s/n5"];
-    for (const [i, id] of written.entries()) {
-      await client.mutation(api.mcp.ingest, {
-        type: i % 2 ? "Decision" : "Note",
-        id,
-        title: `Sorted ${i + 1}`,
-        tags: i === 0 || i === 3 ? ["rare-sort"] : [],
-      });
-    }
-    const first = await client.mutation(api.mcp.addSource, { title: "First file", text: "One." });
-    const second = await client.mutation(api.mcp.addSource, { title: "Second file", text: "Two." });
-    const ids = (r: { concepts: { id: string }[] }) =>
-      r.concepts.map((c) => c.id).filter((id) => id.startsWith("s/"));
-    const newest = await client.mutation(api.dashboard.library, { cursor: null, order: "newest" });
-    expect(ids(newest)).toEqual([...written].reverse());
-    const oldest = await client.mutation(api.dashboard.library, { cursor: null, order: "oldest" });
-    expect(ids(oldest)).toEqual(written);
-    // Files the same way: by when each came in.
-    const fileIds = [(first as { id: string }).id, (second as { id: string }).id];
-    expect(newest.sources.map((s) => s.id)).toEqual([...fileIds].reverse());
-    expect(oldest.sources.map((s) => s.id)).toEqual(fileIds);
-    // Two a page, through a filter: no gaps, no repeats. A tag or a shelf is
-    // read whole and sorted; all of them, or a type, by a walk in date order.
-    const walk = (
-      order: "newest" | "oldest",
-      filters: { type?: string; tag?: string; shelf?: string } = {},
-    ) => {
-      const seen: string[] = [];
-      let cursor: string | null = null;
-      do {
-        const page = runDevJson("dev:recentPage", {
-          workspaceId: wsId,
-          order,
-          cursor,
-          limit: 2,
-          ...filters,
-        }) as { ids: string[]; cursor: string | null };
-        seen.push(...page.ids);
-        cursor = page.cursor;
-      } while (cursor);
-      return seen.filter((id) => id.startsWith("s/"));
-    };
-    expect(walk("newest")).toEqual([...written].reverse());
-    expect(walk("oldest")).toEqual(written);
-    expect(walk("oldest", { type: "Decision" })).toEqual(["s/n2", "s/n4"]);
-    expect(walk("newest", { shelf: "s" })).toEqual([...written].reverse());
-    expect(walk("oldest", { shelf: "s", type: "Decision" })).toEqual(["s/n2", "s/n4"]);
-    expect(walk("newest", { tag: "rare-sort" })).toEqual(["s/n4", "s/n1"]);
-  },
-  60_000,
-);
+  }
+  const first = await client.mutation(api.mcp.addSource, { title: "First file", text: "One." });
+  const second = await client.mutation(api.mcp.addSource, { title: "Second file", text: "Two." });
+  const ids = (r: { concepts: { id: string }[] }) =>
+    r.concepts.map((c) => c.id).filter((id) => id.startsWith("s/"));
+  const newest = await client.mutation(api.dashboard.library, { cursor: null, order: "newest" });
+  expect(ids(newest)).toEqual([...written].reverse());
+  const oldest = await client.mutation(api.dashboard.library, { cursor: null, order: "oldest" });
+  expect(ids(oldest)).toEqual(written);
+  // Files the same way: by when each came in.
+  const fileIds = [(first as { id: string }).id, (second as { id: string }).id];
+  expect(newest.sources.map((s) => s.id)).toEqual([...fileIds].reverse());
+  expect(oldest.sources.map((s) => s.id)).toEqual(fileIds);
+  // Two a page, through a filter: no gaps, no repeats. A tag or a shelf is
+  // read whole and sorted; all of them, or a type, by a walk in date order.
+  const walk = (
+    order: "newest" | "oldest",
+    filters: { type?: string; tag?: string; shelf?: string } = {},
+  ) => {
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = runDevJson("dev:recentPage", {
+        workspaceId: wsId,
+        order,
+        cursor,
+        limit: 2,
+        ...filters,
+      }) as { ids: string[]; cursor: string | null };
+      seen.push(...page.ids);
+      cursor = page.cursor;
+    } while (cursor);
+    return seen.filter((id) => id.startsWith("s/"));
+  };
+  expect(walk("newest")).toEqual([...written].reverse());
+  expect(walk("oldest")).toEqual(written);
+  expect(walk("oldest", { type: "Decision" })).toEqual(["s/n2", "s/n4"]);
+  expect(walk("newest", { shelf: "s" })).toEqual([...written].reverse());
+  expect(walk("oldest", { shelf: "s", type: "Decision" })).toEqual(["s/n2", "s/n4"]);
+  expect(walk("newest", { tag: "rare-sort" })).toEqual(["s/n4", "s/n1"]);
+});

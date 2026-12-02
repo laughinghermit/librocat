@@ -23,83 +23,75 @@ const convexUrl = process.env.LIBROCAT_E2E_CONVEX_URL;
 const run = mcpUrl && cliCwd ? test : test.skip;
 const runPicked = mcpUrl && cliCwd && convexUrl ? test : test.skip;
 
-run(
-  "an agent signs in with OAuth, calls a tool, and refreshes its token",
-  async () => {
-    const s = await oauthSignIn(mcpUrl as string, "oauth");
-    const claims = JSON.parse(
-      Buffer.from(s.tokens.access_token.split(".")[1] as string, "base64url").toString(),
-    );
-    expect([claims.aud].flat()).toContain(s.resource);
-    expect(claims.iss).toBe(s.issuer);
+run("an agent signs in with OAuth, calls a tool, and refreshes its token", async () => {
+  const s = await oauthSignIn(mcpUrl as string, "oauth");
+  const claims = JSON.parse(
+    Buffer.from(s.tokens.access_token.split(".")[1] as string, "base64url").toString(),
+  );
+  expect([claims.aud].flat()).toContain(s.resource);
+  expect(claims.iss).toBe(s.issuer);
 
-    // A tool call with it: the workspace was made at sign-up.
-    const status = await fetch(mcpUrl as string, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${s.tokens.access_token}`,
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name: "status", arguments: {} },
-      }),
-    });
-    expect(status.status).toBe(200);
-    expect(await status.text()).toContain('\\"backend\\": \\"convex\\"');
+  // A tool call with it: the workspace was made at sign-up.
+  const status = await fetch(mcpUrl as string, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${s.tokens.access_token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "status", arguments: {} },
+    }),
+  });
+  expect(status.status).toBe(200);
+  expect(await status.text()).toContain('\\"backend\\": \\"convex\\"');
 
-    // Refresh (rotation).
-    const refreshed = await refresh(s);
-    expect(refreshed.status).toBe(200);
-    expect((await refreshed.json()).access_token).toBeTruthy();
-  },
-  60_000,
-);
+  // Refresh (rotation).
+  const refreshed = await refresh(s);
+  expect(refreshed.status).toBe(200);
+  expect((await refreshed.json()).access_token).toBeTruthy();
+});
 
-run(
-  "ChatGPT's connector signs in and lists 16 tools, each with its behavior hints",
-  async () => {
-    // ChatGPT registers its own redirect, sends `resource` on authorize and
-    // token, and checks the `iss` it gets back (RFC 9207).
-    const s = await oauthSignIn(mcpUrl as string, "chatgpt", {
-      redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
-    });
-    expect(s.callbackIss).toBe(s.issuer);
-    const claims = JSON.parse(
-      Buffer.from(s.tokens.access_token.split(".")[1] as string, "base64url").toString(),
-    );
-    expect([claims.aud].flat()).toContain(s.resource);
+run("ChatGPT's connector signs in and lists 16 tools, each with its behavior hints", async () => {
+  // ChatGPT registers its own redirect, sends `resource` on authorize and
+  // token, and checks the `iss` it gets back (RFC 9207).
+  const s = await oauthSignIn(mcpUrl as string, "chatgpt", {
+    redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
+  });
+  expect(s.callbackIss).toBe(s.issuer);
+  const claims = JSON.parse(
+    Buffer.from(s.tokens.access_token.split(".")[1] as string, "base64url").toString(),
+  );
+  expect([claims.aud].flat()).toContain(s.resource);
 
-    const listed = await fetch(mcpUrl as string, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${s.tokens.access_token}`,
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-    });
-    expect(listed.status).toBe(200);
-    const text = await listed.text();
-    const body = text.trimStart().startsWith("{")
-      ? text
-      : (text.split("\n").find((l) => l.startsWith("data: ")) ?? "").slice(6);
-    const tools = JSON.parse(body).result.tools as {
-      name: string;
-      annotations?: Record<string, unknown>;
-    }[];
-    expect(tools).toHaveLength(16);
-    for (const t of tools) {
-      for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"]) {
-        expect(typeof t.annotations?.[hint], `${t.name} ${hint}`).toBe("boolean");
-      }
+  const listed = await fetch(mcpUrl as string, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${s.tokens.access_token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+  });
+  expect(listed.status).toBe(200);
+  const text = await listed.text();
+  const body = text.trimStart().startsWith("{")
+    ? text
+    : (text.split("\n").find((l) => l.startsWith("data: ")) ?? "").slice(6);
+  const tools = JSON.parse(body).result.tools as {
+    name: string;
+    annotations?: Record<string, unknown>;
+  }[];
+  expect(tools).toHaveLength(16);
+  for (const t of tools) {
+    for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"]) {
+      expect(typeof t.annotations?.[hint], `${t.name} ${hint}`).toBe("boolean");
     }
-  },
-  60_000,
-);
+  }
+});
 
 run(
   "an agent that sends ?library= inside its OAuth resource still gets a token for /mcp",
@@ -114,7 +106,6 @@ run(
     );
     expect([claims.aud].flat()).toContain(s.resource);
   },
-  60_000,
 );
 
 /** A tool's JSON result, through /mcp the way an agent calls it (`?library=` when given). */
@@ -182,5 +173,4 @@ runPicked(
     await session.mutation(api.agents.revoke, { clientId: s.clientId });
     expect((await agent.query(api.mcp.whoami, {}))?.slug).toBe(first);
   },
-  60_000,
 );

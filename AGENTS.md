@@ -7,10 +7,13 @@ this file keeps what an agent tends to forget.
 ## Before you change anything
 
 - Check a change with `pnpm run lint && pnpm run typecheck && pnpm run build
-  && pnpm test` and `pnpm run skills`. The e2e suites run on GitHub for
-  every pull request: push the branch, open the PR, read the `e2e` run
-  (CONTRIBUTING.md). Don't run the full `pnpm run e2e` locally as a matter
-  of course; to debug a failure, run one suite (`pnpm run e2e -- <suite>`).
+  && pnpm test` and `pnpm run skills`. The e2e suites run on GitHub, once
+  a pull request is ready (a draft runs nothing): one branch and one PR a
+  session, so every suite runs once. Read the `e2e` run (CONTRIBUTING.md);
+  after a fix, retest only what failed:
+  `gh workflow run e2e --ref <branch> -f suites="limits dashboard"`.
+  Don't run the full `pnpm run e2e` locally as a matter of course; to debug
+  a failure, run one suite (`pnpm run e2e -- <suite>`).
 - One e2e run per machine at a time: `e2e.sh` takes a machine-wide lock and
   checks free memory. If it says another run holds the lock, wait for it;
   never start a second stack, on other ports or otherwise.

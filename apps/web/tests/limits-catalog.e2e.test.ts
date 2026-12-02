@@ -96,7 +96,6 @@ run(
     expect(st.by_type.Decision).toBeUndefined();
     expect(st.by_tag).toMatchObject({ queue: 1 });
   },
-  60_000,
 );
 
 run("a concept body holds 16 KB", async () => {
@@ -149,7 +148,6 @@ run(
     revs = await revisions();
     expect(revs[0]?.revision).toBe("105");
   },
-  120_000,
 );
 
 run(
@@ -183,7 +181,6 @@ run(
     expect(read.download_url).toMatch(/\/files\//);
     expect((await fetch(read.download_url as string)).status).toBe(200);
   },
-  60_000,
 );
 
 run(
@@ -241,7 +238,6 @@ run(
     runDev("migrations:indexPaths", {});
     runDev("migrations:dropSearchText", {});
   },
-  180_000,
 );
 
 run(
@@ -303,5 +299,4 @@ run(
     });
     expect(await settled("retry/none")).toMatchObject({ waiting: false, cataloged: false });
   },
-  90_000,
 );

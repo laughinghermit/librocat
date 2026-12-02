@@ -196,5 +196,4 @@ run(
       ),
     ).toContain("ops/on-call");
   },
-  120_000,
 );

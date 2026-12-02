@@ -36,5 +36,8 @@ export default {
     { name: "phone", engine: web({ viewport: { width: 390, height: 844 } }), app },
   ],
   tests: ["browser/**/*.e2e.ts"],
+  // An expect's default deadline. `next dev` compiles a page on its first
+  // visit, and GitHub's runners are 3 to 4 times slower than a laptop.
+  assertionTimeout: process.env.CI ? 15_000 : 5_000,
   agents: { default: { model: gateway("google/gemini-3.8-flash"), context } },
 } satisfies E2EConfig;

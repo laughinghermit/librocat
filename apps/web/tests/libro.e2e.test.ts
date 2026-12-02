@@ -145,7 +145,6 @@ run(
       client.mutation(api.mcp.decide, { id: "not-a-proposal", decision: "approve" }),
     ).rejects.toThrow(/no proposal/);
   },
-  60_000,
 );
 
 run(
@@ -228,51 +227,46 @@ run(
     await sleep(2000);
     expect(await suggested()).toEqual([]);
   },
-  60_000,
 );
 
-run(
-  "a Jev outage during the pair screen leaves the pairs for the next one",
-  async () => {
-    const client = new ConvexHttpClient(url as string);
-    const { token, workspaceId } = runDev("dev:issueTestAccessToken", {
-      email: `libro-flaky-${Date.now()}@example.com`,
+run("a Jev outage during the pair screen leaves the pairs for the next one", async () => {
+  const client = new ConvexHttpClient(url as string);
+  const { token, workspaceId } = runDev("dev:issueTestAccessToken", {
+    email: `libro-flaky-${Date.now()}@example.com`,
+  });
+  client.setAuth(token);
+  const body =
+    "Snapshot the database, pause the writers, run the migration, check the row counts, and resume the writers.";
+  // The same steps under two titles that share their words, on one shelf; the
+  // fake gateway fails Jev once on them.
+  for (const [id, title] of [
+    ["ops/migrate", "Twin jev-flaky runbook"],
+    ["ops/migrate-v2", "The twin jev-flaky runbook, revised"],
+  ]) {
+    await client.mutation(api.mcp.ingest, {
+      type: "Runbook",
+      id,
+      title,
+      description: "How we migrate.",
+      body,
+      tags: ["ops"],
     });
-    client.setAuth(token);
-    const body =
-      "Snapshot the database, pause the writers, run the migration, check the row counts, and resume the writers.";
-    // The same steps under two titles that share their words, on one shelf; the
-    // fake gateway fails Jev once on them.
-    for (const [id, title] of [
-      ["ops/migrate", "Twin jev-flaky runbook"],
-      ["ops/migrate-v2", "The twin jev-flaky runbook, revised"],
-    ]) {
-      await client.mutation(api.mcp.ingest, {
-        type: "Runbook",
-        id,
-        title,
-        description: "How we migrate.",
-        body,
-        tags: ["ops"],
-      });
-    }
-    const supersedes = async () =>
-      (await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).filter(
-        (p) => p.kind === "supersede",
-      );
+  }
+  const supersedes = async () =>
+    (await client.mutation(api.dashboard.overview, {}).then((o) => o.shelf)).filter(
+      (p) => p.kind === "supersede",
+    );
 
-    // Jev is down: nothing is filed, and the screen says it will read them again.
-    expect(runDev("libro:pairsScreen", { workspaceId })).toEqual({ confirmed: 0, retry: true });
-    expect(await supersedes()).toEqual([]);
+  // Jev is down: nothing is filed, and the screen says it will read them again.
+  expect(runDev("libro:pairsScreen", { workspaceId })).toEqual({ confirmed: 0, retry: true });
+  expect(await supersedes()).toEqual([]);
 
-    // Nothing changed since, and Jev is back: the same pairs are read again.
-    expect(runDev("libro:pairsScreen", { workspaceId })).toEqual({ confirmed: 1 });
-    expect((await supersedes()).map((p) => [p.subject, p.target])).toEqual([
-      ["ops/migrate", "ops/migrate-v2"],
-    ]);
-  },
-  60_000,
-);
+  // Nothing changed since, and Jev is back: the same pairs are read again.
+  expect(runDev("libro:pairsScreen", { workspaceId })).toEqual({ confirmed: 1 });
+  expect((await supersedes()).map((p) => [p.subject, p.target])).toEqual([
+    ["ops/migrate", "ops/migrate-v2"],
+  ]);
+});
 
 run(
   "Jev's synonym screen shelves two tags that mean one thing; approving files the rarer under the other",
@@ -334,7 +328,6 @@ run(
     })) as { history?: { kind: string; by: string; tags?: string[] }[] };
     expect(history?.history?.[0]).toMatchObject({ kind: "update", by: "libro" });
   },
-  60_000,
 );
 
 run(
@@ -407,7 +400,6 @@ run(
       server.close();
     }
   },
-  60_000,
 );
 
 run(
@@ -513,7 +505,6 @@ run(
     for (let i = 0; i < 40 && readings() > 0; i++) await sleep(250);
     expect(readings()).toBe(0);
   },
-  60_000,
 );
 
 run(
@@ -593,5 +584,4 @@ run(
     expect(after.used).toBe(half);
     expect(after.overage).toBeGreaterThanOrEqual(2);
   },
-  90_000,
 );

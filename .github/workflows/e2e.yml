@@ -10,13 +10,22 @@ name: e2e
 # repo. Keep it that way: browser tests use locators, not agent steps; and
 # never switch this to pull_request_target.
 on:
+  # Everything, once a pull request is ready: a draft runs nothing.
   pull_request:
     branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize]
     # Prose only: no page or test reads these.
     paths-ignore:
       - "docs/**"
       - "*.md"
+  # A retest of what failed, on any branch:
+  #   gh workflow run e2e --ref <branch> -f suites="limits dashboard"
   workflow_dispatch:
+    inputs:
+      suites:
+        description: Suites to run, by name (space or comma separated); empty runs all
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -30,6 +39,7 @@ env:
   NO_COLOR: 1
 jobs:
   e2e:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -46,11 +56,24 @@ jobs:
           install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir apps/web exec playwright install --with-deps chromium
-      # 4 cores and 16 GB: three suites and three browsers at once fit both.
+      # 4 cores: two suites and two browsers at once, beside `next dev` and
+      # Convex (three were 3 to 4 times slower than a laptop).
       # The suites' pass or fail lines and failing tests go in the summary.
-      - run: pnpm run e2e
+      - name: pnpm run e2e
+        # Only suite names get through: anything else would be read as a ref.
+        run: |
+          suites=${SUITES//,/ }
+          for s in $suites; do
+            if [ "$s" != browser ] && ! [[ "$s" =~ ^[a-z-]+$ && -f "apps/web/tests/$s.e2e.test.ts" ]]; then
+              echo "not a suite: $s (a file in apps/web/tests without .e2e.test.ts, or browser)" >&2
+              exit 2
+            fi
+          done
+          # shellcheck disable=SC2086
+          pnpm run e2e -- $suites
         env:
-          E2E_JOBS: 3
+          SUITES: ${{ inputs.suites }}
+          E2E_JOBS: 2
           E2E_RUN_DIR: ${{ runner.temp }}/le2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

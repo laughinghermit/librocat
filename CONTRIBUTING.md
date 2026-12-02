@@ -22,9 +22,12 @@ Agent Skills, and the hosted service's code all live in this repository.
    and `pnpm run skills`. CI runs the same. The end-to-end suites, browser
    tests included ([apps/web/browser](./apps/web/browser/README.md)), run on
    GitHub for every pull request (the `e2e` check), on a throwaway stack:
-   push the branch, open the pull request, and read the run. Its summary
-   lists each suite and the failing tests; the logs are its `e2e-logs`
-   artifact. You needn't run them yourself. To debug a failure locally, run
+   push the branch, open the pull request, and read the run. A draft runs
+   nothing; marking it ready runs every suite once. The run's summary lists
+   each suite and the failing tests; the logs are its `e2e-logs` artifact.
+   After a fix, retest only what failed:
+   `gh workflow run e2e --ref <branch> -f suites="limits dashboard"`.
+   You needn't run them yourself. To debug a failure locally, run
    one suite: `pnpm run e2e browser`, or `pnpm run e2e mcp limits` (the
    names are the files in `apps/web/tests`, without `.e2e.test.ts`, and
    `browser`); `pnpm run e2e` alone runs them all in a few minutes. One

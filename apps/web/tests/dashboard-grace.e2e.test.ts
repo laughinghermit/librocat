@@ -106,7 +106,6 @@ run(
     expect((await shown())?.grace).toBeNull();
     expect(runDevJson("dev:graceOf", { ownerId })).toBeNull();
   },
-  240_000,
 );
 
 run(
@@ -154,5 +153,4 @@ run(
     await sleep(1_000);
     expect(await reach()).toEqual([]);
   },
-  60_000,
 );
