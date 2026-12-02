@@ -825,6 +825,59 @@ made in one project is still found from another. Every shelf gets a finding
 aid. Make a second library only when access must differ (a client under
 NDA, personal vs employer), never to get a per-project view.
 
+## The explorer: folders, files, and the map
+
+The dashboard's Library reads like a file explorer: a search bar, and four
+roots. **Needs you** (what waits for the person, by group, and what waits
+for an agent), **Concepts** (folders and files), **Files** (the kept files,
+by kind), and **History**. A folder is a concept id's part before a `/`, at
+any depth; a file is a concept, and opening it shows its content
+(`dashboard.concept`). Concepts at the root are files in no folder.
+
+Three derived things keep each screen a bounded read (`convex/folders.ts`):
+the `folders` table (each folder's `count` directly in it, `total` beneath
+it, `updatedAt`), each concept's `dir` (a folder's own concepts page by the
+`by_workspace_dir_updated` and `by_workspace_dir_cid` indexes, never reading
+what's beneath), and `folderLinks` (how many concepts in folder `from` link
+to, or name as `related`, one in folder `to`, counted at each concept's own
+folder; each concept and target once; pairs within a folder and the root's
+count nowhere). Writes, renames and deletes keep them in step (shelves.ts
+`moveShelves` moves the folders; model.ts `reindexConcept` the pairs); an
+emptied library drops them; `folders:rebuildFolders` builds one library's
+again and marks it `foldersBuilt`, and `migrations:backfillFolders` does
+every library not yet built (the CLI runs it after each deploy). A library
+not yet built reads a folder from its ids instead (at most 1,000 beneath
+it) and its top folders from `shelves`.
+
+`convex/explorer.ts`, each one counted call, membership-checked, a Reader
+allowed:
+
+- `tree()`: the four roots' counts (`needs.count`, `concepts.total`,
+  `unfiled`, the top folders, `files.kinds`), with the person's role and
+  `decides`, Approve changes, `agentConnected`, `status`, `room`,
+  `maxFileBytes`, `canSaveLinks`.
+- `folder({ path, cursor?, order?, limit? })`: the crumbs, its folders (all,
+  up to 200, by name), a page of its own concepts (newest, oldest, or by
+  id; at most 100), the folders it's `connected` to, and `needs` on each
+  folder (the person's items beneath it) and file. `children({ path })`:
+  just the folders, for opening a branch of the tree.
+- `files({ kind?, cursor?, limit? })`: kept files newest first, one kind or
+  all, each with who added it and how many concepts cite it.
+- `needs({ group? })`: the groups with counts, what waits for an agent, and
+  the open shelf's items (libro.ts `openShelf`, every kind) with their
+  route, group, folder, and a change request's title, changes and state.
+- `history({ day?, cursor?, offset? })`: the History tab's page with the days
+  it holds; a `day` reads that day alone (at most 300 changes placed from it
+  on), by when each was written, so an import's changes show on their day.
+- `map()`: the top folders (the 60 largest) and the pairs between them (the
+  300 most connected), deeper folders rolled up to their top ones, both
+  ways summed.
+
+Connections from an open folder roll up to the folders beside its line:
+from `api/auth`, a link into `api/keys/rotation` shows as `api/keys`, one
+into `billing/stripe` as `billing`. Search and Ask stay `dashboard.library`
+and `dashboard.ask`; their concepts carry `dir`, the folder each sits in.
+
 ## Several libraries
 
 A person can belong to several libraries, like Supabase projects: their own,

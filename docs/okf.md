@@ -50,6 +50,20 @@ read it, so listing shelves costs as many rows as there are shelves. It is
 not part of the OKF bundle: an export carries the ids, and an import
 counts them again.
 
+Shelves nest: every `/` in an id is a folder (`deploys/runbooks/rollback`
+sits in `deploys/runbooks`, inside `deploys`), and an agent nests a
+sub-folder once a folder passes about 30 concepts. librocat.com keeps the
+folders at every depth as data too (`apps/web/convex/folders.ts`): a
+`folders` table (each folder's concepts directly in it, those beneath it,
+and when one last changed), each concept's `dir` (its folder, so a
+folder's own concepts list without reading what's beneath), and
+`folderLinks`, how many concepts in one folder link to, or name as
+`related`, a concept in another, so folders are nodes of the graph. All
+three are derived like the shelves (kept in step by every write, rename and
+delete; `folders:rebuildFolders` or `migrations:backfillFolders` builds
+them again from the concepts) and none is in the bundle. Ids with no `/`
+sit at the root, in no folder.
+
 ## Links become the graph
 
 Only Markdown links to `.md` targets become graph edges:

@@ -57,7 +57,11 @@ each.
 - **The shelf list and the call number.** Dana's shelf list, a catalog in
   shelf order, is librocat's finding aid (`list` with `format: "markdown"`,
   `index.md` per directory). His call number is the concept id: it says where the concept
-  stands and tells it apart from its neighbors.
+  stands and tells it apart from its neighbors. Its directories are classes
+  within classes (`api/auth/keys`), and librocat.com keeps them as folders
+  with their counts and the links between them, derived from the ids and
+  rebuildable (docs/okf.md, "Shelves"), so the dashboard browses the
+  collection as a file explorer.
 - **Accessioning.** Dana calls the accession book "a life history of every
   book". librocat keeps one: every write is a revision with who, when, and
   which agent.
