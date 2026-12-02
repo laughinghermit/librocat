@@ -22,7 +22,9 @@ these files; `node scripts/skills.ts` rewrites it after an edit.
   person said yes to.
 - **`drive-dashboard`**: use the dashboard for the person from a browser
   that has it open, through the page's own tools (WebMCP): what's free,
-  what the person confirms in the page, what only they can do.
+  what the person confirms in the page, what only they can do; and, with
+  no browser, `show` a place on their open dashboard when they ask where
+  something is.
 
 Each is a folder with a `SKILL.md` (name + description + instructions). Agents
 load the name/description first and read the full file only when a task matches.

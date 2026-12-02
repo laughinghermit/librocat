@@ -704,13 +704,69 @@ one Jev request:
 - **Cost:** one Libro credit, taken from at most half the month's included
   credits, then pay-as-you-go where the plan has it (as a file read is).
   Free: the same question (its content words) answered in the last 30 days
-  whose concept hasn't changed (`reused: true`), a question nothing
-  matches, and one that looks like it carries a secret (word results only,
-  nothing kept). With no credit left, or Jev down (the credit comes back),
+  whose concept hasn't changed (`reused: true`), and one that looks like it
+  carries a secret (word results only, nothing kept). With no credit left, or Jev down (the credit comes back),
   the word results come back with a `fallback`.
 - **Kept:** in the ready-reference file, with Libro's answer (`libro`: the
   concept, its probability, the passage). A question Libro couldn't answer
   counts as unanswered, so it waits in Needs you for an agent.
+
+**The librarian's desk** (`convex/librarian.ts`). "Libro reports and
+points, your agent reads and writes, you approve." The same request also
+asks what the question wants of Libro, so a question about the library
+itself is answered from its records, by code, never by a model's words:
+
+| Intent | Asks | Answered from |
+|--------|------|---------------|
+| `content` | what the concepts say | Ask, as above |
+| `needs` | what waits: changes to approve, likely duplicates, to retire or confirm, past their review date, questions and files waiting for an agent (`group`) | the open shelf, this week's questions, files no concept cites (`libro.ts openShelf`, `dashboard.ts agentWork`) |
+| `changed` | what changed, by whom (`person`, `agent`), when, where, of what kind | revisions in the range, newest first, at most 200 read (`model.ts historyRows`) |
+| `where` | where a described concept or folder is | the concept or folder it means, else the word hits |
+| `shelf_for` | which shelf a described thing goes on | the shelving Choice (`libro.ts shelveCriteria`) over the top folders |
+| `stats` | the library's or a folder's numbers | counts already kept (`statusOf`, folders), and the period's revisions |
+| `who` | who wrote a concept, or in a folder | its revisions (who and which agent), or the folder's changes |
+| `none` | something neither answers | a plain hint; nothing kept |
+
+- **One request, every question** (TypeSafe's fan-out): a yes/no
+  `library` ("about the library's records rather than its content?", the
+  companion a Choice's lone "none" needs), the `intent` Choice, and a
+  Choice per fill over candidates code supplies, each with its own
+  "any": `person` (members with a name, never an email; "me"; someone
+  not in the library), `agent` (those connected), `when` (today,
+  yesterday, this week, last week, this month, the last 30 days, any;
+  weeks start Monday, in the asker's time zone, `offset`), `shelf` (the
+  top folders and the folders the word hits sit in), `type`, `group`;
+  `target` with its companion `target_listed`; `shelf_for`.
+- **The bars:** a report when the intent is at 60% or more and `library`
+  at 60% or more; a fill at 50% or more, else "any"; a target at 50%
+  with its companion. `none` only when Libro is sure of it, `library` is
+  low, and no concept answers. Anything else is Ask's answer, as before.
+  The judge's `librarian` cases (27) hold them.
+- **The reply:** `kind` (`answer`, `list`, `place`, `stats`, `none`) and
+  `understood` (`{ intent, probability, person?, agent?, when?, shelf?,
+  type?, group?, line }`, "changes by Maya, last week"), so the person
+  sees a misread. A `list` is `{ title, rows, total, more?, link, to }`,
+  each row `{ id | path | source, title, dir, updatedAt, by, client,
+  why?, link }`; a `place` `{ id | path, title, dir, link, to }`; `stats`
+  `{ title, facts: [{ label, value, link? }] }`; `none` a `hint`. `link`
+  is the explorer's address (`src/lib/location-url.ts`), `to` the same
+  place as data; over MCP each is absolute. Ask's own fields stay, empty,
+  so a tab from before reads it.
+- **Cost:** the same one credit, one Jev request, one counted call (its
+  reads past 256 KB count, `metered.ts readsCounted`). A question nothing
+  matches now costs that credit too: only the request can tell it's about
+  the library. A report is not filed in the ready-reference file.
+
+**Show in the dashboard** (`convex/show.ts`; MCP `show`). An agent asked
+"where is …?" finds it (`search`, `ask`), tells the person, and calls
+`show` with one place (`id`, `dir`, `source`, `needs`, `history`, `query`).
+It returns the place's `url`, always, and leaves a pointer: one `shown` row
+per person per library, overwritten by the next call, for 10 minutes, only
+ever for the token's own person. The dashboard reads it with what it
+already loads (`workspaces.me`'s `workspace.shown`, read on each page and
+when the tab comes back, at most once a minute), goes there, and clears it
+(`show.consumeShown`). Nothing polls. The row goes with the library and
+with the person.
 
 **The ready-reference file** (`convex/reference.ts`). Every MCP `search` is
 a question put to the library, so `search` files it in the same mutation

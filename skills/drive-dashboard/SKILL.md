@@ -6,7 +6,8 @@ description: >-
   Library and Settings, move through its folders, search, open items, and
   ask for the changes the user wants, which they confirm in the page. Use when the
   user asks you to look at or do something "on the dashboard" or "in
-  librocat's site" and your browser offers the page's tools.
+  librocat's site" and your browser offers the page's tools; or, with no
+  browser, when they ask where something is, to show it there (`show`).
 ---
 
 # Driving the dashboard
@@ -25,6 +26,15 @@ page: to search, read, write, or decide on the review shelf, use `search`,
 turning Approve changes on, an invite by email, and a member's role go through
 `manage_library` for an admin, after the user says yes to its preview.
 Use the page for what the user wants to see or do on the screen itself.
+
+## Where is it? Show it
+
+When the user asks where something is in the library, find it (`search`,
+or `ask`, which also knows where folders and concepts are), tell them in a
+line, then call librocat's `show` tool with that place (`id`, `dir`,
+`source`, `needs`, `history`, or `query`): their open dashboard goes there
+when they come back to it, and you give them the `url` it returns. No
+browser tools needed; `show` reaches only the user's own dashboard.
 
 ## What you can do, and who decides
 
