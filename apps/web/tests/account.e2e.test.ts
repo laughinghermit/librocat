@@ -11,29 +11,17 @@
  *   LIBROCAT_E2E_CLI_CWD=. pnpm test
  */
 
-import { spawnSync } from "node:child_process";
 import { ConvexHttpClient } from "convex/browser";
 import { expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import { runDev } from "./e2e-dev";
 import { oauthSignIn, refresh } from "./oauth-flow";
 
 const mcpUrl = process.env.LIBROCAT_MCP_URL;
 const convexUrl = process.env.LIBROCAT_E2E_CONVEX_URL;
 const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD;
 const run = mcpUrl && convexUrl && cliCwd ? test : test.skip;
-
-/** Call an internal dev.ts function through the CLI and parse what it returns. */
-// biome-ignore lint/suspicious/noExplicitAny: fixture JSON from the CLI
-function runDev(fn: string, args: Record<string, unknown>): any {
-  const result = spawnSync("node_modules/.bin/convex", ["run", fn, JSON.stringify(args)], {
-    cwd: cliCwd,
-    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-    encoding: "utf8",
-  });
-  expect(result.status, result.stderr).toBe(0);
-  return result.stdout.trim() ? JSON.parse(result.stdout) : null;
-}
 
 run(
   "deleting an account leaves nothing of the person, and their teammate keeps theirs",
@@ -44,7 +32,7 @@ run(
     // The person's own dashboard token, from the sign-in: only they manage
     // libraries, the team, and the account (identity.ts personId).
     const person = new ConvexHttpClient(convexUrl as string);
-    const s = await oauthSignIn(mcpUrl as string, cliCwd as string, "delete", {
+    const s = await oauthSignIn(mcpUrl as string, "delete", {
       beforeConsent: async ({ token, clientId }) => {
         person.setAuth(token);
         const session = new ConvexHttpClient(convexUrl as string);

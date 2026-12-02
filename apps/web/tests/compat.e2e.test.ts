@@ -9,28 +9,18 @@
  *   LIBROCAT_E2E_CONVEX_URL=http://127.0.0.1:3210 pnpm test
  */
 
-import { spawnSync } from "node:child_process";
 import { ConvexHttpClient } from "convex/browser";
 import { expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
+import { runDev } from "./e2e-dev";
 
 const url = process.env.LIBROCAT_E2E_CONVEX_URL;
 const run = url ? test : test.skip;
-const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD || new URL("..", import.meta.url).pathname;
 
 /** A fresh fixture user, signed in the way an approved agent is (dev:issueTestAccessToken). */
 function agentToken(label: string): string {
-  const result = spawnSync(
-    "node_modules/.bin/convex",
-    [
-      "run",
-      "dev:issueTestAccessToken",
-      JSON.stringify({ email: `e2e-${label}-${Date.now()}@example.com` }),
-    ],
-    { cwd: cliCwd, env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" }, encoding: "utf8" },
-  );
-  expect(result.status).toBe(0);
-  return JSON.parse(result.stdout).token;
+  return runDev("dev:issueTestAccessToken", { email: `e2e-${label}-${Date.now()}@example.com` })
+    .token;
 }
 
 run("the calls of sites deployed before 2026-12-01 still succeed", async () => {

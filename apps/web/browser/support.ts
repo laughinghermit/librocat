@@ -5,27 +5,20 @@
  * its log.
  */
 
-import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Browser } from "@e2e-dev/web";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
+import { runDev as runDevOnce } from "../tests/e2e-dev.ts";
 
 export const site = process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3100";
-const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD ?? new URL("..", import.meta.url).pathname;
 
 export type Plan = "free" | "individual" | "team";
 
-/** An internal Convex function, through the CLI against the local deployment. */
+/** An internal Convex function on the local deployment (tests/e2e-dev.ts). */
 export function runDev<T>(fn: string, args: Record<string, unknown>): T {
-  const r = spawnSync("node_modules/.bin/convex", ["run", fn, JSON.stringify(args)], {
-    cwd: cliCwd,
-    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-    encoding: "utf8",
-  });
-  if (r.status !== 0) throw new Error(`convex run ${fn} failed: ${r.stderr}`);
-  return (r.stdout.trim() ? JSON.parse(r.stdout) : null) as T;
+  return runDevOnce(fn, args) as T;
 }
 
 export interface Person {

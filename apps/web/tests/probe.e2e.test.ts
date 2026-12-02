@@ -5,23 +5,11 @@
  *   LIBROCAT_E2E_CONVEX_URL=http://127.0.0.1:3210 LIBROCAT_FAKE_GATEWAY=1 pnpm test
  */
 
-import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
+import { runDev } from "./e2e-dev";
 
 const url = process.env.LIBROCAT_E2E_CONVEX_URL;
 const run = url && process.env.LIBROCAT_FAKE_GATEWAY === "1" ? test : test.skip;
-const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD || new URL("..", import.meta.url).pathname;
-
-// biome-ignore lint/suspicious/noExplicitAny: fixture JSON from the CLI
-function runDev(fn: string, args: Record<string, unknown>): any {
-  const r = spawnSync("node_modules/.bin/convex", ["run", fn, JSON.stringify(args)], {
-    cwd: cliCwd,
-    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-    encoding: "utf8",
-  });
-  expect(r.status).toBe(0);
-  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
-}
 
 run("probe:models says what runs Jev, then calls it, and nothing else", () => {
   expect(runDev("probe:models", { calls: false })).toEqual({
