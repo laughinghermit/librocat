@@ -1,5 +1,4 @@
 import { Paperclip } from "lucide-react";
-import { CountOnce } from "@/components/counted";
 import { DoneToast } from "@/components/done-toast";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
@@ -7,7 +6,6 @@ import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
 import { byOf } from "@/components/folder-pane";
 import { Stamp } from "@/components/local-date";
 import { RefreshWhile } from "@/components/refresh-while";
-import { fileDetails } from "@/components/row-document";
 import { Badge } from "@/components/ui/badge";
 import { FILES, fileHref, filesHref, folderLabel } from "@/lib/explorer";
 import { fileKindWords } from "@/lib/groups";
@@ -37,7 +35,7 @@ const KIND_LINE: Record<string, string> = {
 const STANDING: Record<string, string> = { processing: "Reading…", failed: "Couldn't read it" };
 
 /** What a file's address did, from `?done=`. */
-const DONE = { deleted: "File deleted", saved: "Link saved. Libro is reading it." };
+const DONE = { deleted: "File deleted" };
 
 /**
  * Files, a folder: its kinds first (PDFs, Pictures, …, when it has more
@@ -88,30 +86,7 @@ export async function FilesPane({
         line: KIND_LINE[k.kind] ?? "Files kept as they are",
         cells: [String(k.count), "", "", ""],
       }));
-  // The file the address has open (`?open=`): read with the page. One past the list's
-  // first screen (an old link, a citation) leads it, so its panel has a row.
-  const open = kind && params.open ? await fileDetails(params.open) : null;
-  const lead =
-    open?.src && open.src.kind === kind && !data.files.some((f) => f.id === open.src?.id)
-      ? [
-          {
-            id: open.src.id,
-            kind: open.src.kind,
-            title: open.src.title,
-            from: open.src.file?.name ?? open.src.location,
-            status: open.src.status ?? "ready",
-            cited: open.src.cited_by?.length ?? 0,
-            bytes: open.src.file?.bytes ?? open.src.bytes,
-            updatedAt: open.src.updated_at,
-          },
-        ]
-      : [];
-  const files: ListRow[] = (root ? [] : [...lead, ...data.files]).map((f) => ({
-    expands: {
-      open: fileHref(f.id, f.kind),
-      file: true,
-      spot: { value: `file:${f.id}`, parent: `files/${f.kind}` },
-    },
+  const files: ListRow[] = (root ? [] : data.files).map((f) => ({
     key: f.id,
     href: fileHref(f.id, f.kind),
     id: f.id,
@@ -128,20 +103,7 @@ export async function FilesPane({
   }));
   const rows = [...folders, ...files];
   return (
-    <Pane
-      crumbs={crumbs}
-      here={
-        kind
-          ? {
-              // A row open by the address is the tree's selected file.
-              ...(params.open ? { value: `file:${params.open}`, parent: `files/${kind}` } : {}),
-              ...(params.after ? {} : { kids: fileKids(kind, data) }),
-            }
-          : undefined
-      }
-    >
-      {/* Saved from Add's Save a link: said once, and counted. */}
-      {params.done === "saved" && <CountOnce event="link_saved" />}
+    <Pane crumbs={crumbs} here={kind && !params.after ? { kids: fileKids(kind, data) } : undefined}>
       <DoneToast messages={DONE} />
       {/* A file just attached is still being read: the list fills in when it's done. */}
       <RefreshWhile
@@ -173,11 +135,6 @@ export async function FilesPane({
           moreFrom="from"
           offset={params.after ? Math.max(0, Number(params.from) - 1 || 0) : 0}
           first={base}
-          opened={
-            params.open && open && files.some((f) => f.key === params.open)
-              ? { key: params.open, panel: open.panel }
-              : undefined
-          }
         />
       )}
     </Pane>

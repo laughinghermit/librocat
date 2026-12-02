@@ -1,4 +1,5 @@
 import { sentenceOf } from "@librocat/core/history";
+import { CONCEPT_SOFT_LIMIT } from "@librocat/core/library";
 import { AlertTriangle, Download, History } from "lucide-react";
 import { cache, Fragment } from "react";
 import { Capped } from "@/components/capped";
@@ -9,7 +10,6 @@ import { ButtonLink } from "@/components/nav-button-link";
 import { RevisionChanges } from "@/components/revision-changes";
 import { Fact, Facts } from "@/components/section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Details } from "@/components/ui/collapsible";
 import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
 import { changeHref, dirOf, fileHref, folderHref, todayFor } from "@/lib/explorer";
@@ -42,18 +42,19 @@ export const WAITS: Record<string, string> = {
 };
 
 /**
- * A concept, the file alone in the explorer's pane: what waits on it (a
- * line, to its place in Needs you), a version's changes when the address
- * names one (`?rev=`), its text at the reading width, and one quiet
- * "Details" that opens to what it's filed as: folder, tags, review date,
- * links, files, and its versions, each a link to what that version changed.
+ * A concept, the document in the explorer's pane: what waits on it (a
+ * line, to its place in Needs you), a version's changes when the page read
+ * one, and its text at the reading width; one over the soft limit says so
+ * under it (the text scrolls with the pane). What it's filed as and tied
+ * to is beside it, in the right side bar (ConceptFacts).
  */
 export function ConceptView({ id, page }: { id: string; page: Page }) {
   const concept = page.concept;
   if (!concept) return null;
   const read = page.revision ?? null;
   const snapshot = read?.snapshot ?? null;
-  const body = (snapshot ? snapshot.body : concept.body) ?? "";
+  const body = ((snapshot ? snapshot.body : concept.body) ?? "").trim();
+  const long = !snapshot && body.length > CONCEPT_SOFT_LIMIT;
   // What waits for a person on it: what its green dot in the tree and the lists stands for.
   // A waiting edit has its own line over this (Current | Proposed, on the page).
   const waiting = page.proposals.filter(
@@ -84,9 +85,6 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
             <History />
             <AlertDescription>
               Version {snapshot.revision}, from <LocalMoment at={snapshot.at} />.{" "}
-              {sentenceOf(read.who, read.summary)}
-              {read.who.approver && ` Approved by ${read.who.approver}.`}
-              {read.importedAt && ` Imported ${formatDate(read.importedAt)}.`}{" "}
               <NavLink href={conceptHref(id)} prefetch={false}>
                 The current version
               </NavLink>
@@ -95,33 +93,30 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
           <RevisionChanges changes={read.changes} />
         </>
       )}
-      {body.trim() ? (
+      {body ? (
         <ConceptBody id={id} body={body} />
       ) : (
         <p className="text-sm text-muted-foreground">This concept is empty.</p>
       )}
-      <Details>
-        <ConceptFacts id={id} page={page} />
-      </Details>
+      {long && (
+        <p className="text-xs text-muted-foreground">
+          Long concept: {body.length.toLocaleString("en-US")} characters. Ask your agent to split
+          it.
+        </p>
+      )}
     </div>
   );
 }
 
 /**
- * What a concept is filed as and tied to: its description, type, folder,
- * tags, review date, links out and in, the files it cites, and its
- * versions, each a link to what that version changed. `stacked`: in the
- * narrow column beside the text.
+ * What a concept is filed as and tied to, in the side bar beside its text:
+ * its gist, folder, type, tags, review date, the files it cites, its links
+ * out and in, and its versions (the latest five, then "Show all"), each a
+ * link to the concept as that version left it. With a version read (a
+ * change of History's): that version first (which, when, who), the way to
+ * the current one, and the versions to step through.
  */
-export function ConceptFacts({
-  id,
-  page,
-  stacked = false,
-}: {
-  id: string;
-  page: Page;
-  stacked?: boolean;
-}) {
+export function ConceptFacts({ id, page }: { id: string; page: Page }) {
   const concept = page.concept;
   if (!concept) return null;
   const graph = page.graph;
@@ -133,32 +128,70 @@ export function ConceptFacts({
   const revisions = page.history?.revisions ?? [];
   const downloads = page.downloads ?? {};
   const dir = dirOf(concept.id);
+  const read = page.revision ?? null;
+  const versions = revisions.length > 0 && (
+    <Fact name="Versions">
+      <ol className="flex flex-col gap-2">
+        <Capped limit={VERSIONS_BESIDE} list>
+          {revisions.map((r) => (
+            <li key={r.revision}>
+              <NavLink
+                href={changeHref(todayFor(0, r.at), r.revision, id)}
+                prefetch={false}
+                aria-current={read?.snapshot.revision === String(r.revision) ? "page" : undefined}
+                className="underline-offset-4 hover:underline aria-[current=page]:font-medium"
+              >
+                {sentenceOf(r, r.changed.summary)}
+              </NavLink>
+              {r.approver && ` Approved by ${r.approver}.`}
+              {r.imported_at && ` Imported ${formatDate(r.imported_at)}.`}{" "}
+              <span className="text-muted-foreground">
+                <LocalDate at={r.at} />
+              </span>
+            </li>
+          ))}
+        </Capped>
+      </ol>
+    </Fact>
+  );
+  const folder = (
+    <Fact name="Folder">
+      <NavLink href={folderHref(dir)} prefetch={false} className={link}>
+        {dir || "Concepts"}
+      </NavLink>
+    </Fact>
+  );
+  if (read) {
+    return (
+      <Facts stacked>
+        <Fact name="Version">
+          {read.snapshot.revision}, from <LocalMoment at={read.snapshot.at} />
+        </Fact>
+        <Fact name="Change">
+          {sentenceOf(read.who, read.summary)}
+          {read.who.approver && ` Approved by ${read.who.approver}.`}
+          {read.importedAt && ` Imported ${formatDate(read.importedAt)}.`}
+        </Fact>
+        <Fact name="Now">
+          <NavLink href={conceptHref(id)} prefetch={false} className={link}>
+            Current version
+          </NavLink>
+        </Fact>
+        {folder}
+        {versions}
+      </Facts>
+    );
+  }
   return (
-    <Facts stacked={stacked}>
+    <Facts stacked>
       {concept.description && <Fact name="Description">{concept.description}</Fact>}
+      {folder}
       <Fact name="Type">{concept.type}</Fact>
-      <Fact name="Folder">
-        <NavLink href={folderHref(dir)} prefetch={false} className={link}>
-          {dir || "Concepts"}
-        </NavLink>
-      </Fact>
       {concept.tags.length > 0 && <Fact name="Tags">{concept.tags.join(", ")}</Fact>}
       {concept.stale_after && (
         <Fact name="Review by">
           {formatDate(concept.stale_after.slice(0, 10))}
           {concept.stale ? " (passed)" : ""}
-        </Fact>
-      )}
-      {outbound.length > 0 && (
-        <Fact name="Links to">
-          <Joined
-            items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
-          />
-        </Fact>
-      )}
-      {inbound.length > 0 && (
-        <Fact name="Linked from">
-          <Joined items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
         </Fact>
       )}
       {concept.stored_sources.length > 0 && (
@@ -179,30 +212,19 @@ export function ConceptFacts({
           </ul>
         </Fact>
       )}
-      {revisions.length > 0 && (
-        <Fact name="History">
-          <ol className="flex flex-col gap-1">
-            <Capped limit={VERSIONS_BESIDE} list>
-              {revisions.map((r) => (
-                <li key={r.revision}>
-                  <NavLink
-                    href={changeHref(todayFor(0, r.at), r.revision, id)}
-                    prefetch={false}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {sentenceOf(r, r.changed.summary)}
-                  </NavLink>
-                  {r.approver && ` Approved by ${r.approver}.`}
-                  {r.imported_at && ` Imported ${formatDate(r.imported_at)}.`}{" "}
-                  <span className="text-muted-foreground">
-                    <LocalDate at={r.at} />
-                  </span>
-                </li>
-              ))}
-            </Capped>
-          </ol>
+      {outbound.length > 0 && (
+        <Fact name="Links to">
+          <Joined
+            items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
+          />
         </Fact>
       )}
+      {inbound.length > 0 && (
+        <Fact name="Linked from">
+          <Joined items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
+        </Fact>
+      )}
+      {versions}
     </Facts>
   );
 }

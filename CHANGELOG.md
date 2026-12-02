@@ -7,19 +7,21 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
-- A row opens a side panel: pressing a concept in a folder or in search
-  results shows it whole beside the list (from the bottom on a phone),
-  with its facts, versions and the change that waits on it; J and K step
-  through the rows, Escape or Done closes it. There is no concept page
-  any more; `/dashboard/concepts/<id>` goes to its folder with the panel
-  open (`?open=<id>`). A Needs-you item decided on its row opens the
-  same panel, with its decision.
-- A kept file isn't shown inside librocat any more: its page and its
-  previews are gone. Its row opens the side panel, and "Open in browser"
-  opens it in a new tab (a saved page's own address, a PDF or picture in
-  the browser's viewer, text as plain text); Download, Copy link and
-  Delete are beside it. `/dashboard/files/<kind>/<id>` goes to
-  `/dashboard/files/<kind>?open=<id>`.
+- The Library is laid out like an IDE: tree, document, facts. Choosing a
+  concept (in the tree, a folder's list, search, or by a link) shows it
+  alone in the pane at `/dashboard/concepts/<id>`, its text in a centred
+  column and its facts (folder, type, tags, links, sources, versions) in
+  a side bar at the right, which the header row's last button hides
+  (remembered; a drawer on a narrow window, a "Details" part on a phone).
+  Up, Down and Enter walk the tree; `[` and `]` open the file before and
+  after in the folder. A change in History opens the concept as that
+  version left it, with that version's facts.
+- A kept file isn't shown inside librocat any more: its previews are
+  gone. Its page (`/dashboard/files/<kind>/<id>`) says what it is and
+  what cites it, and "Open in browser" opens it in a new tab (a saved
+  page's own address, a PDF or picture in the browser's viewer, text as
+  plain text), beside Download and Copy link; Delete is in the header
+  row.
 - A change request's page uses the width: each change is one block with
   Current and Proposed side by side on a wide screen (a changed line
   opposite its replacement), the decision at the right of the title, and

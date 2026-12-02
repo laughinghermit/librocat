@@ -42,7 +42,7 @@ describe("every place has one address", () => {
     );
     expect(hrefOf({ root: "files", kind: "pdf" })).toBe("/dashboard/files/pdf");
     expect(fileHref("s1")).toBe("/dashboard/files/all/s1");
-    expect(fileHref("s 1", "pdf")).toBe("/dashboard/files/pdf?open=s%201");
+    expect(fileHref("s 1", "pdf")).toBe("/dashboard/files/pdf/s%201");
     expect(hrefOf({ root: "history", day: "2026-12-01", tz: 300 })).toBe(
       "/dashboard/history/2026-12-01?tz=300",
     );

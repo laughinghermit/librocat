@@ -1,6 +1,4 @@
 import { Folder, Library } from "lucide-react";
-import { notFound } from "next/navigation";
-import { conceptPage } from "@/components/concept-view";
 import { ConnectButton } from "@/components/connect-panel";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
@@ -9,7 +7,6 @@ import { FolderRead } from "@/components/folder-read";
 import { FolderView } from "@/components/folder-view";
 import { Stamp } from "@/components/local-date";
 import { RequestChange } from "@/components/request-change";
-import { conceptPanel } from "@/components/row-document";
 import { Badge } from "@/components/ui/badge";
 import { GridLink } from "@/components/ui/grid";
 import {
@@ -18,7 +15,6 @@ import {
   folderHref,
   folderLabel,
   needsMark,
-  openHref,
   orderOf,
   sortOf,
   withOrder,
@@ -32,7 +28,7 @@ export type FolderParams = {
   after?: string;
   from?: string;
   view?: string;
-  /** The concept whose row is open (lib/explorer.ts openHref). */
+  /** A row once opened beside the list: the page sends it to the concept's own address. */
   open?: string;
 };
 
@@ -78,14 +74,10 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
   ];
   const sorted = withOrder(base, order);
   // The tree lists a folder's newest files: this call read them when it's in that order, from the top.
-  // A row open by the address is the tree's selected file, in this folder.
-  const selected = params.open
-    ? { value: `concept:${params.open}`, parent: path ? `concepts/${path}` : "concepts" }
-    : undefined;
   const here =
     order === "newest" && !params.after
-      ? { ...selected, kids: folderKids(path, data.folders, data.files, data.count) }
-      : selected;
+      ? { kids: folderKids(path, data.folders, data.files, data.count) }
+      : undefined;
   const folders: ListRow[] = params.after
     ? []
     : data.folders.map((f) => ({
@@ -99,41 +91,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         mark: needsMark(f.needs, true),
         cells: [String(f.total), f.updatedAt ? <Stamp key="at" at={f.updatedAt} /> : "", ""],
       }));
-  // The address as it is, for a row to add itself to (`?open=`).
-  const at = `${sorted}${
-    params.after
-      ? `${sorted.includes("?") ? "&" : "?"}after=${encodeURIComponent(params.after)}&from=${encodeURIComponent(params.from ?? "")}`
-      : ""
-  }`;
-  // The address names a concept past this window of the folder (a link to a small one):
-  // it leads the list, so its row is there to open.
-  let lead: NonNullable<Awaited<ReturnType<typeof conceptPage>>["data"]>["concept"] = null;
-  if (params.open && !data.files.some((c) => c.id === params.open)) {
-    const page = await conceptPage(params.open);
-    // No such concept (an old link, a deleted one): the dashboard says so.
-    if (!page.error && !page.data?.concept) notFound();
-    lead = page.data?.concept ?? null;
-  }
-  const listed = lead
-    ? [
-        {
-          id: lead.id,
-          title: lead.title || lead.id,
-          description: lead.description ?? null,
-          status: lead.status,
-          needs: false,
-          updatedAt: lead.updated_at ? Date.parse(String(lead.updated_at)) || 0 : 0,
-          by: { name: null },
-          client: null,
-        },
-        ...data.files,
-      ]
-    : data.files;
-  const files: ListRow[] = listed.map((c) => ({
-    expands: {
-      open: openHref(at, c.id),
-      spot: { value: `concept:${c.id}`, parent: path ? `concepts/${path}` : "concepts" },
-    },
+  const files: ListRow[] = data.files.map((c) => ({
     key: c.id,
     href: conceptHref(c.id),
     id: c.id,
@@ -147,10 +105,6 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
     ) : undefined,
     cells: ["", c.updatedAt ? <Stamp key="at" at={c.updatedAt} /> : "", byOf(c)],
   }));
-  const opened =
-    params.open && files.some((f) => f.key === params.open)
-      ? { key: params.open, panel: await conceptPanel(params.open) }
-      : undefined;
   const rows = [...folders, ...files];
   if (rows.length === 0) {
     return (
@@ -202,7 +156,6 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         moreFrom="from"
         offset={params.after ? Math.max(0, Number(params.from) - 1 || 0) : 0}
         first={sorted}
-        opened={opened}
         under={
           data.connected.length > 0 && (
             <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 pl-7.5 text-sm">

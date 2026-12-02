@@ -12,6 +12,19 @@ its look and our tokens differ, our tokens win.
 
 ## The north
 
+**The dashboard functions and looks like an IDE, simplified: an IDE where
+you don't write anything, for memory and context management. You browse
+folders and files, review change requests, and add files.** Explorer =
+Concepts and Files (tree | document | facts). Source Control = Needs you
+(change requests with M/A/D marks and side-by-side diffs, decisions on a
+row). Timeline = History. Command Palette = "Search, or ask Libro"
+(Ctrl/⌘ K). New file = Add (a kept file or a web page; concepts come from
+agents or "Request a change"). Simplified means no tabs or split
+editors, no status bar, no activity bar, no settings JSON, no terminal:
+one tree, one document, one facts side bar. Between an IDE-familiar
+behaviour and something novel, take the IDE-familiar one (shadcn's
+layout as the visual reference, UI SDK underneath). This settles ties.
+
 - librocat is "The open-source shared knowledge base for AI agents."
 - Three promises: memory that lives outside your agents, so it's **always
   current** (Libro keeps it current); you **switch freely** between agents
@@ -41,8 +54,8 @@ it or quieten it.
    they import it. State is styled by the SDK's attributes (`data-open:`,
    `data-selected:`).
 3. **A screen is read at a glance.** One place open at a time: a folder's
-   list or one file, and a row's details in the panel beside its list;
-   nothing opens in place under a row.
+   list or one file, alone in the pane with its facts beside it;
+   nothing opens in place under a row or over a list.
    A list shows one screen: an explorer list fits the window (see "The
    list fits the window"), a concept's latest 5 versions then "Show all",
    10 members then "Show all", 5 agents a page. No list renders an
@@ -321,7 +334,7 @@ the reading measure.
 
 It takes the window's whole width and height; the pane scrolls, the tree
 scrolls, the page doesn't. One scroll container each (the pane under
-its fixed header row, the tree, the side panel's body), all with the one
+its fixed header row, the tree, a document's facts side bar), all with the one
 quiet scrollbar (`scroll-quiet` in globals.css, as shadcn's ScrollArea
 looks: 8px, a thumb in the border colour, no track, no arrows, its room
 always kept): the container takes `pr-2` against `pl-4`, so content sits
@@ -338,10 +351,10 @@ any of them:
 | --- | --- |
 | Concepts' root | `/dashboard/concepts` |
 | A folder | `/dashboard/folders/<path>` |
-| A concept | `/dashboard/concepts/<id>` goes to `/dashboard/folders/<dir>?open=<id>`: its row, open |
+| A concept | `/dashboard/concepts/<id>`: the document (`/dashboard/folders/<dir>?open=<id>`, from the panel's time, goes there) |
 | A folder as one page | `/dashboard/folders/<path>?view=read` |
 | Needs you, a group, an item with a page, an item on its row | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>`, `/needs/<group>?item=<id>` |
-| Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>?open=<id>` (its panel) |
+| Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` (`/files/all/<id>` when the kind isn't known; `?open=<id>` goes there) |
 | History, a day, one change of it | `/dashboard/history`, `/history/<YYYY-MM-DD>`, `/history/<day>/<revision>/<concept id>` |
 | One change of a request of several | `/dashboard/needs/approve/<request>#<change>` (its section of the request's page) |
 | A search, with Libro's answer | `/dashboard/search?q=`, `&ask=1` |
@@ -378,39 +391,57 @@ move, retiring) has no page: its row carries its name, its one sentence
 as the second line, the concept to check in Where, Since, and in Decide
 its primary button with Dismiss in the `…` menu. In the tree it is still
 a file under its group; choosing it opens the group with that row
-open in the panel (`?item=<id>`: its page shows, the row shaded).
+brought out (`?item=<id>`: its page shows, the row shaded).
 Its old `/needs/<group>/<id>` address redirects there. "Approve N sure …"
 stays in the header row.
 
-**A row opens a side panel (shadcn's Drawer pattern); only change
-requests and merges are pages.** A concept never needs a third level.
-Pressing its row opens `DetailPanel` (`detail-panel.tsx`, UI SDK's
-Drawer as shadcn's data-table uses it): from the right on a wide screen,
-30rem, under the top bar, beside the page (not modal: the list behind
-scrolls and another row's press swaps what the panel shows); a sheet
-from the bottom on a phone, over a dimmed page. Header: the title and
-one line (the gist). Body, which scrolls: the whole text at the panel's
-measure, then its facts as a labelled list, its versions (five, then
-"Show all"), and Current | Proposed with the decision when a change
-waits. Footer, right-aligned, primary first: Request a change, Copy
-link, Done. Rows don't expand: only a folder's row ends in a chevron.
-The open row is shaded and selected in the tree; J and K step to the
-next and previous row; Escape and Done close it and focus returns to
-the row. The address names the open row (`?open=<id>`), so Back closes
-it, a reload reopens it, and a concept's own address lands on it. A
-Needs-you item decided on its row opens the same panel (`?item=<id>`):
-its sentence, the concept to check, and its decision in the footer (the
-row keeps its own button). One read a row, when it opens (never on
-hover), kept for the session. A body over the soft limit (2,000
-characters, `CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask
-your agent to split it." A kept
-file has no page either, and none of its text shows in librocat: its
-row opens the same panel with what it is (kind, size, added), where
-it's from and what cites it, and a footer of Open in browser (a new
-tab: a saved page's own address, the stored PDF or picture in the
-browser's viewer, or its text as plain text), Download, Copy link and,
-at the far left, Delete. The same list serves folders, search results
-and Files. Only change requests and merges are pages.
+**Tree | document | facts; folders list; only change requests and
+merges are other pages.** The tree is the list: choosing a file in it
+(or a row of a folder's list, a search result, a link, `show`) shows
+only that file in the pane, at its own address. Nothing opens over or
+beside a list. A folder shows its list (rows with columns, the gist,
+Connected to, List | Read); only a folder's row ends in a chevron.
+
+*The document* (`Pane file facts`, shadcn's `sidebar-15`, a left and a
+right side bar): the header row (breadcrumb up its folders, then its
+actions: Request a change, Copy link; a kept file's Delete), and under
+it a centred reading column (`max-w-2xl`, 72 characters or so): the
+title in the book face, one quiet line (changed, by), "A change is
+waiting" with Current | Proposed and its decision when one does, then
+the text. A body over the soft limit (2,000 characters,
+`CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask your agent
+to split it." and scrolls with the pane. In a tight header row the
+title gives way before the folders above it: the page shows it anyway.
+
+*The facts* (`facts-side.tsx`, `Facts stacked`): the right side bar,
+18rem, the pane's height under the header row, a hairline on its left,
+its own quiet scroll. A concept's: Description, Folder, Type, Tags,
+Review by, Sources, Links to, Linked from, Versions (the latest five,
+then "Show all"). A kept file's: Kind, Size, From, Added, Cited by. The
+header row's last button (the side bar button's mirror) hides and shows
+it, remembered in this browser. Below `xl` it is closed and the button
+opens it as a `Drawer` from the right; on a phone it is a "Details" part
+under the text. With both side bars open the reading column sits
+centred between them.
+
+*A kept file* is the same view, and none of its text shows in librocat:
+the reading column holds its name, one line (kind, size, added), how far
+Libro has read it, its ways out as the content (Open in browser, the
+primary: a new tab with a saved page's own address, the stored PDF or
+picture in the browser's viewer, or its text as plain text; Download;
+Copy link), and the concepts that cite it as a short list.
+
+*History*: a change opens the concept's document as that version left
+it (History › day › title), what it changed over the text, and in the
+facts that version (which, when, who), "Current version", and the
+versions to step through.
+
+*The tree* marks the open file and keeps it in view; a file past its
+folder's first 20 is listed under it while it's open. Up, Down and
+Enter walk the tree and open files, and focus stays in the tree; `[`
+and `]` open the file before and after in the folder. Choosing the open
+file again changes nothing. One read a document (the concept's page, or
+the file's); no list is read with it, the tree holds its folder.
 
 A folder also **reads as one page**: List | Read in the header row
 (`?view=read`; List is always where a folder opens, and nothing is

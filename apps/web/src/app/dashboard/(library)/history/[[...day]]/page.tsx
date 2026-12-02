@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ConceptMeta, ConceptView, conceptPage } from "@/components/concept-view";
+import { ConceptFacts, ConceptView, conceptPage } from "@/components/concept-view";
 import { ErrorAlert } from "@/components/error-alert";
 import { FileHead, Pane } from "@/components/explorer-pane";
 import { HistoryPane } from "@/components/history-pane";
@@ -14,8 +14,9 @@ type Props = {
 
 /**
  * History (`/dashboard/history`), one day of it (`/2026-12-01`), or one
- * change of that day (`/2026-12-01/<revision>/<concept id>`): the concept as
- * that version left it, under History's own way back. `?tz=` is the
+ * change of that day (`/2026-12-01/<revision>/<concept id>`): the concept's
+ * document as that version left it, under History's own way back, with
+ * that version's facts and the way to the current one in the side bar. `?tz=` is the
  * viewer's minutes behind UTC.
  */
 export default async function HistoryPage({ params, searchParams }: Props) {
@@ -32,6 +33,16 @@ export default async function HistoryPage({ params, searchParams }: Props) {
     return (
       <Pane
         file
+        here={
+          concept
+            ? {
+                value: `change:${rev}/${id}`,
+                parent: `history/${named}`,
+                name: concept.title || id,
+              }
+            : undefined
+        }
+        facts={data && concept ? <ConceptFacts id={id} page={data} /> : undefined}
         crumbs={[
           { label: "History", href: HISTORY },
           { label: dayLabel(named, todayFor(tz)), href: historyHref(named, tz) },
@@ -44,7 +55,7 @@ export default async function HistoryPage({ params, searchParams }: Props) {
           </div>
         ) : (
           <>
-            <FileHead title={concept.title || id} meta={<ConceptMeta concept={concept} />} />
+            <FileHead title={concept.title || id} />
             <ConceptView id={id} page={data} />
           </>
         )}

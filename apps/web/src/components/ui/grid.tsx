@@ -191,11 +191,8 @@ function GridRow({
   menu,
   focused = false,
   decides = false,
-  open = false,
   ...props
 }: React.ComponentProps<"div"> & {
-  /** Its details are open in the panel: the selected row. */
-  open?: boolean
   tall?: boolean
   menu?: RowTarget
   /** The row an address names (`?item=`): brought out, and scrolled into view. */
@@ -215,10 +212,8 @@ function GridRow({
       data-slot="grid-row"
       data-fit-row={tall ? "tall" : "row"}
       data-focused={focused || undefined}
-      data-open={open || undefined}
       className={cn(
         ROW,
-        "data-open:before:bg-accent",
         // The highlight alone runs past the content's edges, behind the row.
         "relative isolate border-b outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 hover:before:bg-muted/40 has-[a:focus-visible]:before:bg-muted/40 data-focused:before:bg-accent",
         tall ? "h-14" : "h-10 max-md:h-11",
@@ -247,14 +242,8 @@ function GridName({
   line,
   mark,
   badge,
-  expanded,
-  onPress,
   children,
 }: {
-  /** Its details open in the panel beside the list: whether they are open now. */
-  expanded?: boolean
-  /** A press on the row's link, before it is followed: `preventDefault()` keeps the page. */
-  onPress?: (e: React.MouseEvent<HTMLAnchorElement>) => void
   /** Where it opens; none: the row is all there is (decided in place). */
   href?: string
   icon?: React.ReactNode
@@ -282,9 +271,6 @@ function GridName({
               href={href}
               prefetch={false}
               aria-label={label}
-              aria-haspopup={expanded === undefined ? undefined : "dialog"}
-              aria-expanded={expanded}
-              onClick={onPress}
               className={cn(
                 "truncate outline-none after:absolute after:inset-0",
                 line !== undefined && "font-medium"
