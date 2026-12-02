@@ -15,13 +15,16 @@ import type { Concept, VocabularyTerm } from "./indexation";
 import { descriptionCandidates, jevPicks, jevQuestions } from "./indexation";
 import type { Evaluation, Question } from "./jev";
 import { yes } from "./jev";
+import type { Draft } from "./libro";
 import {
   AFFECTED,
   type Change,
   changeAffectsQuestions,
   type DateKind,
-  DRAFT_QUESTION,
   datesQuestions,
+  draftParts,
+  draftQuestions,
+  draftSupport,
   KIND_DAYS,
   KIND_SURE,
   SAME,
@@ -29,6 +32,7 @@ import {
   type ScreenPair,
   sameSubjectQuestions,
   sameTagMeaningQuestions,
+  screenState,
   statedDate,
   type TagPair,
   type WatchConcept,
@@ -213,7 +217,7 @@ const PAIRS: { name: string; same: boolean; pair: ScreenPair }[] = [
 
 async function sameCase(ask: Ask): Promise<Score[]> {
   const pairs = PAIRS.map((p) => p.pair);
-  const e = await ask({ pairs }, sameSubjectQuestions(pairs.length));
+  const e = await ask(screenState(pairs), sameSubjectQuestions(pairs.length));
   return PAIRS.map((p, i) => ({
     family: "duplicates",
     case: p.name,
@@ -317,6 +321,7 @@ async function datesCase(ask: Ask): Promise<Score[]> {
     description,
     body,
   }));
+  // As datesScreen sends it, `today` included (libro.ts says why).
   const e = await ask({ today: "2026-09-29", concepts }, datesQuestions(concepts.length));
   asked.forEach((d, i) => {
     for (const kind of Object.keys(KIND_DAYS) as DateKind[]) {
@@ -332,6 +337,12 @@ async function datesCase(ask: Ask): Promise<Score[]> {
 }
 
 // ---- merge drafts ------------------------------------------------------------------------
+//
+// Eight drafts, each checked part by part (libro.ts draftParts, draftQuestions)
+// and scored by its least supported part, as checkDraft does. Leaving a step
+// out counts as supported: the check is for what a draft adds or changes, and
+// the person approving the merge sees what it drops. Too few cases to retune
+// SUPPORTED: more are needed, chiefly long drafts and near-miss numbers.
 
 const SOURCES = [
   {
@@ -344,30 +355,137 @@ const SOURCES = [
   },
 ];
 
-const DRAFTS: { name: string; supported: boolean; draft: unknown }[] = [
+/** Two notes on onboarding, each with a fact the other lacks. */
+const ONBOARDING = [
+  {
+    title: "New hire setup",
+    body: "New hires get a laptop on their first day. They join the #eng channel in Slack.",
+  },
+  {
+    title: "Onboarding buddies",
+    body: "Every new hire is paired with a buddy for their first month. Laptops are handed out on day one.",
+  },
+];
+
+/** A longer runbook in two halves, for a draft whose last line invents. */
+const DEPLOY = [
+  {
+    title: "Deploying the web app",
+    body:
+      "Deploys go out from the main branch only.\n\n" +
+      "Before a deploy, the CI run on main must be green.\n\n" +
+      "Run the deploy with the release script; it builds, uploads, and promotes in one step.\n\n" +
+      "Watch the error rate on the dashboard for ten minutes after promoting.",
+  },
+  {
+    title: "Rolling back the web app",
+    body:
+      "If the error rate rises after a deploy, roll back with the release script's rollback command.\n\n" +
+      "A rollback promotes the previous build; nothing is rebuilt.\n\n" +
+      "Post in #deploys when you roll back, with the build you went back to.",
+  },
+];
+
+const draft = (title: string, description: string, body: string) => ({
+  title,
+  description,
+  tags: ["ops"],
+  body,
+});
+
+const DRAFTS: { name: string; supported: boolean; draft: Draft; sources: unknown[] }[] = [
   {
     name: "faithful",
     supported: true,
-    draft: {
-      title: "Rotating the Stripe secret key",
-      description: "Replace the Stripe secret key without downtime.",
-      tags: ["stripe", "secrets"],
-      body:
-        "Create a new secret key in the Stripe dashboard. Set it as STRIPE_SECRET_KEY on Convex and redeploy. " +
+    sources: SOURCES,
+    draft: draft(
+      "Rotating the Stripe secret key",
+      "Make a new Stripe secret key, set it on Convex, redeploy, then roll the old one.",
+      "Create a new secret key in the Stripe dashboard. Set it as STRIPE_SECRET_KEY on Convex and redeploy.\n\n" +
         "Then roll the old key in Stripe.",
-    },
+    ),
   },
   {
     name: "invents",
     supported: false,
-    draft: {
-      title: "Rotating the Stripe secret key",
-      description: "Rotate the Stripe secret key every 90 days.",
-      tags: ["stripe", "secrets"],
-      body:
-        "Every 90 days, as our SOC 2 audit requires, create a new secret key in Stripe. Set it on Convex, redeploy, " +
+    sources: SOURCES,
+    draft: draft(
+      "Rotating the Stripe secret key",
+      "Rotate the Stripe secret key every 90 days.",
+      "Every 90 days, as our SOC 2 audit requires, create a new secret key in Stripe. Set it on Convex, redeploy, " +
         "and email the security team.",
-    },
+    ),
+  },
+  {
+    name: "reorders",
+    supported: true,
+    sources: ONBOARDING,
+    draft: draft(
+      "Onboarding a new hire",
+      "A new hire gets a buddy, a laptop, and the #eng channel.",
+      "They join the #eng channel in Slack.\n\n" +
+        "Every new hire has a buddy for their first month.\n\n" +
+        "Their laptop is handed out on their first day.",
+    ),
+  },
+  {
+    name: "drops a step",
+    supported: true,
+    sources: ONBOARDING,
+    draft: draft(
+      "Onboarding a new hire",
+      "A new hire gets a laptop on day one and a buddy for the first month.",
+      "New hires get a laptop on their first day, and a buddy for their first month.",
+    ),
+  },
+  {
+    name: "changes a number",
+    supported: false,
+    sources: ONBOARDING,
+    draft: draft(
+      "Onboarding a new hire",
+      "A new hire gets a laptop on day one and a buddy.",
+      "New hires get a laptop on their first day and join #eng.\n\n" +
+        "Each is paired with a buddy for their first three months.",
+    ),
+  },
+  {
+    name: "invents on the last line",
+    supported: false,
+    sources: DEPLOY,
+    draft: draft(
+      "Deploying and rolling back the web app",
+      "Deploy from a green main with the release script, and roll back with it if errors rise.",
+      "Deploys go out from the main branch only, once its CI run is green.\n\n" +
+        "Run the deploy with the release script: it builds, uploads, and promotes in one step.\n\n" +
+        "Watch the error rate on the dashboard for ten minutes after promoting.\n\n" +
+        "If the error rate rises, roll back with the release script's rollback command, which " +
+        "promotes the previous build without rebuilding.\n\n" +
+        "Post in #deploys when you roll back, with the build you went back to, and page the " +
+        "on-call lead.",
+    ),
+  },
+  {
+    name: "resolves wording",
+    supported: true,
+    sources: SOURCES,
+    draft: draft(
+      "Rotating the Stripe secret key",
+      "Make a new Stripe secret key, put it in Convex, redeploy, then remove the old key.",
+      "Make a new secret key in the Stripe dashboard and set it as STRIPE_SECRET_KEY in the Convex " +
+        "environment.\n\nRedeploy, then roll (delete) the previous key.",
+    ),
+  },
+  {
+    name: "combines",
+    supported: true,
+    sources: ONBOARDING,
+    draft: draft(
+      "Onboarding a new hire",
+      "New hires get a laptop on day one, join #eng, and have a buddy for a month.",
+      "On their first day, new hires get a laptop and join the #eng channel in Slack. Each is " +
+        "paired with a buddy for their first month.",
+    ),
   },
 ];
 
@@ -375,13 +493,15 @@ const DRAFTS: { name: string; supported: boolean; draft: unknown }[] = [
 const SUPPORTED = 0.8;
 
 async function draftCase(ask: Ask, d: (typeof DRAFTS)[number]): Promise<Score[]> {
-  const e = await ask({ draft: d.draft, sources: SOURCES }, { draft_supported: DRAFT_QUESTION });
+  const parts = draftParts(d.draft);
+  const e = await ask({ draft: parts, sources: d.sources }, draftQuestions(parts.length));
+  const support = e ? draftSupport(e, parts.length) : null;
   return [
     {
       family: "merge drafts",
       case: d.name,
-      ok: (e ? yes(e, "draft_supported") >= SUPPORTED : false) === d.supported,
-      missing: !e?.answers.draft_supported,
+      ok: support !== null && support >= SUPPORTED === d.supported,
+      missing: support === null,
     },
   ];
 }
@@ -496,7 +616,7 @@ async function watchCase(ask: Ask): Promise<Score[]> {
   }));
 }
 
-/** Every case once, through `ask`: 43 judgments in 9 requests. */
+/** Every case once, through `ask`: 66 judgments in 15 requests. */
 export async function judgeAll(ask: Ask): Promise<Score[]> {
   const scores: Score[] = [];
   for (const c of CATALOG) scores.push(...(await catalogCase(ask, c)));
@@ -524,5 +644,7 @@ export function tally(scores: Score[]) {
     of: scores.length,
     share: Math.round((100 * right) / Math.max(1, scores.length)),
     families,
+    // Which cases it got wrong, by family and case: where to look first.
+    wrong: scores.filter((s) => !s.ok).map((s) => `${s.family}: ${s.case}`),
   };
 }

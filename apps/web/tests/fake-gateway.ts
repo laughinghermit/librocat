@@ -1,6 +1,7 @@
 /**
- * A fake Vercel AI Gateway for the e2e with LIBROCAT_FAKE_GATEWAY=1: the
- * evaluation endpoint (Jev), the one model librocat uses.
+ * A fake Vercel AI Gateway for the e2e with LIBROCAT_FAKE_GATEWAY=1: its
+ * TypeSafe-compatible route, `/typesafe/v1/systemone` (Jev), the one model
+ * librocat uses, in TypeSafe's request and reply shapes (a yes/no is a "noul").
  *
  *   node tests/fake-gateway.ts                   # serves http://127.0.0.1:8787/v1
  *   pnpm exec convex env set AI_GATEWAY_API_KEY test
@@ -11,7 +12,7 @@
  * any other gets "none of these", so the record stays blank for the agent.
  * Libro's screening pairs are "the same subject" when both titles say
  * "twin"; a merge draft is supported by its sources unless its title says
- * "invented". For Libro's review dates, a concept is time-bound when it names
+ * "invented" (every part of it then gets 0.3). For Libro's review dates, a concept is time-bound when it names
  * a year, a price, or a version number, and is to be checked in a quarter.
  * Libro's synonym screen: two tags mean the same when both say "twin". The
  * source watch: a change affects a citing concept when the concept's title
@@ -42,16 +43,16 @@ const json = (status: number, body: unknown): [number, Record<string, string>, s
   JSON.stringify(body),
 ];
 
-type Question = { type: "boolean" | "choice" | "score"; criteria?: Record<string, string> };
+type Question = { type: "noul" | "choice" | "score"; criteria?: Record<string, string> };
 
 type Pair = { older: { title: string }; newer: { title: string } };
 
 function evaluateAnswers(
   state: {
-    concept?: { title?: string };
+    concept?: { title?: string; body?: string };
     concepts?: { title?: string; description?: string; body?: string }[];
     pairs?: Pair[];
-    draft?: { title?: string };
+    draft?: unknown;
     change?: { removed?: string; added?: string };
   },
   questions: Record<string, Question>,
@@ -75,8 +76,10 @@ function evaluateAnswers(
       continue;
     }
     // Libro's merge drafts: supported by their sources unless "invented".
-    if (id === "draft_supported") {
-      const invented = (state.draft?.title ?? "").toLowerCase().includes("invented");
+    if (/^part\d+$/.test(id) && (state as { draft?: unknown }).draft !== undefined) {
+      const invented = JSON.stringify(state.draft ?? "")
+        .toLowerCase()
+        .includes("invented");
       answers[id] = { type: "boolean", probability: invented ? 0.3 : 0.95 };
       continue;
     }
@@ -95,7 +98,10 @@ function evaluateAnswers(
     if (affects) {
       const c = state.concepts?.[Number(affects[1])];
       const words = (t: string) => new Set(t.toLowerCase().match(/[a-z]{4,}/g) ?? []);
-      const changed = words(`${state.change?.removed ?? ""} ${state.change?.added ?? ""}`);
+      // A page's change, or a file's part (its text is `concept.body`).
+      const changed = words(
+        `${state.change?.removed ?? ""} ${state.change?.added ?? ""} ${state.change ? "" : (state.concept?.body ?? "")}`,
+      );
       const touched = [...words(`${c?.title ?? ""} ${c?.description ?? ""}`)].some((w) =>
         changed.has(w),
       );
@@ -118,7 +124,7 @@ function evaluateAnswers(
         Object.keys(q.criteria ?? {}).map((k) => [k, k === choice ? 0.9 : 0.1 / 8]),
       );
       answers[id] = { type: "choice", choice, probabilities };
-    } else if (q.type === "boolean") {
+    } else if (q.type === "noul") {
       const pick = picks && (id === "tag0" || id === "tag1");
       answers[id] = { type: "boolean", probability: pick ? 0.9 : 0.1 };
     }
@@ -138,14 +144,14 @@ createServer((req, res) => {
     const word = decodeURIComponent(mentioning).toLowerCase();
     return send(json(200, { evaluations: asked.filter((b) => b.includes(word)).length }));
   }
-  if (req.url !== "/v1/evaluate") return send([404, {}, "not found"]);
+  if (req.url !== "/typesafe/v1/systemone") return send([404, {}, "not found"]);
   const chunks: Buffer[] = [];
   req.on("data", (c: Buffer) => chunks.push(c));
   req.on("end", () => {
     const raw = Buffer.concat(chunks).toString();
     asked.push(raw.toLowerCase());
     const body = JSON.parse(raw);
-    // /v1/evaluate, Jev. Zero data retention holds on TypeSafe's own route
+    // Jev. Zero data retention holds on TypeSafe's own route
     // only: demanding it while letting other providers serve is refused.
     const gateway = body.providerOptions?.gateway;
     const typesafeOnly =
@@ -168,15 +174,22 @@ createServer((req, res) => {
     evaluations += 1;
     if (gateway?.zeroDataRetention && typesafeOnly) zdr += 1;
     console.log(`[fake-gateway] evaluation ${evaluations} model=${body.model}`);
+    // TypeSafe's reply: a yes/no answer is a noul.
+    const answers = Object.fromEntries(
+      Object.entries(evaluateAnswers(body.state ?? {}, body.questions ?? {})).map(([id, a]) => {
+        const r = a as { type: string; probability?: number };
+        return [id, r.type === "boolean" ? { type: "noul", noul: r.probability } : r];
+      }),
+    );
     return send(
       json(200, {
         model: body.model,
-        answers: evaluateAnswers(body.state ?? {}, body.questions ?? {}),
-        usage: { inputTokens: 300, outputTokens: 0 },
-        providerMetadata: { gateway: { cost: "0.0000126" } },
+        answers,
+        usage: { input_tokens: 300, output_tokens: 0 },
+        provider_metadata: { gateway: { cost: "0.0000126" } },
       }),
     );
   });
 }).listen(8787, "127.0.0.1", () => {
-  console.log("fake AI gateway on http://127.0.0.1:8787/v1");
+  console.log("fake AI gateway on http://127.0.0.1:8787/v1 (Jev at /typesafe/v1/systemone)");
 });

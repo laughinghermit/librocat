@@ -83,7 +83,7 @@ import { authUserId, requireWritableWorkspace } from "./workspaces";
 
 const KINDS = ["supersede", "deprecate", "synonym", "merge", "stale", "date", "gap"] as const;
 type Kind = (typeof KINDS)[number];
-type Draft = { title?: string; description?: string; tags?: string[]; body?: string };
+export type Draft = { title?: string; description?: string; tags?: string[]; body?: string };
 type Proposal = { kind: Kind; subject: string; target?: string; reason: string; draft?: Draft };
 
 /** Never-retrieved concepts older than this are pulled for review. */
@@ -444,6 +444,16 @@ export function sameSubjectQuestions(n: number): Record<string, Question> {
 }
 
 /**
+ * The pair screen's state: what the question reads of each side, its catalog
+ * record. The id and when it was made stay here (which is older is the
+ * pair's own order). Pure.
+ */
+export function screenState(pairs: ScreenPair[]) {
+  const read = ({ title, description, tags }: ScreenConcept) => ({ title, description, tags });
+  return { pairs: pairs.map((p) => ({ older: read(p.older), newer: read(p.newer) })) };
+}
+
+/**
  * Ask Jev which pairs are one subject: the ones it is sure of (SAME), or
  * null when Jev could not be asked (the pair screen below).
  */
@@ -452,7 +462,7 @@ export async function sameSubject(
   plan?: string,
 ): Promise<{ older: string; newer: string; p: number }[] | null> {
   if (pairs.length === 0) return [];
-  const e = await evaluate({ pairs }, sameSubjectQuestions(pairs.length), plan);
+  const e = await evaluate(screenState(pairs), sameSubjectQuestions(pairs.length), plan);
   if (!e) return null;
   return pairs
     .map((pair, i) => ({ older: pair.older.id, newer: pair.newer.id, p: yes(e, `same${i}`) }))
@@ -892,6 +902,9 @@ export const datesScreen = internalAction({
     if (ask.length > 0) {
       const today = new Date(now).toISOString().slice(0, 10);
       const plan = await ctx.runQuery(internal.workspaces.planOf, { workspaceId });
+      // No question names `today`, but Jev answers these better with it: sent
+      // without it, probe:judge's review dates fell from 24 to 21 of 24 (the
+      // last three concepts' clear kinds missed, twice running, 2026-12-01).
       const e = await evaluate({ today, concepts: ask }, datesQuestions(ask.length), plan);
       // Jev unavailable: what it was to read is not marked read, so the next
       // review asks again.
@@ -1326,11 +1339,13 @@ export const draftSources = internalQuery({
           id: cid,
           title: c.title ?? "",
           description: c.description ?? "",
-          body: c.body.slice(0, 6000),
+          body: c.body.slice(0, DRAFT_CUT),
         });
       }
     }
-    return { draft: p.draft, sources };
+    // The library's plan: a Free library's check bills the free key (ai.ts).
+    const plan = (await ctx.db.get(p.workspaceId))?.plan;
+    return { draft: p.draft, sources, plan };
   },
 });
 
@@ -1341,34 +1356,94 @@ export const setSupport = internalMutation({
   },
 });
 
-/** Jev's question about a merge draft: does it say only what its two sources say? */
-export const DRAFT_QUESTION: Question = {
-  type: "boolean",
-  instructions:
-    "Is everything `draft` says (its title, description, tags, and body) stated in `sources`, the two concepts it merges?",
-  criteria: {
-    true: "the draft only combines and restates what the sources say",
-    false: "the draft adds, changes, or guesses at something neither source says",
-  },
-};
+/** The most of a source's body, and of a draft's, the draft check reads. */
+export const DRAFT_CUT = 6000;
+/** The most parts of a draft the check asks about; the rest join the last. */
+export const DRAFT_PARTS = 16;
+/** Tries of the draft check when Jev can't be asked, and the wait before each next one. */
+const DRAFT_TRIES = 3;
+const DRAFT_RETRY_MS = 15 * 60_000;
 
 /**
- * Check a merge draft with Jev: does it say only what its two source
- * concepts say? The probability goes on the proposal and the shelf shows it,
- * so a draft that invents is caught before anyone approves it. The agent
- * only proposes; a person decides.
+ * What of a merge draft the check asks about, one part a question: its
+ * description, then its body's paragraphs, the body cut as its sources
+ * are (DRAFT_CUT). Its title and tags are a catalog record's, not claims
+ * to check. Pure.
+ */
+export function draftParts(draft: { description?: string; body?: string }): string[] {
+  const paragraphs = (draft.body ?? "")
+    .slice(0, DRAFT_CUT)
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const parts = [...(draft.description?.trim() ? [draft.description.trim()] : []), ...paragraphs];
+  if (parts.length <= DRAFT_PARTS) return parts;
+  return [...parts.slice(0, DRAFT_PARTS - 1), parts.slice(DRAFT_PARTS - 1).join("\n\n")];
+}
+
+/**
+ * Jev's question about each part of a merge draft (`draft[i]`): does it say
+ * only what its two sources say? Leaving something out, or putting it in
+ * another order, is not inventing: the check is for what the draft adds or
+ * changes, and the person approving sees what a merge drops. Pure.
+ */
+export function draftQuestions(n: number): Record<string, Question> {
+  const q: Record<string, Question> = {};
+  for (let i = 0; i < n; i++) {
+    q[`part${i}`] = {
+      type: "boolean",
+      instructions: `Is everything \`draft[${i}]\` says stated in \`sources\`, the two concepts the draft merges?`,
+      criteria: {
+        true: "it only combines, reorders, or restates what the sources say",
+        false: "it adds, changes, or guesses at something neither source says",
+      },
+    };
+  }
+  return q;
+}
+
+/**
+ * How well a draft is supported: its least supported part, since one
+ * invented sentence is enough to catch. Null when a part has no answer. Pure.
+ */
+export function draftSupport(e: Evaluation, n: number): number | null {
+  let least = 1;
+  for (let i = 0; i < n; i++) {
+    if (e.answers[`part${i}`]?.type !== "boolean") return null;
+    least = Math.min(least, yes(e, `part${i}`));
+  }
+  return least;
+}
+
+/**
+ * Check a merge draft with Jev: does each part say only what its two source
+ * concepts say? The lowest probability goes on the proposal and the shelf
+ * shows it, so a draft that invents is caught before anyone approves it.
+ * The agent only proposes; a person decides. When Jev can't be asked, it
+ * tries again later (DRAFT_TRIES, DRAFT_RETRY_MS apart), not in a loop.
  */
 export const checkDraft = internalAction({
-  args: { proposalId: v.id("proposals") },
-  handler: async (ctx, { proposalId }) => {
+  args: { proposalId: v.id("proposals"), attempt: v.optional(v.number()) },
+  handler: async (ctx, { proposalId, attempt = 1 }) => {
     const found = await ctx.runQuery(internal.libro.draftSources, { proposalId });
     if (!found || found.sources.length < 2) return null;
+    const parts = draftParts(found.draft);
+    if (parts.length === 0) return null;
     const e = await evaluate(
-      { draft: found.draft, sources: found.sources },
-      { draft_supported: DRAFT_QUESTION },
+      { draft: parts, sources: found.sources },
+      draftQuestions(parts.length),
+      found.plan,
     );
-    if (!e) return null;
-    const support = yes(e, "draft_supported");
+    const support = e ? draftSupport(e, parts.length) : null;
+    if (support === null) {
+      if (attempt < DRAFT_TRIES) {
+        await ctx.scheduler.runAfter(DRAFT_RETRY_MS, internal.libro.checkDraft, {
+          proposalId,
+          attempt: attempt + 1,
+        });
+      }
+      return null;
+    }
     await ctx.runMutation(internal.libro.setSupport, { proposalId, support });
     return support;
   },

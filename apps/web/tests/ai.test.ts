@@ -10,14 +10,22 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   DEFAULT_MODELS,
   headers,
+  httpFailure,
   inUse,
   jevChoice,
   modelsInUse,
   resolve,
   TYPESAFE_API,
   TYPESAFE_MODEL,
+  typesafeAtGateway,
 } from "../convex/ai";
-import { answersOf, fromTypeSafe, type Question, typesafeQuestions } from "../convex/jev";
+import {
+  answersOf,
+  fromTypeSafe,
+  type Question,
+  retryDelay,
+  typesafeQuestions,
+} from "../convex/jev";
 
 const NAMES = [
   "LIBROCAT_SELF_HOST",
@@ -47,11 +55,11 @@ describe("librocat.com", () => {
     expect(resolve("eval")).toBeNull();
     process.env.AI_GATEWAY_API_KEY = "k";
     expect(resolve("eval")).toEqual({
-      base: "https://ai-gateway.vercel.sh/v1",
+      base: "https://ai-gateway.vercel.sh/typesafe/v1",
       key: "k",
       model: DEFAULT_MODELS.eval,
       gateway: true,
-      api: "evaluate",
+      api: "systemone",
     });
   });
 
@@ -69,7 +77,7 @@ describe("librocat.com", () => {
     process.env.TYPESAFE_API_KEY = "ts";
     process.env.LIBROCAT_JEV_URL = "http://systemone:8000/v1";
     process.env.LIBROCAT_JEV = "off";
-    expect(resolve("eval")).toMatchObject({ gateway: true, api: "evaluate" });
+    expect(resolve("eval")).toMatchObject({ gateway: true, api: "systemone" });
   });
 
   test("without a key, Jev says what is missing", () => {
@@ -92,7 +100,7 @@ describe("a self-hosted librocat's choice of Jev", () => {
     process.env.AI_GATEWAY_API_KEY = "k";
     expect(resolve("eval")).toMatchObject({
       gateway: true,
-      api: "evaluate",
+      api: "systemone",
       model: DEFAULT_MODELS.eval,
     });
   });
@@ -115,7 +123,7 @@ describe("a self-hosted librocat's choice of Jev", () => {
     process.env.AI_GATEWAY_API_KEY = "k";
     process.env.TYPESAFE_API_KEY = "ts";
     process.env.LIBROCAT_JEV = "gateway";
-    expect(resolve("eval")).toMatchObject({ api: "evaluate" });
+    expect(resolve("eval")).toMatchObject({ api: "systemone" });
     process.env.LIBROCAT_JEV = "off";
     expect(resolve("eval")).toBeNull();
     expect(inUse("eval")).toEqual({ off: "LIBROCAT_JEV is off" });
@@ -238,5 +246,37 @@ describe("Jev from TypeSafe's own API", () => {
       horizon: { type: "choice", choice: "month", probabilities: { month: 0.8, year: 0.2 } },
       level: { type: "score", score: 1.05, probabilities: { "1": 0.9 } },
     });
+  });
+});
+
+describe("one code path to Jev: TypeSafe's API, at the gateway too", () => {
+  test("the gateway's TypeSafe route, however its base is moved", () => {
+    expect(typesafeAtGateway("https://ai-gateway.vercel.sh/v1")).toBe(
+      "https://ai-gateway.vercel.sh/typesafe/v1",
+    );
+    expect(typesafeAtGateway("http://127.0.0.1:8787/v1")).toBe("http://127.0.0.1:8787/typesafe/v1");
+  });
+
+  test("a failure says its type, TypeSafe's or the gateway's, never its message", async () => {
+    const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    expect(
+      await httpFailure(
+        res(401, { message: "Authentication failed", error_type: "authentication_error" }),
+      ),
+    ).toBe("HTTP 401 authentication_error");
+    expect(
+      await httpFailure(res(402, { error: { message: "x", type: "insufficient_funds" } })),
+    ).toBe("HTTP 402 insufficient_funds");
+  });
+
+  test("busy (429) or overloaded (529): a short exponential backoff that honours retry-after", () => {
+    expect(retryDelay(429, null, 1)).toBe(500);
+    expect(retryDelay(529, null, 2)).toBe(1000);
+    expect(retryDelay(429, null, 3)).toBeNull(); // three tries, then the caller fails open
+    expect(retryDelay(429, "2", 1)).toBe(2000);
+    expect(retryDelay(429, "600", 1)).toBe(8000); // capped
+    expect(retryDelay(529, new Date(10_000).toUTCString(), 1, 7_000)).toBe(3000);
+    expect(retryDelay(500, null, 1)).toBeNull();
+    expect(retryDelay(400, "1", 1)).toBeNull();
   });
 });
