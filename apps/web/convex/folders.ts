@@ -124,8 +124,58 @@ export async function moveFolders(
   }
 }
 
-/** A folder as the explorer lists it. */
-export type Folder = { path: string; count: number; total: number; updatedAt: number };
+/** A folder as the explorer lists it; `about` is its scope note, when it has one. */
+export type Folder = {
+  path: string;
+  count: number;
+  total: number;
+  updatedAt: number;
+  about?: string;
+};
+
+/** The longest scope note a folder carries. */
+export const ABOUT_MAX = 160;
+
+/**
+ * A folder's one line when it has no scope note, from what's in it: its
+ * folders' names, then its newest titles ("runbooks, environments · Release
+ * process, Feature flags"). Pure.
+ */
+export function aboutFrom(folders: string[], titles: string[]): string {
+  return [folders.join(", "), titles.join(", ")].filter(Boolean).join(" · ");
+}
+
+/** How many folder names and newest titles a derived line reads (`aboutOf`). */
+export const ABOUT_NAMES = 3;
+export const ABOUT_TITLES = 2;
+
+/**
+ * The line under a folder's name: its scope note, else derived from its
+ * first ABOUT_NAMES folders and its ABOUT_TITLES newest concepts (two
+ * small indexed reads).
+ */
+export async function aboutOf(ctx: QueryCtx, ws: Id<"workspaces">, f: Folder): Promise<string> {
+  if (f.about) return f.about;
+  const kids =
+    f.total > f.count
+      ? await ctx.db
+          .query("folders")
+          .withIndex("by_workspace_parent_path", (q) => q.eq("workspaceId", ws).eq("parent", f.path))
+          .take(ABOUT_NAMES)
+      : [];
+  const newest =
+    f.count > 0
+      ? await ctx.db
+          .query("concepts")
+          .withIndex("by_workspace_dir_updated", (q) => q.eq("workspaceId", ws).eq("dir", f.path))
+          .order("desc")
+          .take(ABOUT_TITLES)
+      : [];
+  return aboutFrom(
+    kids.map((k) => folderName(k.path)),
+    newest.map((d) => d.title ?? d.cid),
+  );
+}
 
 /** The most folders one folder lists (the rest: `capped`). */
 export const FOLDERS_MAX = 200;
@@ -142,11 +192,12 @@ export async function childFolders(
     .withIndex("by_workspace_parent_path", (q) => q.eq("workspaceId", ws).eq("parent", parent))
     .take(max + 1);
   return {
-    folders: rows.slice(0, max).map(({ path, count, total, updatedAt }) => ({
+    folders: rows.slice(0, max).map(({ path, count, total, updatedAt, about }) => ({
       path,
       count,
       total,
       updatedAt,
+      ...(about ? { about } : {}),
     })),
     capped: rows.length > max,
   };
@@ -156,7 +207,13 @@ export async function childFolders(
 export async function folderOf(ctx: QueryCtx, ws: Id<"workspaces">, path: string) {
   const row = await folderRow(ctx, ws, path);
   return row
-    ? { path: row.path, count: row.count, total: row.total, updatedAt: row.updatedAt }
+    ? {
+        path: row.path,
+        count: row.count,
+        total: row.total,
+        updatedAt: row.updatedAt,
+        ...(row.about ? { about: row.about } : {}),
+      }
     : null;
 }
 

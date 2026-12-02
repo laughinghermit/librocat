@@ -22,6 +22,7 @@ import { appLabel } from "./apps";
 import { agentWork, conceptsNamed } from "./dashboard";
 import { surfaced } from "./errors";
 import {
+  aboutOf,
   beneath,
   childFolders,
   connectedOf,
@@ -108,6 +109,8 @@ const folderRowOf = (f: Folder, needs: Needs) => ({
   total: f.total,
   updatedAt: f.updatedAt,
   needs: needs.folders.get(f.path) ?? 0,
+  // Its scope note, when it has one.
+  about: f.about ?? null,
 });
 
 /** The top folders of a library not yet built, from its shelves: each shelf's concepts as its total. */
@@ -253,7 +256,14 @@ export const folder = mutation({
           path,
           name: path ? folderName(path) : "",
           crumbs: crumbsOf(path),
-          folders: kids.folders.map((f) => folderRowOf(f, needs)),
+          // Each with its line: its scope note, else what's in it (folders.ts aboutOf).
+          folders: await Promise.all(
+            kids.folders.map(async (f) => ({
+              ...folderRowOf(f, needs),
+              line: ws.foldersBuilt ? await aboutOf(c, ws._id, f) : "",
+            })),
+          ),
+          about: path && ws.foldersBuilt ? ((await folderOf(c, ws._id, path))?.about ?? null) : null,
           capped: kids.capped,
           files: rows.map((d) => ({
             id: d.cid,
