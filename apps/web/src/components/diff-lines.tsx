@@ -21,7 +21,7 @@ function Words({ l }: { l: DiffLine }) {
 /** A quiet mark before a line: − removed, + added. */
 function Gutter({ op }: { op: DiffLine["op"] | null }) {
   return (
-    <span aria-hidden="true" className="w-4 shrink-0 text-muted-foreground/70 select-none">
+    <span aria-hidden="true" className="w-4 shrink-0 text-muted-foreground select-none">
       {op === "add" ? "+" : op === "remove" ? "−" : ""}
     </span>
   );

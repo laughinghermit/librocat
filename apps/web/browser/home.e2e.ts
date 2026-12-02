@@ -150,7 +150,7 @@ test("the header row is the same on every screen: the breadcrumb, the search and
   // (one unit, within 1px); and the row's buttons in order: one line per screen, the same on each.
   const header = () =>
     browser.evaluate(() => {
-      const bar = document.querySelector('[data-slot="pane-bar"]')?.getBoundingClientRect();
+      const bar = document.querySelector('[data-slot="pane-bar-content"]')?.getBoundingClientRect();
       const field = document
         .querySelector('[data-slot="pane-bar"] [data-slot="search-field"]')
         ?.getBoundingClientRect();
@@ -175,12 +175,25 @@ test("the header row is the same on every screen: the breadcrumb, the search and
         buttons.join(" | "),
       ].join("; ");
     });
+  // One container: the breadcrumb's left edge is the content's, Add's right edge is the
+  // content's (a list's column heads and rows, a document's title and facts).
+  const edges = () =>
+    browser.evaluate(() => {
+      const start = document.querySelector('[data-slot="pane-bar-start"]')?.getBoundingClientRect();
+      const add = document
+        .querySelector('[data-slot="pane-bar-end"] [data-control="library.add-menu"]')
+        ?.getBoundingClientRect();
+      const content = document.querySelector('[data-slot="pane-content"]')?.getBoundingClientRect();
+      if (!start || !add || !content) return "missing";
+      return `left ${Math.round(start.left - content.left)}; right ${Math.round(add.right - content.right)}`;
+    });
   // A list.
   await app.open("/dashboard/concepts");
   await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
     timeout: 20_000,
   });
   const same = await header();
+  expect(await edges()).toBe("left 0; right 0");
   expect(same).toMatch(/off 0; .*; Ask Libro \| Add$/);
   // Ask Libro sits right after the field.
   expect(same).toMatch(/^field (\d+),(\d+); ask /);
@@ -190,6 +203,16 @@ test("the header row is the same on every screen: the breadcrumb, the search and
     timeout: 20_000,
   });
   expect(await header()).toBe(same);
+  expect(await edges()).toBe("left 0; right 0");
+  // The facts column ends at the container's right edge, Add's (beside the text from 1280).
+  expect(
+    await browser.evaluate(() => {
+      if (window.innerWidth < 1280) return 0;
+      const facts = document.querySelector('[data-slot="facts-side"]')?.getBoundingClientRect();
+      const content = document.querySelector('[data-slot="pane-content"]')?.getBoundingClientRect();
+      return facts && content ? Math.round(facts.right - content.right) : "missing";
+    }),
+  ).toBe(0);
   await expect(screen.getByRole("button", "Request a change")).toBeVisible();
   await expect(screen.getByRole("button", "Copy link")).toBeHidden();
   // A file: Delete is the last of the buttons under its title.

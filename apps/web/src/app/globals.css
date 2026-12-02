@@ -106,23 +106,16 @@
  *   lede     the line under a public page's title
  */
 /*
- * The one centred block a document and a Settings section share: the text's
- * measure (42rem), a gap and the facts column (16rem). Lists fill the pane;
- * everything else is this wide, so their left and right edges are the same.
+ * The pane's one container (docs/design.md, "The scale"): the header row's
+ * content, every list, every document and Settings sit in it, centred, so
+ * the breadcrumb's left edge is the list's and the document's, and Add's
+ * right edge is theirs. Up to 72rem; narrower, it fills the pane inside
+ * the pane's 16px padding.
  */
-@utility page-block {
+@utility pane-block {
   margin-inline: auto;
   width: 100%;
-  max-width: 61rem;
-}
-
-/* A list's block (Needs you, a folder, Files, History, search): up to 72rem,
-   centred like a document. Two widths, both centred: lists 72rem, documents
-   and Settings 61rem. Nothing spans a wide window. */
-@utility list-block {
-  margin-inline: auto;
-  width: 100%;
-  max-width: 72rem;
+  max-width: var(--container-pane);
 }
 
 @utility type-display {
@@ -249,6 +242,8 @@
    * legal pages); `form` for the sign-in screens' one column.
    */
   --container-page: 75rem;
+  /* The dashboard pane's one container (`pane-block`): header row, lists, documents, Settings. */
+  --container-pane: 72rem;
   --container-reading: 40rem;
   /* Inside a work page, which fills the pane: a description's measure, and a diff's. */
   --container-measure: 72ch;
@@ -260,6 +255,8 @@
    */
   --spacing-section: 2rem;
   --spacing-inner: 1rem;
+  /* Inside the dashboard's pane: between a page's parts (Settings' sections, a document's). */
+  --spacing-part: 1.5rem;
   /* Settings' left column: a section's name and its one line. */
   --spacing-aside: 15rem;
   --radius-sm: calc(var(--radius) * 0.6);
@@ -293,7 +290,8 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* Darker than shadcn's 0.556: 4.6:1 on the muted surface (a hovered row), 5.1:1 on white. */
+  --muted-foreground: oklch(0.54 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);

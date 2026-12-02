@@ -30,7 +30,7 @@ function SearchBar({
       data-slot="search-bar"
       data-open={open ? "" : undefined}
       className={cn(
-        "flex shrink-0 items-center gap-2 max-md:hidden max-md:data-open:absolute max-md:data-open:inset-0 max-md:data-open:z-20 max-md:data-open:flex max-md:data-open:bg-background max-md:data-open:px-4",
+        "flex shrink-0 items-center gap-2 max-md:hidden max-md:data-open:absolute max-md:data-open:inset-0 max-md:data-open:z-20 max-md:data-open:flex max-md:data-open:bg-background",
         className
       )}
       {...props}
@@ -93,7 +93,7 @@ function SearchField({
       <div
         data-slot="search-field"
         data-libro={libro ? "" : undefined}
-        className="flex h-8 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2.5 text-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 data-libro:border-primary data-libro:ring-3 data-libro:ring-primary/25 max-md:flex-1 md:w-56 lg:w-72 2xl:w-96"
+        className="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2.5 text-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 data-libro:border-primary data-libro:ring-3 data-libro:ring-primary/25 max-md:flex-1 md:w-56 lg:w-72 2xl:w-96"
       >
         {libro ? (
           <SparklesIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
@@ -152,7 +152,7 @@ function SearchModeToggle({
   ...props
 }: React.ComponentProps<typeof Toggle> & { children: React.ReactNode }) {
   return (
-    <Toggle size="sm" {...props}>
+    <Toggle size="default" {...props}>
       <SparklesIcon aria-hidden="true" />
       <span className="max-sm:sr-only">{children}</span>
     </Toggle>

@@ -66,7 +66,7 @@ type RowMenu = ReturnType<typeof createMenuController<RowTarget>>
 const RowMenuContext = React.createContext<RowMenu | null>(null)
 
 const MENU_ITEM =
-  "relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+  "relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
 
 function Grid({
   className,
@@ -238,7 +238,7 @@ function GridColumn({
       ) : (
         // The name's heading starts over the names, past the icons. The indent is
         // inside the column, so it stays as wide as the rows' own name cell.
-        <span className={cn("flex min-w-0 items-center", media ? "pl-11.5" : "pl-7.5")}>
+        <span className={cn("flex min-w-0 items-center", media ? "pl-10" : "pl-6")}>
           {inner}
         </span>
       )}
@@ -329,7 +329,7 @@ function GridName({
   children: React.ReactNode
 }) {
   return (
-    <div role="cell" className="flex min-w-0 flex-1 items-center gap-3.5">
+    <div role="cell" className="flex min-w-0 flex-1 items-center gap-2">
       {icon && (
         <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&_svg]:size-4">
           {icon}
@@ -342,16 +342,13 @@ function GridName({
               href={href}
               prefetch={false}
               aria-label={label}
-              className={cn(
-                "truncate outline-none after:absolute after:inset-0",
-                line !== undefined && "font-medium"
-              )}
+              className="truncate font-medium outline-none after:absolute after:inset-0"
             >
               {children}
               <LinkPending />
             </NavLink>
           ) : (
-            <span className={cn("truncate", line !== undefined && "font-medium")}>{children}</span>
+            <span className="truncate font-medium">{children}</span>
           )}
           {count !== undefined && (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{count}</span>
@@ -426,7 +423,7 @@ function GridActions({
     <div
       role="cell"
       className={cn(
-        "relative z-10 flex min-w-0 shrink-0 items-center max-md:w-full max-md:justify-start max-md:pl-7.5",
+        "relative z-10 flex min-w-0 shrink-0 items-center max-md:w-full max-md:justify-start max-md:pl-6",
         kind === "decide" ? "gap-2" : "gap-1",
         CELL[kind],
         className

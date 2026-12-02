@@ -40,7 +40,7 @@ export function Section({
   return (
     <section
       id={id}
-      className="grid grid-cols-1 gap-inner border-t py-section first:border-t-0 first:pt-0 md:grid-cols-[var(--spacing-aside)_minmax(0,1fr)] md:gap-x-12"
+      className="grid grid-cols-1 gap-inner border-t py-part first:border-t-0 first:pt-0 md:grid-cols-[var(--spacing-aside)_minmax(0,1fr)] md:gap-x-12"
     >
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="type-heading">{title}</h2>
@@ -90,7 +90,7 @@ export function SettingsSection({
 }) {
   return (
     // The hairline is the wrapper's: a fieldset's own border would run through its legend.
-    <div id={id} className="border-t py-section first:border-t-0 first:pt-0">
+    <div id={id} className="border-t py-part first:border-t-0 first:pt-0">
       <FieldSet className="min-w-0">
         {/* A heading inside the legend: a screen reader's list of headings still names the section. */}
         <FieldLegend className="mb-2">
@@ -172,7 +172,7 @@ export function Sections({
   ruled?: boolean;
 }) {
   return (
-    <div className={ruled ? "flex flex-col border-t pt-section empty:hidden" : "flex flex-col"}>
+    <div className={ruled ? "flex flex-col border-t pt-part empty:hidden" : "flex flex-col"}>
       {children}
     </div>
   );
@@ -235,7 +235,7 @@ export function FactRow({
       <NavLink
         href={href}
         prefetch={false}
-        className="flex min-w-0 items-center gap-2 rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:text-primary focus-visible:underline [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+        className="flex min-w-0 items-center gap-2 rounded-sm underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:text-primary focus-visible:underline [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
       >
         {icon}
         <span className="truncate">{title}</span>

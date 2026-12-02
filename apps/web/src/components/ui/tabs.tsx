@@ -56,7 +56,7 @@ const tabVariants = cva(
     variants: {
       variant: {
         pill: "text-muted-foreground hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground data-pressed:bg-muted data-pressed:text-foreground data-selected:bg-muted data-selected:text-foreground",
-        line: "text-foreground/60 after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 after:transition-opacity aria-[current=page]:text-foreground aria-[current=page]:after:opacity-100 data-selected:text-foreground data-selected:after:opacity-100",
+        line: "text-muted-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 after:transition-opacity aria-[current=page]:text-foreground aria-[current=page]:after:opacity-100 data-selected:text-foreground data-selected:after:opacity-100",
       },
       size: {
         default: "h-8 px-3 text-sm",

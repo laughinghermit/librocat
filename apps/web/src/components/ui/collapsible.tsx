@@ -71,7 +71,7 @@ function Reveal({ summary, children }: { summary: React.ReactNode; children: Rea
       <CollapsibleTriggerPrimitive
         data-control="library.row"
         onPointerDown={quietFocus()}
-        className="group/reveal flex w-full items-start gap-1.5 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="group/reveal flex w-full items-start gap-2 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <ChevronRightIcon
           aria-hidden="true"
@@ -79,7 +79,7 @@ function Reveal({ summary, children }: { summary: React.ReactNode; children: Rea
         />
         <span className="min-w-0">{summary}</span>
       </CollapsibleTriggerPrimitive>
-      <CollapsiblePanelPrimitive className="pt-2 pl-5.5">{children}</CollapsiblePanelPrimitive>
+      <CollapsiblePanelPrimitive className="pt-2 pl-6">{children}</CollapsiblePanelPrimitive>
     </CollapsiblePrimitive>
   )
 }

@@ -137,16 +137,16 @@ it or quieten it.
 | What | Class or token | Use |
 | --- | --- | --- |
 | Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | The public header, footer and sections, Connect's page. The explorer takes the window's whole width instead |
-| Page block | `page-block` (61rem, centred) | A document (its text at 42rem, a 3rem gap, its facts at 16rem) and every Settings page: the same left and right edges |
-| List block | `list-block` (72rem, centred) | Every list (Needs you, a folder, Files, History, search): column heads, hairlines and the pager span the block. Two widths, both centred: lists 72rem, documents and Settings 61rem; nothing spans a wide window. The header row alone is the pane's width, so it is the same on every screen |
+| Pane container | `pane-block` (`--container-pane`, 72rem, centred) | The dashboard pane's one container: the header row's content, every list, every document, Settings and New library (Connect's page keeps `frame`). The breadcrumb's left edge is the list's and the document's; Add's right edge is theirs; the search is centred in it. Below 72rem + padding it fills the pane inside its 16px padding. Only the header row's hairline spans the pane |
 | Reading width | `max-w-reading` (40rem) | Prose: an opened concept's text, legal pages, a section's note |
 | Form width | `max-w-form` (22rem) | The auth column, a single-field form (`SaveField`) |
 | Between sections | `gap-section`, `py-section`, `pt-section` (2rem) | Under a header, between sections, between a body and its sections |
+| Between a pane's parts | `py-part`, `pt-part` (24px) | Between Settings' sections and a document's parts (`Section`) |
 | Inside a section | `gap-inner` (1rem) | Between the things a section holds |
 | Tight | `gap-2` (8px), `gap-1` (4px) | A title and its meta line; a heading and its line; a row's title and line |
 | Section's left column | `--spacing-aside` (15rem) | `Section` only |
 | Ink | `text-foreground` | Titles, values |
-| Secondary | `text-muted-foreground` | Meta lines, notes, a row's line, who and when |
+| Secondary | `text-muted-foreground` (`oklch(0.54 0 0)`: 5.1:1 on white, 4.6:1 on `muted`) | Meta lines, notes, a row's line, who and when. With ink and green, the only three text colours: no `/60`, `/80` tints |
 | Hairline | `border` (one colour) | Between rows and sections, around controls |
 | Hover, chosen pill | `bg-muted` | Rows (`/40`), ghost buttons, the chosen pill |
 | Accent | `bg-primary`, `text-primary`, `ring` | The one filled button, links, focus, progress, the Needs you dot |
@@ -168,30 +168,39 @@ Type, one class per level, never `text-2xl` and the like on a page:
 | Body, secondary | `text-sm`, `text-xs text-muted-foreground` | Rows, forms, notes; a row's gist, table heads, fact labels |
 | Mono | `font-mono` | Only what a person copies: a command, a path, an id, code in a diff |
 
-**One type and size scale** for the dashboard, from the wrappers (a page
-never sets these):
+**The scale**, one for the dashboard, on a 4px baseline, from the
+wrappers (a page never sets these). Every size is a whole pixel (the
+root is 16px; no rem yields a fraction), and only the serif titles have
+letter-spacing.
 
-| Role | Size / line height / weight |
-| --- | --- |
-| UI text: tree rows, list rows, buttons, inputs, the breadcrumb, fact values | 14px / 20px (`text-sm`), regular; the open place medium |
-| Secondary: a row's gist, a folder's line, table heads, fact labels, badges | 12px (`text-xs`), never smaller |
-| Reading body, in a document | 16px / 1.625 (`text-base leading-relaxed`); code in it 14px |
-| Document and page title | `type-title`: Literata 30px / 1.2, medium (500) |
-| Section heading, a Settings legend | `type-heading`: Plex Sans 16px / 1.5, medium |
-| Dialog title | `type-subtitle`: Literata 20px / 1.35, medium |
+| Element | Height | Size / line height | Weight | Colour |
+| --- | --- | --- | --- | --- |
+| Header row | 56px (`h-14`), its hairline the pane's width | | | |
+| Header controls: search field, Ask Libro, Add (and Connect) | 36px (`h-9`, `default`) | 14px / 20px | 500 (field text 400) | ink; Ask Libro on is green |
+| Breadcrumb | | 14px / 20px | 400; the last crumb ink | muted, last ink |
+| Pane top padding | 16px over the content (`pt-4`) | | | |
+| Tree row, Settings nav row | 32px (`h-8`; 44px to touch), 4px apart, 16px more indent each depth | 14px / 20px | 400; the open place 500 on `bg-muted` | ink |
+| List column heads | 36px | 12px / 16px | 500 | muted |
+| List row | 40px; a folder's two lines 56px; 44px on a phone | 14px / 20px | name 500, cells 400 | ink; cells muted |
+| A row's gist, a folder's line, a count | | 12px / 16px (the line 12/20) | 400 | muted |
+| Row buttons | 32px (`sm`) | 14px | first answer `outline` 500; second `subtle` 400 | ink; second muted, ink on hover |
+| Chips (`Badge`) | 20px | 12px / 16px | 400 | ink |
+| Meta: who and when, under a title | | 12px / 16px (the scale has no 13) | 400 | muted |
+| Fact label / value | | 14px / 20px | 400 | muted / ink |
+| Section heading, a Settings legend | | `type-heading`: Plex Sans 16px / 24px | 500 | ink |
+| Document and page title | | `type-title`: Literata 30px / 36px, -0.025em | 500 | ink |
+| Dialog title | | `type-subtitle`: Literata 20px / 27px | 500 | ink |
+| Reading body, in a document | | 16px / 26px (`text-base leading-relaxed`); code in it 14px | 400 (its headings 500) | ink |
+| Links, what waits | | as the text | as the text | green (`text-primary`) |
+| Button `default` / `sm` / `xs`; input | 36 / 32 / 24px; input 36px | 14px (xs 12) | 500 | |
+| Icon; icon to its text | 16px; 8px (`gap-2`) in the tree, lists, buttons, facts and menus | | | |
+| Gap between a pane's parts | 24px (`part`) | | | |
 
-| Control | Height |
-| --- | --- |
-| Button `default` | 36px (`h-9`) |
-| Button `sm`: dense rows and the whole header row (search, Add, Connect until an agent has connected) | 32px (`h-8`) |
-| Button `xs` | 24px (`h-6`), its words 12px |
-| Input | 36px |
-| Icon | 16px |
-| Tree row | 36px (44px to touch) |
-| List row | 40px, one line; 56px, a folder's two lines; 44px on a phone |
-
-Before 2026-12-02 the default button was 32px, `sm` 28px at 12.8px,
-inputs and tree rows 32px, and a document's body 14px.
+Before 2026-12-02: tree rows 36px with a 14px indent step and `/80`
+ink, header controls 32px, a list's names 400, chips 12px/500, the meta
+line 14px, an icon 14px from a row's name, a menu's 6px, a 61rem block
+for documents and Settings beside a 72rem one for lists, and the header
+row's content across the pane's whole width.
 
 ## Components
 
@@ -201,7 +210,8 @@ inputs and tree rows 32px, and a document's body 14px.
 | --- | --- |
 | `default` (filled green) | The screen's one primary action |
 | `outline` | Every other action |
-| `ghost` | The way back; a row's way out beside its outlined decision (Dismiss, Reject) |
+| `ghost` | The way back |
+| `subtle` | A row's way out beside its outlined decision (Dismiss, Reject, ⋯): muted words at 400, ink on hover |
 | `secondary` | A button inside a field (Save a link) |
 | `destructive` | Only the confirm step of something that can't be undone (`ConfirmButton`) |
 | `link`, `quiet` | Text with no box: a link in a sentence, a quiet foot link |
@@ -209,8 +219,8 @@ inputs and tree rows 32px, and a document's body 14px.
 | Size | Use |
 | --- | --- |
 | `xs` (24px) | A copy button inside a field (`icon-xs`) |
-| `sm` (32px) | In rows (a grid's action column), section actions, everything in the header row |
-| `default` (36px) | Forms and Settings' rows |
+| `sm` (32px) | In rows (a grid's action column), section actions |
+| `default` (36px) | Forms, Settings' rows, and the header row (the search field, Ask Libro, Add, Connect) |
 | `lg` (40px) | Not used in the dashboard |
 | `xl` | Only the landing page |
 
@@ -442,16 +452,18 @@ the section's parts, each a legend over its fields (`SettingsSection`,
 `SettingRow`). Connect's page and New library sit in the pane under a
 header row that names them.
 
-**Two page widths.** Lists (Needs you, a folder, Files, History, a
-search) fill the pane. A document and every Settings page (and New
-library) share the one centred block (`page-block`, 61rem), so a concept
-and a Settings page have the same left and right edges; at 1280 wide the
-block fills the pane inside its normal padding. Settings' tables
-(members, invites, agents) span the block.
+**One container.** Everything in the pane sits in one centred container
+(`pane-block`, 72rem): the header row's content, lists (Needs you, a
+folder, Files, History, a search), a document, every Settings page, New
+library. The breadcrumb starts where the list and the document start,
+Add ends where they end, and the search is centred between. Narrower
+than that (1280 wide with the tree), the container fills the pane inside
+its 16px padding. Settings' tables (members, invites, agents) span it;
+a single field stays at `max-w-form`.
 
 **A work page** (a change request, a merge) is not prose and not a
-list, and fills the pane exactly as a list does: the same left and right
-padding (`px-4`), no width of its own. Inside it, words keep a measure
+list, and spans the container exactly as a list does, no width of its
+own. Inside it, words keep a measure
 and stay left: a description or a note at `max-w-measure` (72ch), a diff
 or a proposed text at `max-w-diff` (100ch).
 
@@ -534,10 +546,11 @@ its own page. A folder's Request
 a change is in its row's right-click menu.
 
 *The document* (`Pane file facts`): the header row (the breadcrumb up
-its folders, the search, Add), and under it one centred block (`page-block`): from `xl`
-(1280px) the text at its measure (42rem) and, right beside it with a
-gap, the facts column (16rem); below `xl` a centred reading column
-(`max-w-2xl`) with the facts under the text. The text column holds the
+its folders, the search, Add), and under it the pane's container (`pane-block`): from `xl`
+(1280px) the text at its measure (42rem) from the container's left edge
+and, after a 3rem gap, the facts column filling the rest to its right
+edge (Add's; at least 16rem); below `xl` a reading column (`max-w-2xl`)
+at the left edge with the facts under the text. The text column holds the
 title in the book face with its one action at the right end of the
 same line (a concept's Request a change, outline, icon and word, for
 Editors and Admins; `FileHead action`), the description as the gist
@@ -600,7 +613,7 @@ A folder has no Read view (removed 2026-12-02): `?view=read` redirects
 to the folder's own address.
 
 **A work page opens alone, and uses the width.** A change request and a
-merge fill the pane under the header row (`Pane file wide`): a diff is
+merge span the pane's container under the header row (`Pane file wide`): a diff is
 the one content that needs the room.
 
 ```
@@ -766,7 +779,7 @@ agent does next).
 
 ```
 PaneBar crumbs="Settings › Team" bare       the breadcrumb alone
-page-block                                  the document's edges
+pane-block                                  the pane's one container
   Notices
   SettingsSection (FieldSet): legend, one muted line, its action
     SettingRows (FieldGroup)
@@ -797,7 +810,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | `button` | `hit-area`; `quiet` variant; `link` is always underlined | 44px touch; text links look one way |
 | `tabs`, `toggle-group` | `line` and `pill` looks only; `ToggleGroup` is the pill | Two tab looks for the whole app |
 | `item` | `flush`, `line`, `row` variants with hairlines and 44px rows; `ItemEntry`, `ItemMeta`, `ItemGroupLabel`; `ItemActions wrap` a column of one width from `sm`; no `outline`/`muted` | Sections' rows are hairline rows |
-| `tree`, `drawer`, `breadcrumb`, `grid` | Ours, with no shadcn recipe to match for `grid`: hairlines, `bg-muted` for the place that's open, 36px tree rows (44px to touch); the drawer opens from the left only | The explorer |
+| `tree`, `drawer`, `breadcrumb`, `grid` | Ours, with no shadcn recipe to match for `grid`: hairlines, `bg-muted` for the place that's open, 32px tree rows (44px to touch), 16px indent per depth; the drawer opens from the left only | The explorer |
 | `collapsible` | `Details`: a quiet 44px trigger with a chevron | A file's one disclosure |
 | `toggle` | An outline button that fills green while pressed | Ask Libro, beside the search |
 | `search-bar` | Ours: the header's field (UI SDK's Autocomplete), Ask Libro beside it, the ready questions under it; across the row on a phone | The header's search |

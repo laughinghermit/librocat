@@ -23,7 +23,7 @@ function Tree({ className, ...props }: React.ComponentProps<typeof TreePrimitive
     <TreePrimitive
       mode="none"
       data-control="library.tree"
-      className={cn("flex flex-col gap-px text-sm outline-none", className)}
+      className={cn("flex flex-col gap-1 text-sm outline-none", className)}
       {...props}
     />
   )
@@ -34,14 +34,15 @@ function TreeItem({ className, ...props }: React.ComponentProps<typeof TreeItemP
 }
 
 /**
- * An item's row: 32px (44px to touch), indented by its depth, the current
- * one on the quiet surface. Render it as a `NavLink` for a place to go.
+ * An item's row: 32px (44px to touch; shadcn's sidebar menu button),
+ * 16px further in at each depth, 4px between rows, the current one on the
+ * quiet surface in 500. Render it as a `NavLink` for a place to go.
  */
 function TreeItemLabel({ className, ...props }: React.ComponentProps<typeof TreeItemLabelPrimitive>) {
   return (
     <TreeItemLabelPrimitive
       className={cn(
-        "relative flex h-9 min-w-0 cursor-default items-center gap-2 rounded-md pr-2 pl-[calc(var(--tree-level)*0.875rem-0.5rem)] text-foreground/80 outline-none select-none hover:bg-muted/60 hover:text-foreground pointer-coarse:h-11 data-current:bg-muted data-current:font-medium data-current:text-foreground group-focus-visible/tree-item:ring-2 group-focus-visible/tree-item:ring-ring/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex h-8 min-w-0 cursor-default items-center gap-2 rounded-md pr-2 pl-[calc(var(--tree-level)*1rem-0.5rem)] text-foreground outline-none select-none hover:bg-muted/60 hover:text-foreground pointer-coarse:h-11 data-current:bg-muted data-current:font-medium data-current:text-foreground group-focus-visible/tree-item:ring-2 group-focus-visible/tree-item:ring-ring/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -79,7 +80,7 @@ function TreeItemSpacer() {
 }
 
 function TreeGroup({ className, ...props }: React.ComponentProps<typeof TreeGroupPrimitive>) {
-  return <TreeGroupPrimitive className={cn("flex flex-col gap-px", className)} {...props} />
+  return <TreeGroupPrimitive className={cn("flex flex-col gap-1", className)} {...props} />
 }
 
 export { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, TreeItemSpacer }

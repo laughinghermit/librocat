@@ -76,7 +76,7 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
           render={
             <Button
               variant="outline"
-              size="sm"
+              size="default"
               disabled={busy !== null}
               {...agentMark("library.add-menu")}
             />

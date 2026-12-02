@@ -7,6 +7,13 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- The dashboard reads as one system: the header row, lists, documents
+  and Settings share one centred column, so the breadcrumb, the rows and
+  a document start on the same line and Add ends where they end. Tree
+  rows are compact again (32px), the search, Ask Libro and Add are one
+  height, names in lists are medium weight, chips no longer look bolder
+  than their neighbours, and muted text is a touch darker so it reads on
+  a hovered row.
 - Search is a field again, with Ask Libro right beside it, like a
   librarian at the desk. Type words and press Enter to search, free;
   press Ask Libro first and Enter asks Libro (one credit), with ready
