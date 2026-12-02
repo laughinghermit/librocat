@@ -18,26 +18,16 @@ test("a paid library saves a link, and lands on its page", async ({ app, screen,
   await expect(screen.getByRole("heading", "About | librocat").first()).toBeVisible();
 });
 
-test("a library attaches a text file, and lands on its page", async ({ app, screen, browser }) => {
-  await signIn(browser, "sources-file", "individual");
+test("a library attaches a PDF and sees its pages; a recording is refused, with what to keep instead", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await signIn(browser, "sources-pdf", "individual");
   await app.open("/dashboard");
   // The picker works once the page is live: it then puts the tab it opened on in the address.
   await expect(browser).toHaveURL(/\/dashboard\/concepts/);
   // The picker's input is hidden behind Add › Attach files.
-  await expect(browser.locator('input[type="file"]')).toHaveCount(1);
-  await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/notes.md"]);
-  await expect(browser).toHaveURL(/\/dashboard\/sources\//, { timeout: 30_000 });
-  // A Markdown file has one view: its text, formatted, once it's read.
-  await expect(screen.getByRole("heading", "Release checklist")).toBeVisible({ timeout: 30_000 });
-  // No concept cites it yet: the page says what to ask an agent.
-  await expect(screen.getByText("None yet. Ask your agent:")).toBeVisible();
-  await expect(screen.getByRole("button", "Copy prompt")).toBeVisible();
-});
-
-test("a library attaches a PDF and sees its pages", async ({ app, screen, browser }) => {
-  await signIn(browser, "sources-pdf", "individual");
-  await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/concepts/);
   await expect(browser.locator('input[type="file"]')).toHaveCount(1);
   await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/one-page.pdf"]);
   await expect(browser).toHaveURL(/\/dashboard\/sources\//, { timeout: 30_000 });
@@ -45,11 +35,9 @@ test("a library attaches a PDF and sees its pages", async ({ app, screen, browse
     timeout: 30_000,
   });
   await expect(screen.getByText("1 page")).toBeVisible({ timeout: 30_000 });
-});
 
-test("a recording is refused, with what to keep instead", async ({ app, screen, browser }) => {
-  await signIn(browser, "sources-audio", "individual");
-  await app.open("/dashboard");
+  // The PDF waits in Needs you for a concept to cite it: back on Concepts' own address.
+  await app.open("/dashboard/concepts");
   await expect(browser).toHaveURL(/\/dashboard\/concepts/);
   await expect(browser.locator('input[type="file"]')).toHaveCount(1);
   await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/memo.mp3"]);
@@ -94,6 +82,11 @@ test("Files is a tab: its own search narrows the files, and one opens", {
   await expect(browser.locator('input[type="file"]')).toHaveCount(1);
   await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/notes.md"]);
   await expect(browser).toHaveURL(/\/dashboard\/sources\//, { timeout: 30_000 });
+  // A Markdown file has one view: its text, formatted, once it's read.
+  await expect(screen.getByRole("heading", "Release checklist")).toBeVisible({ timeout: 30_000 });
+  // No concept cites it yet: the page says what to ask an agent.
+  await expect(screen.getByText("None yet. Ask your agent:")).toBeVisible();
+  await expect(screen.getByRole("button", "Copy prompt")).toBeVisible();
   // From Concepts, the Files tab, in place.
   await app.open("/dashboard/concepts");
   await screen.getByRole("link", /^Files \d/).tap();

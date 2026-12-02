@@ -1,4 +1,4 @@
-/** The public site: the landing page and the legal pages, signed out. */
+/** The public site, signed out: the landing page, Connect, the legal pages, and the sign-in pages. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
@@ -55,18 +55,21 @@ test("the landing page says what librocat is and how to start", async ({ app, sc
   await expect(screen.getByText(/Sales tax or VAT is added at checkout/)).toBeVisible();
 });
 
-for (const [path, heading] of [
-  ["/terms", /Terms/],
-  ["/privacy", /Privacy/],
-  ["/security", /Security/],
-  ["/disclaimer", /Disclaimer/],
-  ["/about", /About|librocat/],
-] as const) {
-  test(`${path} opens with its heading`, async ({ app, screen }) => {
+test("every other public page opens with its heading", async ({ app, screen }) => {
+  for (const [path, heading] of [
+    ["/terms", /Terms/],
+    ["/privacy", /Privacy/],
+    ["/security", /Security/],
+    ["/disclaimer", /Disclaimer/],
+    ["/about", /About|librocat/],
+    ["/sign-in", /^Welcome back$/],
+    ["/sign-up", /^Create your account$/],
+    ["/reset-password", /^Reset your password$/],
+  ] as const) {
     await app.open(path);
-    await expect(screen.getByRole("heading", { level: 1 })).toContainText(heading);
-  });
-}
+    await expect(screen.getByRole("heading", { level: 1 })).toHaveText(heading);
+  }
+});
 
 test("every way to connect, in public: coding agents, every agent at once, desktop agents", async ({
   app,

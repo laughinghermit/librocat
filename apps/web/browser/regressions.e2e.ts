@@ -42,7 +42,8 @@ test("sign-up refuses an address longer than 254 characters", async ({ app, scre
 test("a copy button copies, or says it could not", async ({ app, screen }) => {
   await app.open("/");
   await screen.getByRole("button", "Copy").first().tap();
-  await expect(screen.getByText(/Copied to clipboard|Could not copy/)).toBeVisible();
+  // The toast, and the live region that reads it out: either says it.
+  await expect(screen.getByText(/Copied to clipboard|Could not copy/).first()).toBeVisible();
 });
 
 test("Billing says why seats could not change", { session: "team" }, async ({ app, screen }) => {
@@ -214,14 +215,3 @@ test("the dashboard's address opens the Library, with the two places in the bar"
     await expect(browser).toHaveURL(to, { timeout: 15_000 });
   }
 });
-
-for (const [path, title] of [
-  ["/sign-in", "Welcome back"],
-  ["/sign-up", "Create your account"],
-  ["/reset-password", "Reset your password"],
-] as const) {
-  test(`${path} names itself in a heading`, async ({ app, screen }) => {
-    await app.open(path);
-    await expect(screen.getByRole("heading", { level: 1 })).toHaveText(title);
-  });
-}

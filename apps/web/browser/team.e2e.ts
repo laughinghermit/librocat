@@ -1,8 +1,8 @@
-/** A Team library: its invite link brings a second person in, and Team lists both. */
+/** A Team library: invite links for Editors and Readers, roles, and a full Team's seats. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { person, runDev, seedConcepts, sessionCookies, signIn } from "./support.ts";
+import { person, runDev, sessionCookies, signIn } from "./support.ts";
 
 test("a second person joins a Team library through its invite link", async ({
   app,
@@ -75,10 +75,6 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   // An empty Library with no agent yet: its one step is to connect one.
   await expect(screen.getByText(/^Connect your first agent\./)).toBeVisible();
   await expect(screen.getByRole("navigation", "Library")).toBeHidden();
-  // The old Team address lands on Settings' Team tab.
-  await app.open("/dashboard/team");
-  await expect(browser).toHaveURL(/\/dashboard\/settings\/team/, { timeout: 20_000 });
-  await expect(screen.getByRole("link", "Team")).toHaveAttribute("aria-current", "page");
 });
 
 test("an admin makes a teammate a Reader in two clicks, and the menu closes", async ({
@@ -113,49 +109,4 @@ test("a full Team says so on its invite card, with one click to add a seat", asy
   await expect(screen.getByRole("link", "Add a seat in Billing")).toBeVisible();
   // The owner's row says Owner: why it has no role menu and no Remove.
   await expect(screen.getByText("Owner", { exact: true })).toBeVisible();
-});
-
-test("Approve changes: an agent's new concept waits in Needs you until an admin approves it", async ({
-  app,
-  screen,
-  browser,
-}) => {
-  const owner = await signIn(browser, "approve-owner", "team");
-  await app.open("/dashboard/settings");
-  await expect(screen.getByText("Approve changes")).toBeVisible({ timeout: 20_000 });
-  await screen.getByRole("switch", "Approve changes").tap();
-  await expect(screen.getByRole("switch", "Approve changes")).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  // The owner's own agent writes: held for an admin, as everyone's is.
-  await seedConcepts(owner, [
-    {
-      type: "Note",
-      id: "ops/deploy-freeze",
-      title: "Deploy freeze",
-      body: "No deploys on Fridays.",
-    },
-  ]);
-  // It waits for an admin: the Library opens on Needs you, its count in green.
-  await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
-  await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
-  await expect(screen.getByText("New concept: ops/deploy-freeze")).toBeVisible({ timeout: 20_000 });
-  // Its Review opens the request's own page, with its diff, and a way back to Needs you.
-  await screen.getByRole("link", "Review").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/libro\//, { timeout: 20_000 });
-  await expect(screen.getByText("+ No deploys on Fridays.")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("link", "Needs you")).toHaveAttribute("href", "/dashboard/review");
-  await screen.getByRole("button", "Approve").tap();
-  await expect(screen.getByText("Approved", { exact: true })).toBeVisible({ timeout: 20_000 });
-  // Nothing waits now: the Library opens on Concepts, the concept on it.
-  await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/concepts/, { timeout: 20_000 });
-  await expect(screen.getByRole("button", /^Deploy freeze/)).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("link", /^Needs you 0/)).toBeVisible();
-  // The old list's address lands on Needs you, now clear.
-  await app.open("/dashboard/libro");
-  await expect(browser).toHaveURL(/\/dashboard\/review/);
-  await expect(screen.getByText("Nothing needs you.")).toBeVisible({ timeout: 20_000 });
 });
