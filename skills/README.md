@@ -18,8 +18,8 @@ these files; `node scripts/skills.ts` rewrites it after an edit.
   transcript: librocat keeps text and pictures only.
 - **`knowledge-review`**: work Libro's review shelf with the person, weed,
   add the concepts a codebase lacks, and ship the library as a PR; and the
-  library's settings through `manage_library` (its name, turning
-  approvals on, roles), always after a preview the person said yes to.
+  library's settings through `manage_library`, always after a preview the
+  person said yes to.
 - **`drive-dashboard`**: use the dashboard for the person from a browser
   that has it open, through the page's own tools (WebMCP): what's free,
   what the person confirms in the page, what only they can do.

@@ -887,7 +887,7 @@ run(
 );
 
 run(
-  "manage_library: an Editor's agent is refused; an Admin's previews, then renames and turns approvals on, never off",
+  "manage_library: an Editor's agent is refused; an Admin's previews, then renames and invites on confirm",
   async () => {
     const tag = Date.now().toString(36);
     const admin = runDev("dev:issueTestAccessToken", {
@@ -922,13 +922,21 @@ run(
       await call(asAdmin, "manage_library", { action: "rename", name, confirm: true }),
     ).toEqual({ done: true, library: { name, slug: library.slug } });
 
-    expect((await call(asAdmin, "status", {})).library.name).toBe(name);
-
-    // Invites stay on the dashboard: the tool says where.
-    expect((await call(asAdmin, "manage_library", { action: "invite" })).error).toMatch(
-      /^Invites are made by an Admin in the dashboard: Settings › Team \(.+\/dashboard\/settings\/team\)\.$/,
-    );
-
+    // An invite by email (a reserved domain: the email is skipped, not sent).
+    const email = `maya-${tag}@librocat.example`;
+    const invite = await call(asAdmin, "manage_library", { action: "invite", email });
+    expect(invite.preview).toMatch(/^Email an invite to maya-.+ as an Editor .+ 1 of 1 free seat/);
+    expect(
+      await call(asAdmin, "manage_library", { action: "invite", email, confirm: true }),
+    ).toMatchObject({ done: true, invited: email, role: "editor" });
+    const after = await call(asAdmin, "status", {});
+    expect(after.library.name).toBe(name);
+    expect(after.seats).toEqual({ total: 3, used: 2, waiting: 1 });
+    expect(after.invites).toEqual([{ email, role: "editor", expires_at: expect.any(String) }]);
+    // The Team is full now: the next invite is refused as it is.
+    expect(
+      (await call(asAdmin, "manage_library", { action: "invite", email: `b-${email}` })).error,
+    ).toMatch(/no free seat for an invite/);
     // Approve changes: an agent turns it on, never off.
     expect(
       (await call(asAdmin, "manage_library", { action: "set_approvals", on: false, confirm: true }))

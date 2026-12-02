@@ -18,6 +18,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { agentAllowed, noteUse, pickOf } from "./agents";
+import { selfHosted } from "./ai";
 import { requestChange, requestsOf, SET_TERM_HELD } from "./changes";
 import { questionsOf, waitingOf } from "./dashboard";
 import { surfaced } from "./errors";
@@ -25,7 +26,7 @@ import * as files from "./files";
 import { creditsForAgent, teamForAgent, teamOf } from "./home";
 import { decideProposal, openShelf, proposeOnShelf } from "./libro";
 import { limitCalls, monthlyLeft } from "./limits";
-import { manageIn, requestOf } from "./manage";
+import { emailedInvites, inviteLive, manageIn, requestOf, seatsFor } from "./manage";
 import {
   belongsTo,
   bySlug,
@@ -487,6 +488,8 @@ async function statusFor(ctx: MutationCtx, ws: Doc<"workspaces">, userId: string
     ...counts,
     // "Approve changes": agents' writes wait for an Admin (convex/changes.ts).
     approvals: ws.approvals === true,
+    // An Admin's agent, which can invite (manage_library): the seats and the invites waiting.
+    ...(admin ? await seatsAndInvites(ctx, ws) : {}),
     // Libro's credits used and left this month; pay-as-you-go's money, an Admin's agent only.
     ...(index_credits ? { index_credits: creditsForAgent(index_credits, admin) } : {}),
     // Calls, writes, and file links in 30 days, refilled day by day, and left now.
@@ -504,17 +507,32 @@ async function statusFor(ctx: MutationCtx, ws: Doc<"workspaces">, userId: string
   };
 }
 
+/** For an Admin's `status`: the seats (librocat.com's plans only) and the emailed invites waiting. */
+async function seatsAndInvites(ctx: MutationCtx, ws: Doc<"workspaces">) {
+  const now = Date.now();
+  const waiting = (await emailedInvites(ctx, ws._id)).filter((r) => inviteLive(r, now));
+  return {
+    ...(selfHosted() ? {} : { seats: await seatsFor(ctx, ws, waiting.length) }),
+    invites: waiting.map((r) => ({
+      email: r.email,
+      role: r.role === "reader" ? "reader" : "editor",
+      expires_at: new Date(r.expiresAt ?? now).toISOString().slice(0, 10),
+    })),
+  };
+}
+
 // ---- managing the library (convex/manage.ts) ------------------------------
 //
-// An Admin's agent renames the library, turns Approve changes on, and
-// changes a person's role, as its person, in the library it signed in to,
-// under the same rules as the dashboard (manage.ts). Without `confirm`, a call changes nothing and returns what it
+// An Admin's agent renames the library, switches Approve changes, invites
+// someone by email, and changes a person's role, as its person, in the
+// library it signed in to, under the same rules as the dashboard
+// (manage.ts). Without `confirm`, a call changes nothing and returns what it
 // would do, for the agent to show its person; `confirm: true` does it.
 
 /**
- * `manage_library`: rename the library, turn Approve changes on, or change
- * someone's role. An Admin's, refused for anyone else with whom to ask;
- * `invite` says where invites are made. It counts a call, like a read.
+ * `manage_library`: rename the library, switch Approve changes, invite
+ * someone by email, or change someone's role. An Admin's, refused for
+ * anyone else with whom to ask; it counts a call, like a read.
  */
 export const manage = mutation({
   args: {
@@ -527,6 +545,7 @@ export const manage = mutation({
     ),
     name: v.optional(v.string()),
     on: v.optional(v.boolean()),
+    email: v.optional(v.string()),
     person: v.optional(v.string()),
     role: v.optional(v.union(v.literal("admin"), v.literal("editor"), v.literal("reader"))),
     confirm: v.optional(v.boolean()),

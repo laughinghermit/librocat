@@ -86,13 +86,12 @@ An agent does the library's work without the dashboard: it writes, searches,
 reads, keeps sources, works Libro's review shelf with the person, and fills
 what `review_shelf` lists as `missing` (the questions no concept answered,
 the files no concept cites). An Admin's agent also renames the library,
-turns Approve changes on, and changes roles, with
+switches Approve changes, invites people by email, and changes roles, with
 `manage_library` (`convex/manage.ts`, the dashboard's own rules), and only
 after it showed the person a preview and they said yes (docs/mcp-tools.md,
 "Managing the library"). What only the person does stays on the dashboard,
-behind their own sign-in: inviting and removing people, turning Approve
-changes off, billing, deleting a library or the account, and disconnecting
-agents. An agent's token is refused there
+behind their own sign-in: removing people, billing, deleting a library or
+the account, and disconnecting agents. An agent's token is refused there
 (`identity.ts` personId), so a prompt it read can't do them; the MCP's
 instructions give it each page's link to hand the person.
 
@@ -127,8 +126,15 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   use at most hourly. Only its own person can disconnect it, immediately.
 - Teams: each person has their own account; an admin shares an invite link
   (`convex/team.ts`, `/invite/[code]`), as many as Team's seats. An
-  agent never reads the link; `manage_library`'s `invite` tells it where
-  an Admin makes one.
+  Admin's agent invites one person by email instead (`manage_library`,
+  `convex/manage.ts`): an `invites` row with `email` and `expiresAt`, its
+  link emailed from mail@librocat.com, usable only by that address
+  (`team.accept` checks the signed-in email), for 7 days, once; the row,
+  and the address it holds, is deleted when it's used or expires
+  (`manage.expireInvite`). A waiting
+  invite holds a seat; a library emails at most 20 a day
+  (`limits.ts` limitInvites). The dashboard's share link is a separate row,
+  and making a new one leaves emailed invites alone.
 - Roles, one per person in each library (`members.role`, `convex/membership.ts`
   canWrite): an **Admin** runs it (team, billing, deleting it; the owner is
   always one), an **Editor** (`member`) and their agents change it, and a
@@ -167,8 +173,9 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   (create, switch, delete, leave, empty), removing people and the share
   link, billing and pay-as-you-go, and disconnecting agents
   (`convex/identity.ts` personId). An agent tricked by what it read can't
-  do any of these. Three Admin changes have an agent's door instead, the
-  MCP's `manage_library` (rename, turning Approve changes on, a role): it checks the Admin role the same way, and changes nothing until
+  do any of these. Four Admin changes have an agent's door instead, the
+  MCP's `manage_library` (rename, turning Approve changes on, an emailed
+  invite, a role): it checks the Admin role the same way, and changes nothing until
   a second call with `confirm: true`, which its description tells the
   agent to make only after the person said yes to the preview.
 - Not built yet: client ID metadata documents (the MCP 2026-07-28

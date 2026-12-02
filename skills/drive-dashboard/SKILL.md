@@ -22,7 +22,7 @@ Knowledge work is faster through librocat's MCP tools than through the
 page: to search, read, write, or decide on the review shelf, use `search`,
 `get_concept`, `ingest`, `update`, `review_shelf`, and `decide` (the
 **librocat-write** and **knowledge-review** skills). The library's name,
-turning Approve changes on, and a member's role go through
+turning Approve changes on, an invite by email, and a member's role go through
 `manage_library` for an admin, after the user says yes to its preview.
 Use the page for what the user wants to see or do on the screen itself.
 

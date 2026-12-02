@@ -31,7 +31,7 @@ const SITE = configuredOrigin() ?? "https://librocat.com";
 
 // What only the person does, on the dashboard: an agent gives the link (#154).
 const PERSONS_OWN = [
-  `inviting and removing people ${SITE}/dashboard/settings/team`,
+  `removing people ${SITE}/dashboard/settings/team`,
   ...(selfHost ? [] : [`billing ${SITE}/dashboard/billing`]),
   `deleting the library ${SITE}/dashboard/settings`,
   `their account ${SITE}/dashboard/account`,

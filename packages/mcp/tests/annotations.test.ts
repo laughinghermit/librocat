@@ -33,7 +33,7 @@ test("every tool has a title and all three behavior hints", async () => {
   }
 });
 
-test("only delete, set_term, add_source, and manage_library can lose data; only add_source reaches the web", async () => {
+test("only delete, set_term, add_source, and manage_library can lose data or reach outside", async () => {
   const tools = await listedTools();
   const where = (hint: "destructiveHint" | "openWorldHint") =>
     tools
@@ -41,7 +41,8 @@ test("only delete, set_term, add_source, and manage_library can lose data; only 
       .map((t) => t.name)
       .sort();
   expect(where("destructiveHint")).toEqual(["add_source", "delete", "manage_library", "set_term"]);
-  expect(where("openWorldHint")).toEqual(["add_source"]);
+  // add_source fetches a page; manage_library's invite emails someone.
+  expect(where("openWorldHint")).toEqual(["add_source", "manage_library"]);
   const readers = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
   expect(readers.sort()).toEqual([
     "get_concept",

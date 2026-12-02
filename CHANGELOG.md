@@ -8,13 +8,16 @@ change a tool argument. A patch version never does.
 ## [Unreleased]
 
 - An Admin's agent can manage the library through the MCP: the new
-  `manage_library` tool renames it, turns Approve changes on, and changes
-  a person's role. Each change is previewed first, in plain words, for
-  the agent to show you; nothing happens until you say yes and it
-  confirms. An Editor's or Reader's agent is refused and told whom to
-  ask. `status` now says whether Approve changes is on. Inviting and
-  removing people, turning approvals off, billing, and deleting stay on
-  the dashboard.
+  `manage_library` tool renames it, turns Approve changes on (off stays
+  on the dashboard),
+  invites someone by email as an Editor or a Reader, and changes a
+  person's role. Each change is previewed first, in plain words, for the
+  agent to show you; nothing happens until you say yes and it confirms.
+  An Editor's or Reader's agent is refused and told whom to ask. An
+  emailed invite works only for that address, for 7 days, and holds a
+  seat until then. `status` now says whether Approve changes is on, and
+  gives an Admin's agent the seats and the invites waiting. Removing
+  people, billing, and deleting stay on the dashboard.
 
 - History, an audit trail of who changed what. An open concept has one
   quiet History line that opens its versions newest first, each a

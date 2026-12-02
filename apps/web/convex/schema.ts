@@ -171,13 +171,17 @@ export default defineSchema({
 
   // Team invites: one share link per workspace (convex/team.ts). Anyone with
   // the link who signs in joins the workspace, up to the plan's seats; an
-  // admin regenerates the link to revoke it.
+  // admin regenerates the link to revoke it. A row with `email` is an invite
+  // an Admin's agent emailed to one person (convex/manage.ts): only that
+  // address joins with it, until `expiresAt`, and it's gone once used.
   invites: defineTable({
     workspaceId: v.id("workspaces"),
     code: v.string(),
     createdBy: v.string(),
     // Who joins through it: Editors (members) unless it says readers.
     role: v.optional(v.union(v.literal("member"), v.literal("reader"))),
+    email: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
   })
     .index("by_code", ["code"])
     .index("by_workspace", ["workspaceId"]),

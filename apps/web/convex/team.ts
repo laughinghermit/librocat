@@ -13,7 +13,7 @@ import { mutation, query } from "./_generated/server";
 import { appLabel } from "./apps";
 import { authComponent } from "./auth";
 import { authUserId, personId } from "./identity";
-import { setRoleIn } from "./manage";
+import { INVITES_NEED_TEAM, inviteLive, isShareLink, newCode, setRoleIn } from "./manage";
 import {
   currentWorkspaceForUserId,
   ensureWorkspace,
@@ -57,11 +57,6 @@ async function requireAdmin(ctx: QueryCtx) {
   if (!r.admin) throw new ConvexError("only a workspace admin can manage the team");
   return r;
 }
-
-const newCode = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(18)))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
 
 /**
  * Everyone in the caller's workspace, the seats, and (for admins) the invite
@@ -112,12 +107,15 @@ export const overview = query({
         agents: pausedIn(ws, m.userId) ? [] : agentsOf(m.userId),
       };
     });
+    // The share link; an invite emailed to one person (manage.ts) isn't it.
     const invite = admin
-      ? await ctx.db
-          .query("invites")
-          .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
-          .first()
-      : null;
+      ? (
+          await ctx.db
+            .query("invites")
+            .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+            .take(200)
+        ).find(isShareLink)
+      : undefined;
     const home = await teamHomeOf(ctx, ws);
     return {
       workspace: ws.name,
@@ -143,7 +141,7 @@ export const createInvite = mutation({
   handler: async (ctx, { role }) => {
     const { userId, ws } = await requireAdmin(ctx);
     if (seatsOf(ws) <= 1) {
-      throw new ConvexError("invites need the Team plan: choose it on the Billing page");
+      throw new ConvexError(INVITES_NEED_TEAM);
     }
     await removeInvites(ctx, ws._id);
     const code = newCode();
@@ -157,12 +155,17 @@ export const createInvite = mutation({
   },
 });
 
-async function removeInvites(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
+/** Remove the share link; with `all`, the invites emailed to people too (manage.ts). */
+async function removeInvites(
+  ctx: MutationCtx,
+  workspaceId: Id<"workspaces">,
+  { all = false }: { all?: boolean } = {},
+) {
   const old = await ctx.db
     .query("invites")
     .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
     .collect();
-  for (const invite of old) await ctx.db.delete(invite._id);
+  for (const invite of old) if (all || isShareLink(invite)) await ctx.db.delete(invite._id);
 }
 
 /** Turn the share link off. */
@@ -183,7 +186,8 @@ export const invite = query({
       .query("invites")
       .withIndex("by_code", (q) => q.eq("code", code))
       .unique();
-    if (!row) return null;
+    // An emailed invite past its days no longer works (manage.ts INVITE_DAYS).
+    if (!row || !inviteLive(row, Date.now())) return null;
     const ws = await ctx.db.get(row.workspaceId);
     if (!ws) return null;
     const inviter = await authComponent.getAnyUserById(ctx, row.createdBy);
@@ -212,9 +216,25 @@ export const accept = mutation({
       .withIndex("by_code", (q) => q.eq("code", code))
       .unique();
     if (!row) throw new ConvexError("this invite link was revoked or never existed");
+    // An invite emailed to one person (manage.ts) is theirs alone, for its days.
+    if (row.email !== undefined) {
+      if (!inviteLive(row, Date.now())) {
+        throw new ConvexError("this invite has expired: ask the person who sent it for a new one");
+      }
+      const me = await authComponent.getAnyUserById(ctx, userId);
+      if (me?.email?.trim().toLowerCase() !== row.email) {
+        throw new ConvexError(
+          `this invite is for ${row.email}: sign in with that address to join, or ask for an ` +
+            "invite to yours",
+        );
+      }
+    }
     const target = (await ctx.db.get(row.workspaceId)) as Doc<"workspaces"> | null;
     if (!target) throw new ConvexError("the workspace behind this invite is gone");
-    if (await membership(ctx, target._id, userId)) return target._id;
+    if (await membership(ctx, target._id, userId)) {
+      if (row.email !== undefined) await ctx.db.delete(row._id);
+      return target._id;
+    }
 
     const current = await workspaceForUserId(ctx, userId);
     const others = await ctx.db
@@ -235,7 +255,7 @@ export const accept = mutation({
         .withIndex("by_workspace", (q) => q.eq("workspaceId", current._id))
         .collect();
       for (const m of mine) await ctx.db.delete(m._id);
-      await removeInvites(ctx, current._id);
+      await removeInvites(ctx, current._id, { all: true });
       await ctx.db.delete(current._id);
     }
 
@@ -263,6 +283,8 @@ export const accept = mutation({
       userId,
       role: row.role ?? "member",
     });
+    // Used: an emailed invite takes one person in.
+    if (row.email !== undefined) await ctx.db.delete(row._id);
     await setCurrentLibrary(ctx, userId, target._id);
     return target._id;
   },
