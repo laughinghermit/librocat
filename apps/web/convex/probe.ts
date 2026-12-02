@@ -83,11 +83,12 @@ function failure(failed: string): { failed: string; hint?: string } {
  * How well this deployment's System One (Jev, or a server that speaks
  * TypeSafe's API) does librocat's jobs: librocat's own labeled questions
  * (judgeCases.ts), scored at the product's thresholds, family by family.
- * Fifty-three requests on made-up text (27 of them the librarian's desk).
+ * Sixty-one requests on made-up text (35 of them the librarian's desk: 27
+ * tuned on, 8 held out). `{"only":"desk"}` runs only the desk's.
  */
 export const judge = internalAction({
-  args: {},
-  handler: async () => {
+  args: { only: v.optional(v.literal("desk")) },
+  handler: async (_ctx, { only }) => {
     const role = inUse("eval");
     if ("off" in role) return role;
     const started = Date.now();
@@ -99,7 +100,7 @@ export const judge = internalAction({
         return null;
       }
       return r;
-    });
+    }, only);
     return {
       ...role,
       ms: Date.now() - started,

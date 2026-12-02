@@ -8,21 +8,27 @@
  * never writes, and never reasons about content.
  *
  * One Jev request does it all (TypeSafe's speculative fan-out: every
- * question code might need, asked together; code keeps what applies):
+ * question code might need, asked together; code keeps what applies),
+ * classified hierarchically, the first level deciding the second applies:
  *
- *   - `library`, a yes/no: is this about the library's records, not its
- *     content? (TypeSafe's companion Noul: a Choice's "none" alone is
- *     unreliable.)
- *   - `intent`, a Choice: content, needs, changed, where, shelf_for, stats,
- *     who, or none.
+ *   - `library`, a two-option Choice: would Libro look in the library's log
+ *     and queue (`log`), or in what its concepts say (`documents`)?
+ *   - `report`, a Choice among the reports only, its premise stated
+ *     ("Assume `question` asks for a report about the knowledge base's own
+ *     records…"): needs, changed, where, shelf_for, stats, who. It has no
+ *     "content" or "none" to grab; each option says what it isn't, with
+ *     an example.
+ *   - `answerable`, a yes/no: could any team's knowledge base answer it?
+ *     `none` is its no, composed in `decide`, never an option.
  *   - the fills, a Choice each over candidates code supplies (the model
- *     can't pick what isn't offered), each with its "any": `person` (the
- *     members with a name, me, someone else), `agent` (those connected),
- *     `when`, `shelf` (top folders and the folders word search found),
- *     `type`, and `group` (what kind of waiting).
- *   - `target` and `target_listed`: which concept or folder it's about,
- *     and whether it's among them; `shelf_for`: the shelving Choice
- *     (libro.ts shelveCriteria).
+ *     can't pick what isn't offered), each with an explicit `unspecified`,
+ *     its first option: `person` (the members with a name, me, someone
+ *     else), `agent` (those connected), `when`, `shelf` (top folders and
+ *     the folders word search found), `type`, and `group` (what kind of
+ *     waiting, premised on a "needs" question).
+ *   - `target`, which concept or folder it's about, with `target_stated`
+ *     (TypeSafe's function-calling `stated`: does the question name one at
+ *     all?); `shelf_for`: the shelving Choice (libro.ts shelveCriteria).
  *   - and Ask's own (ask.ts askQuestions): does each candidate answer, and
  *     which passage.
  *
@@ -101,6 +107,8 @@ export const TYPES = ["Decision", "Note", "any"] as const;
 /** How sure Libro must be of the intent to act on it, and that the question is about the library. */
 export const ACT = 0.6;
 export const LIBRARY_YES = 0.6;
+/** Under this, no team's knowledge base could answer it (`answerable`): Libro declines. */
+export const NONE_BELOW = 0.3;
 /** How sure of a fill to use it; below, it's "any". */
 export const FILL = 0.5;
 /** How sure of the concept or folder a question is about. */
@@ -138,7 +146,7 @@ const quoted = (s: string) => `"${s.replace(/"/g, "'")}"`;
 const folderWords = (f: FolderOption) =>
   `the ${quoted(f.path)} folder${f.about ? `: ${f.about}` : ""}`;
 
-/** What Jev reads besides Ask's concepts: the folders, for `target_listed`. Pure. */
+/** What Jev reads besides Ask's concepts: the folders, for `library` and `target`. Pure. */
 export const librarianState = (c: Candidates) => ({
   folders: c.folders.map((f) => ({ path: f.path, ...(f.about ? { about: f.about } : {}) })),
 });
@@ -153,147 +161,184 @@ export const shelvesFor = (c: Candidates): ShelfChoice[] =>
       ...(f.about ? { about: f.about } : {}),
     }));
 
-/** Every question of the librarian's desk, besides Ask's own (ask.ts askQuestions). Pure. */
+/**
+ * Every question of the librarian's desk, besides Ask's own (ask.ts
+ * askQuestions), asked in the same request. Hierarchical: `library`
+ * decides whether the question is about the library's records at all, and
+ * the `report` Choice, its premise stated, picks among the reports only:
+ * it has no "content" or "none" to grab. A question no team's knowledge
+ * base could answer is `answerable`'s no. Every fill has an explicit
+ * `unspecified`, its default. Pure.
+ */
 export function librarianQuestions(c: Candidates): Record<string, Question> {
   const q: Record<string, Question> = {
     library: {
-      type: "boolean",
+      type: "choice",
       instructions:
-        "Does `question` ask about the library itself (its own records: what waits for review, " +
-        "what changed and who changed it, where something is filed, which shelf something " +
-        "belongs on, or how much it holds) rather than for knowledge written in its concepts?",
+        "`question` was typed into the ask box of a team's knowledge base, to Libro, its " +
+        "librarian, who keeps the knowledge base's log and its queue: every document (a " +
+        "concept) written, edited, or added, by whom and when; everything waiting for someone " +
+        "(approvals, duplicates to merge, documents to retire or past their review date, " +
+        "questions nothing answers); and the folders, listed in `folders`. " +
+        "Where would Libro look to answer `question`?",
       criteria: {
-        true:
-          "it asks about the library's records: what needs approving or checking, what changed " +
-          "or who wrote something, where a concept or folder is, which folder something goes " +
-          "in, or counts and activity",
-        false:
-          "it asks for a fact, the steps, a decision or the reason behind it, about the project " +
-          "or the world, which a concept's text would answer; or it asks for something else",
+        log:
+          "in the log or the queue: which documents were written, edited, or added, by whom or " +
+          "when; what waits for someone (approvals, duplicates or merges, documents to retire " +
+          "or review, unanswered questions); where a document or folder is kept; which folder " +
+          "something should go in; how many documents there are; who wrote a document. E.g. " +
+          "'What did Sam change on Monday?', 'Anything for me to approve?', 'Which folder " +
+          "holds the API guide?'",
+        documents:
+          "in what the documents say about the team's work, systems, people, or decisions, or " +
+          "nowhere in the knowledge base; not a question about the documents themselves (their " +
+          "authors, dates, duplicates, folders, or numbers). E.g. 'How do we deploy?', 'Who is on the support " +
+          "rota?', 'Why did we pick Postgres?'",
       },
     },
-    intent: {
+    report: {
       type: "choice",
-      instructions: "What does `question` ask Libro, the library's librarian, to do?",
+      instructions:
+        "Assume `question` asks for a report about the knowledge base's own records, not about " +
+        "what its documents say. Which report does it ask for?",
       criteria: {
-        content:
-          "answer a question about the project or its work from what the concepts say: a fact, " +
-          "the steps, a decision, or the reason for one",
         needs:
-          "list what waits in the library: changes to approve, likely duplicates or merges, " +
-          "concepts to retire or confirm, concepts past their review date, questions nobody " +
-          "answered, files nothing cites",
+          "what is waiting: changes waiting for approval, duplicate documents to merge, " +
+          "documents to retire or confirm, documents past their review date, questions no " +
+          "document answers, files no document cites. Not what already changed. For example: " +
+          "'What needs my review?'",
         changed:
-          "list what changed in the library: which concepts were written, edited, or renamed, " +
-          "by whom, or when",
-        where: "say where a concept or folder, described in other words, is kept in the library",
+          "what was added, edited, or renamed: a list of changes, possibly by one person or " +
+          "agent, in a time period, in a folder, or of one kind of document. Not what is " +
+          "waiting. For example: 'What did Ana write this week?'",
+        where:
+          "where one existing document or folder, described in other words, is kept. Not " +
+          "where a new thing should go. For example: 'Where are the notes on the API?'",
         shelf_for:
-          "say which shelf or folder something described (a new note, a topic) should be filed on",
+          "which existing folder a new or described thing should be filed in. Not where an " +
+          "existing document already is. For example: 'Which folder should a note on X go in?'",
         stats:
-          "give counts or an overview of the library or one folder: how many concepts, files, " +
-          "or decisions, how much is waiting, how active it is",
-        who: "say who (which person or agent) wrote, changed, or knows about a concept or topic",
-        none:
-          "something else: a task, a chat, or a question neither the library's concepts nor its " +
-          "records could answer",
+          "numbers: how many documents, decisions, or files, how much is waiting, how active " +
+          "the knowledge base or one folder is. For example: 'How big is the library?'",
+        who:
+          "which person or agent wrote or edited one particular document, or writes in one " +
+          "folder. Not a list of changes. For example: 'Who wrote the X guide?'",
+      },
+    },
+    answerable: {
+      type: "boolean",
+      instructions:
+        "Could a team's knowledge base answer `question`: either what its notes, decisions, " +
+        "and runbooks say about the team's work, or its own records (edits, authors, folders, counts)?",
+      criteria: {
+        true:
+          "a question a team's documents or their records could answer, even if this team's " +
+          "don't, e.g. 'What is our support rotation?', 'What is our refund policy?'",
+        false:
+          "a request to create something, small talk, or a question about the outside world " +
+          "that no team document would hold, e.g. 'Write a haiku', 'What is the score of the game?'",
       },
     },
     when: {
       type: "choice",
-      instructions: "What time does `question` limit itself to?",
+      instructions: "What period of time does `question` name?",
       criteria: {
+        unspecified: "not specified: `question` names no time",
         today: "today",
         yesterday: "yesterday",
         this_week: "this week, since Monday",
         last_week: "last week: the week before this one",
         this_month: "this month, since its first day",
-        last_30_days: "the last 30 days, or lately, or recently",
-        any: "no time named",
+        last_30_days: "lately, recently, or the last 30 days",
       },
     },
     type: {
       type: "choice",
-      instructions: "Which kind of concept does `question` ask about?",
+      instructions: "Which kind of document does `question` name?",
       criteria: {
-        Decision: "decisions: what was chosen, and why",
-        Note: "notes: concepts that aren't decisions",
-        any: "concepts of any kind, or no kind named",
+        unspecified: "not specified: `question` names no kind of document",
+        Decision: "decisions: records of what was chosen, and why",
+        Note: "notes: documents that aren't decisions",
       },
     },
     group: {
       type: "choice",
       instructions:
-        "If `question` asks what waits in the library, what kind of waiting does it mean?",
+        "Assume `question` asks what is waiting in the knowledge base. Which kind of waiting does it name?",
       criteria: {
+        unspecified: "not specified: it names no kind, or asks about everything waiting",
         approve: "changes an agent wrote that wait for someone to approve them",
-        merges: "likely duplicates: concepts that say the same thing, or merges to check",
-        retire: "concepts that look replaced or no longer true, to retire",
+        merges: "duplicates: documents that say the same thing, or merges to check",
+        retire: "documents that look replaced or no longer true, to retire",
         confirm:
-          "what Libro found that waits for a yes: review dates, see-also links, tags, where a " +
-          "concept belongs",
-        stale: "concepts past their review date, or out of date, to check",
-        unanswered: "questions agents asked that nothing answers, or files no concept cites yet",
-        any: "everything that waits, or no kind named",
+          "suggestions waiting for a yes: review dates, see-also links, tags, where a document belongs",
+        stale: "documents past their review date, or out of date, to check",
+        unanswered: "questions nobody's documents answer, or files no document cites yet",
       },
     },
   };
-  const person: Record<string, string> = {};
+  const person: Record<string, string> = {
+    unspecified: "not specified: `question` names no person",
+  };
   c.members.forEach((m, i) => {
-    person[`m${i}`] = `${m.name}, a member of this library`;
+    person[`m${i}`] = `${m.name}, a member of this knowledge base`;
   });
   person.me = "the person asking: I, me, my, mine";
   person.other = "a named person who is not one of these members";
-  person.anyone = "no person named";
   q.person = {
     type: "choice",
-    instructions: "Who does `question` name as the person who wrote, changed, or did something?",
+    instructions:
+      "Which person does `question` name as the one who wrote, changed, or did something?",
     criteria: person,
   };
-  const agent: Record<string, string> = {};
+  const agent: Record<string, string> = {
+    unspecified: "not specified: `question` names no AI app",
+  };
   c.agents.forEach((a, i) => {
-    agent[`a${i}`] = a;
+    agent[`a${i}`] = `${a}, an AI app`;
   });
-  agent.any = "no agent named";
   q.agent = {
     type: "choice",
-    instructions:
-      "Which agent (an AI app) does `question` name as the one that wrote or changed something?",
+    instructions: "Which AI app does `question` name as the one that wrote or changed something?",
     criteria: agent,
   };
-  const shelf: Record<string, string> = {};
+  const shelf: Record<string, string> = {
+    unspecified: "not specified: `question` names no folder, or means the whole knowledge base",
+  };
   c.folders.forEach((f, i) => {
     shelf[`f${i}`] = folderWords(f);
   });
-  shelf.whole = "the whole library: no folder named";
   q.shelf = {
     type: "choice",
-    instructions: "Which folder of the library does `question` limit itself to?",
+    instructions: "Which folder does `question` limit itself to?",
     criteria: shelf,
   };
   const target: Record<string, string> = {};
   c.concepts.forEach((x, i) => {
-    target[`c${i}`] = `the concept ${quoted(x.title)}${x.description ? `: ${x.description}` : ""}`;
+    target[`c${i}`] =
+      `the single document titled ${quoted(x.title)}${x.description ? `: ${x.description}` : ""}`;
   });
   c.folders.forEach((f, i) => {
-    target[`f${i}`] = folderWords(f);
+    target[`f${i}`] = `${folderWords(f)}, a folder of many documents`;
   });
   if (c.concepts.length + c.folders.length > 0) {
     target.none = "none of these";
     q.target = {
       type: "choice",
       instructions:
-        "Which concept or folder does `question` ask about: to find where it is, who wrote it, " +
-        "or what it holds?",
+        "Which one document or folder does `question` ask about? A question about one named " +
+        "document (a runbook, a guide, a note) means that document, not the folder it sits in; " +
+        "a question about an area or a topic's notes means the folder.",
       criteria: target,
     };
-    q.target_listed = {
+    q.target_stated = {
       type: "boolean",
       instructions:
-        "Is the concept or folder that `question` asks about one of `concepts` or `folders`: " +
-        "the same subject, not just shared words?",
+        "Does `question` name one particular document or folder (by its title, its subject, " +
+        "or a description), rather than a kind of document, a person, a time, or nothing?",
       criteria: {
-        true: "one of them is the very thing it asks about",
-        false: "none of them is: they only share words or a topic with it",
+        true: "it names one document or folder, e.g. 'the deploy checklist', 'our hiring notes'",
+        false: "it names none, e.g. 'What changed this week?', 'How many decisions do we have?'",
       },
     };
   }
@@ -322,11 +367,20 @@ export function topOf(e: Evaluation, id: string): { key: string; p: number } | n
   return { key: key ?? a.choice, p: p ?? 0 };
 }
 
+/** A Choice option's probability; 0 when it wasn't answered. Pure. */
+export function probabilityOf(e: Evaluation, id: string, key: string): number {
+  const a = e.answers[id];
+  return a?.type === "choice" ? (a.probabilities?.[key] ?? (a.choice === key ? 1 : 0)) : 0;
+}
+
 /** What a question's answers say, before deciding: each part with how sure. */
 export type Understanding = {
+  /** The report it asks for, if it asks for one (`report`, premised on `library`). */
   intent: { key: Intent; p: number };
-  /** P(the question is about the library's records). */
+  /** P(the question is about the library's records): `library`'s `log`. */
   library: number;
+  /** P(a team's knowledge base could answer it at all). */
+  answerable: number;
   person?: PersonFill;
   agent?: string;
   when?: When;
@@ -337,18 +391,23 @@ export type Understanding = {
   shelfFor?: { path: string; p: number };
 };
 
-/** The question's intent and fills, from Jev's answers: each fill at FILL or more, else left out. Pure. */
+/** The question's report and fills, from Jev's answers: each fill at FILL or more, else left out. Pure. */
 export function understand(e: Evaluation, c: Candidates): Understanding {
   const top = (id: string) => {
     const t = topOf(e, id);
-    return t && t.p >= FILL ? t.key : null;
+    return t && t.p >= FILL && t.key !== "unspecified" ? t.key : null;
   };
-  const it = topOf(e, "intent");
+  const it = topOf(e, "report");
   const intent =
-    it && (INTENTS as readonly string[]).includes(it.key)
+    it && LIBRARIAN.includes(it.key as Intent)
       ? { key: it.key as Intent, p: it.p }
       : { key: "content" as Intent, p: 0 };
-  const u: Understanding = { intent, library: yes(e, "library") };
+  const has = (id: string) => e.answers[id]?.type === "boolean";
+  const u: Understanding = {
+    intent,
+    library: probabilityOf(e, "library", "log"),
+    answerable: has("answerable") ? yes(e, "answerable") : 1,
+  };
   const person = top("person");
   if (person === "me" || person === "other") u.person = person;
   else if (person?.startsWith("m")) {
@@ -361,7 +420,7 @@ export function understand(e: Evaluation, c: Candidates): Understanding {
     if (a) u.agent = a;
   }
   const when = top("when");
-  if (when && when !== "any" && (WHENS as readonly string[]).includes(when)) u.when = when as When;
+  if (when && (WHENS as readonly string[]).includes(when) && when !== "any") u.when = when as When;
   const shelf = top("shelf");
   if (shelf?.startsWith("f")) {
     const f = c.folders[Number(shelf.slice(1))];
@@ -370,10 +429,11 @@ export function understand(e: Evaluation, c: Candidates): Understanding {
   const type = top("type");
   if (type === "Decision" || type === "Note") u.type = type;
   const group = top("group");
-  if (group && group !== "any" && (GROUPS as readonly string[]).includes(group))
+  if (group && (GROUPS as readonly string[]).includes(group) && group !== "any") {
     u.group = group as Group;
+  }
   const target = topOf(e, "target");
-  if (target && target.p >= TARGET && yes(e, "target_listed") >= TARGET) {
+  if (target && target.p >= TARGET && yes(e, "target_stated") >= TARGET) {
     const i = Number(target.key.slice(1));
     const concept = target.key.startsWith("c") ? c.concepts[i] : undefined;
     const folder = target.key.startsWith("f") ? c.folders[i] : undefined;
@@ -389,11 +449,12 @@ export function understand(e: Evaluation, c: Candidates): Understanding {
 }
 
 /**
- * What Libro does with a question: a librarian's report when it's sure of
- * the intent (ACT) and that the question is about the library (LIBRARY_YES);
- * `none` when it's sure the question is for neither and no concept answers
- * (`contentBest`, Ask's likeliest answer, under ask.ts MAYBE); else Ask's
- * answer, as before. Pure.
+ * What Libro does with a question, decided in order: a librarian's report
+ * when it's about the library's records (LIBRARY_YES) and the report is
+ * clear (ACT); `none` when no team's knowledge base could answer it
+ * (`answerable` under NONE_BELOW), it isn't about the records, and no
+ * concept answers (`contentBest`, Ask's likeliest, under ask.ts MAYBE);
+ * else Ask's answer, as before. Pure.
  */
 export function decide(
   u: Understanding,
@@ -401,11 +462,13 @@ export function decide(
   maybe = 0.3,
 ): { intent: Intent; p: number } {
   const { key, p } = u.intent;
-  if (LIBRARIAN.includes(key) && p >= ACT && u.library >= LIBRARY_YES) return { intent: key, p };
-  if (key === "none" && p >= ACT && u.library < LIBRARY_YES && contentBest < maybe) {
-    return { intent: "none", p };
+  if (u.library >= LIBRARY_YES && LIBRARIAN.includes(key) && p >= ACT) {
+    return { intent: key, p: Math.min(p, u.library) };
   }
-  return { intent: "content", p: key === "content" ? p : Math.max(0, 1 - u.library) };
+  if (u.answerable < NONE_BELOW && u.library < LIBRARY_YES && contentBest < maybe) {
+    return { intent: "none", p: 1 - u.answerable };
+  }
+  return { intent: "content", p: Math.max(0, 1 - u.library) };
 }
 
 // ---- time ----------------------------------------------------------------------

@@ -743,23 +743,31 @@ itself is answered from its records, by code, never by a model's words:
 | `shelf_for` | which shelf a described thing goes on | the shelving Choice (`libro.ts shelveCriteria`) over the top folders |
 | `stats` | the library's or a folder's numbers | counts already kept (`statusOf`, folders), and the period's revisions |
 | `who` | who wrote a concept, or in a folder | its revisions (who and which agent), or the folder's changes |
-| `none` | something neither answers | a plain hint; nothing kept |
+| `none` | something no knowledge base answers (`answerable`'s no, never an option) | a plain hint; nothing kept |
 
-- **One request, every question** (TypeSafe's fan-out): a yes/no
-  `library` ("about the library's records rather than its content?", the
-  companion a Choice's lone "none" needs), the `intent` Choice, and a
-  Choice per fill over candidates code supplies, each with its own
-  "any": `person` (members with a name, never an email; "me"; someone
-  not in the library), `agent` (those connected), `when` (today,
-  yesterday, this week, last week, this month, the last 30 days, any;
-  weeks start Monday, in the asker's time zone, `offset`), `shelf` (the
-  top folders and the folders the word hits sit in), `type`, `group`;
-  `target` with its companion `target_listed`; `shelf_for`.
-- **The bars:** a report when the intent is at 60% or more and `library`
-  at 60% or more; a fill at 50% or more, else "any"; a target at 50%
-  with its companion. `none` only when Libro is sure of it, `library` is
-  low, and no concept answers. Anything else is Ask's answer, as before.
-  The judge's `librarian` cases (27) hold them.
+- **One request, every question** (TypeSafe's fan-out), classified
+  hierarchically: `library` decides first (a two-option Choice: would
+  Libro look in the library's log and queue, or in what its concepts
+  say?); `report` picks among the six reports only, its premise stated
+  ("Assume the question asks for a report about the knowledge base's own
+  records…"), each option with what it isn't and one example, and no
+  "content" or "none" to grab; `answerable` (a yes/no: could any team's
+  knowledge base answer it?) composes `none`. Then a Choice per fill over
+  candidates code supplies, each with an explicit `unspecified` first:
+  `person` (members with a name, never an email; "me"; someone not in
+  the library), `agent` (those connected), `when` (today, yesterday,
+  this week, last week, this month, the last 30 days; weeks start
+  Monday, in the asker's time zone, `offset`), `shelf` (the top folders
+  and the folders the word hits sit in), `type`, `group`; `target` with
+  `target_stated` (does the question name one at all?, TypeSafe's
+  function-calling `stated`); `shelf_for`.
+- **The bars:** a report when `library`'s log is at 60% or more and the
+  report at 60% or more; a fill at 50% or more, else "any"; a target at
+  50% with `target_stated` at 50%. `none` when `answerable` is under 30%,
+  `library` under 60%, and no concept answers. Anything else is Ask's
+  answer, as before. The judge holds them: its `librarian` cases (27,
+  tuned on) and `librarian: held out` (8, written after tuning, never
+  tuned on); `probe:judge '{"only":"desk"}'` runs just those.
 - **The reply:** `kind` (`answer`, `list`, `place`, `stats`, `none`) and
   `understood` (`{ intent, probability, person?, agent?, when?, shelf?,
   type?, group?, line }`, "changes by Maya, last week"), so the person

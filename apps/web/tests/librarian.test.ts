@@ -19,6 +19,7 @@ import {
   librarianQuestions,
   listOf,
   mostOf,
+  NONE_BELOW,
   NOT_A_MEMBER,
   NOT_THE_LIBRARY,
   needsLocation,
@@ -75,52 +76,56 @@ function ev(a: Record<string, [string, number] | number>): Evaluation {
 const U = (over: Partial<Understanding> = {}): Understanding => ({
   intent: { key: "changed", p: 0.9 },
   library: 0.9,
+  answerable: 0.9,
   ...over,
+});
+
+/** `library`'s answer: P(the log), the rest on the documents. */
+const lib = (p: number) => ({
+  type: "choice" as const,
+  choice: p >= 0.5 ? "log" : "documents",
+  probabilities: { log: p, documents: 1 - p },
 });
 
 describe("the questions", () => {
   const q = librarianQuestions(CANDS);
 
-  test("the companion yes/no, the intent, and every fill, asked together", () => {
+  test("library or content first, the report, answerable, and every fill, asked together", () => {
     expect(Object.keys(q).sort()).toEqual(
       [
         "agent",
+        "answerable",
         "group",
-        "intent",
         "library",
         "person",
+        "report",
         "shelf",
         "shelf_for",
         "target",
-        "target_listed",
+        "target_stated",
         "type",
         "when",
       ].sort(),
     );
-    expect(q.library?.type).toBe("boolean");
-    expect(q.target_listed?.type).toBe("boolean");
+    expect(q.answerable?.type).toBe("boolean");
+    expect(q.target_stated?.type).toBe("boolean");
+    // The report's premise is stated: it picks among the reports only.
+    expect(q.report?.instructions).toMatch(/^Assume/);
   });
 
-  test("the intents, each fill with its own 'any', and the candidates code offers", () => {
+  test("the reports, each fill with 'unspecified' first, and the candidates code offers", () => {
     const keys = (id: string) => {
       const x = q[id];
       return x?.type === "choice" ? Object.keys(x.criteria) : [];
     };
-    expect(keys("intent")).toEqual([
-      "content",
-      "needs",
-      "changed",
-      "where",
-      "shelf_for",
-      "stats",
-      "who",
-      "none",
-    ]);
-    expect(keys("person")).toEqual(["m0", "m1", "me", "other", "anyone"]);
-    expect(keys("agent")).toEqual(["a0", "a1", "any"]);
-    expect(keys("when")).toContain("any");
-    expect(keys("shelf")).toEqual(["f0", "f1", "f2", "whole"]);
-    expect(keys("type")).toEqual(["Decision", "Note", "any"]);
+    expect(keys("library")).toEqual(["log", "documents"]);
+    expect(keys("report")).toEqual(["needs", "changed", "where", "shelf_for", "stats", "who"]);
+    expect(keys("person")).toEqual(["unspecified", "m0", "m1", "me", "other"]);
+    expect(keys("agent")).toEqual(["unspecified", "a0", "a1"]);
+    expect(keys("when")[0]).toBe("unspecified");
+    expect(keys("group")[0]).toBe("unspecified");
+    expect(keys("shelf")).toEqual(["unspecified", "f0", "f1", "f2"]);
+    expect(keys("type")).toEqual(["unspecified", "Decision", "Note"]);
     expect(keys("target")).toEqual(["c0", "c1", "f0", "f1", "f2", "none"]);
     // Shelving offers the top folders only, each with what word search found on it.
     expect(keys("shelf_for")).toEqual(["s0", "s1", "none"]);
@@ -139,34 +144,34 @@ describe("the questions", () => {
   test("nothing to point at: no target questions", () => {
     const bare = librarianQuestions({ members: [], agents: [], folders: [], concepts: [] });
     expect(bare.target).toBeUndefined();
-    expect(bare.target_listed).toBeUndefined();
+    expect(bare.target_stated).toBeUndefined();
     expect(bare.shelf_for).toBeUndefined();
     const person = bare.person;
     expect(person?.type === "choice" && Object.keys(person.criteria)).toEqual([
+      "unspecified",
       "me",
       "other",
-      "anyone",
     ]);
   });
 });
 
 describe("reading the answers", () => {
-  test("the intent and the fills sure enough, each from the candidates", () => {
-    const u = understand(
-      ev({
-        intent: ["changed", 0.8],
-        library: 0.9,
-        person: ["m1", 0.7],
-        agent: ["a0", 0.6],
-        when: ["last_week", 0.8],
-        shelf: ["f2", 0.7],
-        type: ["Decision", 0.9],
-      }),
-      CANDS,
-    );
+  test("the report and the fills sure enough, each from the candidates", () => {
+    const e = ev({
+      report: ["changed", 0.8],
+      answerable: 0.95,
+      person: ["m1", 0.7],
+      agent: ["a0", 0.6],
+      when: ["last_week", 0.8],
+      shelf: ["f2", 0.7],
+      type: ["Decision", 0.9],
+    });
+    e.answers.library = lib(0.9);
+    const u = understand(e, CANDS);
     expect(u).toEqual({
       intent: { key: "changed", p: 0.8 },
       library: 0.9,
+      answerable: 0.95,
       person: { userId: "u-ravi", name: "Ravi" },
       agent: "Claude Code",
       when: "last_week",
@@ -175,14 +180,14 @@ describe("reading the answers", () => {
     });
   });
 
-  test("a fill under the bar, or its 'any', is left out", () => {
+  test("a fill under the bar, or 'unspecified', is left out", () => {
     const u = understand(
       ev({
-        intent: ["changed", 0.8],
+        report: ["changed", 0.8],
         person: ["m0", 0.4],
-        when: ["any", 0.9],
-        shelf: ["whole", 0.9],
-        group: ["any", 0.9],
+        when: ["unspecified", 0.9],
+        shelf: ["unspecified", 0.9],
+        group: ["unspecified", 0.9],
       }),
       CANDS,
     );
@@ -197,22 +202,22 @@ describe("reading the answers", () => {
     expect(understand(ev({ person: ["other", 0.8] }), CANDS).person).toBe("other");
   });
 
-  test("a target only when its companion says it's among them", () => {
-    const listed = understand(ev({ target: ["c0", 0.8], target_listed: 0.8 }), CANDS);
+  test("a target only when the question names one (target_stated)", () => {
+    const listed = understand(ev({ target: ["c0", 0.8], target_stated: 0.8 }), CANDS);
     expect(listed.target).toEqual({
       kind: "concept",
       id: "platform/runbooks/rollback",
       title: "Rolling back a deploy",
     });
     expect(
-      understand(ev({ target: ["c0", 0.8], target_listed: 0.2 }), CANDS).target,
+      understand(ev({ target: ["c0", 0.8], target_stated: 0.2 }), CANDS).target,
     ).toBeUndefined();
-    expect(understand(ev({ target: ["f1", 0.8], target_listed: 0.8 }), CANDS).target).toEqual({
+    expect(understand(ev({ target: ["f1", 0.8], target_stated: 0.8 }), CANDS).target).toEqual({
       kind: "folder",
       path: "billing",
     });
     expect(
-      understand(ev({ target: ["none", 0.9], target_listed: 0.8 }), CANDS).target,
+      understand(ev({ target: ["none", 0.9], target_stated: 0.8 }), CANDS).target,
     ).toBeUndefined();
   });
 
@@ -224,30 +229,32 @@ describe("reading the answers", () => {
     expect(understand(ev({ shelf_for: ["none", 0.9] }), CANDS).shelfFor).toBeUndefined();
   });
 
-  test("no intent answered: Ask's content, unsure", () => {
-    expect(understand(ev({}), CANDS).intent).toEqual({ key: "content", p: 0 });
+  test("no report answered: Ask's content, unsure; nothing says it's unanswerable", () => {
+    const u = understand(ev({}), CANDS);
+    expect(u.intent).toEqual({ key: "content", p: 0 });
+    expect(u.library).toBe(0);
+    expect(u.answerable).toBe(1);
   });
 });
 
 describe("the decision", () => {
-  test("a librarian's report only when sure of the intent and that it's about the library", () => {
+  test("a librarian's report only when sure it's about the library, and of the report", () => {
     expect(decide(U(), 0)).toEqual({ intent: "changed", p: 0.9 });
+    expect(decide(U({ library: 0.7 }), 0)).toEqual({ intent: "changed", p: 0.7 });
     expect(decide(U({ intent: { key: "changed", p: ACT - 0.01 } }), 0).intent).toBe("content");
     expect(decide(U({ library: LIBRARY_YES - 0.01 }), 0).intent).toBe("content");
   });
 
-  test("none only when no concept answers either", () => {
-    const none = U({ intent: { key: "none", p: 0.8 }, library: 0.1 });
-    expect(decide(none, 0.1).intent).toBe("none");
+  test("none is composed: unanswerable, not about the library, and no concept answers", () => {
+    const none = U({ library: 0.1, answerable: NONE_BELOW - 0.1 });
+    expect(decide(none, 0.1)).toEqual({ intent: "none", p: 1 - none.answerable });
     expect(decide(none, 0.5).intent).toBe("content");
-    expect(decide({ ...none, library: 0.9 }, 0.1).intent).toBe("content");
+    expect(decide({ ...none, answerable: NONE_BELOW }, 0.1).intent).toBe("content");
+    expect(decide({ ...none, library: 0.9 }, 0.1).intent).toBe("changed");
   });
 
-  test("content says how sure it is of content", () => {
-    expect(decide(U({ intent: { key: "content", p: 0.7 }, library: 0.2 }), 0.9)).toEqual({
-      intent: "content",
-      p: 0.7,
-    });
+  test("content says how sure it is that it isn't about the library", () => {
+    expect(decide(U({ library: 0.2 }), 0.9)).toEqual({ intent: "content", p: 0.8 });
   });
 });
 
@@ -576,6 +583,13 @@ describe("the judge's desk cases (judgeCases.ts)", () => {
     expect(count((w) => w.type !== undefined)).toBeGreaterThanOrEqual(2);
     expect(count((w) => w.person === "other")).toBeGreaterThanOrEqual(1);
     expect(count((w) => w.when === null)).toBeGreaterThanOrEqual(1);
+  });
+
+  test("eight held-out cases, in other words than the tuned ones", async () => {
+    const { DESK_CASES, DESK_HELD_OUT } = await import("../convex/judgeCases");
+    expect(DESK_HELD_OUT).toHaveLength(8);
+    const tuned = new Set(DESK_CASES.map((c) => c.question));
+    for (const c of DESK_HELD_OUT) expect(tuned.has(c.question), c.name).toBe(false);
   });
 
   test("a case scores right only when the intent and every named fill match", async () => {
