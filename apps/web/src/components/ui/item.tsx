@@ -60,6 +60,8 @@ const itemVariants = cva(
         variant: ["flush", "line", "row"],
         class: "border-x-0 border-t border-b-0 border-t-border px-0 py-3 first:border-t-0",
       },
+      // The Library's rows sit a little closer, so one more fits the window (lib/fit.ts).
+      { variant: ["line", "row"], class: "py-2.5" },
     ],
     defaultVariants: {
       variant: "default",
@@ -182,8 +184,10 @@ function ItemEntryTitle({ className, ...props }: React.ComponentProps<"span">) {
 }
 
 /**
- * A row's quiet facts on the right of its title: who, then when. Who
- * drops on a phone, where the row keeps its title and its time.
+ * A row's quiet facts on its right: who, then when, on the row's centre
+ * line, the one its buttons (ItemActions) sit on (docs/design.md, "Row
+ * alignment"). Who drops on a phone, where the row keeps its title and its
+ * time.
  */
 function ItemMeta({
   who,
@@ -237,8 +241,9 @@ function ItemActions({
       className={cn(
         "flex items-center gap-2",
         // Under the text, not under the row's avatar (size-8 and the row's gap).
+        // From `sm` they end the row in a column of one width, so the times before them line up.
         wrap &&
-          "max-sm:basis-full max-sm:flex-wrap max-sm:group-has-data-[slot=item-media]/item:pl-10.5",
+          "max-sm:basis-full max-sm:flex-wrap max-sm:group-has-data-[slot=item-media]/item:pl-10.5 sm:min-w-48 sm:justify-end",
         className
       )}
       {...props}

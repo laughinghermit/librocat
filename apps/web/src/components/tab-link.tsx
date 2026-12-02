@@ -3,6 +3,7 @@
 import { LinkPending, PendingBar } from "@/components/link-pending";
 import { NavLink } from "@/components/ui/nav-link";
 import { tabVariants } from "@/components/ui/tabs";
+import { agentMark, type ControlId } from "@/lib/agent-policy";
 import { cn, quietFocus } from "@/lib/utils";
 
 /**
@@ -12,6 +13,8 @@ import { cn, quietFocus } from "@/lib/utils";
  * shows a thin bar while its page comes; a mouse click leaves no focus
  * ring, the keyboard's does. Never prefetched: a request
  * each costs. `onClick` may switch in place instead (preventDefault).
+ * `control`: its own id for the agent bridge, when it isn't a plain link
+ * to a page (Concepts' Shelves and Recent).
  */
 export function TabLink({
   href,
@@ -20,6 +23,8 @@ export function TabLink({
   onClick,
   pending,
   variant = "line",
+  size,
+  control,
   children,
 }: {
   href: string;
@@ -29,6 +34,8 @@ export function TabLink({
   /** What it opens in place is on its way (a tab whose rows are read when first opened). */
   pending?: boolean;
   variant?: "line" | "pill";
+  size?: "sm";
+  control?: ControlId;
   children: React.ReactNode;
 }) {
   return (
@@ -38,7 +45,8 @@ export function TabLink({
       aria-current={current ? "page" : undefined}
       onPointerDown={quietFocus()}
       onClick={onClick}
-      className={cn(tabVariants({ variant }), className)}
+      className={cn(tabVariants({ variant, size }), className)}
+      {...(control ? agentMark(control) : {})}
     >
       {children}
       {pending ? <PendingBar pending /> : <LinkPending />}

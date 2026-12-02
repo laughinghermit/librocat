@@ -36,9 +36,18 @@ export async function openRevision(id: string, revision: string, from?: "history
 }
 
 /** The Library's History tab, a page of it: one counted call, when the tab is first opened. */
-export async function loadHistory(cursor: string | null, order: "newest" | "oldest" = "newest") {
+export async function loadHistory(
+  cursor: string | null,
+  order: "newest" | "oldest" = "newest",
+  range: { since?: number; until?: number } = {},
+) {
   await requireSession();
-  const { data, error } = await getLibraryHistory(cursor, order);
+  const since = typeof range.since === "number" ? range.since : undefined;
+  const until = typeof range.until === "number" ? range.until : undefined;
+  const { data, error } = await getLibraryHistory(cursor, order, {
+    ...(since === undefined ? {} : { since }),
+    ...(until === undefined ? {} : { until }),
+  });
   if (error || !data) throw new Error(error ?? "The history couldn't be read.");
   return data;
 }

@@ -3,18 +3,20 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useTransition } from "react";
+import { DateFields, DateMenu } from "@/components/date-filter";
 import { useTyped } from "@/components/library-tabs";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -25,6 +27,7 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
+import { type DatePick, dateQuery, dateWords, parseDate } from "@/lib/dates";
 import {
   conceptKinds,
   type Facet,
@@ -35,15 +38,16 @@ import {
   withSelection,
 } from "@/lib/filters";
 import { CONCEPTS } from "@/lib/hrefs";
+import { shelfName } from "@/lib/shelves";
 
 export type { Option } from "@/lib/filters";
 
-/** Concepts' filters, as its URL carries them (an old `type=` is read as a kind). */
-const KEYS = ["q", "kind", "tag", "shelf", "sort"] as const;
+/** Concepts' address: its search, its filters, the shelf open, the view and the order. */
+const KEYS = ["q", "kind", "tag", "who", "shelf", "view", "sort"] as const;
 type Key = (typeof KEYS)[number];
 
 /** The pages and reads a list keeps in the address; a new order starts each on its first. */
-const PAGES = ["page", "fpage", "rpage", "hpage", "after", "from", "hafter", "hfrom"];
+const PAGES = ["page", "fpage", "rpage", "hpage", "spage", "after", "from", "hafter", "hfrom"];
 
 /**
  * The order, newest or oldest first, for every list on the screen (one
@@ -66,33 +70,50 @@ function useOrder() {
 }
 
 /**
- * A tab's Kind and Who as the address names them (`?kind=a,b&who=x`), for a
- * list whose rows are on the page (Files, Needs you, History): a change
- * rewrites the address in place, asking nothing, and starts the list on its
- * first page. The way back (return-to.ts) keeps the address, so the filters too.
+ * A tab's Kind, Who and Date as the address names them
+ * (`?kind=a,b&who=x&when=week`), for a list whose rows are on the page
+ * (Files, Needs you, History): a change rewrites the address in place,
+ * asking nothing, and starts the list on its first page. The way back
+ * (return-to.ts) keeps the address, so the filters too.
  */
 export function useSelection() {
   const sel = parseSelection(useSearchParams());
-  const set = (next: Partial<Record<Facet, string[]>>) => {
+  const set = (next: Partial<typeof sel>) => {
     const here = `${window.location.pathname}${window.location.search}`;
     window.history.replaceState(null, "", withSelection(here, { ...sel, ...next }));
   };
   return {
     sel,
     toggle: (facet: Facet, value: string) => set({ [facet]: toggle(sel[facet], value) }),
-    clear: () => set({ kind: [], who: [] }),
+    setDate: (date: DatePick | null) => set({ date }),
+    clear: () => set({ kind: [], who: [], date: null }),
   };
 }
 
 /**
  * Concepts' search, and its Filter. Typing narrows the rows already on the
- * screen at once, asking nothing; Enter searches the whole library (one
- * request and one counted call), the list staying on screen until the
- * results arrive. The Filter holds the kind (Notes, Decisions: the server
- * filters by one type, so both are all) and the order; a tag or a shelf
- * from a link elsewhere shows in it, ticked, to untick.
+ * screen at once, asking nothing; Enter searches the whole library, or the
+ * shelf that's open (one request and one counted call), the list staying
+ * on screen until the results arrive. The Filter holds the Type (Notes,
+ * Decisions: the server filters by one type, so both are all), the Subject
+ * (the library's most used tags; one), Who wrote it (one), the Date and
+ * the order, each a request. A search inside a shelf says so on a chip
+ * ("in deploys"), which widens it to the library.
  */
-export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
+export function ConceptsToolbar({
+  types,
+  tags,
+  people,
+  shelved = false,
+}: {
+  types: Record<string, number>;
+  /** The library's tags, each with how many concepts carry it. */
+  tags: Record<string, number>;
+  /** Who writes here, for Who: `author` is what the address and the server take. */
+  people: { author: string; name: string }[];
+  /** Whether Concepts has its two views: a filter then lists Recent's rows, and says so. */
+  shelved?: boolean;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const { typed, setTyped } = useTyped();
@@ -100,30 +121,51 @@ export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
   const current = (key: Key) =>
     key === "kind" ? conceptKinds(params).join(",") || undefined : (params.get(key) ?? undefined);
   const q = current("q") ?? "";
+  const date = parseDate((key) => params.get(key));
   // A search set elsewhere (Clear all, a link) is what the box shows.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new search only
   useEffect(() => setTyped(q), [q]);
 
   /** The list with `changes` made, from its first page, with no concept open. */
-  const go = (changes: Partial<Record<Key, string | undefined>>) => {
+  const go = (changes: Partial<Record<Key, string | undefined>> & { date?: DatePick | null }) => {
     const next = new URLSearchParams();
     for (const key of KEYS) {
       const value = key in changes ? changes[key] : current(key);
       if (value) next.set(key, value);
     }
+    const when = dateQuery("date" in changes ? (changes.date ?? null) : date);
+    // A filter narrows concepts, not shelves: from the shelves it lists Recent's.
+    if (
+      shelved &&
+      !next.get("shelf") &&
+      (when || next.get("kind") || next.get("tag") || next.get("who"))
+    ) {
+      next.set("view", "recent");
+    }
     // Commas plain, as every tab's address has them (`kind=note,decision`).
-    const query = next.toString().replace(/%2C/g, ",");
+    const query = [next.toString().replace(/%2C/g, ","), when].filter(Boolean).join("&");
     start(() => router.push(`${CONCEPTS}${query ? `?${query}` : ""}`, { scroll: false }));
   };
 
   const kinds = conceptKinds(params);
   const tag = current("tag");
+  const who = current("who");
   const shelf = current("shelf");
   // Two types; a concept filed before there were two counts as a Note.
   const decisions = types.Decision ?? 0;
   const notes = Object.entries(types)
     .filter(([t]) => t !== "Decision" && t !== "Thesaurus")
     .reduce((n, [, c]) => n + c, 0);
+  // The dozen most used tags, and the one a link elsewhere picked.
+  const subjects = Object.entries(tags)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, SUBJECTS)
+    .map(([value, count]) => ({ value, label: value, count }));
+  if (tag && !subjects.some((s) => s.value === tag)) {
+    subjects.push({ value: tag, label: tag, count: tags[tag] ?? 0 });
+  }
+  const authors = people.map((p) => ({ value: p.author, label: p.name }));
+  if (who && !authors.some((a) => a.value === who)) authors.push({ value: who, label: who });
 
   return (
     <LibraryToolbar
@@ -139,17 +181,46 @@ export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
           size="lg"
         />
       }
-      kind={[
-        { value: "note", label: "Notes", count: notes },
-        { value: "decision", label: "Decisions", count: decisions },
+      facets={[
+        {
+          key: "kind",
+          label: "Type",
+          options: [
+            { value: "note", label: "Notes", count: notes },
+            { value: "decision", label: "Decisions", count: decisions },
+          ],
+          picked: kinds,
+          onToggle: (v) => go({ kind: toggle(kinds, v).join(",") || undefined }),
+        },
+        {
+          key: "tag",
+          label: "Subject",
+          options: subjects,
+          picked: tag ? [tag] : [],
+          onToggle: (v) => go({ tag: v === tag ? undefined : v }),
+        },
+        {
+          key: "who",
+          label: "Who",
+          options: authors,
+          picked: who ? [who] : [],
+          onToggle: (v) => go({ who: v === who ? undefined : v }),
+        },
       ]}
-      picked={{ kind: kinds, who: [] }}
-      onToggle={(_, v) => go({ kind: toggle(kinds, v).join(",") || undefined })}
-      linked={[
-        ...(tag ? [{ label: `Tag ${tag}`, clear: () => go({ tag: undefined }) }] : []),
-        ...(shelf ? [{ label: `Shelf ${shelf}`, clear: () => go({ shelf: undefined }) }] : []),
-      ]}
-      onClear={() => go({ kind: undefined, tag: undefined, shelf: undefined })}
+      date={date}
+      onDate={(next) => go({ date: next })}
+      scope={
+        shelf && q
+          ? [
+              {
+                key: "shelf",
+                label: `in ${shelfName(shelf)}`,
+                remove: () => go({ shelf: undefined }),
+              },
+            ]
+          : []
+      }
+      onClear={() => go({ kind: undefined, tag: undefined, who: undefined, date: null })}
       // A search's results are by best match.
       order={!q}
       pending={pending}
@@ -157,127 +228,150 @@ export function ConceptsToolbar({ types }: { types: Record<string, number> }) {
   );
 }
 
+/** The tags Subject offers: the library's most used. */
+const SUBJECTS = 12;
+
+/** One section of the Filter: its word, what it offers, what's ticked. */
+export type FacetMenu = {
+  key: string;
+  /** "Type", "Kind", "Subject", "Who", "Action". */
+  label: string;
+  options: Option[];
+  picked: string[];
+  onToggle: (value: string) => void;
+};
+
+/** A choice in force, beside the Filter button: its words, and how it's taken off. */
+export type Chip = { key: string; label: string; remove: () => void };
+
 /**
- * Every Library tab's toolbar, one shape: the search, and one Filter beside
- * it. The Filter's sections, in this order, each only where it applies:
- * Kind and Who (tick any: OR within a section, AND across, none ticked is
- * all), then the order; a section's option with nothing to show is left out
- * unless ticked. Ticking keeps the menu open and applies at once. The Filter
- * button carries how many are ticked, and Clear, at the menu's foot, unticks
- * them all (the order stays: it isn't a filter).
+ * Every Library tab's toolbar, one shape: the search, the choices in force
+ * as small chips (press one to take it off), and one Filter. The Filter is
+ * a short menu of the tab's sections, each opening its choices beside it:
+ * what the rows are (Type, Kind or Action), Subject, Who, Date, Order.
+ * Ticks are OR within a section and AND across; none ticked is all; a
+ * section with one choice or none is left out. Ticking applies at once and
+ * keeps the menu open. Clear, at the menu's foot, takes every chip off (the
+ * order stays: it isn't a filter). On a phone the chips take the line
+ * under the search.
  */
 export function LibraryToolbar({
   search,
-  kind,
-  who,
-  picked,
-  onToggle,
+  facets,
+  date,
+  onDate,
   onClear,
-  linked = [],
+  scope = [],
   order = true,
   pending = false,
 }: {
   search: ReactNode;
-  /** The Kind section's options; none: no Kind on this tab. */
-  kind?: Option[];
-  /** The Who section's options; none: no Who on this tab. */
-  who?: Option[];
-  picked: Record<Facet, string[]>;
-  onToggle: (facet: Facet, value: string) => void;
+  facets: FacetMenu[];
+  date: DatePick | null;
+  onDate: (pick: DatePick | null) => void;
   onClear: () => void;
-  /** Filters a link elsewhere set (Concepts' tag, shelf): ticked, unticking clears one. */
-  linked?: { label: string; clear: () => void }[];
+  /** What narrows the search itself (a shelf): a chip, not a section. */
+  scope?: Chip[];
   /** Whether the order applies (not to a search's best matches). */
   order?: boolean;
   pending?: boolean;
 }) {
   const sorting = useOrder();
-  const count = picked.kind.length + picked.who.length + linked.length;
-  // The sections present, a rule between each.
-  const sections: ReactNode[] = [];
-  const add = (key: string, section: ReactNode) => {
-    if (sections.length > 0) sections.push(<DropdownMenuSeparator key={`${key}-rule`} />);
-    sections.push(section);
-  };
-  if (linked.length > 0) {
-    add(
-      "linked",
-      <DropdownMenuGroup key="linked">
-        {linked.map((l) => (
-          <DropdownMenuCheckboxItem
-            key={l.label}
-            value={l.label}
-            label={l.label}
-            checked
-            onCheckedChange={() => l.clear()}
-          >
-            {l.label}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuGroup>,
-    );
-  }
-  for (const [facet, label, options] of [
-    ["kind", "Kind", kind],
-    ["who", "Who", who],
-  ] as const) {
-    const shown = options ? shownOptions(options, picked[facet]) : [];
-    if (shown.length === 0) continue;
-    add(
-      facet,
-      <DropdownMenuGroup key={facet}>
-        <DropdownMenuLabel>{label}</DropdownMenuLabel>
-        {shown.map((o) => (
-          <DropdownMenuCheckboxItem
-            key={o.value}
-            value={o.value}
-            label={o.label}
-            checked={picked[facet].some((p) => p.toLowerCase() === o.value.toLowerCase())}
-            onCheckedChange={() => onToggle(facet, o.value)}
-          >
-            {o.label} <Count n={o.count} />
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuGroup>,
-    );
-  }
-  if (order) {
-    add(
-      "order",
-      <DropdownMenuGroup key="order">
-        <DropdownMenuLabel>Order</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={sorting.oldest ? "oldest" : "newest"}
-          onValueChange={(v: unknown) => sorting.setOldest(v === "oldest")}
-        >
-          <DropdownMenuRadioItem value="newest">Newest first</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="oldest">Oldest first</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuGroup>,
-    );
-  }
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const chips: Chip[] = [
+    ...scope,
+    ...facets.flatMap((f) =>
+      f.picked.map((p) => ({
+        key: `${f.key}:${p}`,
+        label: f.options.find((o) => same(o.value, p))?.label ?? p,
+        remove: () => f.onToggle(p),
+      })),
+    ),
+    ...(date && date.when !== "custom"
+      ? [{ key: "date", label: dateWords(date), remove: () => onDate(null) }]
+      : []),
+  ];
+  const filtered = chips.length - scope.length + (date?.when === "custom" ? 1 : 0);
+  // A section is worth a line when it offers a choice, or holds a tick to take off.
+  const sections = facets
+    .map((f) => ({ ...f, shown: shownOptions(f.options, f.picked) }))
+    .filter((f) => f.shown.length > 1 || f.picked.length > 0);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {search}
+      {(chips.length > 0 || date?.when === "custom") && (
+        <div className="flex flex-wrap items-center gap-2 max-sm:order-last max-sm:basis-full">
+          {chips.map((c) => (
+            <Button
+              key={c.key}
+              variant="secondary"
+              size="sm"
+              aria-label={`${c.label}, remove`}
+              onClick={c.remove}
+              {...agentMark("library.chip")}
+            >
+              {c.label}
+              <X data-icon="inline-end" />
+            </Button>
+          ))}
+          {date?.when === "custom" && <DateFields pick={date} onPick={onDate} />}
+        </div>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
             <Button
               variant="outline"
               size="lg"
-              aria-label={count > 0 ? `Filter ${count}` : "Filter"}
+              aria-label="Filter"
               {...agentMark("library.filter")}
             />
           }
         >
           {pending || sorting.pending ? <Spinner /> : <SlidersHorizontal />}
           <span className="hidden sm:inline">Filter</span>
-          {count > 0 && <span className="tabular-nums">{count}</span>}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" collisionPadding={16} className="min-w-52">
-          {sections}
-          {count > 0 && (
+        <DropdownMenuContent align="end" collisionPadding={16} className="w-auto min-w-40">
+          {sections.map((f) => (
+            <DropdownMenuSub key={f.key}>
+              <DropdownMenuSubTrigger {...agentMark("library.filter")}>
+                {f.label}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="min-w-44">
+                {f.shown.map((o) => (
+                  <DropdownMenuCheckboxItem
+                    key={o.value}
+                    value={o.value}
+                    label={o.label}
+                    checked={f.picked.some((p) => same(p, o.value))}
+                    onCheckedChange={() => f.onToggle(o.value)}
+                  >
+                    {o.label}
+                    {o.count !== undefined && <Count n={o.count} />}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ))}
+          <DateMenu pick={date} onPick={onDate} />
+          {order && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger {...agentMark("library.filter")}>
+                Order
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuRadioGroup
+                  value={sorting.oldest ? "oldest" : "newest"}
+                  onValueChange={(v: unknown) => sorting.setOldest(v === "oldest")}
+                >
+                  <DropdownMenuRadioItem value="newest">Newest first</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="oldest">Oldest first</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
+          {filtered > 0 && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={onClear}>Clear</DropdownMenuItem>
@@ -292,7 +386,7 @@ export function LibraryToolbar({
 /** An option's count, beside its word: seen, not part of its name. */
 function Count({ n }: { n: number }) {
   return (
-    <span aria-hidden className="ml-auto text-muted-foreground tabular-nums">
+    <span aria-hidden className="ml-auto pl-4 text-muted-foreground tabular-nums">
       {n.toLocaleString("en-US")}
     </span>
   );
@@ -321,7 +415,7 @@ export function SearchBox({
   size?: "lg";
 }) {
   return (
-    <InputGroup className={size === "lg" ? "h-9 min-w-0 flex-1" : "min-w-48 flex-1"}>
+    <InputGroup className={size === "lg" ? "h-9 min-w-40 flex-1" : "min-w-48 flex-1"}>
       <InputGroupAddon>
         <Search />
       </InputGroupAddon>

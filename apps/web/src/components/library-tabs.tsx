@@ -163,7 +163,7 @@ export function LibraryNav({
 export function LibraryPanel({ tab, children }: { tab: LibraryTab; children: ReactNode }) {
   const { current } = useContext(TabsContext);
   return (
-    <div hidden={current !== tab} className="flex flex-col gap-section">
+    <div hidden={current !== tab} className="flex flex-col gap-inner">
       {children}
     </div>
   );
