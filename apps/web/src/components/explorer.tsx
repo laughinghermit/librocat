@@ -398,32 +398,29 @@ export function PaneBar({
     <Breadcrumb className="min-w-0 flex-1 max-lg:ml-1">
       <BreadcrumbList>
         {crumbs.map((c, i) => {
-          // A long way down keeps its root, the folder the place is in, and the place:
-          // the steps between are three dots that go to the last of them.
-          const skipped = crumbs.length > 4 && i > 0 && i < crumbs.length - 2;
-          if (skipped && i > 1) return null;
-          if (skipped) {
-            const last = crumbs[crumbs.length - 3];
-            return (
-              <Fragment key="skipped">
-                <BreadcrumbSeparator />
-                <BreadcrumbEllipsis
-                  href={last?.href}
-                  label={crumbs
-                    .slice(1, -2)
-                    .map((x) => x.label)
-                    .join(" / ")}
-                />
-              </Fragment>
-            );
-          }
+          // The first step and the place stay; the middle folds into "…" (ui/breadcrumb.tsx):
+          // a way of five or more always, a shorter one while the breadcrumb is narrow.
+          const last = i === crumbs.length - 1;
+          const middle = i > 0 && !last;
+          const always = crumbs.length > 4;
+          const folded = (
+            <Fragment key="folded">
+              <BreadcrumbSeparator folded={!always} />
+              <BreadcrumbEllipsis
+                always={always}
+                steps={crumbs.slice(1, -1).map((x) => ({ label: x.label, href: x.href }))}
+              />
+            </Fragment>
+          );
+          if (middle && always) return i === 1 ? folded : null;
           return (
             <Fragment key={`${c.label}:${c.href ?? ""}`}>
-              {i > 0 && <BreadcrumbSeparator />}
-              <BreadcrumbItem parent={i < crumbs.length - 1}>
+              {i === 1 && !always && crumbs.length > 2 && folded}
+              {i > 0 && <BreadcrumbSeparator middle={middle} />}
+              <BreadcrumbItem parent={!last} middle={middle}>
                 {c.href ? (
                   <CrumbLink href={c.href}>{c.label}</CrumbLink>
-                ) : i < crumbs.length - 1 ? (
+                ) : !last ? (
                   // A step that isn't a place of its own ("Settings"): words only.
                   <span>{c.label}</span>
                 ) : (

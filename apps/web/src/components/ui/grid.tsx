@@ -28,8 +28,13 @@ import { NavLink } from "@/components/ui/nav-link"
  *   text truncates past the cap. A wide pane gives the extra to the name,
  *   so no column floats away from its neighbour.
  * - As the pane narrows (a container query on the list, not the window:
- *   the tree's width steps), columns drop, lowest first (`DROP`): By, then
- *   Where, then the date; a phone keeps the name and its `phone` columns.
+ *   the tree's width steps), columns drop, lowest first (`DROP`): a
+ *   folder's path (Needs you's Where) first, so the name keeps ~22rem at
+ *   1280, then By, then the other Where columns, then the date; a phone
+ *   keeps the name and its `phone` columns.
+ * - A chip is whole or absent, never cut: one about the ask or the change
+ *   leads its What cell (Needs you, History); a status chip beside a name
+ *   (a concept's, a file's, a member's) goes when the list is narrow.
  *
  * A file's row is one line, 44px; a folder's is two, its name and one
  * muted line, 60px. Right-click a row for its menu (Open, Copy link, Copy
@@ -38,7 +43,9 @@ import { NavLink } from "@/components/ui/nav-link"
  * says what waits in words, in its Needs you column (GridWaits).
  */
 const CELL = {
-  /** A folder's path (Where): capped, cut short past it. */
+  /** A folder's path (Needs you's Where): capped, cut short past it; the first to go. */
+  path: "w-36",
+  /** Settings' quiet text columns (Invited by, Expires, Library): capped, cut short past it. */
   where: "w-36",
   /** A search's Where, a member's agents: two lines from `lg`, cut short past them. */
   wide: "w-60",
@@ -59,15 +66,22 @@ const CELL = {
   decide: "w-46 max-md:w-auto",
   /** What waits for the person on a row, in words ("3 waiting", "A move"). */
   needs: "w-24",
-  /** What a Needs you item asks, in a few words ("Review by Mar 2, 2027"): a phone keeps it, narrower. */
-  what: "w-40 max-md:w-28",
+  /**
+   * What a Needs you item asks: its chip, whole, then a few words ("[Out of date] Edit",
+   * "[Libro is sure] See also"), the words cut past the cap. A phone keeps it, narrower.
+   */
+  what: "w-60 max-md:w-28",
+  /** What a History change did: its chip alone ("Updated", "Deleted since"), whole. */
+  change: "w-28",
 } as const
 
 /**
  * Which columns give way as the list narrows (its own width, `@container/grid`),
- * lowest first: By below 56rem, Where below 48rem, the date below 42rem.
+ * lowest first: a folder's path below 72rem, By below 56rem, the other Where
+ * columns below 48rem, the date below 42rem.
  */
 const DROP: Partial<Record<GridCellKind, string>> = {
+  path: "@max-6xl/grid:hidden",
   who: "@max-4xl/grid:hidden",
   where: "@max-3xl/grid:hidden",
   wide: "@max-3xl/grid:hidden",
@@ -162,7 +176,7 @@ function Grid({
  * hairlines and the last column end there. Only a row's hover runs 8px
  * into the padding (GridRow).
  */
-const ROW = "flex shrink-0 items-center gap-x-6"
+const ROW = "flex shrink-0 items-center gap-x-5"
 
 /** The column names, one quiet line over the rows. */
 function GridHead({ className, ...props }: React.ComponentProps<"div">) {
@@ -364,22 +378,23 @@ function GridName({
               prefetch={false}
               aria-label={label}
               title={whole}
-              className="min-w-[min(12ch,100%)] truncate font-medium outline-none after:absolute after:inset-0"
+              className="truncate font-medium outline-none after:absolute after:inset-0"
             >
               {children}
             </NavLink>
           ) : (
-            <span title={whole} className="min-w-[min(12ch,100%)] truncate font-medium">
+            <span title={whole} className="truncate font-medium">
               {children}
             </span>
           )}
           {count !== undefined && (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{count}</span>
           )}
-          {/* A chip costs the name no more than its own width, and gives way before the
-              name's first 12 characters do: it's cut, not the name. */}
+          {/* A status chip is whole or absent: it goes when the list is narrow, never cut. */}
           {badge && (
-            <span className="flex min-w-0 shrink overflow-hidden max-md:hidden">{badge}</span>
+            <span className="flex shrink-0 whitespace-nowrap max-md:hidden @max-2xl/grid:hidden">
+              {badge}
+            </span>
           )}
           {gist && (
             <span

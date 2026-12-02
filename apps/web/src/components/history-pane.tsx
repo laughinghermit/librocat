@@ -90,10 +90,14 @@ export async function HistoryPane({
       id: r.id ?? r.cid,
       icon: "revision",
       name: r.title,
-      badge: (
-        <Badge variant="outline">{r.id ? (KIND_WORD[r.kind] ?? "Updated") : "Deleted since"}</Badge>
-      ),
-      cells: [<LocalTime key="at" at={r.at} />, whoOf(r)],
+      cells: [
+        // What the change did, as Needs you's What leads with its chip: whole, never cut.
+        <Badge key="what" variant="outline">
+          {r.id ? (KIND_WORD[r.kind] ?? "Updated") : "Deleted since"}
+        </Badge>,
+        <LocalTime key="at" at={r.at} />,
+        whoOf(r),
+      ],
     });
   }
   const parent = steps.length > 1 ? steps[steps.length - 2] : undefined;
@@ -118,6 +122,7 @@ export async function HistoryPane({
         <ExplorerList
           head={[
             { label: "Change" },
+            { label: "What", kind: "change" },
             { label: "Time", kind: "date" },
             { label: "By", kind: "who" },
           ]}

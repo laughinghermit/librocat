@@ -47,6 +47,7 @@ export const CONTROLS = {
   "library.mode": { tier: "free" }, // Ask Libro, beside the field: changes nothing until Enter (library.ask)
   "library.tree": { tier: "free" }, // the explorer's tree: opening a branch, a narrow window's menu button
   "library.sort": { tier: "free" }, // a column's name: the list's order
+  "nav.path": { tier: "free" }, // the breadcrumb's "More of the path": the folded steps, each a link
   "library.row-menu": { tier: "free" }, // a row's menu: Open, Copy link, Copy id, a folder's Request a change
   "library.row": { tier: "free" }, // a disclosure: a file's Details, a short list's "Show all"
   "library.view": { tier: "free" }, // a file's Preview and Text, a change's Proposed, a plan's Monthly or Annual
