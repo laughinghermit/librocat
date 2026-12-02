@@ -2,9 +2,12 @@
  * Change requests (convex/changes.ts): with "Approve changes" on, an
  * agent's write waits for an Admin, isn't searchable until approved, and
  * lands as its agent's revision with the Admin as approver. A concept that
- * moved on refuses the older request; agents can't decide, and Editors
- * can't approve; a rejection's reason reaches the agent in
- * `review_shelf`'s `your_requests`. Off again, writes go straight in.
+ * moved on marks the older request out of date; agents can't decide, and
+ * Editors can't approve unless the library lets them (never their own); a
+ * rejection's reason reaches the agent in `review_shelf`'s `your_requests`.
+ * Related writes go in one request, decided together; one sent back with a
+ * note returns to waiting when its agent writes again. Off again, writes go
+ * straight in.
  *
  * Opt-in: a running stack (docs/cloud.md §Local development) whose
  * deployment has LIBROCAT_E2E=1, as tests/dashboard.e2e.test.ts:
@@ -132,9 +135,10 @@ run(
     expect((await admin.person.query(api.changes.view, { id: first.request }))?.conflict).toBe(
       CONFLICT.changed,
     );
-    await expect(
-      admin.person.mutation(api.libro.decide, { id: first.request, decision: "approve" }),
-    ).rejects.toThrow(CONFLICT.changed.slice(0, 40));
+    // Approving it marks it out of date, applying nothing.
+    expect(
+      await admin.person.mutation(api.libro.decide, { id: first.request, decision: "approve" }),
+    ).toMatchObject({ status: "out_of_date", conflict: CONFLICT.changed });
 
     // 5. The agent can't decide; the Editor can't approve.
     await expect(
@@ -150,11 +154,11 @@ run(
       decision: "dismiss",
       note: "Fridays are fine before noon.",
     });
-    const shelf = (await editor.agent.mutation(api.mcp.shelf, library)) as {
-      your_requests: { request: string; status: string; note?: string }[];
+    const shelf = (await editor.agent.mutation(api.mcp.shelf, library)) as unknown as {
+      your_requests: { request: string; state: string; note?: string }[];
     };
     expect(shelf.your_requests.find((r) => r.request === first.request)).toMatchObject({
-      status: "rejected",
+      state: "rejected",
       note: "Fridays are fine before noon.",
     });
 
@@ -177,8 +181,60 @@ run(
     expect(
       (await editor.agent.mutation(api.mcp.shelf, library)).your_requests?.find(
         (r: { request: string }) => r.request === b.request,
-      )?.status,
+      )?.state,
     ).toBe("withdrawn");
+
+    // One request, several changes: the agent's title and message, decided together.
+    const opened = (await editor.agent.mutation(api.mcp.ingest, {
+      ...library,
+      type: "Note",
+      id: "ops/rollback",
+      title: "Rollback",
+      body: "Roll back with the previous image tag.",
+      request: { title: "Document deploys", message: "From Friday's incident." },
+    })) as { request_id: string };
+    await editor.agent.mutation(api.mcp.update, {
+      ...library,
+      id: "ops/deploy-freeze",
+      body: "No deploys on Fridays after noon. See [rollback](rollback.md).",
+      request_id: opened.request_id,
+    });
+    const full = await admin.person.query(api.changes.request, { id: opened.request_id });
+    expect(full).toMatchObject({
+      title: "Document deploys",
+      message: "From Friday's incident.",
+      state: "waiting",
+      can_approve: true,
+    });
+    expect(full?.changes).toHaveLength(2);
+    // Sent back with a note: back with its agent, then waiting again once it writes.
+    await admin.person.mutation(api.changes.decide, {
+      id: opened.request_id,
+      decision: "send_back",
+      note: "Say which tag.",
+    });
+    const back = (await editor.agent.mutation(api.mcp.shelf, library)).your_requests?.find(
+      (r: { request: string }) => r.request === opened.request_id,
+    );
+    expect(back).toMatchObject({ state: "changes_requested", note: "Say which tag." });
+    await editor.agent.mutation(api.mcp.ingest, {
+      ...library,
+      type: "Note",
+      id: "ops/rollback",
+      title: "Rollback",
+      body: "Roll back to the previous image tag (`deploy:prev`).",
+      request_id: opened.request_id,
+    });
+    expect((await admin.person.query(api.changes.request, { id: opened.request_id }))?.state).toBe(
+      "waiting",
+    );
+    expect(
+      await admin.person.mutation(api.changes.decide, {
+        id: opened.request_id,
+        decision: "approve",
+      }),
+    ).toEqual({ status: "approved" });
+    expect(await find()).toBe(true);
 
     // 7. Off again: writes go straight in.
     await admin.person.mutation(api.changes.setApprovals, { enabled: false });

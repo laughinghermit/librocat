@@ -957,6 +957,25 @@ run(
       await call(asAdmin, "manage_library", { action: "set_approvals", on: true, confirm: true }),
     ).toEqual({ done: true, approvals: true });
     expect((await call(asAdmin, "status", {})).approvals).toBe(true);
+    // Letting Editors approve is the dashboard's; a held write's request is the agent's to withdraw.
+    expect(
+      (await call(asAdmin, "manage_library", { action: "set_editor_approvals", on: true })).error,
+    ).toMatch(/Settings › Library/);
+    const held = await call(asAdmin, "update", {
+      id: (await call(asAdmin, "list", {})).concepts?.[0]?.id ?? "missing",
+      title: "Held title",
+      request: { title: "Retitle", message: "Clearer." },
+    });
+    if (held.proposed) {
+      const mine = (await call(asAdmin, "review_shelf", {})).your_requests ?? [];
+      expect(mine.find((r: { request: string }) => r.request === held.request_id)).toMatchObject({
+        title: "Retitle",
+        state: "waiting",
+      });
+      expect(await call(asAdmin, "decide", { id: held.request_id, decision: "withdraw" })).toEqual({
+        status: "withdrawn",
+      });
+    }
     await asAdmin.close();
     await asEditor.close();
   },
