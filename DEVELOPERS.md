@@ -69,6 +69,31 @@ calls no model, so it costs nothing.
 `pnpm run auth:schema` (in `apps/web`) regenerates the auth tables after a
 Better Auth plugin changes.
 
+### Checking coherence with the bridge's snapshot
+
+In development the dashboard's agent bridge is on the page as `agent`, so
+the browser console of `pnpm dev` reads the screen the way a browser agent
+does (it is not there in a production build):
+
+```js
+agent.snapshot()                              // every control: component, label, row, actions
+await agent.query({ text: "Approve" })        // find by label or row text
+await agent.act({ steps: [{ ref: "Add", action: "setOpen", args: [true] }] }) // a write still asks in the page
+```
+
+After changing a screen, take its snapshot and check four things:
+
+1. Every control you can see is in it. One that is missing has no
+   `agentMark`, or is not a UI SDK component.
+2. Nothing has an empty `label`, except the rows' right-click menu, which
+   has no trigger to take a name from.
+3. The same action has the same label on every screen (Add, Connect,
+   Approve, Dismiss, Remove), and a label that repeats on one screen is
+   told apart by its `row`.
+4. The same kind of thing is the same `component` everywhere: a list's
+   pager is `pagination`, a confirm is `alert-dialog`, a choice of two is
+   `toggle`, and the tree's four roots have one shape.
+
 ## Layout and rules
 
 - [docs/architecture.md](./docs/architecture.md): what lives where. A new

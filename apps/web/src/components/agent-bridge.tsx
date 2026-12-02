@@ -26,7 +26,8 @@ const webMCP = () =>
 export function AgentBridge() {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    if (!webMCP()) return;
+    // In development the bridge starts in any browser, for the console (`agent.snapshot()`).
+    if (!webMCP() && process.env.NODE_ENV !== "development") return;
     let live = true;
     import("@/lib/agent-bridge").then((m) => {
       if (!live) return;

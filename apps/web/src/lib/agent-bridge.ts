@@ -118,6 +118,13 @@ export function startAgentBridge(): void {
       },
     });
   });
+
+  // In development, the same bridge from the browser's console (UI SDK's "Read It from
+  // the Console"): `agent.snapshot()`, `await agent.query(…)`, `await agent.act(…)`, under
+  // the same policy. A browser without WebMCP has no other way to it.
+  if (process.env.NODE_ENV === "development") {
+    (window as unknown as { agent?: Agent }).agent = bridge;
+  }
 }
 
 /** Waits (up to about 10 s) until a control is enabled: its save has finished. */
