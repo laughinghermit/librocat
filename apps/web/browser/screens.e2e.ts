@@ -50,6 +50,8 @@ const dashboardPages = [
   ["home", "/dashboard"],
   ["needs-you", "/dashboard/review"],
   ["concepts", "/dashboard/concepts"],
+  ["recent", "/dashboard/concepts?view=recent"],
+  ["shelf", "/dashboard/concepts?shelf=auth"],
   ["concept", "/dashboard/concepts/ops/deploy"],
   ["connect", "/dashboard/connect"],
   ["team", "/dashboard/settings/team"],

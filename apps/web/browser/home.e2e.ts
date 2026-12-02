@@ -123,6 +123,8 @@ test("moving around is one page: no grey placeholders, the bar never redrawn or 
   edges.push(await edge());
   // A concept opens in place once its text is here, still slow: no placeholder meanwhile.
   await screen.getByRole("link", /^Concepts \d/).tap();
+  await screen.getByRole("link", /^auth\s*2 concepts/).tap();
+  await expect(screen.getByRole("button", /^Sessions/)).toBeVisible({ timeout: 20_000 });
   await screen.getByRole("button", /^Sessions/).tap();
   await expect(screen.getByText("Sessions last 30 days.", { exact: false })).toBeVisible({
     timeout: 20_000,
@@ -166,27 +168,33 @@ test("/dashboard opens on Needs you while something waits; Dismiss takes the row
   await expect(browser).toHaveURL(/\/dashboard\/review/, { timeout: 20_000 });
   await expect(screen.getByRole("link", /^Needs you 1/)).toHaveAttribute("aria-current", "page");
   await expect(screen.getByRole("link", "Library")).toHaveAttribute("aria-current", "page");
-  // No filter in use: the Filter counts none.
-  await expect(screen.getByRole("button", "Filter")).toBeVisible();
-  // The kinds are in the Filter, ticked any number, with their counts: what the library is missing.
-  await screen.getByRole("button", "Filter").tap();
-  await screen.getByRole("menuitemcheckbox", /^Missing/).tap();
-  await expect(browser).toHaveURL(/kind=missing/);
-  await browser.keyboard.press("Escape");
-  await expect(screen.getByText("zebra crossing rules")).toBeVisible();
-  await expect(screen.getByText("Missing", { exact: true }).first()).toBeVisible();
-  // The Filter button counts what's ticked; Clear, at the menu's foot, unticks it all.
-  await screen.getByRole("button", "Filter 1").tap();
-  await screen.getByRole("menuitem", "Clear").tap();
-  await expect(browser).not.toHaveURL(/kind=/);
-  await expect(screen.getByRole("button", "Filter")).toBeVisible();
-  // A link that names a kind still filters.
-  await app.open("/dashboard/review?kind=missing");
-  await expect(screen.getByRole("button", "Filter 1")).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByText("zebra crossing rules")).toBeVisible();
-  // Under Today, its time on the right, as every tab's rows: when it was last asked.
+  // No filter in use: no chip. A short list keeps its day heading, each
+  // row's time on the right: when it was last asked.
+  await expect(screen.getByRole("button", /, remove$/)).toBeHidden();
   await expect(screen.getByRole("heading", "Today")).toBeVisible();
   await expect(screen.getByText(/^\d{1,2}:\d{2} [ap]m$/).first()).toBeVisible();
+  // One kind waits, so the Filter has no Kind to choose from; its Date is the same on every tab.
+  await screen.getByRole("button", "Filter").tap();
+  await expect(screen.getByRole("menuitem", "Kind")).toBeHidden();
+  await screen.getByRole("menuitem", "Date").tap();
+  await screen.getByRole("menuitemcheckbox", "Today").tap();
+  await expect(browser).toHaveURL(/when=today/);
+  await browser.keyboard.press("Escape");
+  await browser.keyboard.press("Escape");
+  await expect(screen.getByText("zebra crossing rules")).toBeVisible();
+  // A filtered list has no headings: the row says its day.
+  await expect(screen.getByRole("heading", "Today")).toBeHidden();
+  // The choice in force is a chip; pressing it takes it off.
+  await screen.getByRole("button", "Today, remove").tap();
+  await expect(browser).not.toHaveURL(/when=/);
+  // A link that names a kind still filters, its chip beside the Filter; Clear, at the menu's foot, takes it off.
+  await app.open("/dashboard/review?kind=missing");
+  await expect(screen.getByRole("button", "Missing, remove")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText("zebra crossing rules")).toBeVisible();
+  await screen.getByRole("button", "Filter").tap();
+  await screen.getByRole("menuitem", "Clear").tap();
+  await expect(browser).not.toHaveURL(/kind=/);
+  await expect(screen.getByRole("button", "Missing, remove")).toBeHidden();
   await screen.getByRole("button", "Dismiss").tap();
   // The tab stays, clear, its count down without a reload.
   await expect(screen.getByText("Nothing needs you.")).toBeVisible({ timeout: 20_000 });

@@ -51,7 +51,7 @@ const snapshot = async (browser: Browser) =>
 const act = async (browser: Browser, steps: Json) =>
   (await call(browser, "act", { steps })) as unknown as ActResult;
 
-test("the Library to a browser agent: its tabs, search and rows; a tab and a search run at once", async ({
+test("the Library to a browser agent: its shelves, tabs, search and rows; a view, a tab and a search run at once", async ({
   app,
   screen,
   browser,
@@ -67,10 +67,14 @@ test("the Library to a browser agent: its tabs, search and rows; a tab and a sea
       description: "Cookies.",
     },
   ]);
+  // Two shelves: Concepts opens on them, each a row the agent can press.
   await app.open("/dashboard/concepts");
-  await expect(screen.getByRole("heading", "Library", { level: 1 })).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(screen.getByRole("link", /^ops\s*1 concept/)).toBeVisible({ timeout: 20_000 });
+  const shelves = (await snapshot(browser)).map((c) => c.label ?? "");
+  expect(shelves.some((l) => l.startsWith("ops 1 concept"))).toBe(true);
+  expect(await act(browser, [{ ref: "Recent", action: "press" }])).toMatchObject({ ok: true });
+  await expect(browser).toHaveURL(/view=recent/, { timeout: 20_000 });
+  await expect(screen.getByRole("button", /^How we deploy/)).toBeVisible({ timeout: 20_000 });
 
   const page = await snapshot(browser);
   const labels = page.map((c) => c.label);
