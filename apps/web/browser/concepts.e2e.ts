@@ -58,22 +58,46 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await screen.getByRole("link", "runbooks, folder, 1 concept").tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\/runbooks$/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "runbooks", { level: 1 })).toBeVisible();
-  // The concept opens alone: its title, its text, and one closed Details.
-  await screen.getByRole("link", "Rolling back").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts\/deploys\/runbooks\/rollback$/, {
+  // A concept has no page: its row opens in place, whole, and the address names it.
+  const row = screen.getByRole("link", "Rolling back");
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await row.tap();
+  await expect(screen.getByText("Re-run the last good deploy.", { exact: false })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(screen.getByRole("heading", "Rolling back", { level: 1 })).toBeVisible();
-  await expect(screen.getByText("Re-run the last good deploy.", { exact: false })).toBeVisible();
-  await expect(screen.getByText("Linked from")).toBeHidden();
-  await screen.getByRole("button", "Details").tap();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(browser).toHaveURL(
+    /\/folders\/deploys\/runbooks\?open=deploys%2Frunbooks%2Frollback$/,
+  );
   await expect(screen.getByText("Links to")).toBeVisible();
-  // A link in its text opens that concept; its breadcrumb is its own folder's.
+  await expect(screen.getByRole("button", "Copy link")).toBeVisible();
+  // Escape closes the row and the address forgets it; Back does the same from an open one.
+  await browser.keyboard.press("Escape");
+  await expect(screen.getByText("Re-run the last good deploy.", { exact: false })).toBeHidden();
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\/runbooks$/);
+  await row.tap();
+  await expect(screen.getByText("Links to")).toBeVisible({ timeout: 20_000 });
+  await browser.back();
+  await expect(screen.getByText("Links to")).toBeHidden();
+  // Its own address (a link, an email, Copy link) lands on its row, open, in its folder.
+  await app.open("/dashboard/concepts/deploys/runbooks/rollback");
+  await expect(browser).toHaveURL(
+    /\/folders\/deploys\/runbooks\?open=deploys%2Frunbooks%2Frollback$/,
+    {
+      timeout: 20_000,
+    },
+  );
+  await expect(screen.getByText("Re-run the last good deploy.", { exact: false })).toBeVisible();
+  // A link in its text opens that concept the same way, in its own folder.
   await screen.getByRole("link", "release").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts\/deploys\/release$/, { timeout: 20_000 });
-  await expect(
-    screen.getByRole("navigation", "Breadcrumb").getByRole("link", "deploys"),
-  ).toHaveAttribute("href", "/dashboard/folders/deploys");
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\?open=deploys%2Frelease$/, {
+    timeout: 20_000,
+  });
+  // The folder reads as one page: List | Read.
+  await screen.getByRole("link", "Read deploys as one page").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\?view=read$/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "deploys", { level: 1 })).toBeVisible();
+  await expect(screen.getByRole("navigation", "Contents")).toBeVisible();
   // Addresses from before the explorer still land.
   await app.open("/dashboard/concepts?shelf=deploys");
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys$/, { timeout: 20_000 });

@@ -1,6 +1,7 @@
 import { sentenceOf } from "@librocat/core/history";
 import { AlertTriangle, Download, History } from "lucide-react";
 import { cache, Fragment } from "react";
+import { Capped } from "@/components/capped";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { LocalDate, LocalMoment } from "@/components/local-date";
@@ -11,7 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Details } from "@/components/ui/collapsible";
 import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
-import { dirOf, fileHref, folderHref } from "@/lib/explorer";
+import { changeHref, dirOf, fileHref, folderHref, todayFor } from "@/lib/explorer";
 import { conceptHref, getConceptPage, whoWrote } from "@/lib/librocat";
 import { itemHref } from "@/lib/need-words";
 import { formatDate, link } from "@/lib/utils";
@@ -21,8 +22,11 @@ export const conceptPage = cache((id: string, rev?: string) => getConceptPage(id
 
 type Page = NonNullable<Awaited<ReturnType<typeof getConceptPage>>["data"]>;
 
+/** The versions a concept's facts list at first; "Show all" brings the rest. */
+const VERSIONS_BESIDE = 5;
+
 /** What waits on a concept, as its page's one line names it. */
-const WAITS: Record<string, string> = {
+export const WAITS: Record<string, string> = {
   date: "a review date",
   stale: "a check: it's past its review date",
   synonym: "a tag pair",
@@ -47,17 +51,9 @@ const WAITS: Record<string, string> = {
 export function ConceptView({ id, page }: { id: string; page: Page }) {
   const concept = page.concept;
   if (!concept) return null;
-  const graph = page.graph;
   const read = page.revision ?? null;
   const snapshot = read?.snapshot ?? null;
-  const outbound = (graph?.edges ?? []).filter((e) => e.src === id).map((e) => e.dst);
-  const inbound = (graph?.edges ?? []).filter((e) => e.dst === id).map((e) => e.src);
-  const titleOf = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.title || nid;
-  const exists = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.exists ?? false;
   const body = (snapshot ? snapshot.body : concept.body) ?? "";
-  const revisions = page.history?.revisions ?? [];
-  const downloads = page.downloads ?? {};
-  const dir = dirOf(concept.id);
   // What waits for a person on it: what its green dot in the tree and the lists stands for.
   // A waiting edit has its own line over this (Current | Proposed, on the page).
   const waiting = page.proposals.filter(
@@ -105,76 +101,109 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
         <p className="text-sm text-muted-foreground">This concept is empty.</p>
       )}
       <Details>
-        <Facts>
-          {concept.description && <Fact name="Description">{concept.description}</Fact>}
-          <Fact name="Type">{concept.type}</Fact>
-          <Fact name="Folder">
-            <NavLink href={folderHref(dir)} prefetch={false} className={link}>
-              {dir || "Concepts"}
-            </NavLink>
-          </Fact>
-          {concept.tags.length > 0 && <Fact name="Tags">{concept.tags.join(", ")}</Fact>}
-          {concept.stale_after && (
-            <Fact name="Review by">
-              {formatDate(concept.stale_after.slice(0, 10))}
-              {concept.stale ? " (passed)" : ""}
-            </Fact>
-          )}
-          {outbound.length > 0 && (
-            <Fact name="Links to">
-              <Joined
-                items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
-              />
-            </Fact>
-          )}
-          {inbound.length > 0 && (
-            <Fact name="Linked from">
-              <Joined items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
-            </Fact>
-          )}
-          {concept.stored_sources.length > 0 && (
-            <Fact name="Sources">
-              <ul className="flex flex-col gap-1">
-                {concept.stored_sources.map((s) => (
-                  <li key={s.id} className="flex flex-wrap items-center gap-x-3">
-                    <NavLink href={fileHref(s.id)} prefetch={false} className={link}>
-                      {s.title}
-                    </NavLink>
-                    {downloads[s.id] && (
-                      <ButtonLink href={downloads[s.id] ?? ""} variant="ghost" size="xs" download>
-                        <Download /> Download
-                      </ButtonLink>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Fact>
-          )}
-          {revisions.length > 0 && (
-            <Fact name="History">
-              <ol className="flex flex-col gap-1">
-                {revisions.map((r) => (
-                  <li key={r.revision}>
-                    <NavLink
-                      href={`${conceptHref(id)}?rev=${r.revision}`}
-                      prefetch={false}
-                      className="underline-offset-4 hover:underline"
-                    >
-                      {sentenceOf(r, r.changed.summary)}
-                    </NavLink>
-                    {r.approver && ` Approved by ${r.approver}.`}
-                    {r.imported_at && ` Imported ${formatDate(r.imported_at)}.`}{" "}
-                    <span className="text-muted-foreground">
-                      <LocalDate at={r.at} />
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </Fact>
-          )}
-        </Facts>
+        <ConceptFacts id={id} page={page} />
       </Details>
     </div>
+  );
+}
+
+/**
+ * What a concept is filed as and tied to: its description, type, folder,
+ * tags, review date, links out and in, the files it cites, and its
+ * versions, each a link to what that version changed. `stacked`: in the
+ * narrow column beside the text.
+ */
+export function ConceptFacts({
+  id,
+  page,
+  stacked = false,
+}: {
+  id: string;
+  page: Page;
+  stacked?: boolean;
+}) {
+  const concept = page.concept;
+  if (!concept) return null;
+  const graph = page.graph;
+  // A concept linked twice (in its text and as a source) is named once.
+  const outbound = [...new Set((graph?.edges ?? []).filter((e) => e.src === id).map((e) => e.dst))];
+  const inbound = [...new Set((graph?.edges ?? []).filter((e) => e.dst === id).map((e) => e.src))];
+  const titleOf = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.title || nid;
+  const exists = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.exists ?? false;
+  const revisions = page.history?.revisions ?? [];
+  const downloads = page.downloads ?? {};
+  const dir = dirOf(concept.id);
+  return (
+    <Facts stacked={stacked}>
+      {concept.description && <Fact name="Description">{concept.description}</Fact>}
+      <Fact name="Type">{concept.type}</Fact>
+      <Fact name="Folder">
+        <NavLink href={folderHref(dir)} prefetch={false} className={link}>
+          {dir || "Concepts"}
+        </NavLink>
+      </Fact>
+      {concept.tags.length > 0 && <Fact name="Tags">{concept.tags.join(", ")}</Fact>}
+      {concept.stale_after && (
+        <Fact name="Review by">
+          {formatDate(concept.stale_after.slice(0, 10))}
+          {concept.stale ? " (passed)" : ""}
+        </Fact>
+      )}
+      {outbound.length > 0 && (
+        <Fact name="Links to">
+          <Joined
+            items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
+          />
+        </Fact>
+      )}
+      {inbound.length > 0 && (
+        <Fact name="Linked from">
+          <Joined items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
+        </Fact>
+      )}
+      {concept.stored_sources.length > 0 && (
+        <Fact name="Sources">
+          <ul className="flex flex-col gap-1">
+            {concept.stored_sources.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-x-3">
+                <NavLink href={fileHref(s.id)} prefetch={false} className={link}>
+                  {s.title}
+                </NavLink>
+                {downloads[s.id] && (
+                  <ButtonLink href={downloads[s.id] ?? ""} variant="ghost" size="xs" download>
+                    <Download /> Download
+                  </ButtonLink>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Fact>
+      )}
+      {revisions.length > 0 && (
+        <Fact name="History">
+          <ol className="flex flex-col gap-1">
+            <Capped limit={VERSIONS_BESIDE} list>
+              {revisions.map((r) => (
+                <li key={r.revision}>
+                  <NavLink
+                    href={changeHref(todayFor(0, r.at), r.revision, id)}
+                    prefetch={false}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {sentenceOf(r, r.changed.summary)}
+                  </NavLink>
+                  {r.approver && ` Approved by ${r.approver}.`}
+                  {r.imported_at && ` Imported ${formatDate(r.imported_at)}.`}{" "}
+                  <span className="text-muted-foreground">
+                    <LocalDate at={r.at} />
+                  </span>
+                </li>
+              ))}
+            </Capped>
+          </ol>
+        </Fact>
+      )}
+    </Facts>
   );
 }
 

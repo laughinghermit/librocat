@@ -1,10 +1,15 @@
 import { Folder, Library } from "lucide-react";
+import { notFound } from "next/navigation";
+import { conceptPage } from "@/components/concept-view";
 import { ConnectButton } from "@/components/connect-panel";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
+import { FolderRead } from "@/components/folder-read";
+import { FolderView } from "@/components/folder-view";
 import { Stamp } from "@/components/local-date";
 import { RequestChange } from "@/components/request-change";
+import { RowDocument } from "@/components/row-document";
 import { Badge } from "@/components/ui/badge";
 import { GridLink } from "@/components/ui/grid";
 import {
@@ -13,6 +18,7 @@ import {
   folderHref,
   folderLabel,
   needsMark,
+  openHref,
   orderOf,
   sortOf,
   withOrder,
@@ -21,7 +27,14 @@ import { conceptHref, getFolder, getTree, mcpUrl } from "@/lib/librocat";
 import { folderKids } from "@/lib/tree-nodes";
 
 /** What a folder's address carries. */
-export type FolderParams = { sort?: string; after?: string; from?: string; view?: string };
+export type FolderParams = {
+  sort?: string;
+  after?: string;
+  from?: string;
+  view?: string;
+  /** The concept whose row is open (lib/explorer.ts openHref). */
+  open?: string;
+};
 
 /** Only a status worth a glance gets a badge: a stable concept needs none. */
 export const STATUS_LABEL: Record<string, string> = { draft: "Draft", deprecated: "Retired" };
@@ -42,6 +55,7 @@ const READER_PROMPT = "Search librocat for how we deploy.";
  * line. One counted call (convex/explorer.ts folder).
  */
 export async function FolderPane({ path, params }: { path: string; params: FolderParams }) {
+  if (params.view === "read") return <FolderRead path={path} params={params} />;
   const base = folderHref(path);
   const top: Crumb = { label: "Concepts", href: path ? CONCEPTS : undefined };
   const order = orderOf(params.sort);
@@ -64,10 +78,14 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
   ];
   const sorted = withOrder(base, order);
   // The tree lists a folder's newest files: this call read them when it's in that order, from the top.
+  // A row open by the address is the tree's selected file, in this folder.
+  const selected = params.open
+    ? { value: `concept:${params.open}`, parent: path ? `concepts/${path}` : "concepts" }
+    : undefined;
   const here =
     order === "newest" && !params.after
-      ? { kids: folderKids(path, data.folders, data.files, data.count) }
-      : undefined;
+      ? { ...selected, kids: folderKids(path, data.folders, data.files, data.count) }
+      : selected;
   const folders: ListRow[] = params.after
     ? []
     : data.folders.map((f) => ({
@@ -81,18 +99,55 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         mark: needsMark(f.needs, true),
         cells: [String(f.total), f.updatedAt ? <Stamp key="at" at={f.updatedAt} /> : "", ""],
       }));
-  const files: ListRow[] = data.files.map((c) => ({
+  // The address as it is, for a row to add itself to (`?open=`).
+  const at = `${sorted}${
+    params.after
+      ? `${sorted.includes("?") ? "&" : "?"}after=${encodeURIComponent(params.after)}&from=${encodeURIComponent(params.from ?? "")}`
+      : ""
+  }`;
+  // The address names a concept past this window of the folder (a link to a small one):
+  // it leads the list, so its row is there to open.
+  let lead: NonNullable<Awaited<ReturnType<typeof conceptPage>>["data"]>["concept"] = null;
+  if (params.open && !data.files.some((c) => c.id === params.open)) {
+    const page = await conceptPage(params.open);
+    // No such concept (an old link, a deleted one): the dashboard says so.
+    if (!page.error && !page.data?.concept) notFound();
+    lead = page.data?.concept ?? null;
+  }
+  const listed = lead
+    ? [
+        {
+          id: lead.id,
+          title: lead.title || lead.id,
+          description: lead.description ?? null,
+          status: lead.status,
+          needs: false,
+          updatedAt: lead.updated_at ? Date.parse(String(lead.updated_at)) || 0 : 0,
+          by: { name: null },
+          client: null,
+        },
+        ...data.files,
+      ]
+    : data.files;
+  const files: ListRow[] = listed.map((c) => ({
+    expands: { open: openHref(at, c.id) },
     key: c.id,
     href: conceptHref(c.id),
     id: c.id,
     icon: "concept",
     name: c.title,
+    // Its gist under its title, as a folder has its scope note: none, no line.
+    ...(c.description ? { line: c.description } : {}),
     mark: needsMark(c.needs ? 1 : 0, false),
     badge: STATUS_LABEL[c.status] ? (
       <Badge variant="outline">{STATUS_LABEL[c.status]}</Badge>
     ) : undefined,
-    cells: ["", <Stamp key="at" at={c.updatedAt} />, byOf(c)],
+    cells: ["", c.updatedAt ? <Stamp key="at" at={c.updatedAt} /> : "", byOf(c)],
   }));
+  const opened =
+    params.open && files.some((f) => f.key === params.open)
+      ? { key: params.open, content: <RowDocument id={params.open} /> }
+      : undefined;
   const rows = [...folders, ...files];
   if (rows.length === 0) {
     return (
@@ -109,9 +164,19 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
     <Pane
       crumbs={crumbs}
       actions={
-        path && role !== undefined && role !== "reader" ? (
-          <RequestChange target={{ dir: path }} />
-        ) : undefined
+        <>
+          <FolderView
+            library={data.library}
+            name={data.name || "Concepts"}
+            list={`${base}?view=list`}
+            read={`${base}?view=read`}
+            view="list"
+            chosen={params.view === "list"}
+          />
+          {path && role !== undefined && role !== "reader" && (
+            <RequestChange target={{ dir: path }} />
+          )}
+        </>
       }
       here={here}
     >
@@ -136,6 +201,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         moreFrom="from"
         offset={params.after ? Math.max(0, Number(params.from) - 1 || 0) : 0}
         first={sorted}
+        opened={opened}
         under={
           data.connected.length > 0 && (
             <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 pl-7.5 text-sm">

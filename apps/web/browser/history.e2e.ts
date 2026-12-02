@@ -38,9 +38,8 @@ test("a concept's versions: who changed what, and an old version read in full ov
   await expect(screen.getByText("Post in the incident channel.", { exact: false })).toBeVisible({
     timeout: 20_000,
   });
-  // The versions are in Details, closed until asked for.
-  await expect(screen.getByText(/created this concept\./)).toBeHidden();
-  await screen.getByRole("button", "Details").tap();
+  // Its address is its row, open, in its folder: the versions are in it.
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/ops\?open=ops%2Frollback$/);
   // Newest first, each a sentence of who did what.
   await expect(
     screen.getByRole("link", /, with librocat, updated the body and tags\./),
@@ -48,7 +47,7 @@ test("a concept's versions: who changed what, and an old version read in full ov
   await expect(screen.getByRole("link", /, with librocat, created this concept\./)).toBeVisible();
   // The middle version, read in full: what it changed, over the text as it was.
   await screen.getByRole("link", /, with librocat, updated the body\.$/).tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts\/ops\/rollback\?rev=/, {
+  await expect(browser).toHaveURL(/\/dashboard\/history\/\d{4}-\d{2}-\d{2}\/\d+\/ops\/rollback/, {
     timeout: 20_000,
   });
   await expect(screen.getByText(/^Version \d/)).toBeVisible();
@@ -56,7 +55,9 @@ test("a concept's versions: who changed what, and an old version read in full ov
   await expect(screen.getByText("+ Click Re-run all jobs.")).toBeVisible();
   await expect(screen.getByText("Post in the incident channel.", { exact: false })).toBeHidden();
   await screen.getByRole("link", "The current version").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts\/ops\/rollback$/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/ops\?open=ops%2Frollback$/, {
+    timeout: 20_000,
+  });
   await expect(screen.getByText(/^Version \d/)).toBeHidden();
 });
 

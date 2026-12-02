@@ -249,7 +249,7 @@ export function ExplorerShell({
             minSize="200px"
             maxSize="440px"
             collapsible
-            className="max-md:hidden"
+            className="max-md:hidden print:hidden"
           >
             <div className="flex h-full flex-col">
               <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
@@ -402,7 +402,7 @@ export function PaneBar({
   const { roots, known } = useExplorer();
   return (
     <>
-      <div className="relative flex h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10">
+      <div className="relative flex h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10 print:hidden">
         <TreeToggle />
         <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
         <Breadcrumb className="ml-1 flex-1">

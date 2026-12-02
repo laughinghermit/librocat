@@ -9,7 +9,7 @@ import {
   MenuContextTrigger as MenuContextTriggerPrimitive,
   MenuItem as MenuItemPrimitive,
 } from "@ui-sdk/react/menu"
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 
@@ -191,8 +191,11 @@ function GridRow({
   menu,
   focused = false,
   decides = false,
+  open = false,
   ...props
 }: React.ComponentProps<"div"> & {
+  /** It is open in place: one surface with what shows under it. */
+  open?: boolean
   tall?: boolean
   menu?: RowTarget
   /** The row an address names (`?item=`): brought out, and scrolled into view. */
@@ -212,8 +215,10 @@ function GridRow({
       data-slot="grid-row"
       data-fit-row={tall ? "tall" : "row"}
       data-focused={focused || undefined}
+      data-open={open || undefined}
       className={cn(
         ROW,
+        "data-open:border-b-0 data-open:before:bg-muted/40",
         // The highlight alone runs past the content's edges, behind the row.
         "relative isolate border-b outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 hover:before:bg-muted/40 has-[a:focus-visible]:before:bg-muted/40 data-focused:before:bg-accent",
         tall ? "h-14" : "h-10 max-md:h-11",
@@ -242,8 +247,20 @@ function GridName({
   line,
   mark,
   badge,
+  expanded,
+  onPress,
+  onOpen,
+  onSpace,
   children,
 }: {
+  /** Space on the row's link: it opens in place (Enter follows the link). */
+  onSpace?: () => void
+  /** It opens in place, under its row: whether it is open (its line gives way to what shows). */
+  expanded?: boolean
+  /** A press on the row's link, before it is followed: `preventDefault()` keeps the page. */
+  onPress?: (e: React.MouseEvent<HTMLAnchorElement>) => void
+  /** A double press: the link is followed after all (its own page). */
+  onOpen?: () => void
   /** Where it opens; none: the row is all there is (decided in place). */
   href?: string
   icon?: React.ReactNode
@@ -271,6 +288,18 @@ function GridName({
               href={href}
               prefetch={false}
               aria-label={label}
+              aria-expanded={expanded}
+              onClick={onPress}
+              onDoubleClick={onOpen}
+              onKeyDown={
+                onSpace
+                  ? (e: React.KeyboardEvent) => {
+                      if (e.key !== " ") return
+                      e.preventDefault()
+                      onSpace()
+                    }
+                  : undefined
+              }
               className={cn(
                 "truncate outline-none after:absolute after:inset-0",
                 line !== undefined && "font-medium"
@@ -288,7 +317,7 @@ function GridName({
           {mark && <NeedsDot label={mark} />}
           {badge && <span className="flex shrink-0 max-md:hidden">{badge}</span>}
         </div>
-        {line !== undefined && (
+        {line !== undefined && !expanded && (
           <p className="truncate text-xs/5 text-muted-foreground">{line || " "}</p>
         )}
       </div>
@@ -388,14 +417,49 @@ function ChangeLetter({ mark, className }: { mark: "M" | "A" | "D"; className?: 
  * and the same room, empty, on the rows and the heading beside it, so the
  * columns line up.
  */
-function GridOpens({ shown = false }: { shown?: boolean }) {
+function GridOpens({
+  shown = false,
+  expands,
+}: {
+  shown?: boolean
+  /** The row opens in place: a chevron down, turned up while it is open. */
+  expands?: "closed" | "open"
+}) {
   return (
     <span aria-hidden="true" className="-ml-3 flex w-4 shrink-0 justify-end text-muted-foreground">
-      {shown && <ChevronRightIcon className="size-4" />}
+      {expands ? (
+        <ChevronDownIcon
+          className={cn(
+            "size-4 transition-transform motion-reduce:transition-none",
+            expands === "open" && "rotate-180"
+          )}
+        />
+      ) : (
+        shown && <ChevronRightIcon className="size-4" />
+      )}
     </span>
   )
 }
 
+/**
+ * What a row shows under itself when it opens in place (a document,
+ * explorer-list.tsx): the row's full width on the same edges, a faint
+ * surface and the hairline under it, its content starting under the name.
+ */
+function GridExpanded({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      role="row"
+      data-slot="grid-expanded"
+      className={cn(
+        "relative isolate shrink-0 border-b pt-1 pb-4 pl-7.5 before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:bg-muted/40",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
 export {
-  ChangeLetter, Grid, GridActions, GridOpens, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
+  ChangeLetter, Grid, GridActions, GridExpanded, GridOpens, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
 export type { GridCellKind, RowTarget }

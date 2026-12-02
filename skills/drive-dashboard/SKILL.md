@@ -92,11 +92,15 @@ Anything else on the page is refused too. A refused step comes back with
    closes it (or `setOpen`). A green dot labelled `"Needs you"` marks a
    file with something waiting, and every folder above it. The pane on the right shows one place: a folder's list, or
    one file. In a list a folder's row reads `"deploys, folder, 21
-   concepts"` and a concept's row is its title; press a row to open it,
-   and a word of the breadcrumb (`"Concepts"`, `"deploys"`) to go back.
-   Every place has an address you can read from the page
-   (`/dashboard/folders/deploys/runbooks`,
-   `/dashboard/concepts/<id>`).
+   concepts"` and a concept's row is its title; press a folder's row to
+   go there, and a word of the breadcrumb (`"Concepts"`, `"deploys"`) to
+   go back. A concept has no page: pressing its row opens it in place
+   (`aria-expanded`), whole, with its facts, versions and `"Copy link"`
+   under it; press it again to close. A kept file's row opens a preview
+   with `"Open file"`. `"Read deploys as one page"` shows a folder's
+   concepts as one document. Every place has an address you can read
+   from the page (`/dashboard/folders/deploys/runbooks`; a concept's
+   `/dashboard/concepts/<id>` lands on its row, open, in its folder).
 3. To find something, press `"Search, or ask Libro"`, fill the dialog's
    field, and press `"Search for <words>"`: the pane lists the concepts
    whose words match, each with its folder. It costs nothing. The

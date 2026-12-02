@@ -53,6 +53,22 @@ Ask before storing personal data or anything the user may not want shared.
 
 - If a title needs "and", split it. A long document is its decisions,
   facts, and procedures, typically 3 to 15 concepts, not one per page.
+- A concept stands alone: the claim in the title, then what, why, and how
+  in the body, typically 80 to 300 words. A reader who opens only this
+  one has what they need.
+- Keep a body under 2,000 characters. Nothing refuses a longer one, but
+  the write's result carries a `note` saying how long it is, and people
+  read a concept in its row of a list, where a long one scrolls. To
+  split one: find the claims it makes (each heading or numbered part is
+  usually one), write each as its own concept with its own title and
+  description, link them with `[[id]]`, and leave the original as the
+  short overview that links to them, or `delete` it once the parts say
+  everything. Text that is long by nature (a transcript, a policy, a
+  manual) is a kept file: `add_source` it and cite it from the concepts
+  that state what matters in it.
+- A fact that is one sentence belongs inside the concept it qualifies,
+  not in a concept of its own. Don't leave crumbs: a library of
+  two-sentence concepts reads as an empty one.
 - Put the answer in the first paragraph; details follow. A reader stops as
   soon as they have enough.
 - A body holds at most 16 KB (16,000 bytes, about 2,500 words) on
@@ -93,7 +109,9 @@ that cites a file shows it; there's no separate type for that.
 - **`title`**: the claim, not the topic. Weak: "Auth". Good: "Sessions
   expire after 30 days".
 - **`description`**: one standalone sentence a reader can act on without
-  opening the body; it is what `search` and `list` show first. Weak:
+  opening the body; it is what `search` and `list` show first, and what
+  people see under the title on every row of the dashboard. Every concept
+  gets one. Weak:
   "Notes about the parser". Good: "The parser reads frontmatter in one pass
   and never rejects unknown keys."
 - **`tags`**: 2 to 4, from the thesaurus. Reuse a preferred tag; read its

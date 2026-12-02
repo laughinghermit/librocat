@@ -161,6 +161,20 @@ After a large accession, sweep a shelf: `list` with
 for each pair about the same subject read both and `propose` a merge with
 your draft. `decide` only on the user's yes.
 
+Sweep for long concepts as well: a body over 2,000 characters (count
+what `get_concept` returns; a write over the limit also said so in its
+`note`). Draft the split as the librocat-write skill describes (one
+concept a claim, the original left as a short overview or deleted) and
+send it as one change request (`request` on the first write, then its
+`request_id`), so the person approves the parts together. Do a few a
+review, the longest first.
+
+Sweep for crumbs too: when several sibling concepts in one folder are
+each under about 40 words and about one subject, `propose` a merge into
+one concept that stands alone (the claim in its title; what, why, and
+how in its body), with your draft. One sentence is a line inside the
+concept it qualifies, not a concept.
+
 ## Pass 3: altitude
 
 Add the concepts no single file states. For a code repository:

@@ -261,7 +261,8 @@ person makes (access, billing, approvals).
   | Place | Address | Call |
   | --- | --- | --- |
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
-  | A concept | `/dashboard/concepts/<id>` (`?rev=N` a version) | `dashboard.concept` |
+  | A concept | `/dashboard/concepts/<id>`, which goes to its folder with its row open (`/dashboard/folders/<dir>?open=<id>`): a concept has no page, it is read in its row | `explorer.folder`, and `dashboard.concept` for the open row |
+  | A folder read as one page | `/dashboard/folders/<path>?view=read` | `explorer.folder` with `bodies` (20 concepts a page) |
   | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` (an item with a diff or a draft to read), `/needs/<group>?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
   | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` | `explorer.files`; a file its own |
   | History, a day | `/dashboard/history`, `/history/<YYYY-MM-DD>?tz=` | `explorer.history` |

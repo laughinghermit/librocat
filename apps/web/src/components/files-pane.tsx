@@ -13,13 +13,14 @@ import { byOf } from "@/components/folder-pane";
 import { LocalDate, Stamp } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
 import { RefreshWhile } from "@/components/refresh-while";
+import { RowFile } from "@/components/row-document";
 import { Fact, Facts } from "@/components/section";
 import { SourcePreview } from "@/components/source-preview";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Details } from "@/components/ui/collapsible";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FILES, fileHref, filesHref, folderLabel } from "@/lib/explorer";
+import { FILES, fileHref, filesHref, folderLabel, openHref } from "@/lib/explorer";
 import { fileKindWords } from "@/lib/groups";
 import { getFiles, getMe, type IndexCredits, originOf, readSource } from "@/lib/librocat";
 import { fileKids } from "@/lib/tree-nodes";
@@ -54,12 +55,22 @@ const DONE = { deleted: "File deleted", saved: "Link saved. Libro is reading it.
  * than one), then the files, newest first; a kind narrows to its own. One
  * counted call (convex/explorer.ts files).
  */
+/** A kept file's origin in a few words: a web address's site, else the name as given. */
+function fromOf(from: string): string {
+  try {
+    if (/^https?:\/\//.test(from)) return new URL(from).hostname;
+  } catch {
+    // Not an address after all.
+  }
+  return from;
+}
+
 export async function FilesPane({
   kind,
   params,
 }: {
   kind?: string;
-  params: { after?: string; from?: string; error?: string };
+  params: { after?: string; from?: string; error?: string; open?: string };
 }) {
   const top: Crumb = { label: "Files", href: kind ? FILES : undefined };
   const { data, error } = await getFiles(kind, params.after);
@@ -89,11 +100,14 @@ export async function FilesPane({
         cells: [String(k.count), "", "", ""],
       }));
   const files: ListRow[] = (root ? [] : data.files).map((f) => ({
+    expands: { open: openHref(base, f.id), file: true },
     key: f.id,
     href: fileHref(f.id, f.kind),
     id: f.id,
     icon: "file",
     name: f.title,
+    // Where it came from under its title: a site's name, or its file's.
+    ...(f.from ? { line: fromOf(f.from) } : {}),
     badge: STANDING[f.status] ? (
       <Badge variant="outline">{STANDING[f.status]}</Badge>
     ) : f.cited === 0 ? (
@@ -135,6 +149,11 @@ export async function FilesPane({
           moreFrom="from"
           offset={params.after ? Math.max(0, Number(params.from) - 1 || 0) : 0}
           first={base}
+          opened={
+            params.open && files.some((f) => f.key === params.open)
+              ? { key: params.open, content: <RowFile id={params.open} /> }
+              : undefined
+          }
         />
       )}
     </Pane>
@@ -200,66 +219,102 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
   // A PDF or a picture over one link's 16 MB only downloads, in parts.
   const tooBig = (kind === "pdf" || kind === "image") && Boolean(src.download_parts);
   const page = src.kind === "html" && src.location && isUrl(src.location) ? src.location : null;
-  const text = (
-    // Text is a document at the reading width, as a concept is: a short one is a short page, not a wide empty box.
-    <Card>
-      {src.parts > 1 && (
-        <CardHeader>
-          <CardTitle>{`Part ${current} of ${src.parts}`}</CardTitle>
-          <CardAction>
-            <div className="flex gap-2">
-              {current > 1 && (
-                <ButtonLink
-                  variant="outline"
-                  size="sm"
-                  href={fileHref(src.id, src.kind, current - 1)}
-                  prefetch={false}
-                >
-                  Previous
-                </ButtonLink>
-              )}
-              {current < src.parts && (
-                <ButtonLink
-                  variant="outline"
-                  size="sm"
-                  href={fileHref(src.id, src.kind, current + 1)}
-                  prefetch={false}
-                >
-                  Next
-                </ButtonLink>
-              )}
+  // Text in one part is the page's own, as a concept's body is: no box around it. A box
+  // holds what is paged or pictured.
+  const text =
+    src.parts <= 1 && !src.media?.length && src.text ? (
+      <div className="text-sm leading-relaxed break-words whitespace-pre-wrap">{src.text}</div>
+    ) : (
+      <Card>
+        {src.parts > 1 && (
+          <CardHeader>
+            <CardTitle>{`Part ${current} of ${src.parts}`}</CardTitle>
+            <CardAction>
+              <div className="flex gap-2">
+                {current > 1 && (
+                  <ButtonLink
+                    variant="outline"
+                    size="sm"
+                    href={fileHref(src.id, src.kind, current - 1)}
+                    prefetch={false}
+                  >
+                    Previous
+                  </ButtonLink>
+                )}
+                {current < src.parts && (
+                  <ButtonLink
+                    variant="outline"
+                    size="sm"
+                    href={fileHref(src.id, src.kind, current + 1)}
+                    prefetch={false}
+                  >
+                    Next
+                  </ButtonLink>
+                )}
+              </div>
+            </CardAction>
+          </CardHeader>
+        )}
+        <CardContent className="flex flex-col gap-4">
+          {src.media?.map((m) =>
+            m.download_url && displayable(m.mime) ? (
+              // A picture by its file link (convex/files.ts), on another origin: shown, never run.
+              // biome-ignore lint/performance/noImgElement: a stored file, not a site asset
+              <img
+                key={m.part}
+                src={m.download_url}
+                alt={src.title}
+                className="max-h-128 rounded-lg border"
+              />
+            ) : (
+              <p key={m.part} className="text-muted-foreground">
+                {m.pages ? `Pages ${m.pages[0]} to ${m.pages[1]} of the PDF.` : `A ${m.mime} file.`}
+              </p>
+            ),
+          )}
+          {src.text ? (
+            <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
+              {src.text}
             </div>
-          </CardAction>
-        </CardHeader>
-      )}
-      <CardContent className="flex flex-col gap-4">
-        {src.media?.map((m) =>
-          m.download_url && displayable(m.mime) ? (
-            // A picture by its file link (convex/files.ts), on another origin: shown, never run.
-            // biome-ignore lint/performance/noImgElement: a stored file, not a site asset
-            <img
-              key={m.part}
-              src={m.download_url}
-              alt={src.title}
-              className="max-h-128 rounded-lg border"
-            />
           ) : (
-            <p key={m.part} className="text-muted-foreground">
-              {m.pages ? `Pages ${m.pages[0]} to ${m.pages[1]} of the PDF.` : `A ${m.mime} file.`}
-            </p>
-          ),
-        )}
-        {src.text ? (
-          <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">{src.text}</div>
-        ) : (
-          !src.media?.length && (
-            <p className="text-muted-foreground">
-              {src.status === "processing" ? "Reading it…" : "No text to show."}
-            </p>
-          )
-        )}
-      </CardContent>
-    </Card>
+            !src.media?.length && (
+              <p className="text-muted-foreground">
+                {src.status === "processing" ? "Reading it…" : "No text to show."}
+              </p>
+            )
+          )}
+        </CardContent>
+      </Card>
+    );
+
+  // What it is and where it's cited: beside the text on a wide screen, under it otherwise.
+  const facts = (stacked: boolean) => (
+    <Facts stacked={stacked}>
+      <Fact name="Kind">{fileKindWords(src.kind)}</Fact>
+      <Fact name="Size">{fileSize}</Fact>
+      <Fact name="From">{originOf(src).split(" · ").join(", ")}</Fact>
+      {src.cited_by && (
+        <Fact name="Cited by">
+          {cited.length === 0 ? (
+            waiting ? (
+              "No concept yet. It's waiting for your agent, which saves what matters from it as concepts."
+            ) : (
+              <span className="flex flex-col items-start gap-2">
+                <span>No concept yet. Tell your agent: “{prompt}”</span>
+                <CopyButton value={prompt} text="Copy prompt" />
+              </span>
+            )
+          ) : (
+            cited.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && ", "}
+                <ConceptLink id={c.id}>{c.title}</ConceptLink>
+              </span>
+            ))
+          )}
+        </Fact>
+      )}
+    </Facts>
   );
 
   // Formatted text is one view: its preview, or its paged text past one part.
@@ -293,7 +348,12 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
       <DeleteSource id={src.id} />
     </>
   );
-  const preview = (
+  // Prose (Markdown, a transcript) is the page's own text, as a concept's is; a box is
+  // only for a preview of something that isn't prose (a PDF's pages, a picture, a sheet).
+  const prose = kind === "markdown" || kind === "transcript";
+  const preview = prose ? (
+    <SourcePreview src={src} />
+  ) : (
     <Card>
       <CardContent>
         <SourcePreview src={src} />
@@ -310,6 +370,7 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
         { label: src.title },
       ]}
       actions={actions}
+      aside={facts(true)}
       here={{ value: `file:${src.id}`, parent: `files/${src.kind}` }}
     >
       {/* Saved from Add's Save a link: said once, and counted. */}
@@ -367,35 +428,9 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
             {view === "preview" ? preview : text}
           </div>
         )}
-        <div>
-          <Details>
-            <Facts>
-              <Fact name="Kind">{fileKindWords(src.kind)}</Fact>
-              <Fact name="Size">{fileSize}</Fact>
-              <Fact name="From">{originOf(src).split(" · ").join(", ")}</Fact>
-              {src.cited_by && (
-                <Fact name="Cited by">
-                  {cited.length === 0 ? (
-                    waiting ? (
-                      "No concept yet. It's waiting for your agent, which saves what matters from it as concepts."
-                    ) : (
-                      <span className="flex flex-col items-start gap-2">
-                        <span>No concept yet. Tell your agent: “{prompt}”</span>
-                        <CopyButton value={prompt} text="Copy prompt" />
-                      </span>
-                    )
-                  ) : (
-                    cited.map((c, i) => (
-                      <span key={c.id}>
-                        {i > 0 && ", "}
-                        <ConceptLink id={c.id}>{c.title}</ConceptLink>
-                      </span>
-                    ))
-                  )}
-                </Fact>
-              )}
-            </Facts>
-          </Details>
+        {/* Beside the text from `xl` up (the pane's aside); under it, closed, below that. */}
+        <div className="xl:hidden print:hidden">
+          <Details>{facts(false)}</Details>
         </div>
       </div>
     </Pane>

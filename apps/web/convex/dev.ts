@@ -659,7 +659,7 @@ export const seedDemo = internalAction({
     });
     for (const s of DEMO_SOURCES) {
       if (!s.file) continue;
-      const bytes = s.file.mime === "application/pdf" ? demoPdf(s.title, s.text) : s.text;
+      const bytes = s.file.mime === "application/pdf" ? demoPdf(s.title, s.text, 40) : s.text;
       const blob = new Blob([bytes], { type: s.file.mime });
       const storageId = await ctx.storage.store(blob);
       await ctx.runMutation(internal.dev.keepDemoFile, {
