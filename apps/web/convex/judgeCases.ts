@@ -1209,6 +1209,53 @@ export const DESK_CASES: { name: string; question: string; want: Expect }[] = [
   },
 ];
 
+/**
+ * Held out: written after the desk's questions were tuned on DESK_CASES,
+ * in other words, and never tuned on. Scored as their own family.
+ */
+export const DESK_HELD_OUT: { name: string; question: string; want: Expect }[] = [
+  {
+    name: "needs: outdated, to retire",
+    question: "Is anything in here obsolete enough that we should retire it?",
+    want: { intent: "needs", group: "retire" },
+  },
+  {
+    name: "changed: an agent, a folder",
+    question: "List the edits Claude Code made under platform since Monday",
+    want: { intent: "changed", agent: "Claude Code", shelf: "platform", when: "this_week" },
+  },
+  {
+    name: "changed: a member, recently",
+    question: "Has Lena touched anything recently?",
+    want: { intent: "changed", person: "Lena Novak", when: "last_30_days" },
+  },
+  {
+    name: "where: a concept in other words",
+    question: "I can't find the page on how a new starter gets set up, where does it live?",
+    want: { intent: "where", target: "people/onboarding" },
+  },
+  {
+    name: "shelf for: invoices",
+    question: "I'm writing up how we send invoices to customers. Which folder does that belong in?",
+    want: { intent: "shelf_for", shelfFor: "billing" },
+  },
+  {
+    name: "stats: decisions",
+    question: "How many decisions have we got recorded so far?",
+    want: { intent: "stats", type: "Decision" },
+  },
+  {
+    name: "content: a price, not a count",
+    question: "What do we charge for one seat on the Team plan?",
+    want: { intent: "content" },
+  },
+  {
+    name: "decline: a recipe",
+    question: "Give me a good recipe for banana bread",
+    want: { intent: "none" },
+  },
+];
+
 /** Whether what Libro understood is what the case expects, and what it understood, in short. Pure. */
 export function deskScore(u: Understanding, intent: Intent, want: Expect) {
   const person =
@@ -1224,7 +1271,7 @@ export function deskScore(u: Understanding, intent: Intent, want: Expect) {
   if (want.target !== undefined) checks.push([target, want.target]);
   if (want.shelfFor !== undefined) checks.push([u.shelfFor?.path, want.shelfFor]);
   const seen = [
-    `${intent} ${Math.round(100 * u.intent.p)}% lib ${Math.round(100 * u.library)}%`,
+    `${intent} (report ${u.intent.key} ${Math.round(100 * u.intent.p)}%) lib ${Math.round(100 * u.library)}% ans ${Math.round(100 * u.answerable)}%`,
     person && `person ${person}`,
     u.agent && `agent ${u.agent}`,
     u.when && `when ${u.when}`,
@@ -1240,7 +1287,11 @@ export function deskScore(u: Understanding, intent: Intent, want: Expect) {
 }
 
 /** One question at the desk: every question of a real ask (ask.ts askAll), in one request. */
-async function deskCase(ask: Ask, c: (typeof DESK_CASES)[number]): Promise<Score> {
+async function deskCase(
+  ask: Ask,
+  c: (typeof DESK_CASES)[number],
+  family = "librarian",
+): Promise<Score> {
   const concepts = DESK_DOCS.map((d) => askConcept(d, c.question));
   const librarian: Candidates = {
     ...DESK,
@@ -1252,27 +1303,31 @@ async function deskCase(ask: Ask, c: (typeof DESK_CASES)[number]): Promise<Score
     librarian,
   });
   const e = await ask(state, questions);
-  if (!e) return { family: "librarian", case: c.name, ok: false, missing: true };
+  if (!e) return { family, case: c.name, ok: false, missing: true };
   const v = verdictOf(concepts, readAsk(e, concepts.length, index));
   const u = understand(e, librarian);
   const { intent } = decide(u, v.best, MAYBE);
-  return { family: "librarian", case: c.name, ...deskScore(u, intent, c.want), missing: false };
+  return { family, case: c.name, ...deskScore(u, intent, c.want), missing: false };
 }
 
 /** Every case once, through `ask`: 66 judgments in 15 requests, then Ask's (8 requests), see-also, shelving, coverage, and the librarian's desk (27 requests). */
-export async function judgeAll(ask: Ask): Promise<Score[]> {
+/** Every case, or only the librarian's desk (`desk`), for tuning it without the rest. */
+export async function judgeAll(ask: Ask, only?: "desk"): Promise<Score[]> {
   const scores: Score[] = [];
-  for (const c of CATALOG) scores.push(...(await catalogCase(ask, c)));
-  scores.push(...(await sameCase(ask)));
-  scores.push(...(await datesCase(ask)));
-  for (const d of DRAFTS) scores.push(...(await draftCase(ask, d)));
-  scores.push(...(await tagsCase(ask)));
-  scores.push(...(await watchCase(ask)));
-  for (const c of ASKS) scores.push(...(await askCase(ask, c)));
-  scores.push(...(await relatedCase(ask)));
-  scores.push(...(await shelveCase(ask)));
-  scores.push(...(await coverageCase(ask)));
+  if (only !== "desk") {
+    for (const c of CATALOG) scores.push(...(await catalogCase(ask, c)));
+    scores.push(...(await sameCase(ask)));
+    scores.push(...(await datesCase(ask)));
+    for (const d of DRAFTS) scores.push(...(await draftCase(ask, d)));
+    scores.push(...(await tagsCase(ask)));
+    scores.push(...(await watchCase(ask)));
+    for (const c of ASKS) scores.push(...(await askCase(ask, c)));
+    scores.push(...(await relatedCase(ask)));
+    scores.push(...(await shelveCase(ask)));
+    scores.push(...(await coverageCase(ask)));
+  }
   for (const c of DESK_CASES) scores.push(await deskCase(ask, c));
+  for (const c of DESK_HELD_OUT) scores.push(await deskCase(ask, c, "librarian: held out"));
   return scores;
 }
 

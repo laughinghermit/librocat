@@ -308,12 +308,16 @@ describe("after Jev", () => {
     expect(runMutation.mock.calls[1]?.[1].libro).toEqual({ p: 0.2 });
   });
 
-  /** Ask's answers, and the librarian's: the intent, whether it's about the library, and fills. */
+  /**
+   * Ask's answers, and the librarian's: the report, how sure the question is
+   * about the library, whether a knowledge base could answer it, and fills.
+   */
   const routed = (
-    intent: string,
+    report: string,
     p: number,
     library: number,
     fills: Record<string, string> = {},
+    answerable = 0.9,
   ): Evaluation => {
     const base = answers([0.2, 0.1]);
     const choice = (key: string, sure = 0.9) => ({
@@ -325,8 +329,13 @@ describe("after Jev", () => {
       cost: 0,
       answers: {
         ...base.answers,
-        library: { type: "boolean", probability: library },
-        intent: choice(intent, p),
+        library: {
+          type: "choice",
+          choice: library >= 0.5 ? "log" : "documents",
+          probabilities: { log: library, documents: 1 - library },
+        },
+        answerable: { type: "boolean", probability: answerable },
+        report: choice(report, p),
         ...Object.fromEntries(Object.entries(fills).map(([id, key]) => [id, choice(key)])),
       },
     };
@@ -338,7 +347,15 @@ describe("after Jev", () => {
     const asked = Object.keys(m.evaluate.mock.calls[0]?.[1] ?? {});
     expect(m.evaluate).toHaveBeenCalledOnce();
     expect(asked).toEqual(
-      expect.arrayContaining(["answers0", "library", "intent", "person", "when", "group"]),
+      expect.arrayContaining([
+        "answers0",
+        "library",
+        "report",
+        "answerable",
+        "person",
+        "when",
+        "group",
+      ]),
     );
   });
 
@@ -375,7 +392,7 @@ describe("after Jev", () => {
 
   test("not for the library at all: none, with no read and nothing logged", async () => {
     const runMutation = vi.fn();
-    m.evaluate.mockResolvedValue(routed("none", 0.8, 0.1));
+    m.evaluate.mockResolvedValue(routed("stats", 0.8, 0.1, {}, 0.1));
     const r = await runAsk({ runMutation } as unknown as ActionCtx, await job());
     expect(r).toMatchObject({ kind: "none", understood: { intent: "none" } });
     expect(r.hint).toMatch(/isn't something Libro can answer/);
