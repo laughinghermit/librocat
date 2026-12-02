@@ -684,6 +684,8 @@ export default defineSchema({
     count: v.number(),
     total: v.number(),
     updatedAt: v.number(),
+    // Its scope note: one sentence on what belongs in it, at most folders.ts ABOUT_MAX.
+    about: v.optional(v.string()),
   })
     .index("by_workspace_path", ["workspaceId", "path"])
     .index("by_workspace_parent_path", ["workspaceId", "parent", "path"]),

@@ -42,6 +42,7 @@ import {
   DEMO_SOURCES,
   demoSteps,
   linked,
+  DEMO_FOLDERS,
 } from "./demo";
 import { demoPdf } from "./demoPdf";
 import { dateReason, humanDate, KIND_DAYS } from "./libro";
@@ -1013,6 +1014,14 @@ export const seedDemoFinish = internalMutation({
         client: agent,
       });
       if (id && q.opened) await ctx.db.patch(id, { answeredBy: q.opened });
+    }
+    // Each folder's scope note (a rebuild keeps it: folders.ts writeFolders patches the counts only).
+    for (const [path, about] of Object.entries(DEMO_FOLDERS)) {
+      const row = await ctx.db
+        .query("folders")
+        .withIndex("by_workspace_path", (q) => q.eq("workspaceId", wsId).eq("path", path))
+        .unique();
+      if (row) await ctx.db.patch(row._id, { about });
     }
     // The shelves and folders as of the concepts' back-dated changes (shelves.ts, folders.ts).
     await ctx.scheduler.runAfter(0, internal.shelves.rebuildShelves, { workspaceId: wsId });

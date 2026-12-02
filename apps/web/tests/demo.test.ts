@@ -11,6 +11,7 @@ import { THESAURUS_ID } from "@librocat/core/library";
 import { describe, expect, test } from "vitest";
 import {
   DEMO_AGENTS,
+  DEMO_FOLDERS,
   DEMO_CHANGE,
   DEMO_CONCEPTS,
   DEMO_HISTORY,
@@ -25,7 +26,7 @@ import {
   linked,
   linksIn,
 } from "../convex/demo";
-import { dirOf, mapOf, tallyFolders } from "../convex/folders";
+import { ABOUT_MAX, dirOf, mapOf, tallyFolders } from "../convex/folders";
 import { groupOf, routeOf } from "../convex/routing";
 
 const ids = new Set(DEMO_CONCEPTS.map((c) => c.id));
@@ -111,6 +112,18 @@ describe("the demo's concepts", () => {
     const add = DEMO_REQUEST.changes.find((c) => c.kind === "add");
     expect(add && ids.has(add.change.id)).toBe(false);
     expect(add && dirOf(add.change.id)).toBe("decisions");
+  });
+
+  test("every folder has a one-sentence scope note", () => {
+    const dirs = new Set<string>();
+    for (const c of DEMO_CONCEPTS) {
+      for (let d = dirOf(c.id); d; d = dirOf(d)) dirs.add(d);
+    }
+    expect(Object.keys(DEMO_FOLDERS).sort()).toEqual([...dirs].sort());
+    for (const [path, about] of Object.entries(DEMO_FOLDERS)) {
+      expect(about.length, path).toBeLessThanOrEqual(ABOUT_MAX);
+      expect(about, path).toMatch(/^[A-Z].*\.$/);
+    }
   });
 
   test("every top folder connects to at least two others, by uneven weights", () => {

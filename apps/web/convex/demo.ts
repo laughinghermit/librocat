@@ -1566,6 +1566,37 @@ const ROWS: Row[] = [
   ],
 ];
 
+/**
+ * Each demo folder's scope note: one sentence on what belongs on that shelf,
+ * the gray line under its name in the explorer (folders.ts ABOUT_MAX).
+ */
+export const DEMO_FOLDERS: Record<string, string> = {
+  api: "How the public API behaves, and how clients sign in, call it, and hear back.",
+  "api/auth": "Who a request is from: tokens, sessions, and the checks before any handler runs.",
+  "api/auth/keys": "API keys: how they are issued, scoped, rotated, and revoked.",
+  "api/sdk": "The client libraries: what each supports and how they are released.",
+  "api/webhooks": "Events sent to customers: signing, retries, and what each event carries.",
+  billing: "How customers are charged, and how money is corrected when a charge is wrong.",
+  "billing/invoices": "What an invoice shows, when it is issued, and how it is fixed.",
+  "billing/refunds": "When a refund is given, who approves it, and how it is made.",
+  "billing/stripe": "The Stripe integration: its webhooks, its ids, and where they are reconciled.",
+  decisions: "Choices the team made and why, kept so nobody has to argue them again.",
+  "decisions/security": "Security choices: what was weighed, what was accepted, and when to revisit.",
+  deploys: "How releases reach production, and how to undo one.",
+  "deploys/ci": "What runs on every pull request, and what must pass before a merge.",
+  "deploys/environments": "Each environment: what runs there, who can reach it, and how it differs.",
+  "deploys/kubernetes": "The cluster: how services are laid out, scaled, and given their secrets.",
+  "deploys/runbooks": "Step-by-step procedures for releasing, rolling back, and migrating.",
+  oncall: "Who answers when something breaks, and what they do first.",
+  "oncall/alerts": "What each alert means, how urgent it is, and when it pages someone.",
+  "oncall/postmortems": "What went wrong in past incidents, and what changed afterwards.",
+  "oncall/runbooks": "What to do, step by step, for the failures seen before.",
+  product: "What is being built and for whom, and what was learned from the people using it.",
+  "product/analytics": "What is measured, how each number is defined, and where to read it.",
+  "product/onboarding": "A new customer's first hour: the steps, and where people get stuck.",
+  "product/research": "Interviews and studies: who was asked, and what they said.",
+};
+
 const AGENT_OF = (i: number): DemoAgent => DEMO_AGENTS[i % DEMO_AGENTS.length] as DemoAgent;
 const titleOf = new Map(ROWS.map((r) => [r[0], r[2]]));
 
