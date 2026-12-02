@@ -45,6 +45,15 @@ this file keeps what an agent tends to forget.
   state attributes, which are present or absent (`data-open:`,
   `data-selected:`), never the SDK's `web.css`. Keep their fixes, such as
   button.tsx's hover.
+- The dashboard hands the person's browser agent UI SDK's agent bridge
+  (`src/lib/agent-bridge.ts`, docs/cloud.md "The dashboard's page tools").
+  Classify every new dashboard control: give it an id from
+  `src/lib/agent-policy.ts` with `agentMark` (free: read and move around;
+  ask first: an ordinary write, the person allows it in the page; person
+  only: access, billing, deleting, signing out), use `NavLink` for a link,
+  and update `tests/agent-policy.test.ts` when the lists change. An
+  unmarked control is refused to the agent. The bridge stays off the
+  landing, the sign-in screens and `/consent`, and sends nothing anywhere.
 - Requests cost: each is a Vercel function, and most are counted Convex
   calls, against the library's allowance too. Dashboard links don't
   prefetch (`prefetch={false}`), but a Library row's concept loads on hover

@@ -16,6 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { NavLink } from "@/components/ui/nav-link";
+import { agentMark } from "@/lib/agent-policy";
 import { authClient } from "@/lib/auth-client";
 import { LIBRARY } from "@/lib/hrefs";
 import { settingsNav } from "@/lib/site";
@@ -72,7 +74,7 @@ export function AppHeader({
   return (
     <header className="sticky top-0 z-10 border-b bg-background">
       <div className="frame flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
-        <Brand href={LIBRARY} className="shrink-0 gap-2 text-lg" />
+        <Brand href={LIBRARY} link={NavLink} className="shrink-0 gap-2 text-lg" />
         {/* The brand and the library are two things: a rule between them. */}
         <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
         <LibrarySwitcher libraries={libraries} selfHost={selfHost} />
@@ -104,7 +106,15 @@ function NavUser({ email }: { email: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" className="ml-auto" aria-label="Account" />}
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto"
+            aria-label="Account"
+            {...agentMark("account.menu")}
+          />
+        }
       >
         <Avatar size="sm">
           <AvatarFallback>{initial}</AvatarFallback>
@@ -123,6 +133,7 @@ function NavUser({ email }: { email: string }) {
             Account
           </DropdownMenuItem>
           <DropdownMenuItem
+            {...agentMark("account.sign-out")}
             onClick={async () => {
               await authClient.signOut();
               router.push("/sign-in");

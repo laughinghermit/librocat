@@ -1,9 +1,10 @@
 import { AlertTriangle, Info } from "lucide-react";
 import type { Metadata } from "next";
+import { AgentBridge } from "@/components/agent-bridge";
 import { AppHeader } from "@/components/app-header";
-import { ButtonLink } from "@/components/button-link";
 import { LeaveLibraryControl } from "@/components/library-controls";
 import { LocalDate } from "@/components/local-date";
+import { ButtonLink } from "@/components/nav-button-link";
 import { NotOnPage } from "@/components/not-on-page";
 import { UpgradeButton } from "@/components/plan-cards";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
@@ -58,6 +59,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {children}
       </main>
       <RefreshOnReturn />
+      <AgentBridge />
     </>
   );
 }

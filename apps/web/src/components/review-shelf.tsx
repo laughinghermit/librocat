@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import {
   approveAll,
@@ -11,11 +10,14 @@ import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
 import { RowText } from "@/components/library-list";
+import { ButtonLink } from "@/components/nav-button-link";
 import { ReviewRow } from "@/components/review-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemGroup } from "@/components/ui/item";
+import { NavLink } from "@/components/ui/nav-link";
+import { agentMark } from "@/lib/agent-policy";
 import { type Gap, type Proposal, sourceHref, type Waiting } from "@/lib/librocat";
 import type { Group } from "@/lib/review-groups";
 import { entryLink } from "@/lib/utils";
@@ -131,9 +133,9 @@ export function reviewEntries({
     node: (
       <ForAgent
         title={
-          <Link href={`${sourceHref(w.id)}?back=needs`} className={entryLink} prefetch={false}>
+          <NavLink href={`${sourceHref(w.id)}?back=needs`} className={entryLink} prefetch={false}>
             {w.title}
-          </Link>
+          </NavLink>
         }
         kind="Missing"
         when={w.at}
@@ -228,9 +230,9 @@ function changeRow(p: Proposal, rows: Rows, decides: boolean) {
       <ItemContent className="min-w-0">
         <RowText
           title={
-            <Link href={changeHref(p.id)} className={entryLink} prefetch={false}>
+            <NavLink href={changeHref(p.id)} className={entryLink} prefetch={false}>
               {KIND[p.kind]}: {p.subject}
-            </Link>
+            </NavLink>
           }
           badges={<Badge variant="outline">{GROUP[p.kind]}</Badge>}
           when={p.created_at}
@@ -240,12 +242,12 @@ function changeRow(p: Proposal, rows: Rows, decides: boolean) {
       {decides && (
         <ItemActions wrap>
           <form action={approveChange.bind(null, p.id)}>
-            <Button type="submit" size="sm" variant="outline">
+            <Button type="submit" size="sm" variant="outline" {...agentMark("change.approve")}>
               Approve
             </Button>
           </form>
           <form action={rejectChange.bind(null, p.id)}>
-            <Button type="submit" size="sm" variant="ghost">
+            <Button type="submit" size="sm" variant="ghost" {...agentMark("change.reject")}>
               Reject
             </Button>
           </form>
@@ -263,7 +265,7 @@ export function approveAllOf(items: Proposal[], admin = false): ReactNode[] {
   const adds = admin ? items.filter((p) => p.kind === "add").map((p) => p.id) : [];
   const button = (ids: string[], label: string) => (
     <form key={label} action={approveAll.bind(null, ids)}>
-      <Button type="submit" size="sm" variant="outline">
+      <Button type="submit" size="sm" variant="outline" {...agentMark("needs.bulk")}>
         {label}
       </Button>
     </form>
@@ -331,7 +333,7 @@ function ForAgent({
         <ItemActions wrap>
           <CopyButton value={prompt} text="Copy prompt" />
           <form action={dismiss}>
-            <Button type="submit" size="sm" variant="ghost">
+            <Button type="submit" size="sm" variant="ghost" {...agentMark("needs.dismiss")}>
               Dismiss
             </Button>
           </form>
@@ -390,12 +392,12 @@ function Decide({ proposal: p, back }: { proposal: Proposal; back: string }) {
     return (
       <>
         <form action={decideProposal.bind(null, p.id, "verify", back)}>
-          <Button type="submit" size="sm" variant="outline">
+          <Button type="submit" size="sm" variant="outline" {...agentMark("needs.decide")}>
             Still true
           </Button>
         </form>
         <form action={decideProposal.bind(null, p.id, "approve", back)}>
-          <Button type="submit" size="sm" variant="ghost">
+          <Button type="submit" size="sm" variant="ghost" {...agentMark("needs.decide")}>
             Retire
           </Button>
         </form>
@@ -419,20 +421,21 @@ function Decide({ proposal: p, back }: { proposal: Proposal; back: string }) {
             min={tomorrow()}
             defaultValue={p.target}
             className="h-7 w-36"
+            {...agentMark("form.field")}
           />
-          <Button type="submit" size="sm" variant="outline">
+          <Button type="submit" size="sm" variant="outline" {...agentMark("needs.decide")}>
             Set
           </Button>
         </form>
       ) : (
         <form action={decideProposal.bind(null, p.id, "approve", back)}>
-          <Button type="submit" size="sm" variant="outline">
+          <Button type="submit" size="sm" variant="outline" {...agentMark("needs.decide")}>
             {APPROVE[p.kind] ?? "Approve"}
           </Button>
         </form>
       )}
       <form action={decideProposal.bind(null, p.id, "dismiss", back)}>
-        <Button type="submit" size="sm" variant="ghost">
+        <Button type="submit" size="sm" variant="ghost" {...agentMark("needs.dismiss")}>
           Dismiss
         </Button>
       </form>

@@ -8,15 +8,22 @@ import {
 } from "@ui-sdk/react/collapsible"
 import { quietFocus } from "@/lib/utils"
 
+// Opening and closing only shows what's there: the agent bridge may (lib/agent-policy.ts).
 function Collapsible(props: React.ComponentProps<typeof CollapsiblePrimitive>) {
-  return <CollapsiblePrimitive {...props} />
+  return <CollapsiblePrimitive data-control="library.row" {...props} />
 }
 
 function CollapsibleTrigger({
   onPointerDown,
   ...props
 }: React.ComponentProps<typeof CollapsibleTriggerPrimitive>) {
-  return <CollapsibleTriggerPrimitive onPointerDown={quietFocus(onPointerDown)} {...props} />
+  return (
+    <CollapsibleTriggerPrimitive
+      data-control="library.row"
+      onPointerDown={quietFocus(onPointerDown)}
+      {...props}
+    />
+  )
 }
 
 function CollapsibleContent(

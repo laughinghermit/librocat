@@ -23,6 +23,7 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group";
+import { agentMark } from "@/lib/agent-policy";
 import { getMe, getSeatPrice, getSwitchPrice, getTeam } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
@@ -252,7 +253,7 @@ export default async function BillingPage({
             action={
               admin && (
                 <form action={openPortal}>
-                  <SubmitButton variant="outline" size="sm">
+                  <SubmitButton variant="outline" size="sm" {...agentMark("billing.portal")}>
                     Manage subscription
                   </SubmitButton>
                 </form>
@@ -313,9 +314,12 @@ export default async function BillingPage({
                     min={Math.max(MIN_TEAM_SEATS, team.seatsUsed)}
                     max={MAX_TEAM_SEATS}
                     defaultValue={team.seats}
+                    {...agentMark("billing.seats")}
                   />
                 </Field>
-                <SubmitButton variant="outline">Update seats</SubmitButton>
+                <SubmitButton variant="outline" {...agentMark("billing.seats")}>
+                  Update seats
+                </SubmitButton>
               </form>
             )}
           </Section>
@@ -382,10 +386,13 @@ export default async function BillingPage({
                           max={PAYG_CAP_DOLLARS.max}
                           step={1}
                           defaultValue={credits.cap_cents / 100}
+                          {...agentMark("billing.cap")}
                         />
                       </InputGroup>
                     </Field>
-                    <SubmitButton variant="outline">Save</SubmitButton>
+                    <SubmitButton variant="outline" {...agentMark("billing.cap")}>
+                      Save
+                    </SubmitButton>
                   </CountedForm>
                 )}
               </Meters>

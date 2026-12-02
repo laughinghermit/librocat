@@ -3,7 +3,7 @@
 import { AlertTriangle, Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
-import { ButtonLink } from "@/components/button-link";
+import { ButtonLink } from "@/components/nav-button-link";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 // Set beside the components that use it (react-pdf's README): the worker

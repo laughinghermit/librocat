@@ -1,14 +1,13 @@
 import { sentenceOf } from "@librocat/core/history";
 import { AlertTriangle, Download, History, Paperclip } from "lucide-react";
-import Link from "next/link";
 import { cache, Fragment } from "react";
-import { ButtonLink } from "@/components/button-link";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { ErrorAlert } from "@/components/error-alert";
 import type { Entry } from "@/components/history-entry";
 import { HistoryToggle } from "@/components/history-toggle";
 import { LocalMoment } from "@/components/local-date";
+import { ButtonLink } from "@/components/nav-button-link";
 import { ReviewShelf } from "@/components/review-shelf";
 import { RevisionChanges } from "@/components/revision-changes";
 import { Fact, Facts, Section, Sections } from "@/components/section";
@@ -22,6 +21,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
 import {
   conceptHref,
@@ -157,9 +157,9 @@ export async function ConceptView({
               {sentenceOf(read.who, read.summary)}
               {read.who.approver && ` Approved by ${read.who.approver}.`}
               {read.importedAt && ` Imported ${formatDate(read.importedAt)}.`}{" "}
-              <Link href={conceptHref(id)} prefetch={false}>
+              <NavLink href={conceptHref(id)} prefetch={false}>
                 Back to the current version
-              </Link>
+              </NavLink>
             </AlertDescription>
           </Alert>
           {read.changes.previous !== "none" && <RevisionChanges changes={read.changes} />}
@@ -201,13 +201,13 @@ export async function ConceptView({
                   </ItemMedia>
                   <ItemContent className="min-w-0">
                     <ItemTitle className="max-w-full">
-                      <Link
+                      <NavLink
                         href={`${sourceHref(s.id)}?back=concepts`}
                         className={`truncate ${link}`}
                         prefetch={false}
                       >
                         {s.title}
-                      </Link>
+                      </NavLink>
                     </ItemTitle>
                   </ItemContent>
                   {downloads[s.id] && (

@@ -220,6 +220,64 @@ only a person makes (access, billing, approvals).
   flashes grey. Coming back to the tab re-reads the screen in place, at
   most once a minute; nothing polls.
 
+### The dashboard's page tools
+
+The signed-in dashboard hands the person's own browser agent UI SDK's
+agent bridge (`src/lib/agent-bridge.ts`, `@ui-sdk/react/agent`): the
+tools `snapshot` (every control on the screen, its label in the words
+people see, its state and what it takes), `query` and `act` (run steps
+through each control's own API), registered with the browser through
+WebMCP (`document.modelContext.registerTool`). ChatGPT's built-in browser
+offers WebMCP today (its "site tools"); in a browser without it the
+dashboard loads none of this (`components/agent-bridge.tsx` checks first,
+then imports the bridge, about 20 kB gzipped, as a separate file only
+those browsers fetch; the dashboard's own pages grow about 3 kB gzipped
+for the controls' labels). It's only on `/dashboard`: not on the landing,
+the sign-in screens, `/consent` (an OAuth approval stays a person's), or
+the legal pages. The `drive-dashboard` skill teaches an agent to use it.
+
+Nothing is sent anywhere for it. No model runs on librocat's servers for
+it, it makes no Convex call and no request of its own, and no analytics
+event carries what it reads: the tools run in the page, as the signed-in
+person, on what the page shows, and what they do goes through the same
+server actions and permission checks as the person's clicks. The bridge
+grants nothing the person's role lacks.
+
+Every control carries an id from `src/lib/agent-policy.ts` (`agentMark`),
+in one of three tiers (the unit tests list them all):
+
+- **Free**: reading and moving around. The Library's and Settings' tabs,
+  rows and their pages, search fields, the Filter menu (its kinds, people,
+  order and Clear), "Show all" and pages, opening a concept, a file, a
+  change request or a History entry, the way back, Copy link, the library
+  selector, Connect and its copy buttons, typing in a form's field (it
+  saves nothing).
+- **Ask first**: an ordinary write. The step waits while the page asks
+  the person, in UI SDK's own "needs a person" mark (`data-agent-confirm`)
+  and our one dialog, "Your agent wants to …", Allow or Don't allow; the
+  dialog is kept from the agent (`data-agent-hidden`), so it can't answer,
+  and nothing is remembered from one step to the next. Needs you's
+  decisions (one, a group, or a change request's Approve and Reject on
+  its row), a change request's Approve, Reject and Withdraw, the
+  library's name, Approve changes, Add, Import, Export, the
+  invite link and who it's for, a member's role, your name, Libro's
+  review by email, pay-as-you-go. An allowed switch shows "Changed by your
+  agent" with Undo, which puts it back as the person (`agent.subscribe`);
+  a decision says nothing more, since it can't be undone.
+- **Person only**: refused. Deleting your account, deleting, emptying or
+  leaving a library, removing a member, disconnecting an agent, turning the
+  invite link off, creating a library, plans, seats, checkout, the billing
+  portal and its cap, signing out, and the Reload a tab left open over a
+  new version offers.
+
+Anything without an id, or with one not on the lists, is refused
+(default-deny), and an ask or person id is checked again in the `allow`
+`registerTools` takes. The invite link itself is `data-agent-hidden`: the
+agent can ask for a new one but never reads it. A person's own clicks and
+typing never pass through the policy. `browser/agent-bridge.e2e.ts` gives
+Chromium a stand-in `document.modelContext` and drives the tools as a
+browser agent would.
+
 ## Automatic cataloging and the monthly allowance
 
 What librocat does when an agent leaves a catalog record blank. librocat

@@ -1,7 +1,7 @@
-import { ButtonLink } from "@/components/button-link";
 import { Capped } from "@/components/capped";
 import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
+import { ButtonLink } from "@/components/nav-button-link";
 import { CheckoutButton } from "@/components/plan-cards";
 import { Section, SectionNote, Sections } from "@/components/section";
 import { SortOrder } from "@/components/sort-order";

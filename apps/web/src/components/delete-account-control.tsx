@@ -12,6 +12,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 export function DeleteAccountControl({ paid }: { paid: boolean }) {
   return (
     <ConfirmButton
+      control="account.delete"
       label="Delete account"
       title="Delete your account?"
       description={`Every library you own goes, and you leave the others.${paid ? " Their plans end now, with no refund for the time left, and any pay-as-you-go used this month is billed." : ""} There is no undo: export first to keep a copy.`}

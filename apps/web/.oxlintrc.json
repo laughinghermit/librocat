@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": { "correctness": "off" },
+  "settings": {
+    "shadcn": {
+      "ignoreImports": ["^@/components/ui/nav-link$"],
+      "note": "NavLink is next/link that the agent bridge can press: styled where it's used, as a link is."
+    }
+  },
   "plugins": [],
   "jsPlugins": ["@shadcn/lint"],
   "rules": {
@@ -14,6 +20,10 @@
             "allow": ["layout", "spacing", "typography", "color"]
           },
           { "pattern": "^CardHeader$", "allow": ["layout", "spacing"] },
+          {
+            "pattern": "^NavLink$",
+            "allow": ["layout", "spacing", "typography", "color"]
+          },
           { "pattern": "^AccordionTrigger$", "allow": ["layout", "typography"] },
           { "pattern": "^(TableRow|SidebarMenuButton)$", "allow": ["layout", "color"] },
           { "pattern": "^(Avatar|AvatarFallback)$", "allow": ["layout", "shape"] },
@@ -33,7 +43,7 @@
         "patterns": [
           {
             "group": ["@ui-sdk/**"],
-            "message": "Use the wrapper in src/components/ui (toast from @/lib/toast): only those files import UI SDK."
+            "message": "Use the wrapper in src/components/ui (toast from @/lib/toast): only those files, and the agent bridge (src/lib/agent-bridge.ts), import UI SDK."
           }
         ]
       }
@@ -41,7 +51,7 @@
   },
   "overrides": [
     {
-      "files": ["src/components/ui/**", "src/lib/toast.ts"],
+      "files": ["src/components/ui/**", "src/lib/toast.ts", "src/lib/agent-bridge.ts"],
       "rules": { "no-restricted-imports": "off" }
     },
     {

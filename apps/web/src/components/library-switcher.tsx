@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { agentMark } from "@/lib/agent-policy";
 import { toast } from "@/lib/toast";
 
 export type LibraryItem = {
@@ -64,7 +65,12 @@ export function LibrarySwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" disabled={pending} aria-label={`Library: ${current.name}`} />
+          <Button
+            variant="ghost"
+            disabled={pending}
+            aria-label={`Library: ${current.name}`}
+            {...agentMark("library.switch")}
+          />
         }
       >
         <span className="max-w-24 truncate font-medium xs:max-w-30 sm:max-w-48">

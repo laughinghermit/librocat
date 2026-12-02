@@ -1,5 +1,5 @@
 import { SearchX } from "lucide-react";
-import { ButtonLink } from "@/components/button-link";
+import { ButtonLink } from "@/components/nav-button-link";
 import {
   Empty,
   EmptyContent,

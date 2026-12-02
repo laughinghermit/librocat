@@ -60,6 +60,8 @@ function PaginationLink({
       variant={isActive ? "outline" : "ghost"}
       size={size}
       className={cn(className)}
+      // A page of the list, for the agent bridge too (lib/agent-policy.ts).
+      data-control="nav.link"
       render={
         navigate ? (
           <Link href={href} prefetch={false} {...shared} />

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { agentMark } from "@/lib/agent-policy";
 import { UPDATED } from "@/lib/convex-error";
 
 const KEY = "librocat:updated-reload";
@@ -32,7 +33,12 @@ export function ReloadNotice() {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span>{UPDATED}</span>
-      <Button size="sm" variant="outline" onClick={() => location.reload()}>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => location.reload()}
+        {...agentMark("nav.update")}
+      >
         Reload
       </Button>
     </div>

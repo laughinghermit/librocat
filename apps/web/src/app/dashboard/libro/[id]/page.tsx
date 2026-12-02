@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { Who } from "@/components/who";
+import { agentMark } from "@/lib/agent-policy";
 import { REVIEW } from "@/lib/hrefs";
 import { type ChangeView, getChange, whoWrote } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
@@ -139,7 +140,13 @@ export default async function ChangePage({ params, searchParams }: Props) {
                     <FieldLabel htmlFor="note">
                       Reason, if you reject (optional, the agent reads it)
                     </FieldLabel>
-                    <Textarea id="note" name="note" maxLength={1000} rows={2} />
+                    <Textarea
+                      id="note"
+                      name="note"
+                      maxLength={1000}
+                      rows={2}
+                      {...agentMark("form.field")}
+                    />
                   </Field>
                 ) : (
                   <p className="text-sm text-muted-foreground">Waiting for an admin.</p>
@@ -147,17 +154,28 @@ export default async function ChangePage({ params, searchParams }: Props) {
                 {(c.canDecide || c.canWithdraw) && (
                   <div className="flex flex-wrap gap-2">
                     {c.canDecide && !c.conflict && (
-                      <SubmitButton formAction={approveChange.bind(null, c.id)}>
+                      <SubmitButton
+                        formAction={approveChange.bind(null, c.id)}
+                        {...agentMark("change.approve")}
+                      >
                         Approve
                       </SubmitButton>
                     )}
                     {c.canDecide && (
-                      <SubmitButton variant="outline" formAction={rejectChange.bind(null, c.id)}>
+                      <SubmitButton
+                        variant="outline"
+                        formAction={rejectChange.bind(null, c.id)}
+                        {...agentMark("change.reject")}
+                      >
                         Reject
                       </SubmitButton>
                     )}
                     {c.canWithdraw && (
-                      <SubmitButton variant="outline" formAction={withdrawChange.bind(null, c.id)}>
+                      <SubmitButton
+                        variant="outline"
+                        formAction={withdrawChange.bind(null, c.id)}
+                        {...agentMark("change.withdraw")}
+                      >
                         Withdraw
                       </SubmitButton>
                     )}

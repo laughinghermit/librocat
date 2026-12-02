@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { agentMark } from "@/lib/agent-policy";
 import { count } from "@/lib/analytics";
 import {
   annualNote,
@@ -166,7 +167,7 @@ function PlanButton({
   if (plan.id === "free") {
     return (
       <form action={openPortal} className="w-full">
-        <SubmitButton variant="outline" className="w-full">
+        <SubmitButton variant="outline" className="w-full" {...agentMark("billing.plan")}>
           Switch to Free
         </SubmitButton>
       </form>
@@ -189,7 +190,11 @@ function PlanButton({
       action={startCheckout.bind(null, paidPlan, interval)}
       onSubmit={() => count("checkout_started", { plan: paidPlan, interval })}
     >
-      <SubmitButton variant={plan.highlighted ? "default" : "outline"} className="w-full">
+      <SubmitButton
+        variant={plan.highlighted ? "default" : "outline"}
+        className="w-full"
+        {...agentMark("billing.plan")}
+      >
         {plan.cta}
       </SubmitButton>
     </form>
@@ -213,7 +218,7 @@ export function CheckoutButton({
       action={startCheckout.bind(null, plan, interval)}
       onSubmit={() => count("checkout_started", { plan, interval })}
     >
-      <SubmitButton size="sm" variant={variant}>
+      <SubmitButton size="sm" variant={variant} {...agentMark("billing.plan")}>
         {label}
       </SubmitButton>
     </form>
@@ -269,6 +274,7 @@ export function SwitchToTeamButton({
       : `Your subscription moves to Team: you pay ${usd(price.today)} today, then ${bills}.`;
   return (
     <ConfirmButton
+      control="billing.plan"
       label="Switch to Team"
       title="Switch to Team?"
       description={question}

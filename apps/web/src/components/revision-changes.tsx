@@ -1,7 +1,7 @@
 import type { RevisionChanges as Changes, FieldChange } from "@librocat/core/history";
-import Link from "next/link";
 import { Fragment } from "react";
 import { DiffLines } from "@/components/diff-lines";
+import { NavLink } from "@/components/ui/nav-link";
 import { formatDate, link } from "@/lib/utils";
 
 /** A field's name, as the concept's own facts say it. */
@@ -80,9 +80,9 @@ export function RevisionChanges({
       )}
       {changes.body && <DiffLines lines={changes.body} context={context} />}
       {href && (
-        <Link href={href} prefetch={false} className={`self-start ${link}`}>
+        <NavLink href={href} prefetch={false} className={`self-start ${link}`}>
           Read this version in full
-        </Link>
+        </NavLink>
       )}
     </div>
   );

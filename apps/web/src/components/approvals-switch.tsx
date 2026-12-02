@@ -4,6 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { setApprovals } from "@/app/dashboard/libro/actions";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { agentMark } from "@/lib/agent-policy";
 
 /**
  * Settings' "Approve changes" switch, in its card's header (the card says
@@ -18,6 +19,7 @@ export function ApprovalsSwitch({ enabled }: { enabled: boolean }) {
       {pending && <Spinner />}
       <Switch
         aria-label="Approve changes"
+        {...agentMark("library.approvals")}
         checked={on}
         disabled={pending}
         onCheckedChange={(next) => {

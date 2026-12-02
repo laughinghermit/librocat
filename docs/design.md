@@ -67,6 +67,17 @@ it or quieten it.
 11. **Requests cost** (AGENTS.md): no prefetch on dashboard links, a page
     reads each thing once, lists filter and page within what one call
     returned.
+12. **Every control is one a browser agent can read** (docs/cloud.md,
+    "The dashboard's page tools"): a UI SDK component labelled in the words
+    people see (its text, or `aria-label` for an icon), with an id from
+    `src/lib/agent-policy.ts` spread as `agentMark("…")` (a menu's on its
+    trigger). A dashboard link is a `NavLink` (`ui/nav-link.tsx`;
+    `ButtonLink` from `nav-button-link.tsx`, `TabLink` and `Paged` use it);
+    collapsibles and tabs are marked in their wrappers, `SaveField` and
+    `ConfirmButton` take a `control`. A new control takes an id from the
+    right tier (free, ask first, person only) with its tests; without one
+    the agent is refused. A value only the person may read (an invite
+    link) sits in `data-agent-hidden`.
 
 ## Tokens (`apps/web/src/app/globals.css`)
 

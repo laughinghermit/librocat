@@ -1,4 +1,5 @@
-import Link from "next/link";
+import NextLink from "next/link";
+import type { ComponentType, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,13 +33,29 @@ export function LogoMark({
   );
 }
 
+type LinkLike = ComponentType<{
+  href: string;
+  prefetch?: boolean;
+  className?: string;
+  children?: ReactNode;
+}>;
+
 /**
  * The lockup: the mark and the wordmark, one link home (`href`: the
  * dashboard's Library, whose `/dashboard` opens on its first tab, in its top
- * bar). A home button: a quiet hover, the controls' focus ring, and a 44 px
- * target on a touch screen (`hit-area`).
+ * bar, where `link` is NavLink so the agent bridge lists it). A home button:
+ * a quiet hover, the controls' focus ring, and a 44 px target on a touch
+ * screen (`hit-area`).
  */
-export function Brand({ className, href = "/" }: { className?: string; href?: string }) {
+export function Brand({
+  className,
+  href = "/",
+  link: Link = NextLink,
+}: {
+  className?: string;
+  href?: string;
+  link?: LinkLike;
+}) {
   return (
     <Link
       href={href}

@@ -16,6 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { agentMark } from "@/lib/agent-policy";
 import { count, countRedirect } from "@/lib/analytics";
 import { toast } from "@/lib/toast";
 import { sentence } from "@/lib/utils";
@@ -52,11 +53,12 @@ export function NewLibraryForm() {
             placeholder="Acme docs"
             onChange={(e) => setName(e.target.value)}
             required
+            {...agentMark("form.field")}
           />
           <FieldDescription>You can rename it later.</FieldDescription>
         </Field>
         <Field orientation="horizontal">
-          <Button type="submit" disabled={pending || !name.trim()}>
+          <Button type="submit" disabled={pending || !name.trim()} {...agentMark("library.create")}>
             Create library
           </Button>
         </Field>
@@ -97,11 +99,17 @@ export function NewPaidLibraryForm() {
             placeholder="Acme engineering"
             onChange={(e) => setName(e.target.value)}
             required
+            {...agentMark("form.field")}
           />
           <FieldDescription>You can rename it later.</FieldDescription>
         </Field>
         <Field orientation="horizontal">
-          <Button type="button" disabled={pending || !name.trim()} onClick={() => buy("team")}>
+          <Button
+            type="button"
+            disabled={pending || !name.trim()}
+            onClick={() => buy("team")}
+            {...agentMark("billing.plan")}
+          >
             Create with Team
           </Button>
           <Button
@@ -109,6 +117,7 @@ export function NewPaidLibraryForm() {
             variant="outline"
             disabled={pending || !name.trim()}
             onClick={() => buy("individual")}
+            {...agentMark("billing.plan")}
           >
             Create with Individual
           </Button>
@@ -124,6 +133,7 @@ export function RenameLibraryForm({ name: initial }: { name: string }) {
   return (
     <SaveField
       label="Library name"
+      control="library.rename"
       initial={initial}
       pending={pending}
       onSave={(name) => act(() => renameLibrary(name))}
@@ -147,6 +157,7 @@ export function DeleteLibraryControl({
   const { pending, act } = useAction();
   return (
     <ConfirmButton
+      control="library.delete"
       label="Delete library"
       title={title}
       description={description}
@@ -162,6 +173,7 @@ export function LeaveLibraryControl({ id, name }: { id: string; name: string }) 
   const { pending, act } = useAction();
   return (
     <ConfirmButton
+      control="library.leave"
       label="Leave library"
       title={`Leave “${name}”?`}
       description="It goes from your list and stays for its team. Its admins can invite you back."

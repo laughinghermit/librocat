@@ -50,6 +50,7 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
             {a.you && (
               <ItemActions>
                 <ConfirmButton
+                  control="agents.disconnect"
                   label="Disconnect"
                   title={`Disconnect ${a.app}?`}
                   description="It stops reaching your library and has to sign in again."

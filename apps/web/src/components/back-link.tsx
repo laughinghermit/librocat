@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ButtonLink } from "@/components/button-link";
+import { ButtonLink } from "@/components/nav-button-link";
 import type { LibraryTab } from "@/lib/library-tabs";
 import { markRestore, readReturn } from "@/lib/return-to";
 
