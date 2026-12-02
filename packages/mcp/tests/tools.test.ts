@@ -71,7 +71,24 @@ test("list in markdown returns the finding aids", async () => {
 test("review_shelf passes the weeding window", async () => {
   const { client, call } = await connected();
   expect((await call("review_shelf", {})).calls).toEqual([
-    ["reviewShelf", [{ kind: undefined, limit: 50, days: 90 }]],
+    [
+      "reviewShelf",
+      [{ kind: undefined, route: undefined, take: undefined, limit: 50, days: 90, kinds: "all" }],
+    ],
+  ]);
+  expect((await call("review_shelf", { route: "agent", take: true })).calls).toEqual([
+    [
+      "reviewShelf",
+      [{ kind: undefined, route: "agent", take: true, limit: 50, days: 90, kinds: "all" }],
+    ],
+  ]);
+  await client.close();
+});
+
+test("ask passes the question and the shelf", async () => {
+  const { client, call } = await connected();
+  expect((await call("ask", { question: "How do we rotate the Stripe keys?" })).calls).toEqual([
+    ["ask", ["How do we rotate the Stripe keys?", { shelf: undefined }]],
   ]);
   await client.close();
 });

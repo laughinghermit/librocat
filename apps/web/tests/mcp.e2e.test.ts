@@ -119,6 +119,7 @@ run("the hosted tool surface works end to end over Streamable HTTP", async () =>
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
   expect(names).toEqual([
     "add_source",
+    "ask",
     "decide",
     "delete",
     "files_changed",

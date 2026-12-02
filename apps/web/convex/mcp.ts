@@ -13,14 +13,15 @@
 
 import { accepted, mimeOf } from "@librocat/core/sources";
 import { ConvexError, v } from "convex/values";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { agentAllowed, noteUse, pickOf } from "./agents";
 import { selfHosted } from "./ai";
+import { type AskResult, prepareAsk, runAsk } from "./ask";
 import { requestChange, requestsOf, SET_TERM_HELD } from "./changes";
-import { questionsOf, waitingOf } from "./dashboard";
+import { libroCounts, questionsOf, waitingOf } from "./dashboard";
 import { surfaced } from "./errors";
 import * as files from "./files";
 import { creditsForAgent, teamForAgent, teamOf } from "./home";
@@ -50,6 +51,7 @@ import {
   promote,
   readyReference,
 } from "./reference";
+import { type Route, takenByOther } from "./routing";
 import { shelvesOf } from "./shelves";
 import * as sources from "./sources";
 import { ensureWorkspace, workspaceForUserId } from "./workspaces";
@@ -322,6 +324,28 @@ export const search = action({
     await ctx.runMutation(api.mcp.searchWords, args),
 });
 
+/** Ask's first step for an agent (convex/ask.ts): its library and who asks, counted as one call. */
+export const askPrepare = internalMutation({
+  args: { library, question: v.string(), shelf: v.optional(v.string()) },
+  handler: async (ctx, { library: slug, ...args }) => {
+    const { ws, asker } = await askerOf(ctx, slug);
+    return await metered(ctx, ws, (c) => surfaced(() => prepareAsk(c, ws, asker, args)), {
+      burst: true,
+    });
+  },
+});
+
+/**
+ * `ask`: a question in plain words; Libro reads what the words find and
+ * answers with the concept and passage, how sure it is, and the runners-up
+ * (convex/ask.ts). One credit when Libro reads.
+ */
+export const ask = action({
+  args: { library, question: v.string(), shelf: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<AskResult> =>
+    await runAsk(ctx, await ctx.runMutation(internal.mcp.askPrepare, args)),
+});
+
 /**
  * Read one concept and record the retrieval (circulation) in the same
  * transaction; if the asker just searched and this was a result, it is that
@@ -488,6 +512,8 @@ async function statusFor(ctx: MutationCtx, ws: Doc<"workspaces">, userId: string
     ...counts,
     // "Approve changes": agents' writes wait for an Admin (convex/changes.ts).
     approvals: ws.approvals === true,
+    // What Libro's shelf leaves to agents (work them unasked) and to the person.
+    libro: await libroCounts(ctx, ws),
     // An Admin's agent, which can invite (manage_library): the seats and the invites waiting.
     ...(admin ? await seatsAndInvites(ctx, ws) : {}),
     // Libro's credits used and left this month; pay-as-you-go's money, an Admin's agent only.
@@ -613,6 +639,8 @@ export const update = mutation({
     stale_after: v.optional(v.string()),
     verify: v.optional(v.boolean()),
     sources: v.optional(v.array(v.string())),
+    /** See also (frontmatter `related`): ids, replacing the list; [] clears it. */
+    related: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { library: slug, id, new_id, ...args }) =>
     await asWriter(ctx, slug, async (c, ws, writer) => {
@@ -874,34 +902,90 @@ export const shelf = mutation({
     kind: v.optional(v.string()),
     limit: v.optional(v.number()),
     days: v.optional(v.number()),
+    /**
+     * Only what an agent works first (`agent`: needs writing or checking;
+     * the shelf's items another agent took in the last hour are left out)
+     * or what is ready for the person (`person`). routing.ts.
+     */
+    route: v.optional(v.union(v.literal("agent"), v.literal("person"))),
+    /** Take the `agent` items returned, for an hour, so another agent doesn't work them too. */
+    take: v.optional(v.boolean()),
+    /** "all": the newer kinds too (related, shelve); an older tool table doesn't ask. */
+    kinds: v.optional(v.literal("all")),
   },
-  handler: async (ctx, { library: slug, kind, limit, days }) =>
-    await asReader(ctx, slug, async (c, ws, caller) => {
-      const open = await openShelf(c, ws._id);
-      const rows = kind ? open.filter((p) => p.kind === kind) : open;
-      const n = Math.min(Math.max(Math.floor(limit ?? 50), 1), 200);
-      const weeding = await model.keptWeedReport(c, ws, { days, limit: n });
-      // The caller's own change requests, newest first: waiting, approved,
-      // rejected (with the Admin's reason), or withdrawn (convex/changes.ts).
-      const mine = await requestsOf(c, ws._id, caller.userId);
-      const yours = mine.length > 0 || ws.approvals ? { your_requests: mine } : {};
-      if (kind) return { total: rows.length, proposals: rows.slice(0, n), weeding, ...yours };
-      const now = Date.now();
-      const { gaps } = await questionsOf(c, ws, now);
-      const files = await waitingOf(c, ws, now);
-      return {
-        total: rows.length,
-        proposals: rows.slice(0, n),
-        weeding,
-        missing: {
-          questions: gaps.map((g) => ({ text: g.text, asked: g.count, last_asked: g.at })),
-          // Its `cite`: what `get_source` reads, and what a concept's `sources` name.
-          files: files.map((f) => ({ cite: `source:${f.id}`, title: f.title, added: f.at })),
-        },
-        ...yours,
-      };
-    }),
+  handler: async (ctx, { library: slug, kind, limit, days, route, take, kinds }) => {
+    const { ws, caller, client } = await reached(ctx, slug);
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        const who = { userId: caller.userId, client };
+        const open = await openShelf(c, ws._id, { all: kinds === "all" || !!route });
+        const byKind = kind ? open.filter((p) => p.kind === kind) : open;
+        const rows = route ? byKind.filter((p) => routed(p, route, who)) : byKind;
+        const n = Math.min(Math.max(Math.floor(limit ?? 50), 1), 200);
+        const proposals = rows.slice(0, n);
+        if (take && route === "agent") {
+          const at = Date.now();
+          for (const p of proposals) {
+            await c.db.patch(p.id, {
+              takenBy: caller.userId,
+              ...(client ? { takenClient: client } : {}),
+              takenAt: at,
+            });
+          }
+        }
+        const weeding = await model.keptWeedReport(c, ws, { days, limit: n });
+        // The caller's own change requests, newest first: waiting, approved,
+        // rejected (with the Admin's reason), or withdrawn (convex/changes.ts).
+        const mine = await requestsOf(c, ws._id, caller.userId);
+        const yours = mine.length > 0 || ws.approvals ? { your_requests: mine } : {};
+        if (kind || route === "person") return { total: rows.length, proposals, weeding, ...yours };
+        const now = Date.now();
+        const { gaps } = await questionsOf(c, ws, now);
+        const files = await waitingOf(c, ws, now);
+        return {
+          total: rows.length,
+          proposals,
+          weeding,
+          // What the library lacks, for an agent to fill (route `agent`).
+          missing: {
+            questions: gaps.map((g) => ({
+              text: g.text,
+              asked: g.count,
+              last_asked: g.at,
+              route: "agent" as const,
+            })),
+            // Its `cite`: what `get_source` reads, and what a concept's `sources` name.
+            files: files.map((f) => ({
+              cite: `source:${f.id}`,
+              title: f.title,
+              added: f.at,
+              route: "agent" as const,
+            })),
+          },
+          ...yours,
+        };
+      }),
+    );
+  },
 });
+
+/** Whether a shelf item goes to `route` for this caller: an agent's, unless another agent took it. */
+function routed(
+  p: { route: Route; taken: { client: string | null; by: string | null; at: number } | null },
+  route: Route,
+  who: { userId: string; client?: string },
+) {
+  if (p.route !== route) return false;
+  if (route !== "agent" || !p.taken) return true;
+  return !takenByOther(
+    {
+      takenAt: p.taken.at,
+      takenClient: p.taken.client ?? undefined,
+      takenBy: p.taken.by ?? undefined,
+    },
+    who,
+  );
+}
 
 /** File a proposal for a person to decide; a merge carries the agent's draft, which Jev checks. */
 export const propose = mutation({

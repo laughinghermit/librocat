@@ -60,6 +60,8 @@ export interface ConceptPatch {
   sources?: string[];
   /** Move the concept to this id and rewrite every link to it (authority control). */
   new_id?: string;
+  /** See also: concepts a reader may want next (frontmatter `related`), replacing the list; [] clears it. */
+  related?: string[];
 }
 
 /** What `get_concept` adds to a concept: its revisions, or one revision in place of it. */
@@ -135,6 +137,12 @@ export interface ManageCall {
 export interface Backend {
   search(query: string, filters: ConceptFilters & { sources?: boolean }): Maybe<unknown>;
   /**
+   * A question in plain words: Libro reads what the words find and returns
+   * the concept and passage that answer it, how sure it is, the runners-up,
+   * and the word hits; `gap` when nothing answers.
+   */
+  ask(question: string, opts: { shelf?: string }): Maybe<unknown>;
+  /**
    * One concept with its `links` (outbound and inbound), and its revisions
    * with `history`; with `revision`, that revision instead. Null when the
    * concept does not exist.
@@ -192,7 +200,14 @@ export interface Backend {
    * the CREW/MUSTIE report (deprecated, broken links, orphans, blank
    * records, past their review date, and circulation over `days`).
    */
-  reviewShelf(opts: { kind?: string; limit?: number; days?: number }): Maybe<unknown>;
+  reviewShelf(opts: {
+    kind?: string;
+    limit?: number;
+    days?: number;
+    route?: "agent" | "person";
+    take?: boolean;
+    kinds?: "all";
+  }): Maybe<unknown>;
   /** File a proposal on the shelf, for a person to decide. */
   propose(p: ProposalWrite): Maybe<unknown>;
   /** A person's decision on a proposal. */
@@ -291,6 +306,7 @@ export const BATCH_DUPLICATE_LOOKUPS = 20;
  */
 export const TOOLS = {
   search: reads("Search the library"),
+  ask: reads("Ask Libro"),
   get_concept: reads("Read a concept"),
   list: reads("List concepts"),
   graph: reads("Concept graph"),
@@ -336,6 +352,24 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
     },
     ({ query, type, tag, status, shelf, author, limit, sources }, ctx) =>
       run(() => be(ctx).search(query, { type, tag, status, shelf, author, limit, sources })),
+  );
+
+  server.registerTool(
+    "ask",
+    {
+      ...TOOLS.ask,
+      description:
+        "Ask the library a question in plain words, before answering one about the project. " +
+        "Libro reads what the words find and returns `answer`: the concept, the `passage` " +
+        'that answers, and `sure` ("Libro is 91% sure"); `maybe` and `runners_up` when ' +
+        "it isn't sure. `gap: true`: nothing answers, so it waits in `review_shelf` for an " +
+        "agent to write. One Libro credit when Libro reads; for exact words, `search` (free).",
+      inputSchema: z.object({
+        question: z.string().min(1).max(300).describe("The question, as the person asked it"),
+        shelf: shelfArg,
+      }),
+    },
+    ({ question, shelf }, ctx) => run(() => be(ctx).ask(question, { shelf })),
   );
 
   server.registerTool(
@@ -503,6 +537,11 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
           .optional()
           .describe("You checked it holds; a passed review date moves 90 days on"),
         sources: sourcesArg.describe("Replaces the list; [] clears it"),
+        related: z
+          .array(z.string())
+          .max(10)
+          .optional()
+          .describe("See also: ids a reader may want next, replacing the list; [] clears it"),
       }),
     },
     ({ id, ...patch }, ctx) => run(() => be(ctx).update(id, patch)),
@@ -583,7 +622,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
     {
       ...TOOLS.status,
       description:
-        "The library: counts, the type and tag vocabulary, links, plan, quota, Libro's " +
+        "The library: counts, `libro` (items waiting for an agent, for the person, and what " +
+        "agents did this week), the type and tag vocabulary, links, plan, quota, Libro's " +
         "credits used and left this month, kept sources, your role in it (a reader only " +
         "reads), its people and each one's connected agents (app, last connected), and " +
         "the other libraries you can reach, whether Approve changes is on, and for an admin " +
@@ -677,24 +717,44 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
     {
       ...TOOLS.review_shelf,
       description:
-        "Libro's proposals, oldest first, for the person to decide, and `weeding`: " +
-        "deprecated, broken links, orphans, blank records, past review dates, not retrieved " +
-        "in `days`. Libro fills in a missing description and tags and proposes the rest. " +
-        "`supersede`: `target` replaces `subject` (if `subject` says more, `propose` a " +
-        "merge). `merge`: `draft` is `target` after it; `support`, Libro's confidence it adds " +
-        "nothing. `stale`: check it, then `verify` or retire. `date`: `target` is a review " +
-        "date. Also `deprecate`, `synonym` (tags), and `add`, `edit`, `delete`: agents' writes " +
-        "waiting for an admin. With no `kind`, `missing`: questions no concept answered this " +
-        "week and files no concept cites yet, for you to fill. `your_requests`: your own " +
-        "writes held for approval, `waiting`, `approved`, `rejected` (with the admin's `note`), " +
-        "or `withdrawn`.",
+        "Libro's shelf, oldest first, and `weeding`: deprecated, broken links, orphans, blank " +
+        "records, past review dates, not retrieved in `days`. Each item has a `route`: " +
+        "`agent` (needs writing or checking: work it without being asked, leaving the result " +
+        "for the person) or `person` (ready for the person to decide; never `decide` it " +
+        'without their yes). `route: "agent"` lists only yours, and `take: true` claims them ' +
+        "for an hour so another agent doesn't. `supersede`: `target` replaces `subject` (if " +
+        "`subject` says more, `propose` a merge). `merge`: `draft` is `target` after it; " +
+        "`support`, Libro's confidence it adds nothing. `stale`: check it, then `verify` or " +
+        "fix it. `date`: `target` is a review date. `related`: `target` as a see-also of " +
+        "`subject`. `shelve`: move `subject` onto shelf `target`. Also `deprecate`, `synonym` " +
+        "(tags), and `add`, `edit`, `delete`: agents' writes waiting for an admin. `sure`: " +
+        "Libro is sure. With no `kind`, `missing`: questions nothing answered this week and " +
+        "files no concept cites yet, for you to fill. `your_requests`: your own writes held " +
+        "for approval.",
       inputSchema: z.object({
-        kind: z.enum(["supersede", "merge", "deprecate", "synonym", "stale", "date"]).optional(),
+        kind: z
+          .enum([
+            "supersede",
+            "merge",
+            "deprecate",
+            "synonym",
+            "stale",
+            "date",
+            "related",
+            "shelve",
+          ])
+          .optional(),
+        route: z
+          .enum(["agent", "person"])
+          .optional()
+          .describe("Only items for an agent, or ready for the person"),
+        take: z.boolean().optional().describe("With route agent: claim them for an hour"),
         limit: z.number().int().min(1).max(200).default(50),
         days: z.number().int().min(1).max(3650).default(90),
       }),
     },
-    ({ kind, limit, days }, ctx) => run(() => be(ctx).reviewShelf({ kind, limit, days })),
+    ({ kind, route, take, limit, days }, ctx) =>
+      run(() => be(ctx).reviewShelf({ kind, route, take, limit, days, kinds: "all" })),
   );
 
   server.registerTool(

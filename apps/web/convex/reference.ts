@@ -66,6 +66,8 @@ export async function logQuestion(
   text: string,
   results: string[],
   asker: Asker,
+  /** Asked of Libro (convex/ask.ts): the concept it judged answers, how sure, the passage. */
+  libro?: { cid?: string; p: number; passage?: string },
 ): Promise<Id<"questions"> | null> {
   const t = text.trim().replace(/\s+/g, " ").slice(0, MAX_TEXT);
   // Never keep a credential, even one pasted into a search.
@@ -78,6 +80,9 @@ export async function logQuestion(
     results: results.slice(0, KEEP_RESULTS),
     ...(asker.userId ? { userId: asker.userId } : {}),
     ...(asker.client ? { client: asker.client } : {}),
+    ...(libro ? { libro } : {}),
+    // Libro's answer is the question's answer, as an opened result would be.
+    ...(libro?.cid ? { answeredBy: libro.cid } : {}),
   });
 }
 
@@ -145,11 +150,16 @@ type Row = {
   key: string;
   hits: number;
   answeredBy?: string;
+  libro?: { cid?: string };
   _creationTime: number;
 };
 
-/** Found no answer: the search found nothing at all. */
-export const unanswered = (r: { hits: number }) => r.hits === 0;
+/**
+ * Found no answer: the search found nothing at all, or, asked of Libro
+ * (convex/ask.ts), Libro judged nothing it found answers it.
+ */
+export const unanswered = (r: { hits: number; libro?: { cid?: string } }) =>
+  r.hits === 0 || (r.libro !== undefined && !r.libro.cid);
 
 /**
  * What the questions show: the ones asked most (and what answered them) and

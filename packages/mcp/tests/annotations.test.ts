@@ -45,6 +45,7 @@ test("only delete, set_term, add_source, and manage_library can lose data or rea
   expect(where("openWorldHint")).toEqual(["add_source", "manage_library"]);
   const readers = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
   expect(readers.sort()).toEqual([
+    "ask",
     "get_concept",
     "get_source",
     "graph",

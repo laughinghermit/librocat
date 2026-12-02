@@ -9,7 +9,9 @@
  * during the pair screen leaves the pairs for the next one. Jev's synonym
  * screen puts two tags that mean one thing on the shelf, and approving folds
  * them. The source watch puts up for review only the concepts a page's
- * change affects, and all of them when Jev is down.
+ * change affects, and all of them when Jev is down. Ask Libro answers with a
+ * concept and its passage for a credit, gives the same answer again free,
+ * and files a question nothing answers as a gap for an agent.
  *
  * The source watch fetches a page this test serves on 127.0.0.1, so the
  * deployment needs LIBROCAT_FETCH_PRIVATE=1, as tests/mcp.e2e.test.ts does.
@@ -585,5 +587,48 @@ run(
     const after = await status();
     expect(after.used).toBe(half);
     expect(after.overage).toBeGreaterThanOrEqual(2);
+  },
+);
+
+run(
+  "Ask Libro: an answer and its passage for a credit, the same answer again free, and a gap for an agent",
+  async () => {
+    const client = new ConvexHttpClient(url as string);
+    const { token } = runDev("dev:issueTestAccessToken", {
+      email: `libro-ask-${Date.now()}@example.com`,
+    });
+    client.setAuth(token);
+    await client.mutation(api.mcp.ingest, {
+      type: "Note",
+      id: "ops/rotate",
+      title: "Rotating keys (jev)",
+      description: "How to rotate the signing key.",
+      tags: ["secrets"],
+      body: "Create a new signing key, deploy it, then retire the old signing key.",
+    });
+    const credits = async () =>
+      ((await client.mutation(api.mcp.status, {})) as { index_credits?: { used: number } })
+        .index_credits?.used ?? 0;
+    const before = await credits();
+    const first = await client.action(api.mcp.ask, {
+      question: "How do we rotate the signing key?",
+    });
+    expect(first.answer).toMatchObject({ id: "ops/rotate", sure: "Libro is 93% sure" });
+    expect(first.answer?.passage).toContain("signing key");
+    expect(await credits()).toBe(before + 1);
+    // The same question, the concept unchanged: the same answer, free.
+    const again = await client.action(api.mcp.ask, { question: "rotate the signing key: how?" });
+    expect(again).toMatchObject({ reused: true, answer: { id: "ops/rotate" } });
+    expect(await credits()).toBe(before + 1);
+    // Nothing found: a gap, free, waiting for an agent in review_shelf.
+    const gap = await client.action(api.mcp.ask, { question: "What colour is the office sofa?" });
+    expect(gap).toMatchObject({ answer: null, gap: true });
+    const shelf = (await client.mutation(api.mcp.shelf, { route: "agent" })) as {
+      missing?: { questions: { text: string }[] };
+    };
+    expect(shelf.missing?.questions.map((q) => q.text)).toContain(
+      "What colour is the office sofa?",
+    );
+    expect((await client.mutation(api.mcp.status, {})).libro.for_agents).toBeGreaterThan(0);
   },
 );
