@@ -173,14 +173,17 @@ only a person makes (access, billing, approvals).
   (`/dashboard/review`: change requests, Libro's review shelf, and what
   agents couldn't find, its kinds in the Filter (`?kind=`), bulk
   approvals over the list, and each row's decision; its count green while something waits), **Concepts**
-  (`/dashboard/concepts`: the timeline, newest first under day and month
-  headings, each row who wrote it and when, opening in place at
-  `/dashboard/concepts/<id>`; typing narrows the rows, Enter searches the
-  whole library, and the Filter holds the type and the order),
+  (`/dashboard/concepts`, the catalog, below),
   **Files** (`/dashboard?tab=files`), and **History**
-  (`/dashboard?tab=history`, below). Each tab is one list with page
-  numbers (Concepts and History 20 a page, numbered on across their
-  100-row reads; Files and Needs you 10) and the plan's line under it. `/dashboard`
+  (`/dashboard?tab=history`, below). Each tab is one list that fits the
+  window: as many rows a page as the window holds (never fewer than 5),
+  its page numbers on the window's last line, so the page doesn't scroll
+  until a row is opened (`src/lib/fit.ts`, `paged.tsx`; Concepts' and
+  History's pages are numbered on across their 100-row reads). A row says
+  its own day; a short list that isn't filtered keeps the timeline's day
+  headings. Each tab has one Filter, fitted to it, its choices in force as
+  chips beside it (docs/design.md, "The Filter"), and the plan's line
+  under the list only when a limit is near. `/dashboard`
   opens on Needs you while something waits for the person (never for a
   Reader), else on Concepts, decided on the server. One counted call
   (`convex/dashboard.ts` library, with `review`) brings the first three
@@ -188,6 +191,36 @@ only a person makes (access, billing, approvals).
   and Back returns); History reads its own rows the first time it opens. A new library has no tabs: one sentence and its first
   step. A file's page and a change request's lead back to Files and
   Needs you.
+- **Concepts, the catalog.** A library with more than one shelf opens
+  Concepts on its **shelves** (a shelf is the part of a concept's id
+  before its first `/`; ids with none share one, shown as "General"):
+  each row a shelf's name, how many concepts it holds and when one last
+  changed, the one changed last first. They are read from the `shelves`
+  table (`convex/shelves.ts`, kept in step with every write): as many rows
+  as shelves, never the concepts, in the Library's one call
+  (`dashboard:library` with `shelves`), which then brings no page of
+  concepts; a library with one shelf or none gets its concepts in that
+  same call and no switch. A quiet switch under the toolbar, **Shelves ·
+  Recent** (`?view=recent`), lists every concept newest first instead. A
+  shelf's row opens it in place (`?shelf=deploys`; `?shelf=/` is General):
+  "Shelves › deploys", the first one click back, over its concepts as the
+  usual rows, each opening in place at `/dashboard/concepts/<id>`. A
+  concept's Details name its shelf, a link to it. Typing narrows the rows
+  on the screen; Enter searches the whole library, or the open shelf, the
+  search then carrying an "in deploys" chip that widens it. The Filter
+  holds Type, Subject (the library's most used tags), Who (its members
+  and connected agents, `people` in the same call), Date and Order; each
+  is the server's to apply (`type`, `tag`, `author`, `since`/`until`), one
+  request, and a filter picked on the shelves lists Recent's rows.
+- **The Date filter** is one control on all four tabs (`date-filter.tsx`,
+  `src/lib/dates.ts`): Today, This week (today and the six days before),
+  This month, This year, or Custom, two days, both included. The address
+  carries it (`?when=week`, or `?when=custom&since=2026-11-01&until=2026-11-30`)
+  with `tz`, the viewer's minutes behind UTC, so the server counts days
+  as the viewer does. Concepts and History send `since`/`until` to the
+  server (a range on `by_workspace_updated`, and on the revisions' own
+  index); Files and Needs you filter the rows already on the page, asking
+  nothing.
 - **History, the audit trail.** Every write to a concept is a numbered
   revision holding the concept whole (its id, its frontmatter, its body),
   with who wrote it (the person, the agent's app, or Libro) and, under
@@ -200,8 +233,8 @@ only a person makes (access, billing, approvals).
   same diff as a change request's page), with "Read this version in
   full" (`?rev=N`, which shows the same changes over the old text). The
   Library's History tab lists every change in the library the same way,
-  newest first under the timeline's headings, with a search and a Filter
-  by kind of change. What changed is computed on read from two adjacent
+  newest first, with a search and a Filter by Action (the kind of
+  change), Who and Date. What changed is computed on read from two adjacent
   revisions (`@librocat/core/history`); when the version before is no
   longer kept (each concept keeps its last 100, the library its plan's
   share), the entry says so. Readers see it too; emails only reach an
@@ -249,8 +282,10 @@ agent's to drive (owner decision, 2026-12-01); none changes anything
 without the person:
 
 - **Free**: reading and moving around. The Library's and Settings' tabs,
-  rows and their pages, search fields, the Filter menu (its kinds, people,
-  order and Clear), "Show all" and pages, opening a concept, a file, a
+  Concepts' two views (Shelves, Recent), a shelf's row and the way back to
+  the shelves, rows and their pages, search fields, the Filter menu (its
+  sections, the date and its From and To, the order and Clear) and the
+  chips that take a filter off, "Show all" and pages, opening a concept, a file, a
   change request or a History entry, the way back, Copy link, the library
   selector, Connect and its copy buttons, typing in a form's field (it
   saves nothing), and the Reload a tab left open over a new version

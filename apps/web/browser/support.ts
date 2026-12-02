@@ -76,6 +76,32 @@ export async function signIn(
   return who;
 }
 
+/**
+ * For `browser.evaluate`: the Library list on screen, once it has measured
+ * its window. `rows` on the page, `over` px the page scrolls (0: it fits),
+ * `foot` px from the page numbers to the window's last line.
+ */
+export const fitted = () =>
+  new Promise<{ rows: number; over: number; foot: number }>((done, fail) => {
+    const seen = <T extends Element>(q: string) =>
+      Array.from(document.querySelectorAll<T & HTMLElement>(q)).filter((e) => e.offsetParent);
+    const started = Date.now();
+    const look = () => {
+      const pager = seen('[data-fit][data-measured] [data-slot="pagination"]')[0];
+      if (!pager) {
+        if (Date.now() - started > 10_000) fail(new Error("no fitted list with pages"));
+        else setTimeout(look, 50);
+        return;
+      }
+      done({
+        rows: seen('[data-slot="library-row"]').length,
+        over: document.documentElement.scrollHeight - window.innerHeight,
+        foot: Math.round(window.innerHeight - pager.getBoundingClientRect().bottom),
+      });
+    };
+    look();
+  });
+
 export interface Concept {
   type: string;
   id: string;

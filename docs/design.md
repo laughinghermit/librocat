@@ -33,10 +33,12 @@ it or quieten it.
    they import it. State is styled by the SDK's attributes (`data-open:`,
    `data-selected:`).
 3. **A screen is read at a glance.** One heading, one obvious primary
-   action or none, whitespace doing the grouping. A list shows about one
-   screen: 10 rows a page on every Library tab, a concept's latest 5
-   versions then "Show all", 10 members then "Show all", 5 agents a page.
-   No list renders an unbounded number of rows.
+   action or none, whitespace doing the grouping. A list shows one
+   screen: a Library tab's list fits the window (see "The list fits the
+   window"), a concept's latest 5 versions then "Show all", 10 members
+   then "Show all", 5 agents a page. No list renders an unbounded number
+   of rows, and a library that grows gets more shelves and pages, never a
+   longer screen.
 4. **One line of meaning per row.** A row is a title, at most one badge,
    who and when, and one muted line. The rest lives where the row opens.
 5. **No redundancy.** Nothing is said or offered twice on a screen: no
@@ -44,9 +46,9 @@ it or quieten it.
    repeating the row, no two controls going to the same place, no toast for
    a change the screen already shows.
 6. **Fewest clicks.** A step that isn't a decision goes. Decisions are on
-   the row; search and filters apply as you type or choose (no Apply);
-   only a destructive action asks to confirm; a menu with one item is a
-   button.
+   the row; search and filters apply as you type or choose (no Apply), and
+   a filter comes off with one press of its chip; only a destructive
+   action asks to confirm; a menu with one item is a button.
 7. **One line of words.** A section's note is one short sentence. Detail
    that matters legally or rarely goes behind one link ("Every limit",
    "If a plan ends").
@@ -128,7 +130,7 @@ Type, one class per level, never `text-2xl` and the like on a page:
 
 | Size | Use |
 | --- | --- |
-| `sm` (28px) | In rows, section actions, the way back |
+| `sm` (28px) | In rows, section actions, the way back; a filter's chip (`secondary`) |
 | `default` (32px) | Page headers and forms |
 | `lg` (36px) | Only the Filter button beside a Library tab's search |
 | `xl` | Only the landing page |
@@ -142,10 +144,25 @@ Buttons in one row are one size.
   History, a version).
 - `Item variant="line"`: a row that holds its own buttons (Needs you).
 - `RowText`: the text of every Library row: title (`type-entry`), at most
-  one badge, who and when on the right (who under the line on a phone), one
-  muted line. Every tab fills the same slots.
-- `DayGroups`: a tab's rows under Today, Yesterday, Earlier this week, a
-  month. `Paged`: numbered pages under them.
+  one badge and one muted line on the left; who and when on the right (who
+  under the line on a phone). Every tab fills the same slots.
+- **Row alignment, one rule:** what sits on a row's right (who, when, its
+  buttons) sits on the row's centre line, whatever the row's height: the
+  time is never on the title's baseline while the buttons centre on the
+  block. `RowText` centres `ItemMeta`; `Item` centres `ItemActions`. From
+  `sm` a row's buttons end it in a column of one width (`ItemActions
+  wrap`), so the times before them line up down the list.
+- `DayGroups`: a tab's rows under hairlines, each row saying its own day
+  ("2:14 pm" today, "Yesterday", then "Nov 28"). A short list that isn't
+  filtered keeps the timeline's headings (Today, Yesterday, Earlier this
+  week, a month) while they cost no row: the whole list is one page and
+  fits the window with them. A list that pages, a shelf, and a filtered or
+  searched list never have headings.
+- `Paged`: numbered pages under a list. `fit`: a Library list (below).
+- `ShelfList` (`shelf-list.tsx`): Concepts' shelves, one line a shelf: its
+  name (`type-entry`), "N concepts" and when one last changed on the
+  right. `CatalogViews`: the quiet Shelves · Recent switch (two `pill`
+  links, `sm`). `ShelfCrumb`: "Shelves › deploys", the first the way back.
 - `ItemActions wrap`: a row's buttons, under its text on a phone.
 - `Capped`: a short list that isn't paged; "Show all N" brings the rest.
 - `EmptyLine`: a list with nothing says so in one muted line ("No files
@@ -160,8 +177,8 @@ Buttons in one row are one size.
   beside it, then the controls. One column on a phone.
 - `Sections`: sections under hairlines. `ruled` when they follow a body
   that isn't a section.
-- `Facts` / `Fact`: named values (a concept's shelf and tags; a change's
-  fields as `before → after`). Not a table.
+- `Facts` / `Fact`: named values (a concept's shelf, a link to it, and its
+  tags; a change's fields as `before → after`). Not a table.
 - `Notices`: a page's alerts, before its sections.
 - `SaveField`: one value edited in place; Save appears once it differs.
 
@@ -170,7 +187,7 @@ Buttons in one row are one size.
 - `PageHeader`, `PageBody`, `BackLink` (templates below).
 - Tabs (`ui/tabs.tsx`): `line` for a page's tabs (Library, Settings, a
   file's Preview and Text); `pill` for a choice of a few (the top bar's
-  places, `ToggleGroup`, Monthly or Annual).
+  places, Concepts' Shelves or Recent, `ToggleGroup`, Monthly or Annual).
 - `Badge`: `outline` for a status worth a glance (Draft, Waiting, You,
   Owner); `destructive` for a failure. One a row.
 - `Who`: a person or "person with agent", short.
@@ -192,17 +209,54 @@ Settings as pills, you. On a phone the two places take a second row.
 ```
 PageHeader title="Library" nav={<LibraryNav/>}   actions: Add (outline), Connect an agent (filled)
 PageBody
-  toolbar: SearchBox + one Filter button          nothing else filters
-  DayGroups of RowText rows                       10 a page
-  Paged
+  toolbar: SearchBox, chips, one Filter button    nothing else filters
+  Concepts only: Shelves · Recent, or "Shelves › deploys"
+  ShelfList, or DayGroups of RowText rows         as many as fit the window
+  Paged fit                                       page numbers on the window's last line
 ```
 
-The Filter menu is the same on every tab, each section only if it
-applies: **Kind** (tick any), **Who** (tick any), **Order** (one), then
-**Clear**. Within a section ticks are OR, across sections AND, none means
-all. It applies at once and stays open; the button shows how many are
-ticked ("Filter 2"). There are no chips and no "All" option. The address
-carries it (`?q=&kind=a,b&who=x&sort=oldest`), so the way back restores it.
+**Concepts opens on its shelves** when the library has more than one (a
+shelf is the part of a concept's id before its first `/`; ids with none
+are "General"): browse by section first, as in a library. Shelves ·
+Recent is the only switch (`?view=recent`); a shelf opens in place
+(`?shelf=deploys`) under its breadcrumb, with the usual concept rows.
+Search covers the whole library, or the open shelf, when it carries an
+"in deploys" chip that widens it. While a search shows its results, the
+switch and the breadcrumb step aside.
+
+**The Filter** is one menu, the same shape on every tab: a short list of
+the tab's sections, each opening its choices beside it, then **Clear**.
+
+| Tab | Sections |
+| --- | --- |
+| Concepts | Type · Subject (the most used tags) · Who · Date · Order |
+| Files | Kind · Who · Date · Order |
+| Needs you | Kind · Date · Order |
+| History | Action · Who · Date · Order |
+
+A section with one choice or none is left out. Ticks are OR within a
+section and AND across; none means all; where the server takes one value
+(Concepts' Subject and Who) ticking another replaces it. It applies at
+once and stays open. Each choice in force is a small chip beside the
+button (`Button secondary sm`, its words and an X): pressing it takes
+that one off; on a phone the chips take the line under the search. The
+button carries no count (the chips are the count), and there is no "All"
+option. The address carries it all (`?q=&kind=a,b&who=x&when=week&sort=oldest`),
+so the way back restores it.
+
+**Date** is one control everywhere (`date-filter.tsx`): Today, This week,
+This month, This year, Custom, one or none. Custom puts two date fields,
+From and To, where its chip would be (the browser's own, so a phone
+brings its date wheel).
+
+**The list fits the window.** A Library list shows as many rows as fit
+between its top and the window's foot (`Paged fit`, `src/lib/fit.ts`),
+with its page numbers on the window's last line whichever page shows, so
+the page doesn't scroll and nothing moves between pages. Never fewer than
+5 rows (a short window scrolls a little); measured before the list paints
+and again when the window changes size, keeping the row that led the page.
+The server renders 10. An opened row is the one thing that makes the page
+scroll. A page with a fitted list ends 24px under its page numbers.
 
 **Detail page** (a concept, a file, a change request):
 
@@ -252,7 +306,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | all | Open and close by `data-starting-style` / `data-ending-style`; highlight by `data-highlighted` | UI SDK's state attributes |
 | `button` | `hit-area`; `quiet` variant; `link` is always underlined | 44px touch; text links look one way |
 | `tabs`, `toggle-group` | `line` and `pill` looks only; `ToggleGroup` is the pill | Two tab looks for the whole app |
-| `item` | `flush`, `line`, `row` variants with hairlines and 44px rows; `ItemEntry`, `ItemMeta`, `ItemGroupLabel`; no `outline`/`muted` | Lists are hairline rows |
+| `item` | `flush`, `line`, `row` variants with hairlines and 44px rows (`line` and `row` 10px above and below, `flush` 12px); `ItemEntry`, `ItemMeta`, `ItemGroupLabel`; `ItemActions wrap` a column of one width from `sm`; no `outline`/`muted` | Lists are hairline rows; one more fits the window; times line up |
 | `dialog` | `max-w-lg`, roomier padding, scrolls inside the viewport, title in `type-subtitle`, no footer bar | It holds the Connect panel |
 | `progress` | 6px track in `bg-input` | An empty meter still shows its track |
 | `field` | `FieldGroup` gap is `gap-inner` | One inner spacing |
@@ -275,6 +329,9 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A menu and a button on a crowded phone row | `ItemActions wrap` |
 | A table on a phone | `Facts` |
 | A row that is a link plus an "Open" button | One of them |
-| Chips, a second dropdown, an Apply button | The one Filter menu |
+| A second dropdown, an Apply button, a count on Filter | The one Filter menu, its choices as chips |
+| A time on the title's baseline beside centred buttons | The row's centre line for all of its right side |
+| A fixed number of rows a page on a Library tab | `Paged fit` |
+| Day headings over a list that pages or is filtered | The day on the row |
 | `rounded-*`, a colour, `text-xl`, a custom gap on a page | The wrapper's variant, a token, a `type-*` class |
 | A new wrapper look from memory | shadcn/ui's recipe, then list any difference above |

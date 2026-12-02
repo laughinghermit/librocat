@@ -20,7 +20,7 @@ test("a library imports an export's zip: its concepts, tags, source text, and fi
   await expect(screen.getByText(/Imported 2 concepts, 2 sources, 1 tag term\./)).toBeVisible({
     timeout: 60_000,
   });
-  await app.open("/dashboard/concepts?tab=concepts");
+  await app.open("/dashboard/concepts?view=recent");
   await expect(screen.getByRole("button", /^Imported note/)).toBeVisible();
   await expect(screen.getByRole("button", /^Restore a library/)).toBeVisible();
   // The attached file came back as a file, under its old id.

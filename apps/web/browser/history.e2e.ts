@@ -7,7 +7,7 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { seedConcepts, signIn } from "./support.ts";
+import { fitted, seedConcepts, signIn } from "./support.ts";
 
 const rollback = (body: string, tags: string[]) => ({
   type: "Note",
@@ -90,7 +90,6 @@ test("the Library's History tab: every change, newest first, a row's diff in pla
   await screen.getByRole("link", /^History$/).tap();
   await expect(browser).toHaveURL(/\/dashboard\?tab=history/, { timeout: 20_000 });
   await expect(screen.getByLabel("Search history")).toBeVisible();
-  await expect(screen.getByRole("heading", "Today")).toBeVisible();
   // Newest first, as every tab's rows: the concept, the kind of change, who and when.
   const newest = screen.getByRole("button", /^Note 22\s*Created/);
   await expect(newest).toBeVisible();
@@ -101,8 +100,11 @@ test("the Library's History tab: every change, newest first, a row's diff in pla
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,
   });
-  // Ten a page: the earliest are on page 3.
-  await screen.getByRole("link", "3").tap();
+  // As many a page as the window holds, each row saying its own time (a
+  // list that pages has no day headings): the earliest are on the last page.
+  await expect(screen.getByRole("heading", "Today")).toBeHidden();
+  const { rows } = await browser.evaluate(fitted);
+  await screen.getByRole("link", String(Math.ceil(22 / rows))).tap();
   await expect(screen.getByRole("button", /^Note 2\s*Created/)).toBeVisible();
   await expect(screen.getByRole("button", /^Note 22\s*Created/)).toBeHidden();
   // Typing narrows the changes on the page.
