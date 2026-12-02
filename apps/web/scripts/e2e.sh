@@ -39,12 +39,28 @@ wave2=(dashboard dashboard-teams dashboard-grace approvals compat history oauth)
 repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 ref=HEAD
 picked=()
+# Browser spec files by name (tree, or tree.e2e.ts): only these of browser/.
+specs=()
 for arg in "$@"; do
   case " ${wave1[*]} ${wave2[*]} " in
   *" $arg "*) picked+=("$arg") ;;
-  *) if [ "$arg" != "--" ]; then ref=$arg; fi ;;
+  *)
+    if [ "$arg" = "--" ]; then
+      continue
+    elif [ "$arg" = api ]; then
+      # Every suite but browser: GitHub's second job.
+      for s in "${wave1[@]}" "${wave2[@]}"; do
+        if [ "$s" != browser ]; then picked+=("$s"); fi
+      done
+    elif [[ "$arg" =~ ^[a-z-]+(\.e2e\.ts)?$ && -f "$repo/apps/web/browser/${arg%.e2e.ts}.e2e.ts" ]]; then
+      specs+=("browser/${arg%.e2e.ts}.e2e.ts")
+    else
+      ref=$arg
+    fi
+    ;;
   esac
 done
+if [ "${#specs[@]}" -gt 0 ] && [[ " ${picked[*]} " != *" browser "* ]]; then picked+=(browser); fi
 # wanted NAME: whether this run runs suite NAME (every one when none is named).
 wanted() { [ "${#picked[@]}" -eq 0 ] || [[ " ${picked[*]} " == *" $1 "* ]]; }
 
@@ -86,12 +102,28 @@ commit=$(git -C "$repo" rev-parse --verify --quiet "$ref^{commit}") || {
 }
 # Taken on either loopback address: a dev server may listen on ::1 only.
 taken() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null; }
-for port in 3210 3211 8787; do
-  if taken "$port"; then
-    echo "e2e: port $port is in use; stop what holds it first" >&2
-    exit 2
+# The local Convex backend takes a port and the next one; the fake gateway one.
+# The first free of each: a dev stack may hold the usual ones.
+convex_port=""
+for port in 3210 3230 3250; do
+  if ! taken "$port" && ! taken "$((port + 1))"; then
+    convex_port=$port
+    break
   fi
 done
+gateway_port=""
+for port in 8787 8797 8807; do
+  if ! taken "$port"; then
+    gateway_port=$port
+    break
+  fi
+done
+if [ -z "$convex_port" ] || [ -z "$gateway_port" ]; then
+  echo "e2e: ports 3210-3211, 3230-3231 and 3250-3251 (Convex) or 8787, 8797 and 8807 (the fake gateway) are all in use; free one" >&2
+  exit 2
+fi
+convex_url="http://127.0.0.1:$convex_port"
+gateway="http://127.0.0.1:$gateway_port"
 site_port=""
 for port in 3100 3200 3300; do
   if ! taken "$port"; then
@@ -127,6 +159,10 @@ done
 git -C "$repo" worktree prune
 logs=$(mktemp -d "$base/XXXXXX")
 tree="$logs/tree"
+# E2E_IN_PLACE=1 (GitHub): run in this checkout, already installed, instead
+# of a worktree with its own install. It writes apps/web/.env.local and
+# .convex: only for a throwaway checkout.
+if [ "${E2E_IN_PLACE:-}" = "1" ]; then tree=$repo; fi
 mkdir "$logs/t"
 export TMPDIR="$logs/t"
 pids=()
@@ -175,8 +211,10 @@ stop() {
     if [ "$peak" -gt 0 ]; then echo "e2e: peak memory ${peak} MB (E2E_JOBS=$jobs)"; fi
   fi
   if [ -d "$logs" ]; then echo "e2e: the run took $(du -sm "$logs" | cut -f1) MB of disk in $base"; fi
-  git -C "$repo" worktree remove --force "$tree" 2>/dev/null || true
-  git -C "$repo" worktree prune
+  if [ "$tree" != "$repo" ]; then
+    git -C "$repo" worktree remove --force "$tree" 2>/dev/null || true
+    git -C "$repo" worktree prune
+  fi
   if [ "$failed" -eq 0 ]; then rm -rf "$logs"; else echo "e2e: logs in $logs" >&2; fi
 }
 cgroup=""
@@ -209,25 +247,28 @@ wait_for() {
 }
 
 echo "e2e: $(git -C "$repo" log --oneline -1 "$commit")"
-git -C "$repo" worktree add --quiet --detach "$tree" "$commit"
-(cd "$tree" && pnpm install --frozen-lockfile --prefer-offline) >"$logs/install.log" 2>&1 || {
-  echo "e2e: pnpm install failed, see install.log" >&2
-  exit 1
-}
+if [ "$tree" != "$repo" ]; then
+  git -C "$repo" worktree add --quiet --detach "$tree" "$commit"
+  (cd "$tree" && pnpm install --frozen-lockfile --prefer-offline) >"$logs/install.log" 2>&1 || {
+    echo "e2e: pnpm install failed, see install.log" >&2
+    exit 1
+  }
+fi
 
 # The anonymous deployment keeps its state in the worktree's apps/web/.convex,
 # so every run starts from an empty one and leaves nothing behind.
 cd "$tree/apps/web"
 export CONVEX_AGENT_MODE=anonymous
 convex() { node_modules/.bin/convex "$@" >>"$logs/cli.log" 2>&1; }
-start convex node_modules/.bin/convex dev --typecheck=disable
-wait_for 300 "the local Convex backend" curl -sf http://127.0.0.1:3210/version
+start convex node_modules/.bin/convex dev --typecheck=disable \
+  --local-cloud-port "$convex_port" --local-site-port "$((convex_port + 1))"
+wait_for 300 "the local Convex backend" curl -sf "$convex_url/version"
 wait_for 60 "the local deployment in .env.local" grep -q '^CONVEX_DEPLOYMENT=' .env.local
 convex env set SITE_URL "$site"
 convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)"
 convex env set AUTH_DEV_LOG_CODES 1
 convex env set LIBROCAT_E2E 1
-convex env set LIBROCAT_AI_GATEWAY_URL http://127.0.0.1:8787/v1
+convex env set LIBROCAT_AI_GATEWAY_URL "$gateway/v1"
 convex env set AI_GATEWAY_API_KEY test
 # The reading list and source watch fetch a test page this process serves.
 convex env set LIBROCAT_FETCH_PRIVATE 1
@@ -238,12 +279,22 @@ touch convex/schema.ts
 pushed() { tail -c +"$((offset + 1))" "$logs/convex.log" | grep 'Convex functions ready'; }
 wait_for 120 "the Convex functions" pushed
 
-start fake-gateway node tests/fake-gateway.ts
-# The site under `next dev`: a production build here fails home.e2e.ts
-# (a concept opened in place loses a client component), and it needs Google
-# Fonts reachable; `pnpm run build` is what checks the build.
-start next node_modules/.bin/next dev -p "$site_port"
-wait_for 60 "the fake gateway" curl -s -o /dev/null http://127.0.0.1:8787/
+LIBROCAT_FAKE_GATEWAY_PORT=$gateway_port start fake-gateway node tests/fake-gateway.ts
+# The site: built and served (E2E_NEXT=build, the default), so no page waits
+# on a compile the first time a test opens it; or under `next dev`
+# (E2E_NEXT=dev), which starts sooner, for E2E_SERVE and a quick local look.
+if [ "${E2E_NEXT:-build}" = build ]; then
+  from=$SECONDS
+  node_modules/.bin/next build >"$logs/build.log" 2>&1 || {
+    echo "e2e: next build failed, see build.log" >&2
+    exit 1
+  }
+  echo "e2e: the site built in $((SECONDS - from))s"
+  start next node_modules/.bin/next start -p "$site_port"
+else
+  start next node_modules/.bin/next dev -p "$site_port"
+fi
+wait_for 60 "the fake gateway" curl -s -o /dev/null "$gateway/"
 wait_for 180 "the site" curl -sf -o /dev/null "$site/"
 # The site that answers must be this one, not an app that took the port meanwhile.
 ours() { curl -sf "$site/.well-known/oauth-protected-resource/mcp" | grep "\"$site/mcp\""; }
@@ -253,7 +304,8 @@ if ! ours >/dev/null 2>&1; then
 fi
 echo "e2e: the site is $site"
 
-export LIBROCAT_E2E_CLI_CWD="$tree/apps/web" LIBROCAT_E2E_CONVEX_URL=http://127.0.0.1:3210
+export LIBROCAT_E2E_CLI_CWD="$tree/apps/web" LIBROCAT_E2E_CONVEX_URL="$convex_url"
+export LIBROCAT_FAKE_GATEWAY_URL="$gateway"
 export LIBROCAT_E2E_SITE_URL="$site"
 # Emailed codes go to the Convex log here (AUTH_DEV_LOG_CODES): the browser
 # suite reads them from it.
@@ -261,8 +313,8 @@ export LIBROCAT_E2E_CONVEX_LOG="$logs/convex.log" E2E_TELEMETRY_DISABLED=1
 mcp="$site/mcp"
 
 if [ "${E2E_SERVE:-}" = "1" ]; then
-  echo "e2e: serving $site (Convex http://127.0.0.1:3210, logs in $logs); Ctrl-C stops it"
-  echo "e2e: in $tree/apps/web, with LIBROCAT_E2E_CLI_CWD=$tree/apps/web LIBROCAT_E2E_SITE_URL=$site LIBROCAT_E2E_CONVEX_LOG=$logs/convex.log"
+  echo "e2e: serving $site (Convex $convex_url, logs in $logs); Ctrl-C stops it"
+  echo "e2e: in $tree/apps/web, with LIBROCAT_E2E_CLI_CWD=$tree/apps/web LIBROCAT_E2E_SITE_URL=$site LIBROCAT_E2E_CONVEX_URL=$convex_url LIBROCAT_E2E_CONVEX_LOG=$logs/convex.log"
   failed=0
   wait
   exit 0
@@ -292,7 +344,7 @@ suite() {
     if [ "$name" = browser ]; then
       # A file's tests run in turn on one worker, and a worker is a browser.
       env "$@" pnpm exec e2e run --strict-cache --target desktop --exclude-tag bugbash,screens \
-        --workers "$jobs" --reporter list >"$logs/$name.log" 2>&1 ||
+        --workers "$jobs" --reporter list ${specs[@]+"${specs[@]}"} >"$logs/$name.log" 2>&1 ||
         code=$?
     else
       env "$@" pnpm exec vitest run --reporter=verbose "tests/$name.e2e.test.ts" >"$logs/$name.log" 2>&1 ||
