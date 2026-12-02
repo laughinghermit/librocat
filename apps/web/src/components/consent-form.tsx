@@ -99,7 +99,7 @@ export function ConsentForm({
           ))}
       </ul>
       <p className="text-sm text-muted-foreground">
-        You can disconnect it anytime on the dashboard&apos;s Connect page.
+        You can disconnect it anytime in the dashboard&apos;s Settings, under Team.
       </p>
       <div className="flex gap-2">
         <Button className="flex-1" disabled={loading} onClick={() => decide(true)}>

@@ -181,7 +181,7 @@ dashboard. Like a pull request, but simpler:
     "request": "<change id>",
     "request_id": "<request id>",
     "title": "Document deploys",
-    "url": "https://librocat.com/dashboard/libro/<request id>",
+    "url": "https://librocat.com/dashboard/needs/approve/<request id>",
     "note": "Waiting for approval in this library. It isn't searchable until it's approved."
   }
   ```

@@ -769,7 +769,7 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "Keep a document or picture (PDF, Office, text, code, an image) or text you read, " +
         "so any agent can find and quote it; a recording, as its transcript. A file: " +
         "`file` returns an upload URL and a `curl` line; POST the bytes, then pass " +
-        "`storage_id`. No shell: ask the person to attach it on the dashboard's Library (Attach files). " +
+        "`storage_id`. No shell: ask the person to add it on the dashboard (Add). " +
         "Text: `title` and `text`. A URL alone keeps the page, or the PDF, Office file, or picture it points to (paid plans). Put the " +
         "returned `cite` in each concept's `sources`. Title a picture by what it shows. New " +
         "text for a kept URL or `id` replaces it and puts its concepts up for review.",

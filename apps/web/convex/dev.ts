@@ -92,6 +92,15 @@ export const addMember = internalMutation({
       throw new Error("addMember is off: set LIBROCAT_E2E=1 on a dev deployment");
     }
     await ctx.db.insert("members", { workspaceId, userId, role: "member" });
+    // A paid library never shows more people than seats: the seat comes with the person.
+    const ws = await ctx.db.get(workspaceId);
+    const people = await ctx.db
+      .query("members")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    if (ws?.seats !== undefined && people.length > ws.seats) {
+      await ctx.db.patch(workspaceId, { seats: people.length });
+    }
     return null;
   },
 });
@@ -1353,5 +1362,21 @@ export const requestEdit = internalMutation({
     const note = forNote ? await noteToAnswer(ctx, ws, forNote) : null;
     const out = await requestChange(ctx, ws, writer, { kind: "edit", id, change: { body } });
     return note ? { ...out, ...(await answerNote(ctx, note, out, writer)) } : out;
+  },
+});
+
+/**
+ * Make `workspaceId` the library `userId`'s dashboard opens, as the library
+ * selector does (membership.ts setCurrentLibrary): for the landing's
+ * pictures taken from a stack already up (scripts/landing-shots.ts).
+ * LIBROCAT_E2E=1 only.
+ */
+export const openLibrary = internalMutation({
+  args: { userId: v.string(), workspaceId: v.id("workspaces") },
+  handler: async (ctx, { userId, workspaceId }) => {
+    if (process.env.LIBROCAT_E2E !== "1") {
+      throw new Error("openLibrary is off: set LIBROCAT_E2E=1 on a dev deployment");
+    }
+    await setCurrentLibrary(ctx, userId, workspaceId);
   },
 });

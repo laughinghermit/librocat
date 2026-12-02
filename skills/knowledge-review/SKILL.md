@@ -96,7 +96,7 @@ When the library approves changes (a write returns `proposed: true`),
 library allows, never for their own request) decides every proposal on
 the dashboard, and the shelf's `add`, `edit`, and `delete` are agents'
 writes waiting there (`changes`: how many in one request). Tell the user
-what's waiting and give them the link (`/dashboard/libro`). Your own
+what's waiting and give them the link (`/dashboard/needs`). Your own
 requests are in `your_requests`: one `changes_requested` or `out_of_date`
 is yours to fix and send again with `request_id` (librocat-write), and
 `decide` with `withdraw` takes one back.
