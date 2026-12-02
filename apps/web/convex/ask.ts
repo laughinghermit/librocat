@@ -139,15 +139,21 @@ export const asContent = (p = 0): Understood => ({
   line: "a question for the concepts",
 });
 
-/** A librarian's report as Ask's reply: the report's fields, and Ask's own left empty. Pure. */
+/**
+ * A librarian's report as Ask's reply: the report's fields, and Ask's own
+ * left empty but for `answer`, the concept that answers it when one does
+ * (70% or more, from the same request): "where is the rollback runbook?"
+ * gets the place, and the runbook underneath. Pure.
+ */
 export function reportReply(
   base: { question: string; results: Hit[] },
   report: Report,
   understood: Understood,
+  answer: AskAnswer | null = null,
 ): AskResult {
   return {
     ...base,
-    answer: null,
+    answer,
     maybe: [],
     runners_up: [],
     gap: false,
@@ -428,6 +434,34 @@ async function candidateOf(
   };
 }
 
+/** Ask's word hits for a question: its content words, searched. */
+export async function askHits(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  question: string,
+  shelf?: string,
+): Promise<Hit[]> {
+  const words = contentWords(question).join(" ") || question;
+  return await model.search(ctx, ws._id, { query: words, shelf, limit: ASK_CANDIDATES });
+}
+
+/** What the one request reads: Ask's candidates with their passages, and the librarian's. */
+export async function askCandidates(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  question: string,
+  docs: Doc<"concepts">[],
+): Promise<{ candidates: AskConcept[]; librarian: Candidates }> {
+  const candidates: AskConcept[] = [];
+  for (const d of docs) candidates.push(await candidateOf(ctx, ws._id, d, question));
+  const librarian = await candidatesOf(
+    ctx,
+    ws,
+    candidates.map(({ id, title, description }) => ({ id, title, description })),
+  );
+  return { candidates, librarian };
+}
+
 /**
  * Step 1, inside the caller's counted mutation (convex/mcp.ts and
  * dashboard.ts askPrepare, which check who may read the library): search,
@@ -441,12 +475,7 @@ export async function prepareAsk(
 ): Promise<Prepared> {
   const question = args.question.trim().replace(/\s+/g, " ").slice(0, QUESTION_MAX);
   if (!question) throw new Error("ask a question: it is empty");
-  const words = contentWords(question).join(" ") || question;
-  const hits = await model.search(ctx, ws._id, {
-    query: words,
-    shelf: args.shelf,
-    limit: ASK_CANDIDATES,
-  });
+  const hits = await askHits(ctx, ws, question, args.shelf);
   const base = {
     question,
     maybe: [],
@@ -531,13 +560,7 @@ export async function prepareAsk(
     await log();
     return { done: byWords("no_credits") };
   }
-  const candidates: AskConcept[] = [];
-  for (const d of docs) candidates.push(await candidateOf(ctx, ws._id, d, question));
-  const librarian = await candidatesOf(
-    ctx,
-    ws,
-    candidates.map(({ id, title, description }) => ({ id, title, description })),
-  );
+  const { candidates, librarian } = await askCandidates(ctx, ws, question, docs);
   return {
     job: {
       workspaceId: ws._id,
@@ -643,7 +666,7 @@ export async function runAsk(ctx: ActionCtx, prepared: Prepared): Promise<AskRes
               hits: job.results.map((h) => h.id),
               ...(job.offset !== undefined ? { offset: job.offset } : {}),
             });
-      return reportReply(base, report, understood);
+      return reportReply(base, report, understood, v.answer);
     }
   }
   await ctx.runMutation(internal.ask.record, {

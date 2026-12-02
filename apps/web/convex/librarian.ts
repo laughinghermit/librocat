@@ -109,6 +109,12 @@ export const ACT = 0.6;
 export const LIBRARY_YES = 0.6;
 /** Under this, no team's knowledge base could answer it (`answerable`): Libro declines. */
 export const NONE_BELOW = 0.3;
+/**
+ * TypeSafe's yes for a Noul: `locates` at this or more routes a "where" or
+ * "shelf for" report even when `library` is under its bar (the question
+ * names a place in the library; the concepts might also say how).
+ */
+export const LOCATES_YES = 0.7;
 /** How sure of a fill to use it; below, it's "any". */
 export const FILL = 0.5;
 /** How sure of the concept or folder a question is about. */
@@ -210,7 +216,7 @@ export function librarianQuestions(c: Candidates): Record<string, Question> {
         changed:
           "what was added, edited, or renamed: a list of changes, possibly by one person or " +
           "agent, in a time period, in a folder, or of one kind of document. Not what is " +
-          "waiting. For example: 'What did Ana write this week?'",
+          "waiting, and not who did the most. For example: 'What did Ana write this week?'",
         where:
           "where one existing document or folder, described in other words, is kept. Not " +
           "where a new thing should go. For example: 'Where are the notes on the API?'",
@@ -218,11 +224,29 @@ export function librarianQuestions(c: Candidates): Record<string, Question> {
           "which existing folder a new or described thing should be filed in. Not where an " +
           "existing document already is. For example: 'Which folder should a note on X go in?'",
         stats:
-          "numbers: how many documents, decisions, or files, how much is waiting, how active " +
-          "the knowledge base or one folder is. For example: 'How big is the library?'",
+          "numbers and rankings: how many documents, decisions, or files, how much is waiting, " +
+          "how active the knowledge base or one folder is, which person or agent wrote or " +
+          "changed the most. For example: 'How big is the library?', 'Who has been busiest " +
+          "lately?'",
         who:
           "which person or agent wrote or edited one particular document, or writes in one " +
-          "folder. Not a list of changes. For example: 'Who wrote the X guide?'",
+          "folder. Not a list of changes, and not who wrote the most overall. For example: " +
+          "'Who wrote the X guide?'",
+      },
+    },
+    locates: {
+      type: "boolean",
+      instructions:
+        "Does `question` ask where in the knowledge base a document or folder is kept, or " +
+        "which folder a document should be filed in, rather than where something is in the " +
+        "world, the product, or the team's systems, or how to do something?",
+      criteria: {
+        true:
+          "it asks for a place in the knowledge base, e.g. 'Where's the deploy checklist?', " +
+          "'Which folder are the hiring notes in?', 'Where should a note on caching go?'",
+        false:
+          "it asks something else, e.g. 'Where do we host the database?', 'Where is the " +
+          "office?', 'How do I deploy?', 'What changed today?'",
       },
     },
     answerable: {
@@ -381,6 +405,8 @@ export type Understanding = {
   library: number;
   /** P(a team's knowledge base could answer it at all). */
   answerable: number;
+  /** P(it asks where in the library something is, or goes): `locates`. */
+  locates?: number;
   person?: PersonFill;
   agent?: string;
   when?: When;
@@ -408,6 +434,7 @@ export function understand(e: Evaluation, c: Candidates): Understanding {
     library: probabilityOf(e, "library", "log"),
     answerable: has("answerable") ? yes(e, "answerable") : 1,
   };
+  if (has("locates")) u.locates = yes(e, "locates");
   const person = top("person");
   if (person === "me" || person === "other") u.person = person;
   else if (person?.startsWith("m")) {
@@ -451,7 +478,9 @@ export function understand(e: Evaluation, c: Candidates): Understanding {
 /**
  * What Libro does with a question, decided in order: a librarian's report
  * when it's about the library's records (LIBRARY_YES) and the report is
- * clear (ACT); `none` when no team's knowledge base could answer it
+ * clear (ACT); a "where" or "shelf for" report, clear, when the question
+ * asks for a place in the library (`locates` at LOCATES_YES), whatever
+ * `library` says; `none` when no team's knowledge base could answer it
  * (`answerable` under NONE_BELOW), it isn't about the records, and no
  * concept answers (`contentBest`, Ask's likeliest, under ask.ts MAYBE);
  * else Ask's answer, as before. Pure.
@@ -464,6 +493,12 @@ export function decide(
   const { key, p } = u.intent;
   if (u.library >= LIBRARY_YES && LIBRARIAN.includes(key) && p >= ACT) {
     return { intent: key, p: Math.min(p, u.library) };
+  }
+  // A place in the library, asked for in so many words: "where is the
+  // rollback runbook?" is `where` even though a concept could say how.
+  const place = key === "where" || key === "shelf_for";
+  if (place && p >= ACT && u.library < LIBRARY_YES && (u.locates ?? 0) >= LOCATES_YES) {
+    return { intent: key, p: Math.min(p, u.locates ?? 0) };
   }
   if (u.answerable < NONE_BELOW && u.library < LIBRARY_YES && contentBest < maybe) {
     return { intent: "none", p: 1 - u.answerable };

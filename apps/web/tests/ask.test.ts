@@ -390,6 +390,19 @@ describe("after Jev", () => {
     expect(m.refundCredit).not.toHaveBeenCalled();
   });
 
+  test("where something is, by name: the place, and the concept that answers underneath", async () => {
+    const place = { id: "b", title: "B", dir: "", link: "/dashboard/concepts/b", to: {} };
+    const runMutation = vi.fn().mockResolvedValue({ kind: "place", place });
+    const e = routed("where", 0.95, 0.3);
+    e.answers = { ...e.answers, ...answers([0.2, 0.9], "p1").answers };
+    e.answers.locates = { type: "boolean", probability: 0.9 };
+    m.evaluate.mockResolvedValue(e);
+    const r = await runAsk({ runMutation } as unknown as ActionCtx, await job());
+    expect(r).toMatchObject({ kind: "place", place, understood: { intent: "where" } });
+    expect(r.answer).toMatchObject({ id: "b" });
+    expect(runMutation).toHaveBeenCalledOnce();
+  });
+
   test("not for the library at all: none, with no read and nothing logged", async () => {
     const runMutation = vi.fn();
     m.evaluate.mockResolvedValue(routed("stats", 0.8, 0.1, {}, 0.1));

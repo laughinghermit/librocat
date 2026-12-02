@@ -16,6 +16,7 @@ import {
   decide,
   inGroup,
   LIBRARY_YES,
+  LOCATES_YES,
   librarianQuestions,
   listOf,
   mostOf,
@@ -97,6 +98,7 @@ describe("the questions", () => {
         "answerable",
         "group",
         "library",
+        "locates",
         "person",
         "report",
         "shelf",
@@ -251,6 +253,16 @@ describe("the decision", () => {
     expect(decide(none, 0.5).intent).toBe("content");
     expect(decide({ ...none, answerable: NONE_BELOW }, 0.1).intent).toBe("content");
     expect(decide({ ...none, library: 0.9 }, 0.1).intent).toBe("changed");
+  });
+
+  test("a place in the library, asked for in so many words, is a report whatever `library` says", () => {
+    const where = U({ intent: { key: "where", p: 0.95 }, library: 0.3, locates: LOCATES_YES });
+    expect(decide(where, 0.96)).toEqual({ intent: "where", p: LOCATES_YES });
+    expect(decide({ ...where, intent: { key: "shelf_for", p: 0.9 } }, 0).intent).toBe("shelf_for");
+    expect(decide({ ...where, locates: LOCATES_YES - 0.01 }, 0.96).intent).toBe("content");
+    expect(decide({ ...where, intent: { key: "where", p: ACT - 0.01 } }, 0).intent).toBe("content");
+    // Only places: what changed still needs `library`.
+    expect(decide({ ...where, intent: { key: "changed", p: 0.95 } }, 0).intent).toBe("content");
   });
 
   test("content says how sure it is that it isn't about the library", () => {
