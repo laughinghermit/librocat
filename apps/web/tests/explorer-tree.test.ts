@@ -196,7 +196,7 @@ describe("the tree's folders and files", () => {
     } as never);
     expect(kids["files/pdf"]?.nodes[0]).toMatchObject({
       value: "file:s1",
-      href: "/dashboard/files/pdf/s1",
+      href: "/dashboard/files/pdf?open=s1",
       label: "Pricing deck, file",
     });
     expect(kids["files/pdf"]?.more).toEqual({ href: "/dashboard/files/pdf", total: 30 });

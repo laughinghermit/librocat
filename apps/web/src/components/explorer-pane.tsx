@@ -26,7 +26,6 @@ export function Pane({
   here,
   file = false,
   wide = false,
-  aside,
   children,
 }: {
   crumbs: Crumb[];
@@ -37,13 +36,6 @@ export function Pane({
   file?: boolean;
   /** A work page (a change request): the pane's whole width, as a list has it. */
   wide?: boolean;
-  /**
-   * A document's facts (what it's filed as, what it links to, its versions): from `xl` up
-   * a column of their own at the pane's right content edge, starting level with the
-   * title, the reading column centred in the room left. Below `xl` the page keeps them
-   * in its own collapsed Details.
-   */
-  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -54,18 +46,8 @@ export function Pane({
         {file && wide ? (
           <div className="flex w-full flex-col">{children}</div>
         ) : file ? (
-          // A file alone: one column at a reading measure, centred in the pane; its facts beside it.
-          <div className="flex w-full min-w-0 gap-10">
-            <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
-            {aside && (
-              <aside
-                aria-label="Details"
-                className="w-80 shrink-0 pt-6 pb-6 max-xl:hidden print:hidden"
-              >
-                {aside}
-              </aside>
-            )}
-          </div>
+          // A file alone: one column at a reading measure, centred in the pane.
+          <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col">{children}</div>
         ) : (
           children
         )}

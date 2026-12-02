@@ -58,7 +58,7 @@ Ask before storing personal data or anything the user may not want shared.
   one has what they need.
 - Keep a body under 2,000 characters. Nothing refuses a longer one, but
   the write's result carries a `note` saying how long it is, and people
-  read a concept in its row of a list, where a long one scrolls. To
+  read a concept in a panel beside its list, where a long one scrolls. To
   split one: find the claims it makes (each heading or numbered part is
   usually one), write each as its own concept with its own title and
   description, link them with `[[id]]`, and leave the original as the

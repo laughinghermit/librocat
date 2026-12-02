@@ -68,8 +68,8 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
     shot: {
       src: "/landing/library.webp",
       width: 480,
-      height: 679,
-      alt: 'librocat\'s Library, listed like a file explorer: the deploys folder with its folders ci, environments, kubernetes, and runbooks, then a concept open in its row, "API releases go to 5% of traffic for ten minutes first", its text and a table of what fails the canary.',
+      height: 880,
+      alt: 'librocat\'s Library, listed like a file explorer: the deploys folder, and over it a concept open in its panel, "API releases go to 5% of traffic for ten minutes first", with its text, a table of what fails the canary, and Request a change, Copy link, and Done.',
     },
     body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved. Ask it where something is, and it can show you the place in your open dashboard, where a folder of concepts reads as one page.",
   },

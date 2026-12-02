@@ -9,9 +9,9 @@ import {
   History,
   Paperclip,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { openRow } from "@/app/dashboard/open-actions";
+import { DetailPanel, type Panel } from "@/components/detail-panel";
 import { useSetHere } from "@/components/explorer";
 import { Paged } from "@/components/paged";
 import {
@@ -20,14 +20,12 @@ import {
   GridCell,
   type GridCellKind,
   GridColumn,
-  GridExpanded,
   GridHead,
   GridName,
   GridOpens,
   GridRow,
 } from "@/components/ui/grid";
-import { Spinner } from "@/components/ui/spinner";
-import { openHref } from "@/lib/explorer";
+import { useShortcut } from "@/components/ui/shortcut";
 import { toast } from "@/lib/toast";
 
 const ICONS = {
@@ -61,11 +59,18 @@ export type ListRow = {
   /** The cells after the name, one for each column after it; "" where the row has nothing to say. */
   cells: ReactNode[];
   /**
-   * A document: its row opens in place, under itself (a press; a double press, or a press
-   * with Ctrl or ⌘, follows `href` to its page). `open`: the list's address with this row
-   * open (`?open=`), which the address takes while it is.
+   * Its details open in the panel beside the list (detail-panel.tsx) instead of going to
+   * `href`: a concept, a kept file (`file`), a Needs-you item decided on its row. `open`:
+   * the list's address with this row open, which the address takes while it is. `spot`:
+   * what the tree selects meanwhile. `panel`: what it shows, when the list already has it
+   * (else read once, when the row opens).
    */
-  expands?: { open: string; file?: boolean; spot?: { value: string; parent?: string } };
+  expands?: {
+    open: string;
+    file?: boolean;
+    spot?: { value: string; parent?: string };
+    panel?: Panel;
+  };
   /** In the `actions` column: the row's buttons (a row with none shows its cell there). */
   actions?: ReactNode;
 };
@@ -79,8 +84,8 @@ export type ListColumn = {
   sort?: { href: string; direction: "ascending" | "descending" | null };
 };
 
-/** A row open in place: its key in the list, and what shows under it. */
-export type Opened = { key: string; content: ReactNode };
+/** The row the address has open: its key in the list, and its panel as the server read it. */
+export type Opened = { key: string; panel: Panel };
 
 const blank = (cell: ReactNode) => cell === "" || cell === null || cell === undefined;
 
@@ -205,11 +210,10 @@ export function ListRows({
     .slice(1)
     .map((c, i) => ({ ...c, i }))
     .filter((c) => rows.some((r) => (c.kind === "actions" && r.actions) || !blank(r.cells[c.i])));
-  // A folder's row ends in a chevron right: it goes there. A document's, in a chevron
-  // down: it opens here. The others keep the room.
-  const opens = rows.some((r) => r.icon === "folder" || r.expands);
-  const router = useRouter();
-  const { shown: open, toggle } = useOpenRows(opened);
+  // A folder's row ends in a chevron: it goes there. The others keep the room.
+  const opens = rows.some((r) => r.icon === "folder");
+  const { selected, panel, open, close } = usePanel(rows, opened);
+  const title = selected ? (rows.find((r) => r.key === selected)?.name ?? "") : null;
   return (
     <Grid>
       <GridHead>
@@ -229,170 +233,172 @@ export function ListRows({
         {opens && <GridOpens />}
       </GridHead>
       {rows.slice(from, to).map((r) => (
-        <Fragment key={r.key}>
-          <GridRow
-            tall={r.line !== undefined}
-            menu={r.href ? { href: r.href, id: r.id } : undefined}
-            focused={focus === r.key}
-            decides={Boolean(r.actions)}
-            open={r.key in open}
+        <GridRow
+          key={r.key}
+          data-row-key={r.key}
+          tall={r.line !== undefined}
+          menu={r.href ? { href: r.href, id: r.id } : undefined}
+          focused={focus === r.key && selected === null}
+          decides={Boolean(r.actions)}
+          open={selected === r.key}
+        >
+          <GridName
+            href={r.href || undefined}
+            icon={r.media ?? ICONS[r.icon]}
+            label={r.label}
+            line={r.line}
+            mark={r.mark}
+            badge={r.badge}
+            expanded={r.expands ? selected === r.key : undefined}
+            onPress={
+              r.expands
+                ? (e) => {
+                    // A plain press opens its panel; with a modifier the browser opens its address.
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    open(r);
+                  }
+                : undefined
+            }
           >
-            <GridName
-              href={r.href || undefined}
-              icon={r.media ?? ICONS[r.icon]}
-              label={r.label}
-              line={r.line}
-              mark={r.mark}
-              badge={r.badge}
-              expanded={r.expands ? r.key in open : undefined}
-              onPress={
-                r.expands
-                  ? (e) => {
-                      // A plain press opens it here; with a modifier the browser opens its page.
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                      // Enter follows the link to its page (Space opens it here).
-                      if (e.detail === 0) return;
-                      e.preventDefault();
-                      // The second press of a double one goes to its page: leave the row as it is.
-                      if (e.detail > 1) return;
-                      toggle(r.key, r.id, r.expands?.open ?? "", r.expands?.file, r.expands?.spot);
-                    }
-                  : undefined
-              }
-              onOpen={r.expands ? () => router.push(r.href) : undefined}
-              onSpace={
-                r.expands
-                  ? () =>
-                      toggle(r.key, r.id, r.expands?.open ?? "", r.expands?.file, r.expands?.spot)
-                  : undefined
-              }
-            >
-              {r.name}
-            </GridName>
-            {shown.map((c) =>
-              c.kind === "actions" && r.actions ? (
-                <GridActions key={c.label}>{r.actions}</GridActions>
-              ) : (
-                <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
-                  {r.cells[c.i]}
-                </GridCell>
-              ),
-            )}
-            {opens && (
-              <GridOpens
-                shown={r.icon === "folder"}
-                expands={r.expands ? (r.key in open ? "open" : "closed") : undefined}
-              />
-            )}
-          </GridRow>
-          {r.key in open && <GridExpanded>{open[r.key]}</GridExpanded>}
-        </Fragment>
+            {r.name}
+          </GridName>
+          {shown.map((c) =>
+            c.kind === "actions" && r.actions ? (
+              <GridActions key={c.label}>{r.actions}</GridActions>
+            ) : (
+              <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
+                {r.cells[c.i]}
+              </GridCell>
+            ),
+          )}
+          {opens && <GridOpens shown={r.icon === "folder"} />}
+        </GridRow>
       ))}
+      <DetailPanel title={title} panel={panel} onClose={close} />
     </Grid>
   );
 }
 
-/** What each row showed, by its id, for the session: opening one again reads nothing. */
-const read = new Map<string, ReactNode>();
+/** What each row's panel showed, by its id, for the session: opening one again reads nothing. */
+const read = new Map<string, Panel>();
+
+const here = () => `${window.location.pathname}${window.location.search}`;
 
 /**
- * The rows open in place, and what each shows. One opens by its press
- * (read once by `openRow`, one counted call and no navigation, then kept
- * for the session) or by the address (`?open=<id>`, read with the page);
- * the address names the last one opened, so Back closes it and a link to
- * a small document lands on its row. Several may be open; Escape closes
- * the one last opened.
+ * The row whose details are open in the panel, and what it shows. One opens
+ * by its press (read once by `openRow`, one counted call and no navigation,
+ * then kept for the session) or by the address (`?open=<id>`, read with the
+ * page); the address names it while it's open, so Back closes it, a reload
+ * reopens it, and a link to a concept lands on it. Another row's press
+ * swaps what the panel shows; J and K step to the next and the previous
+ * row; Escape and Done close it, and focus goes back to its row.
  */
-function useOpenRows(opened: Opened | undefined) {
-  const [shown, setShown] = useState<Record<string, ReactNode>>(
-    opened ? { [opened.key]: opened.content } : {},
-  );
+function usePanel(rows: ListRow[], opened: Opened | undefined) {
+  const [selected, setSelected] = useState<string | null>(opened?.key ?? null);
+  const [panel, setPanel] = useState<Panel | null>(opened?.panel ?? null);
   const setHere = useSetHere();
-  const last = useRef<string | null>(opened?.key ?? null);
-  // The address changed (a link here): its row is the open one.
+  // The address to go back to when it closes: the list's, as it was with nothing open.
+  const closed = useRef<string | null>(null);
+  const current = useRef(selected);
+  current.current = selected;
+  // The address changed (a link here, a decision made): its row is the open one.
   const was = useRef(opened?.key);
   useEffect(() => {
-    if (was.current === opened?.key) return;
-    const before = was.current;
+    if (was.current === opened?.key) {
+      // The page was read again (a file being read, a decision made): what it says now.
+      if (opened && current.current === opened.key) setPanel(opened.panel);
+      return;
+    }
     was.current = opened?.key;
-    setShown((s) => {
-      const next = { ...s };
-      if (before && !opened) delete next[before];
-      if (opened) next[opened.key] = opened.content;
-      return next;
-    });
-    last.current = opened?.key ?? null;
+    setSelected(opened?.key ?? null);
+    setPanel(opened?.panel ?? null);
   }, [opened]);
-  // Back and Forward over the entries this list pushed: the address says which row is open.
-  useEffect(() => {
-    const onPop = () => {
-      const id = new URLSearchParams(window.location.search).get("open");
-      setShown((s) => {
-        if (id === null) return {};
-        const kept = Object.entries(s).filter(([key]) => key === id);
-        const again = read.get(id);
-        return kept.length > 0 ? Object.fromEntries(kept) : again ? { [id]: again } : {};
-      });
-      last.current = id;
-      if (id === null) setHere(null);
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [setHere]);
-  const close = useCallback(
-    (key: string) => {
-      setShown((s) => {
-        const { [key]: _, ...rest } = s;
-        return rest;
-      });
-      if (last.current === key) {
-        last.current = null;
-        // The address stops naming it: in place, nothing is read again.
-        window.history.replaceState(null, "", openHref(window.location.href, null));
-        // The tree's selection goes back to the folder.
-        setHere(null);
-      }
-    },
-    [setHere],
-  );
-  const toggle = useCallback(
-    (
-      key: string,
-      id: string,
-      href: string,
-      file = false,
-      spot?: { value: string; parent?: string },
-    ) => {
-      if (key in shown) return close(key);
-      last.current = key;
-      if (href) window.history.pushState(null, "", href);
-      // The tree's selection follows: the open row's file, in its folder.
-      if (spot) setHere({ pathname: window.location.pathname, ...spot });
-      const kept = read.get(id);
-      if (kept) return setShown((s) => ({ ...s, [key]: kept }));
-      setShown((s) => ({ ...s, [key]: <Spinner /> }));
-      openRow(id, file).then(
-        (content) => {
-          read.set(id, content);
-          setShown((s) => (key in s ? { ...s, [key]: content } : s));
+  const show = useCallback(
+    (r: ListRow) => {
+      const x = r.expands;
+      if (!x) return;
+      setSelected(r.key);
+      if (x.spot) setHere({ pathname: window.location.pathname, ...x.spot });
+      const kept = x.panel ?? read.get(r.id);
+      setPanel(kept ?? null);
+      if (kept) return;
+      openRow(r.id, x.file).then(
+        (got) => {
+          if (!got.settling) read.set(r.id, got);
+          if (current.current === r.key) setPanel(got);
         },
         () => {
-          close(key);
+          if (current.current === r.key) setSelected(null);
           toast.error("That couldn't be opened. Try again.");
         },
       );
     },
-    [shown, close, setHere],
+    [setHere],
   );
+  const open = useCallback(
+    (r: ListRow) => {
+      if (!r.expands) return;
+      // One history entry while the panel is open, whichever rows it shows: Back closes it.
+      if (current.current === null) {
+        closed.current = here();
+        window.history.pushState(null, "", r.expands.open);
+      } else window.history.replaceState(null, "", r.expands.open);
+      show(r);
+    },
+    [show],
+  );
+  const close = useCallback(() => {
+    const key = current.current;
+    if (key === null) return;
+    setSelected(null);
+    setPanel(null);
+    setHere(null);
+    // The address stops naming it: in place, nothing is read again.
+    const back = closed.current ?? openless(here());
+    closed.current = null;
+    window.history.replaceState(null, "", back);
+    // Focus goes back to the row it came from.
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(`[data-row-key="${CSS.escape(key)}"] a`)
+        ?.focus({ preventScroll: true });
+    });
+  }, [setHere]);
+  // Back and Forward over the entry this list pushed: the address says which row is open.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !last.current || e.defaultPrevented) return;
-      // A dialog or a menu over the list takes its own Escape.
-      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-      close(last.current);
+    const onPop = () => {
+      const at = here();
+      const row = rows.find((r) => r.expands?.open === at);
+      if (row) return show(row);
+      if (current.current === null) return;
+      closed.current = null;
+      setSelected(null);
+      setPanel(null);
+      setHere(null);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [close]);
-  return { shown, toggle };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [rows, show, setHere]);
+  // J and K: the next and the previous row that opens, with the panel open.
+  const step = (by: 1 | -1) => () => {
+    const list = rows.filter((r) => r.expands);
+    const i = list.findIndex((r) => r.key === current.current);
+    const next = list[i + by];
+    if (i >= 0 && next) open(next);
+  };
+  const when = () => current.current !== null;
+  // Escape closes it wherever focus is: beside the page, focus may still be in the list.
+  useShortcut("escape", close, { when, description: "Close details" });
+  useShortcut("j", step(1), { when, repeat: true, description: "Next row" });
+  useShortcut("k", step(-1), { when, repeat: true, description: "Previous row" });
+  return { selected, panel, open, close };
+}
+
+/** An address without the row it has open (`?open=`, `?item=`). */
+function openless(href: string): string {
+  const url = new URL(href, "https://librocat.invalid");
+  url.searchParams.delete("open");
+  url.searchParams.delete("item");
+  return `${url.pathname}${url.search}`;
 }

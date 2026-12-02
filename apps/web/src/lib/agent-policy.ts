@@ -47,7 +47,7 @@ export const CONTROLS = {
   "account.menu": { tier: "free" }, // the top bar's account menu (its Sign out asks)
   "connect.open": { tier: "free" }, // Connect an agent, its agents' tabs
   "copy.prompt": { tier: "free" }, // Copy prompt, a command to copy
-  "file.download": { tier: "free" }, // a file's own download, a preview shown on demand
+  "file.download": { tier: "free" }, // a file's own download, and "Open in browser"
   "form.field": { tier: "free" }, // typing in a form's field saves nothing; its button asks
   "form.cancel": { tier: "free" }, // closing a form without saving
   "library.add-menu": { tier: "free" }, // the Add menu, and its "Save a link" (the save asks)

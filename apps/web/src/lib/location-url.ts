@@ -10,7 +10,8 @@
  *   /dashboard/needs[/<group>]         Needs you, a group    (approve, merges, confirm, retire, agent)
  *   /dashboard/needs/<group>/<id>      one item, to decide
  *   /dashboard/files[/<kind>]          Files, one kind
- *   /dashboard/files/<kind>/<id>       a kept file           (`all` when the kind isn't known)
+ *   /dashboard/files/<kind>?open=<id>  a kept file, in its panel (`/files/all/<id>` when the kind
+ *                                      isn't known: the page reads it and goes there)
  *   /dashboard/history[/<day>]         History, one day      (YYYY-MM-DD; ?tz= the viewer's minutes behind UTC)
  *   /dashboard/search?q=               what a search found   (&ask=1: with Libro's answer)
  *
@@ -63,8 +64,12 @@ export function locationHref(to: Location): string {
       return `/dashboard/needs${group}${id ? (to.row ? `?item=${id}` : `/${id}${change}`) : ""}`;
     }
     case "files": {
+      // A file has no page: its kind's list, its panel open. Its kind unknown, the page finds it.
       if (to.file) {
-        return `/dashboard/files/${encodeURIComponent(to.kind || "all")}/${encodeURIComponent(to.file)}`;
+        const file = encodeURIComponent(to.file);
+        return to.kind && to.kind !== "all"
+          ? `/dashboard/files/${encodeURIComponent(to.kind)}?open=${file}`
+          : `/dashboard/files/all/${file}`;
       }
       return `/dashboard/files${to.kind ? `/${encodeURIComponent(to.kind)}` : ""}`;
     }

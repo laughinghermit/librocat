@@ -13,9 +13,10 @@ import { CopyButton } from "@/components/copy-button";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, FileHead, Pane, PaneLine } from "@/components/explorer-pane";
-import { Stamp } from "@/components/local-date";
+import { LocalDate, Stamp } from "@/components/local-date";
 import { type NeedAction, NeedActions } from "@/components/need-actions";
 import { RequestView } from "@/components/request-view";
+import { Fact, Facts } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -211,9 +212,48 @@ export async function NeedsPane({
     const paged = needHasPage(p.kind);
     const several = isChange(p) && "changes" in p && (p.changes ?? 1) > 1;
     const letter = changeMark(p.kind);
+    const decide =
+      (decides || ("yours" in p && p.yours)) && p.route === "person" ? (
+        <NeedActions primary={primary} more={more} />
+      ) : undefined;
     return {
       key: p.id,
-      href: paged ? itemHref(p) : "",
+      // A row-only item's address is its group's, with its panel open (`?item=`).
+      href: itemHref(p),
+      // Nothing more to read than the row says: its details open beside the list, with
+      // the same decision (the row keeps its own, for the fewest presses).
+      ...(paged
+        ? {}
+        : {
+            expands: {
+              open: itemHref(p),
+              spot: { value: `need:${p.id}`, parent: `needs/${slug}` },
+              panel: {
+                description: p.reason,
+                body: (
+                  <Facts>
+                    {p.kind !== "synonym" && (
+                      <Fact name="Concept">
+                        <GridLink href={conceptHref(p.subject)}>
+                          {data.titles[p.subject] ?? p.subject}
+                        </GridLink>
+                      </Fact>
+                    )}
+                    {p.dir && (
+                      <Fact name="Folder">
+                        <GridLink href={folderHref(p.dir)}>{p.dir}</GridLink>
+                      </Fact>
+                    )}
+                    <Fact name="Since">
+                      <LocalDate at={p.created_at} />
+                    </Fact>
+                    {p.sure && SURE_NOUNS[p.kind] && <Fact name="Libro">Libro is sure</Fact>}
+                  </Facts>
+                ),
+                footer: decide,
+              },
+            },
+          }),
       id: p.id,
       // A request of several is a folder of its changed files.
       icon: several ? "folder" : isChange(p) ? "change" : "concept",
@@ -258,10 +298,7 @@ export async function NeedsPane({
         who,
       ],
       // A request is its asker's to withdraw, whoever may approve here.
-      actions:
-        (decides || ("yours" in p && p.yours)) && p.route === "person" ? (
-          <NeedActions primary={primary} more={more} />
-        ) : undefined,
+      actions: decide,
     };
   };
 
@@ -415,6 +452,9 @@ export async function NeedsPane({
   const prompt = slug === AGENT_GROUP.slug && !tree?.agentConnected && !reader && (
     <CopyButton value={WAITING_PROMPT} text="Copy prompt" />
   );
+  // The address names a row-only item (`?item=`): its panel is open.
+  const openedPanel = focus ? rows.find((r) => r.key === focus)?.expands?.panel : undefined;
+  const opened = focus && openedPanel ? { key: focus, panel: openedPanel } : undefined;
   return (
     <Pane
       crumbs={crumbs}
@@ -454,6 +494,7 @@ export async function NeedsPane({
           rows={rows}
           base={here}
           focus={focus}
+          opened={opened}
         />
       )}
     </Pane>

@@ -7,12 +7,22 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
-- A concept is read in its row: pressing it in a folder, in search
-  results or in Files opens it in place, whole, with its facts, versions
-  and the change that waits on it. There is no concept page any more;
-  `/dashboard/concepts/<id>` goes to its folder with the row open
-  (`?open=<id>`). A kept file's row opens a preview with "Open file",
-  and its page shows its facts beside the text on a wide screen.
+- A row opens a side panel: pressing a concept in a folder or in search
+  results shows it whole beside the list (from the bottom on a phone),
+  with its facts, versions and the change that waits on it; J and K step
+  through the rows, Escape or Done closes it. There is no concept page
+  any more; `/dashboard/concepts/<id>` goes to its folder with the panel
+  open (`?open=<id>`). A Needs-you item decided on its row opens the
+  same panel, with its decision.
+- A kept file isn't shown inside librocat any more: its page and its
+  previews are gone. Its row opens the side panel, and "Open in browser"
+  opens it in a new tab (a saved page's own address, a PDF or picture in
+  the browser's viewer, text as plain text); Download, Copy link and
+  Delete are beside it. `/dashboard/files/<kind>/<id>` goes to
+  `/dashboard/files/<kind>?open=<id>`.
+- The side tree opens one level at a time: a folder shows what's directly
+  in it, its own folders closed, and closing a folder forgets what was
+  open under it.
 - A folder reads as one page: List | Read on every Concepts folder
   (`?view=read`), with a contents list, and printable. List is always
   the default.

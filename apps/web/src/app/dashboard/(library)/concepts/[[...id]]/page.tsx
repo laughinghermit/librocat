@@ -11,7 +11,7 @@ export const metadata = { title: "Concepts | librocat" };
 
 /**
  * `/dashboard/concepts` is Concepts' root folder. A concept has no page of
- * its own: it is read in its row, so its address (`/dashboard/concepts/<id>`,
+ * its own: it is read in the panel beside its list, so its address (`/dashboard/concepts/<id>`,
  * what a link, an email, `show` and Copy link carry) goes to its folder
  * with that row open (`?open=<id>`). Nothing is read to send it there.
  */

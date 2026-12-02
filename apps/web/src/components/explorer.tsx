@@ -80,6 +80,7 @@ import {
 import { LIBRARY } from "@/lib/hrefs";
 import { readReturn } from "@/lib/return-to";
 import { settingsNav } from "@/lib/site";
+import { closeFolder, openFolder, revealWay, settleOpen } from "@/lib/tree-open";
 
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
 export type TreeRoots = {
@@ -191,10 +192,11 @@ export function ExplorerShell({
   useEffect(() => setDrawer(false), [pathname]);
   // What's open in the tree is the person's: kept in this tab (sessionStorage, by
   // library), so a folder they closed stays closed as they move, and across a reload.
+  // One level opens at a time (lib/tree-open.ts): a folder closed forgets what was open under it.
   // Null until read; with nothing remembered the tree opens the root the screen is in.
   const [expanded, setOpen] = useState<string[] | null>(null);
   const [fresh, setFresh] = useState(false);
-  const store = `librocat:tree:${roots.library}`;
+  const store = `librocat:tree2:${roots.library}`;
   useEffect(() => {
     let kept: unknown = null;
     try {
@@ -203,7 +205,15 @@ export function ExplorerShell({
       // No storage (a private window): the tree starts from where the screen is.
     }
     setFresh(!Array.isArray(kept));
-    setOpen(Array.isArray(kept) ? kept.filter((v) => typeof v === "string") : []);
+    // Held to the rule: no folder open under a closed one.
+    setOpen(
+      Array.isArray(kept)
+        ? settleOpen(
+            [],
+            kept.filter((v) => typeof v === "string"),
+          )
+        : [],
+    );
   }, [store]);
   const setExpanded = useCallback(
     (next: (was: string[]) => string[]) => {
@@ -654,13 +664,13 @@ function ExplorerTree() {
     const start = first.current && fresh && root && known[root] ? [root] : [];
     if (root) first.current = false;
     if (way.length + start.length === 0) return;
-    setExpanded((was) => [...new Set([...was, ...start, ...way])]);
+    setExpanded((was) => revealWay(was, [...start, ...way]));
   }, [read, value, ready, root]);
   // A folder pressed while closed opens here once the tree knows what's inside (its own screen says).
   const [wanted, setWanted] = useState<string | null>(null);
   useEffect(() => {
     if (!wanted || !known[wanted]) return;
-    setExpanded((was) => [...new Set([...was, wanted])]);
+    setExpanded((was) => openFolder(was, wanted));
     setWanted(null);
   }, [wanted, known, setExpanded]);
 
@@ -683,10 +693,11 @@ function ExplorerTree() {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !branch) return;
     if (expanded.includes(item)) {
       e.preventDefault();
-      setExpanded((was) => was.filter((v) => v !== item));
+      // It closes with everything under it: opened again, it shows one level.
+      setExpanded((was) => closeFolder(was, item));
       return;
     }
-    if (known[item]) setExpanded((was) => [...new Set([...was, item])]);
+    if (known[item]) setExpanded((was) => openFolder(was, item));
     else setWanted(item);
   };
   const close = () => setDrawer(false);
@@ -786,7 +797,7 @@ function ExplorerTree() {
       aria-label="Library"
       current={value}
       expanded={expanded}
-      onExpandedChange={(next: string[]) => setExpanded(() => next)}
+      onExpandedChange={(next: string[]) => setExpanded((was) => settleOpen(was, next))}
       expandOnPress={false}
       loadChildren={(item: string) => load(item)}
     >

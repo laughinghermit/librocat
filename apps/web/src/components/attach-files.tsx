@@ -64,7 +64,7 @@ function useAttachState(): Attach {
     setBusy(null);
     if (attached > 0) {
       toast.success(`${attached} file${attached === 1 ? "" : "s"} attached. Reading now.`);
-      // One file opens on its own page; several, Files (refreshed, when it's already here).
+      // One file opens in its panel; several, Files (refreshed, when it's already here).
       const to = attached === 1 && last ? fileHref(last) : FILES;
       if (`${window.location.pathname}${window.location.search}` === to) router.refresh();
       else router.push(to);
