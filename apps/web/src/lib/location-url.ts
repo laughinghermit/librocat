@@ -7,12 +7,15 @@
  *   /dashboard/concepts                Concepts' root
  *   /dashboard/folders/<path>          a folder, at any depth
  *   /dashboard/concepts/<id>           a concept, the file
- *   /dashboard/needs[/<group>]         Needs you, a group    (approve, merges, confirm, retire, agent)
- *   /dashboard/needs/<group>/<id>      one item, to decide
+ *   /dashboard/needs                   Needs you, one list   (?kind= approve, merges, confirm, retire, agent:
+ *                                      that kind alone; ?item=<id>: its row brought out)
+ *   /dashboard/needs/<group>/<id>      a change request or a merge, to read before deciding
  *   /dashboard/files[/<kind>]          Files, one kind
  *   /dashboard/files/<kind>/<id>       a kept file, the file (`/files/all/<id>` when its kind
  *                                      isn't known: the page reads it and says)
- *   /dashboard/history[/<day>]         History, one day      (YYYY-MM-DD; ?tz= the viewer's minutes behind UTC)
+ *   /dashboard/history                 History, one timeline (?day=YYYY-MM-DD: that day's changes;
+ *                                      ?tz= the viewer's minutes behind UTC)
+ *   /dashboard/history/<day>/<rev>/<id>  a concept as that version left it
  *   /dashboard/search?q=               what a search found   (&ask=1: with Libro's answer)
  *
  * The explorer's own addresses are this function (src/lib/explorer.ts
@@ -57,11 +60,13 @@ export function locationHref(to: Location): string {
       return folder;
     }
     case "needs": {
-      const group = to.group ? `/${to.group}` : "";
       const id = to.group && to.item ? encodeURIComponent(to.item) : "";
+      // Needs you is one list: a kind narrows it, and a row-only item is its row there.
+      if (!id) return `/dashboard/needs${to.group ? `?kind=${to.group}` : ""}`;
+      if (to.row) return `/dashboard/needs?item=${id}`;
       // One change of a request: its section on the request's one page.
-      const change = id && !to.row && to.change ? `#${encodeURIComponent(to.change)}` : "";
-      return `/dashboard/needs${group}${id ? (to.row ? `?item=${id}` : `/${id}${change}`) : ""}`;
+      const change = to.change ? `#${encodeURIComponent(to.change)}` : "";
+      return `/dashboard/needs/${to.group}/${id}${change}`;
     }
     case "files": {
       // Its kind unknown, the address says `all`: the page reads the file either way.
@@ -71,7 +76,13 @@ export function locationHref(to: Location): string {
       return `/dashboard/files${to.kind ? `/${encodeURIComponent(to.kind)}` : ""}`;
     }
     case "history":
-      return `/dashboard/history${to.day ? `/${to.day}${to.change ? `/${seg(to.change)}` : ""}` : ""}${to.tz ? `?tz=${to.tz}` : ""}`;
+      // One timeline: a day is where it starts (`?day=`), a change is a concept at a version.
+      if (to.day && to.change) {
+        return `/dashboard/history/${to.day}/${seg(to.change)}${to.tz ? `?tz=${to.tz}` : ""}`;
+      }
+      return `/dashboard/history${
+        to.day ? `?day=${to.day}${to.tz ? `&tz=${to.tz}` : ""}` : to.tz ? `?tz=${to.tz}` : ""
+      }`;
     case "search":
       return `/dashboard/search?q=${encodeURIComponent(to.q)}${to.ask ? "&ask=1" : ""}`;
   }

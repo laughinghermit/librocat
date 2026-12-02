@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { momentOf, plainStampOf } from "@/lib/timeline";
+import { momentOf, plainStampOf, stampOf } from "@/lib/timeline";
 import { formatDate } from "@/lib/utils";
 
 const subscribe = () => () => {};
@@ -57,6 +57,20 @@ export function LocalMoment({ at }: { at: number }) {
   return (
     <time dateTime={new Date(at).toISOString()} className={hidden(useLocal())}>
       {momentOf(at, Date.now(), zone)}
+    </time>
+  );
+}
+
+/** A moment's time of day where the viewer is ("2:14 pm"): History's rows, under their date. */
+export function LocalTime({ at }: { at: number }) {
+  const zone = useViewerZone();
+  const local = useLocal();
+  return (
+    <time
+      dateTime={new Date(at).toISOString()}
+      className={local ? "whitespace-nowrap" : "invisible whitespace-nowrap"}
+    >
+      {stampOf(at, true, Date.now(), zone)}
     </time>
   );
 }

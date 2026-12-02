@@ -6,7 +6,7 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { fitted, seedConcepts, signIn } from "./support.ts";
+import { fitted, openRoot, seedConcepts, signIn } from "./support.ts";
 
 test("folders at any depth: the tree opens a branch, a folder lists folders then files, and a concept opens alone", async ({
   app,
@@ -48,6 +48,9 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
     ),
   );
   expect(heights).toEqual(["tall:56", "tall:56", "row:40"]);
+  // The tree starts closed, its four roots alone; Concepts opens by its chevron, in place.
+  await expect(browser.locator('[role="tree"] a')).toHaveCount(4);
+  await openRoot(browser, "concepts");
   // The tree opens a branch without leaving the place: its folders load then.
   await expect(screen.getByRole("link", "runbooks, folder, 1 concept")).toBeHidden();
   await browser.locator('[role="tree"] a[href="/dashboard/folders/deploys"] > :first-child').tap();
@@ -108,6 +111,7 @@ test("the tree opens one level at a time, and a folder closed forgets what was o
     { type: "Note", id: "deploys/runbooks/rollback", title: "Rolling back", body: "Re-run." },
   ]);
   await app.open("/dashboard/concepts");
+  await openRoot(browser, "concepts");
   const tree = (href: string) => browser.locator(`[role="tree"] a[href="${href}"]`);
   const deploys = tree("/dashboard/folders/deploys");
   const runbooks = tree("/dashboard/folders/deploys/runbooks");

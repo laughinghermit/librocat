@@ -8,11 +8,12 @@
  *   /dashboard/concepts                Concepts' root
  *   /dashboard/folders/<path>          a folder, at any depth
  *   /dashboard/concepts/<id>           a concept, the file   (?rev=N: that version)
- *   /dashboard/needs[/<group>]         Needs you, a group    (approve, merges, confirm, retire, agent)
- *   /dashboard/needs/<group>/<id>      one item, to decide
+ *   /dashboard/needs                   Needs you, one list   (?kind=: one kind; ?item=: a row brought out)
+ *   /dashboard/needs/<group>/<id>      a change request or a merge, to read before deciding
  *   /dashboard/files[/<kind>]          Files, one kind
- *   /dashboard/files/<kind>?open=<id>  a kept file, in its panel (`/files/<kind>/<id>` goes there)
- *   /dashboard/history[/<day>]         History, one day      (YYYY-MM-DD; ?tz= the viewer's minutes behind UTC)
+ *   /dashboard/files/<kind>/<id>       a kept file, the file
+ *   /dashboard/history                 History, one timeline (?day=YYYY-MM-DD: that day's changes; ?tz=)
+ *   /dashboard/history/<day>/<rev>/<id>  a concept as that version left it
  *   /dashboard/search?q=               what a search found       (&ask=1: with Libro's answer)
  *
  * A list's order is `?sort=` (`oldest`, `name`; none: newest first), its
@@ -48,39 +49,48 @@ export function dirOf(id: string): string {
 /** A folder's own name: its last part. */
 export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-/** Needs you's groups, in the order it shows them: the server's name, the address's, and the words. */
+/**
+ * Needs you's kinds, in the order its one list shows them: the server's
+ * name, the address's (`?kind=`), the kind's word in the list's Kind
+ * column, and the words of a list narrowed to it.
+ */
 export const NEED_GROUPS = [
   {
     group: "approve_change",
     slug: "approve",
     label: "Approve changes",
+    kind: "Change request",
     line: "Changes waiting for someone who can approve them",
   },
   {
     group: "check_merge",
     slug: "merges",
     label: "Check merges",
+    kind: "Merge",
     line: "Two concepts that say the same thing, with one text drafted from both",
   },
   {
     group: "confirm",
     slug: "confirm",
     label: "Confirm",
+    kind: "Confirm",
     line: "What Libro found: review dates, see-also links, tags, where a concept belongs",
   },
   {
     group: "retire",
     slug: "retire",
     label: "Retire",
+    kind: "Retire",
     line: "Concepts that look replaced or no longer true",
   },
 ] as const;
 export type NeedGroup = (typeof NEED_GROUPS)[number]["group"];
 
-/** What waits for an agent: Needs you's last folder. */
+/** What waits for an agent: the last of Needs you's list. */
 export const AGENT_GROUP = {
   slug: "agent",
   label: "Waiting for your agent",
+  kind: "Waiting for your agent",
   line: "What an agent writes or checks first, the next time it works",
 } as const;
 
@@ -135,7 +145,7 @@ export type Root = "needs" | "concepts" | "files" | "history" | "search";
 
 /**
  * A place in the explorer: its root, and the tree's value for it. A folder
- * is `concepts/api/auth`, `needs/approve`, `files/pdf`, `history/2026-12-01`;
+ * is `concepts/api/auth`, `needs/<request>`, `files/pdf`;
  * a file is `concept:<id>`, `need:<id>`, `file:<id>`, with the folder it's
  * listed under as `parent`.
  */
@@ -173,14 +183,13 @@ export function placeOf(pathname: string): Place | null {
   if (first === "folders") return { root: "concepts", value: ["concepts", ...path].join("/") };
   if (first === "needs") {
     const [slug, item] = path;
-    if (!slug) return { root: "needs", value: "needs" };
-    // A row-only item (`?item=`) is its group's address: the screen says which row (Here).
-    if (!item) return { root: "needs", value: `needs/${slug}` };
+    // The one list; a row brought out (`?item=`) is the screen's to say (Here).
+    if (!slug || !item) return { root: "needs", value: "needs" };
     // One change of a request of several: a file in the request's folder.
     if (path[2]) {
-      return { root: "needs", value: `part:${path[2]}`, parent: `needs/${slug}/${item}` };
+      return { root: "needs", value: `part:${path[2]}`, parent: `needs/${item}` };
     }
-    return { root: "needs", value: `need:${item}`, parent: `needs/${slug}` };
+    return { root: "needs", value: `need:${item}`, parent: "needs" };
   }
   if (first === "files") {
     const [slug, file] = path;
@@ -190,15 +199,8 @@ export function placeOf(pathname: string): Place | null {
       : { root: "files", value: kind };
   }
   if (first === "history") {
-    // One change of a day: `/history/<day>/<revision>/<concept id>`.
-    if (path[0] && path.length > 2) {
-      return {
-        root: "history",
-        value: `change:${path.slice(1).join("/")}`,
-        parent: `history/${path[0]}`,
-      };
-    }
-    return { root: "history", value: path[0] ? `history/${path[0]}` : "history" };
+    // History has nothing under it in the tree: a change's own page marks History.
+    return { root: "history", value: "history" };
   }
   if (first === "search") return { root: "search", value: "" };
   return null;

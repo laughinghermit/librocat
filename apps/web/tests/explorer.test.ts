@@ -44,7 +44,7 @@ describe("every place has one address", () => {
     expect(fileHref("s1")).toBe("/dashboard/files/all/s1");
     expect(fileHref("s 1", "pdf")).toBe("/dashboard/files/pdf/s%201");
     expect(hrefOf({ root: "history", day: "2026-12-01", tz: 300 })).toBe(
-      "/dashboard/history/2026-12-01?tz=300",
+      "/dashboard/history?day=2026-12-01&tz=300",
     );
     expect(searchHref("how do we deploy?")).toBe("/dashboard/search?q=how%20do%20we%20deploy%3F");
     expect(hrefOf({ root: "search", q: "x", ask: true })).toBe("/dashboard/search?q=x&ask=1");
@@ -86,7 +86,7 @@ describe("where an address is in the tree", () => {
     expect(folderOfValue("files/pdf")).toBeNull();
   });
 
-  test("a file is under its kind, an item under its group, a day is a folder of History", () => {
+  test("a file is under its kind; an item is under Needs you, one list", () => {
     expect(placeOf("/dashboard/files/pdf/s1")).toEqual({
       root: "files",
       value: "file:s1",
@@ -97,11 +97,11 @@ describe("where an address is in the tree", () => {
     expect(placeOf("/dashboard/needs/approve/p1")).toEqual({
       root: "needs",
       value: "need:p1",
-      parent: "needs/approve",
+      parent: "needs",
     });
-    expect(placeOf("/dashboard/needs/merges")?.value).toBe("needs/merges");
+    expect(placeOf("/dashboard/needs/merges")?.value).toBe("needs");
     expect(placeOf("/dashboard/needs")?.value).toBe("needs");
-    expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("history/2026-12-01");
+    expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("history");
     expect(placeOf("/dashboard/history")?.value).toBe("history");
   });
 
@@ -122,7 +122,7 @@ describe("links from before the explorer", () => {
   test("Needs you and a change request", () => {
     expect(legacyHref("/dashboard/review")).toBe("/dashboard/needs");
     expect(legacyHref("/dashboard/review", { group: "check_merge" })).toBe(
-      "/dashboard/needs/merges",
+      "/dashboard/needs?kind=merges",
     );
     expect(legacyHref("/dashboard", { tab: "review" })).toBe("/dashboard/needs");
     expect(legacyHref("/dashboard/libro/abc")).toBe("/dashboard/needs/approve/abc");

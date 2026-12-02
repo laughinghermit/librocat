@@ -80,6 +80,7 @@ export function FactsToggle() {
         variant="ghost"
         size="icon-sm"
         aria-label="Details"
+        title={(roomy ? open : sheet) ? "Hide details" : "Show details"}
         aria-expanded={roomy ? open : sheet}
         className="-mr-1.5"
         {...agentMark("library.row")}

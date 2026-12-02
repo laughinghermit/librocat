@@ -2,11 +2,10 @@ import { History } from "lucide-react";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
-import { LocalMoment } from "@/components/local-date";
+import { LocalTime } from "@/components/local-date";
 import { Badge } from "@/components/ui/badge";
-import { changeHref, counted, dayLabel, folderLabel, historyHref, todayFor } from "@/lib/explorer";
+import { changeHref, dayLabel, historyHref, todayFor } from "@/lib/explorer";
 import { getHistory, type HistoryRows } from "@/lib/librocat";
-import { historyKids } from "@/lib/tree-nodes";
 
 type Row = HistoryRows["rows"][number];
 
@@ -26,11 +25,13 @@ const whoOf = (r: Row) =>
 const dayAt = (at: number, tz: number) => todayFor(tz, at);
 
 /**
- * History, a folder of days: each day a folder ("14 changes by 3 people"),
- * and inside it that day's changes, newest first, each opening the concept
- * at that version with what it changed. Days are the viewer's own (`tz`,
- * minutes behind UTC, in the address). One counted call
- * (convex/explorer.ts history).
+ * History, one timeline as an IDE shows a file's: every change to a
+ * concept, newest first, under the date it was made (a date, never
+ * "Today"), each row the concept and what was done to it, when, and by
+ * whom, opening the concept at that version. `day`: that day's changes
+ * alone (`?day=`, where an old day's address lands). Dates are the
+ * viewer's own (`tz`, minutes behind UTC, in the address). One counted
+ * call (convex/explorer.ts history).
  */
 export async function HistoryPane({
   day,
@@ -55,44 +56,37 @@ export async function HistoryPane({
     );
   }
   const base = historyHref(day, tz);
-  let rows: ListRow[];
-  if (day) {
-    rows = data.rows.map((r) => ({
+  // Each date once, over its changes.
+  const rows: ListRow[] = [];
+  let over = "";
+  for (const r of data.rows) {
+    const on = dayAt(r.at, tz);
+    if (on !== over) {
+      over = on;
+      rows.push({
+        key: `day:${on}`,
+        heading: true,
+        href: "",
+        id: on,
+        icon: "revision",
+        name: dayLabel(on, today),
+        cells: [],
+      });
+    }
+    rows.push({
       key: r.key,
-      href: r.id ? changeHref(dayAt(r.at, tz), r.revision, r.id, tz) : base,
+      href: r.id ? changeHref(on, r.revision, r.id, tz) : "",
       id: r.id ?? r.cid,
       icon: "revision",
       name: r.title,
       badge: (
         <Badge variant="outline">{r.id ? (KIND_WORD[r.kind] ?? "Updated") : "Deleted since"}</Badge>
       ),
-      cells: [<LocalMoment key="at" at={r.at} />, whoOf(r)],
-    }));
-  } else {
-    rows = data.days.map((d) => {
-      // Whose changes: the people by name (Libro, or "An agent" with nobody behind it), two at most.
-      const people = new Set(
-        data.rows
-          .filter((r) => dayAt(r.at, tz) === d.day)
-          .map((r) => (r.libro ? "Libro" : r.person || "An agent")),
-      );
-      const label = dayLabel(d.day, today);
-      return {
-        key: d.day,
-        href: historyHref(d.day, tz),
-        id: d.day,
-        icon: "folder",
-        name: label,
-        label: folderLabel(label, d.count, "change"),
-        cells: [
-          String(d.count),
-          people.size <= 2 ? [...people].join(", ") : counted(people.size, "person", "people"),
-        ],
-      };
+      cells: [<LocalTime key="at" at={r.at} />, whoOf(r)],
     });
   }
   return (
-    <Pane crumbs={crumbs} here={params.after ? undefined : { kids: historyKids(data, tz, day) }}>
+    <Pane crumbs={crumbs}>
       {rows.length === 0 ? (
         <PaneLine icon={<History />}>
           {day
@@ -102,12 +96,9 @@ export async function HistoryPane({
       ) : (
         <ExplorerList
           head={[
-            { label: day ? "Concept" : "Day" },
-            // A day's row: how many changes, and whose. A change's: when, and whose.
-            day
-              ? { label: "When", kind: "date" }
-              : { label: "Changes", kind: "count", phone: true },
-            { label: day ? "Who" : "People", kind: "who" },
+            { label: "Change" },
+            { label: "Time", kind: "date" },
+            { label: "By", kind: "who" },
           ]}
           rows={rows}
           base={base}

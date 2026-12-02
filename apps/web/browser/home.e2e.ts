@@ -8,7 +8,7 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { askUnanswered, reviewNow, seedConcepts, signIn } from "./support.ts";
+import { askUnanswered, openRoot, reviewNow, seedConcepts, signIn } from "./support.ts";
 
 test("a new library is one step: Connect an agent, in a panel that Escape closes", async ({
   app,
@@ -84,10 +84,11 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   expect(await chrome()).toBe(still);
   await screen.getByRole("link", "History").tap();
   await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
-  // A day is named by its date, never "Today".
-  await expect(
-    screen.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, folder, \d+ changes$/).first(),
-  ).toBeVisible();
+  // One timeline under its dates, each a date and never "Today".
+  await expect(browser.locator('[data-slot="grid-group"]').first()).toHaveText(
+    /^[A-Z][a-z]{2} \d{1,2}$/,
+    { timeout: 20_000 },
+  );
   expect(await chrome()).toBe(still);
   await screen.getByRole("link", /^Needs you, \d+ items?$/).tap();
   await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
@@ -96,6 +97,7 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   await browser.back();
   await expect(browser).toHaveURL(/\/dashboard\/history/);
   // A folder from the tree, then a concept alone in the pane, still slow: no placeholder meanwhile.
+  await openRoot(browser, "concepts");
   await screen.getByRole("link", "auth, folder, 2 concepts").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/auth$/, { timeout: 20_000 });
   await screen.getByRole("link", "Sessions").first().tap();
@@ -157,15 +159,25 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
   await app.open("/dashboard");
   await expect(browser).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 2 items")).toBeVisible();
-  // Needs you lists its groups, as folders; the items are inside them.
-  await expect(screen.getByRole("link", "Confirm, folder, 2 items").first()).toBeVisible();
-  await expect(screen.getByText("Needs a review date: Pricing")).toBeHidden();
-  await expect(screen.getByRole("button", "Filter")).toBeHidden();
-  // What waits for an agent is its own folder, never among the person's items.
-  await expect(screen.getByText(/zebra crossing rules/)).toBeHidden();
-  await screen.getByRole("link", "Waiting for your agent, folder, 1 item").first().tap();
-  await expect(browser).toHaveURL(/\/dashboard\/needs\/agent$/, { timeout: 20_000 });
+  // Needs you is one list: the items themselves, each with its kind, and what waits for an
+  // agent after the person's, said so in Kind. No folders of kinds.
+  await expect(screen.getByText("Needs a review date: Pricing").first()).toBeVisible();
   await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
+  const kinds = await browser.evaluate(() =>
+    Array.from(document.querySelectorAll('main [data-slot="grid-row"]')).map(
+      (r) =>
+        Array.from(r.children)
+          .map((c) => c.textContent?.trim() ?? "")
+          .find((t) => t === "Confirm" || t === "Waiting for your agent") ?? "",
+    ),
+  );
+  expect(kinds).toEqual(["Confirm", "Confirm", "Waiting for your agent"]);
+  await expect(screen.getByRole("button", "Filter")).toBeHidden();
+  // A kind's old folder is the list narrowed to it.
+  await app.open("/dashboard/needs/agent");
+  await expect(browser).toHaveURL(/\/dashboard\/needs\?kind=agent$/, { timeout: 20_000 });
+  await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
+  await expect(screen.getByText("Needs a review date: Pricing")).toBeHidden();
   // In Concepts, a folder with something waiting carries a dot that says how many.
   await app.open("/dashboard/concepts");
   await expect(browser.locator('[role="row"] [title="Needs you: 2 waiting inside"]')).toHaveCount(
@@ -175,8 +187,8 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
     },
   );
   // A review date has nothing to read before deciding: it has no page. Its row carries
-  // its one sentence, which opens the concept to check, its folder, and its decision.
-  await app.open("/dashboard/needs/confirm");
+  // its one sentence, which opens the concept to check, its folder, and its decisions.
+  await app.open("/dashboard/needs");
   await expect(screen.getByText("Needs a review date: Launch").first()).toBeVisible({
     timeout: 20_000,
   });
@@ -185,28 +197,30 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
   ).toHaveCount(1);
   await expect(screen.getByText("Libro is sure").first()).toBeVisible();
   await expect(screen.getByRole("button", /^Set /).first()).toBeVisible();
-  await expect(
-    browser.locator('[data-slot="grid-row"] a[href="/dashboard/concepts/plans/launch"]'),
-  ).toHaveCount(1);
-  // In the tree it's a file under its folder: choosing it brings its row out, on the same screen.
-  await screen.getByRole("link", "Confirm, folder, 2 items").first().tap();
+  // One other decision is a button beside the first, not a menu of one.
+  await expect(screen.getByRole("button", "Dismiss").first()).toBeVisible();
+  await expect(screen.getByRole("button", "More")).toBeHidden();
+  // In the tree it's a file under Needs you: choosing it brings its row out, on the same screen.
+  await openRoot(browser, "needs");
   await screen.getByRole("link", "Needs a review date: Launch, item").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/needs\/confirm\?item=./, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/needs\?item=./, { timeout: 20_000 });
   await expect(browser.locator('[data-slot="grid-row"][data-focused]')).toHaveCount(1);
   // The address it had as a page lands on its row.
   const row = new URL(await browser.evaluate(() => window.location.href)).searchParams.get("item");
   await app.open(`/dashboard/needs/confirm/${row}`);
-  await expect(browser).toHaveURL(/\/dashboard\/needs\/confirm\?item=./, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/needs\?item=./, { timeout: 20_000 });
   // Libro is sure of both dates: one press approves them, and the count goes down in the tree.
   await screen.getByRole("button", "Approve 2 sure review dates").tap();
   await expect(screen.getByRole("link", "Needs you, 0 items")).toBeVisible({ timeout: 20_000 });
   // Dismiss takes the question off the agent's list.
-  await app.open("/dashboard/needs/agent");
+  await app.open("/dashboard/needs?kind=agent");
   await screen.getByRole("button", "Dismiss").tap();
-  await expect(screen.getByText("Nothing waits here.")).toBeVisible({ timeout: 20_000 });
-  // Nothing waits: the Library opens on Concepts.
+  await expect(screen.getByText("Nothing of this kind waits.")).toBeVisible({ timeout: 20_000 });
+  // Nothing waits: the dashboard's address shows Concepts.
   await app.open("/dashboard");
-  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(screen.getByRole("link", "notes, folder, 1 concept").first()).toBeVisible();
 });
 
@@ -235,6 +249,7 @@ test("a folder in the tree opens and closes on a click, and one closed stays clo
   session: "library",
 }, async ({ app, browser }) => {
   await app.open("/dashboard/concepts");
+  await openRoot(browser, "concepts");
   const folder = browser.locator('[role="tree"] a[href="/dashboard/folders/auth"]');
   // Closed: a click anywhere on its row opens it, in the tree and in the pane.
   await folder.tap();

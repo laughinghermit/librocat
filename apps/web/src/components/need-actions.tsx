@@ -23,8 +23,10 @@ export type NeedAction = {
 
 /**
  * A Needs you row's decisions, in the grid's last column: the one it
- * suggests as a button, the rest behind "⋯". Each is the same server
- * action the item's own page offers; the row leaves the list once made.
+ * suggests as a button, then the other in a fixed slot at the row's end
+ * (a quiet button, so the buttons line up down the column); "⋯" only when
+ * there are two or more others. Each is the same server action the item's
+ * own page offers; the row leaves the list once made.
  */
 export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more?: NeedAction[] }) {
   const [pending, start] = useTransition();
@@ -49,7 +51,23 @@ export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more
           {primary.label}
         </Button>
       )}
-      {more.length > 0 && (
+      {more.length === 1 && more[0] && (
+        <span className="flex w-20 shrink-0 justify-start">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => more[0] && run(more[0])}
+            {...agentMark(more[0].control)}
+          >
+            {more[0].label}
+          </Button>
+        </span>
+      )}
+      {/* The same room on a row with one decision: the first buttons end on one line. */}
+      {primary && more.length === 0 && <span aria-hidden="true" className="w-20 shrink-0" />}
+      {more.length > 1 && (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

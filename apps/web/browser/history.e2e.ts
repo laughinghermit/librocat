@@ -60,7 +60,7 @@ test("a concept's versions: who changed what, and an old version read in full ov
   await expect(screen.getByText(/^Version \d+, from/)).toBeHidden();
 });
 
-test("History is a folder of days: a day lists its changes, newest first, and one opens that version", async ({
+test("History is one timeline: changes under their dates, newest first, and one opens that version", async ({
   app,
   screen,
   browser,
@@ -78,20 +78,24 @@ test("History is a folder of days: a day lists its changes, newest first, and on
   await app.open("/dashboard/concepts");
   await screen.getByRole("link", "History").tap();
   await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
-  // One day so far: a folder that says how many changes, and by whom.
-  // A day is named by its date, never "Today".
-  const today = screen.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, folder, 22 changes$/).first();
-  await expect(today).toBeVisible({ timeout: 20_000 });
-  await today.tap();
-  await expect(browser).toHaveURL(/\/dashboard\/history\/\d{4}-\d{2}-\d{2}/, { timeout: 20_000 });
-  await expect(screen.getByRole("heading", /^[A-Z][a-z]{2} \d{1,2}$/, { level: 1 })).toBeVisible();
+  // One day so far: one heading, a date and never "Today"; no folders of days, in the pane or the tree.
+  const heads = browser.locator('[data-slot="grid-group"]');
+  await expect(heads).toHaveCount(1, { timeout: 20_000 });
+  await expect(heads.first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/);
+  await expect(browser.locator('[role="tree"] a')).toHaveCount(4);
   // Newest first, each row the concept, the kind of change, when and who.
   await expect(screen.getByRole("link", "Note 22").first()).toBeVisible();
   await expect(screen.getByText("Created").first()).toBeVisible();
-  await expect(screen.getByRole("link", "Note 01")).toBeHidden();
+  // A day's old address is the timeline of that day.
+  const day = new Date().toISOString().slice(0, 10);
+  await app.open(`/dashboard/history/${day}`);
+  await expect(browser).toHaveURL(new RegExp(`/dashboard/history\\?day=${day}`), {
+    timeout: 20_000,
+  });
+  await expect(screen.getByRole("link", "Note 22").first()).toBeVisible({ timeout: 20_000 });
   // A change opens the concept at that version.
   await screen.getByRole("link", "Note 22").first().tap();
-  // A change has an address under its day, so the tree keeps it selected under History.
+  // A change's address names its day and its version; the tree marks History.
   await expect(browser).toHaveURL(/\/dashboard\/history\/\d{4}-\d{2}-\d{2}\/\d+\/notes\/n22/, {
     timeout: 20_000,
   });

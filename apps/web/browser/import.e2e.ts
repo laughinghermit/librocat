@@ -60,8 +60,9 @@ test("history travels: an export's versions come back in another library's Histo
   await browser.locator('input[type="file"]').setInputFiles([zip]);
   await expect(screen.getByText(/^Imported 1 concept/)).toBeVisible({ timeout: 60_000 });
   await app.open("/dashboard/concepts/ops/freeze");
-  await expect(screen.getByText(/Imported /).first()).toBeVisible({ timeout: 20_000 });
-  await screen.getByRole("link", /created this concept\./).tap();
+  // Its versions, in the facts side bar, each say they were imported.
+  await expect(screen.getByText(/, imported$/).first()).toBeVisible({ timeout: 20_000 });
+  await browser.locator('[data-slot="facts-side"] li[title*="created this concept."] a').tap();
   await expect(browser).toHaveURL(/\/dashboard\/history\/.+\/ops\/freeze/, { timeout: 20_000 });
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,

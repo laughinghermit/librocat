@@ -20,14 +20,7 @@ import {
 import { locationHref } from "../src/lib/location-url";
 import { mayAsk, SHOWN_APART, shownKey, shownWords } from "../src/lib/shown";
 import { codingAgents, connectChoices } from "../src/lib/site";
-import {
-  fileKids,
-  folderKids,
-  historyKids,
-  kindNodes,
-  needGroups,
-  needKids,
-} from "../src/lib/tree-nodes";
+import { fileKids, folderKids, kindNodes, needKids } from "../src/lib/tree-nodes";
 
 describe("one URL builder", () => {
   test("the explorer's hrefOf is location-url's locationHref", () => {
@@ -55,10 +48,13 @@ describe("one URL builder", () => {
       value: "concept:api/auth/keys",
       parent: "concepts/api/auth",
     });
-    expect(placeOf(hrefOf({ root: "needs", group: "approve" }))?.value).toBe("needs/approve");
-    expect(placeOf(hrefOf({ root: "history", day: "2026-12-01" }))?.value).toBe(
-      "history/2026-12-01",
+    // Needs you is one list and History one timeline: a kind or a day is still that root.
+    expect(hrefOf({ root: "needs", group: "approve" })).toBe("/dashboard/needs?kind=approve");
+    expect(placeOf("/dashboard/needs")?.value).toBe("needs");
+    expect(hrefOf({ root: "history", day: "2026-12-01" })).toBe(
+      "/dashboard/history?day=2026-12-01",
     );
+    expect(placeOf("/dashboard/history")?.value).toBe("history");
   });
 });
 
@@ -113,19 +109,7 @@ describe("the tree's folders and files", () => {
     expect(Object.keys(folderKids("", [folder], [], 0))).toEqual(["concepts"]);
   });
 
-  test("Needs you's folders are the groups with something waiting, and what waits for an agent", () => {
-    const groups = [
-      { group: "approve_change", label: "Approve changes", count: 2 },
-      { group: "check_merge", label: "Check merges", count: 0 },
-    ];
-    expect(needGroups(groups, 3).map((n) => [n.value, n.kind, n.label])).toEqual([
-      ["needs/approve", "folder", "Approve changes, folder, 2 items"],
-      ["needs/agent", "folder", "Waiting for your agent, folder, 3 items"],
-    ]);
-    expect(needGroups(groups, 0)).toHaveLength(1);
-  });
-
-  test("each item is a file under its group: a request by its request, the rest by their id", () => {
+  test("Needs you is one flat list: each item a file, a request by its request, what waits for an agent last", () => {
     const item = (over: Record<string, unknown>) =>
       ({
         id: "p1",
@@ -154,31 +138,28 @@ describe("the tree's folders and files", () => {
         returned: 0,
       },
     } as never;
-    const kids = needKids(data, true);
+    const kids = needKids(data);
+    // No folders of kinds: change requests first, then what to confirm, then the agent's.
+    expect(Object.keys(kids)).toEqual(["needs"]);
     expect(kids.needs?.nodes.map((n) => n.value)).toEqual([
-      "needs/approve",
-      "needs/confirm",
-      "needs/agent",
+      "need:r9",
+      "need:p1",
+      "question:k1",
+      "need:p3",
     ]);
-    expect(kids["needs/confirm"]?.nodes).toEqual([
-      {
-        value: "need:p1",
-        href: "/dashboard/needs/confirm?item=p1",
-        name: "Needs a review date: Trials last 14 days",
-        label: "Needs a review date: Trials last 14 days, item",
-        kind: "file",
-        icon: "concept",
-      },
-    ]);
-    expect(kids["needs/approve"]?.nodes[0]).toMatchObject({
+    expect(kids.needs?.nodes[1]).toEqual({
+      value: "need:p1",
+      href: "/dashboard/needs?item=p1",
+      name: "Needs a review date: Trials last 14 days",
+      label: "Needs a review date: Trials last 14 days, item",
+      kind: "file",
+      icon: "concept",
+    });
+    expect(kids.needs?.nodes[0]).toMatchObject({
       value: "need:r9",
       href: "/dashboard/needs/approve/r9",
       icon: "change",
     });
-    expect(kids["needs/agent"]?.nodes.map((n) => n.value)).toEqual(["question:k1", "need:p3"]);
-    // One group's call says nothing of the groups it didn't read.
-    expect(needKids(data, false)).not.toHaveProperty("needs");
-    expect(needKids(data, false)).not.toHaveProperty("needs/merges");
   });
 
   test("Files' folders are its kinds; a kind lists its files", () => {
@@ -200,29 +181,6 @@ describe("the tree's folders and files", () => {
       label: "Pricing deck, file",
     });
     expect(kids["files/pdf"]?.more).toEqual({ href: "/dashboard/files/pdf", total: 30 });
-  });
-
-  test("History's days are folders named by their date, each change a file at its version", () => {
-    const at = Date.UTC(2026, 11, 2, 12);
-    const kids = historyKids(
-      {
-        days: [{ day: "2026-12-02", count: 1 }],
-        rows: [{ key: "r1", id: "api/keys", cid: "c1", title: "API keys", revision: 3, at }],
-        cursor: null,
-      } as never,
-      0,
-    );
-    const day = kids.history?.nodes[0];
-    expect(day?.value).toBe("history/2026-12-02");
-    expect(day?.kind).toBe("folder");
-    expect(day?.name).toMatch(/^Dec 2/);
-    expect(day?.name).not.toMatch(/Today|Yesterday/);
-    expect(kids["history/2026-12-02"]?.nodes[0]).toMatchObject({
-      // A change's address is under its day, so the tree keeps it selected under History.
-      value: "change:3/api/keys",
-      href: "/dashboard/history/2026-12-02/3/api/keys",
-      label: "API keys, change",
-    });
   });
 });
 
@@ -312,20 +270,22 @@ describe("which Needs you items open on a page of their own", () => {
     expect(locationHref({ root: "needs", group: "merges", item: "p1" })).toBe(
       "/dashboard/needs/merges/p1",
     );
-    // A row-only item's address is its group's, with the row named.
+    // A row-only item's address is the list's, with the row named.
     expect(locationHref({ root: "needs", group: "confirm", item: "p 1", row: true })).toBe(
-      "/dashboard/needs/confirm?item=p%201",
+      "/dashboard/needs?item=p%201",
     );
+    // One kind alone.
+    expect(locationHref({ root: "needs", group: "retire" })).toBe("/dashboard/needs?kind=retire");
     expect(locationHref({ root: "needs", item: "p1", row: true })).toBe("/dashboard/needs");
   });
 
   test("an item's link follows it", async () => {
     const { itemHref } = await import("../src/lib/need-words");
     expect(itemHref({ kind: "synonym", group: "confirm", id: "p1" })).toBe(
-      "/dashboard/needs/confirm?item=p1",
+      "/dashboard/needs?item=p1",
     );
     expect(itemHref({ kind: "deprecate", group: "retire", id: "p2" })).toBe(
-      "/dashboard/needs/retire?item=p2",
+      "/dashboard/needs?item=p2",
     );
     expect(itemHref({ kind: "edit", group: "approve_change", id: "p3", request: "r9" })).toBe(
       "/dashboard/needs/approve/r9",
@@ -390,10 +350,10 @@ describe("change requests in the tree, as an editor's source control", () => {
         ],
       },
     } as never;
-    const kids = needKids(data, true);
-    const [several, one] = kids["needs/approve"]?.nodes ?? [];
+    const kids = needKids(data);
+    const [several, one] = kids.needs?.nodes ?? [];
     expect(several).toMatchObject({
-      value: "needs/approve/b1",
+      value: "needs/b1",
       kind: "folder",
       branch: true,
       href: "/dashboard/needs/approve/b1",
@@ -406,12 +366,12 @@ describe("change requests in the tree, as an editor's source control", () => {
       href: "/dashboard/needs/approve/p3",
     });
     expect(one?.label).toMatch(/, retired$/);
-    expect(kids["needs/approve/b1"]?.nodes).toMatchObject([
+    expect(kids["needs/b1"]?.nodes).toMatchObject([
       { value: "part:p1", name: "API keys", mark: "M", href: "/dashboard/needs/approve/b1#p1" },
       { value: "part:p2", name: "The job queue", mark: "A", label: "The job queue, new" },
     ]);
-    // A person's note for agents is a file under Waiting for your agent, leading to what it's on.
-    expect(kids["needs/agent"]?.nodes[0]).toMatchObject({
+    // A person's note for agents is a file after the person's items, leading to what it's on.
+    expect(kids.needs?.nodes[2]).toMatchObject({
       value: "note:n1",
       href: "/dashboard/folders/deploys",
       label: "Add a runbook, note for agents",
@@ -425,15 +385,15 @@ describe("change requests in the tree, as an editor's source control", () => {
     expect(placeOf("/dashboard/needs/approve/b1/p2")).toEqual({
       root: "needs",
       value: "part:p2",
-      parent: "needs/approve/b1",
+      parent: "needs/b1",
     });
     expect(changeHref("2026-12-02", 3, "api/keys")).toBe(
       "/dashboard/history/2026-12-02/3/api/keys",
     );
+    // History has nothing under it in the tree: a change's page marks History itself.
     expect(placeOf("/dashboard/history/2026-12-02/3/api/keys")).toEqual({
       root: "history",
-      value: "change:3/api/keys",
-      parent: "history/2026-12-02",
+      value: "history",
     });
   });
 

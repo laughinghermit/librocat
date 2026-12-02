@@ -6,29 +6,23 @@
  * TREE_FILES files a folder: the rest are in the folder's pane. Pure.
  */
 import {
-  AGENT_GROUP,
-  changeHref,
   changeMark,
   conceptLabel,
-  dayLabel,
   fileHref,
   filesHref,
   folderHref,
   folderLabel,
-  historyHref,
   MARK_WORD,
   NEED_GROUPS,
-  needSlug,
-  needsHref,
+  NEEDS,
   partHref,
   searchHref,
   TREE_FILES,
   type TreeChildren,
   type TreeNode,
-  todayFor,
 } from "./explorer";
 import { conceptHref } from "./hrefs";
-import type { Files, HistoryRows, Needs } from "./librocat";
+import type { Files, Needs } from "./librocat";
 import { itemHref, itemId, nameOf, noteHref } from "./need-words";
 
 type Kids = Record<string, TreeChildren>;
@@ -78,39 +72,13 @@ export function folderKids(
   };
 }
 
-/** Needs you's folders: each group with something waiting, and what waits for an agent. */
-export function needGroups(
-  groups: { group: string; label: string; count: number }[],
-  agent: number,
-): TreeNode[] {
-  const nodes: TreeNode[] = groups
-    .filter((g) => g.count > 0)
-    .map((g) => {
-      const slug = needSlug(g.group);
-      return {
-        value: `needs/${slug}`,
-        href: needsHref(slug),
-        name: g.label,
-        label: folderLabel(g.label, g.count, "item"),
-        kind: "folder",
-        branch: true,
-      };
-    });
-  if (agent > 0) {
-    nodes.push({
-      value: `needs/${AGENT_GROUP.slug}`,
-      href: needsHref(AGENT_GROUP.slug),
-      name: AGENT_GROUP.label,
-      label: folderLabel(AGENT_GROUP.label, agent, "item"),
-      kind: "folder",
-      branch: true,
-    });
-  }
-  return nodes;
-}
-
-/** Needs you, every group the call read: each item a file. `all`: the call read every group. */
-export function needKids(data: Needs, all: boolean): Kids {
+/**
+ * Needs you, one flat list as an IDE's source control shows its changes:
+ * each item a file, in the list's order (change requests, merges, what to
+ * confirm, what to retire, then what waits for an agent). A request of
+ * several changes is the one folder: its changed files, each with its letter.
+ */
+export function needKids(data: Needs): Kids {
   const item = (p: Needs["items"][number]): TreeNode => {
     const name = nameOf(p, data.titles);
     const parts = "parts" in p && p.parts ? p.parts : [];
@@ -118,7 +86,7 @@ export function needKids(data: Needs, all: boolean): Kids {
     // A request of several is a folder of its changes; of one, the changed file itself.
     if (change && parts.length > 1) {
       return {
-        value: `needs/approve/${itemId(p)}`,
+        value: `needs/${itemId(p)}`,
         href: itemHref(p),
         name: "title" in p && p.title ? p.title : name,
         label: folderLabel("title" in p && p.title ? p.title : name, parts.length, "change"),
@@ -138,30 +106,28 @@ export function needKids(data: Needs, all: boolean): Kids {
     };
   };
   const out: Kids = {};
-  for (const g of NEED_GROUPS) {
-    const items = data.items.filter((p) => p.route === "person" && p.group === g.group);
-    if (!all && items.length === 0) continue;
-    out[`needs/${g.slug}`] = capped([], items.map(item), needsHref(g.slug), items.length);
-    // Each request of several: its changed files.
-    for (const p of items) {
-      const parts = "parts" in p && p.parts ? p.parts : [];
-      if (parts.length < 2) continue;
-      out[`needs/approve/${itemId(p)}`] = {
-        nodes: parts.map((x): TreeNode => {
-          const name = data.titles[x.subject] ?? x.title ?? x.subject;
-          const mark = changeMark(x.kind);
-          return {
-            value: `part:${x.id}`,
-            href: partHref(itemId(p), x.id),
-            name,
-            label: mark ? `${name}, ${MARK_WORD[mark]}` : name,
-            kind: "file",
-            icon: "change",
-            ...(mark ? { mark } : {}),
-          };
-        }),
-      };
-    }
+  const person = NEED_GROUPS.flatMap((g) =>
+    data.items.filter((p) => p.route === "person" && p.group === g.group),
+  );
+  // Each request of several: its changed files.
+  for (const p of person) {
+    const parts = "parts" in p && p.parts ? p.parts : [];
+    if (parts.length < 2) continue;
+    out[`needs/${itemId(p)}`] = {
+      nodes: parts.map((x): TreeNode => {
+        const name = data.titles[x.subject] ?? x.title ?? x.subject;
+        const mark = changeMark(x.kind);
+        return {
+          value: `part:${x.id}`,
+          href: partHref(itemId(p), x.id),
+          name,
+          label: mark ? `${name}, ${MARK_WORD[mark]}` : name,
+          kind: "file",
+          icon: "change",
+          ...(mark ? { mark } : {}),
+        };
+      }),
+    };
   }
   const w = data.waiting_for_agent;
   const waiting: TreeNode[] = [
@@ -197,13 +163,11 @@ export function needKids(data: Needs, all: boolean): Kids {
     ),
     ...data.items.filter((p) => p.route === "agent").map(item),
   ];
-  out[`needs/${AGENT_GROUP.slug}`] = capped(
-    [],
-    waiting,
-    needsHref(AGENT_GROUP.slug),
-    waiting.length,
-  );
-  if (all) out.needs = { nodes: needGroups(data.groups, w.count) };
+  const all = [...person.map(item), ...waiting];
+  // The request folders come first within the list's order, as they are: no re-sorting.
+  out.needs = capped([], all, NEEDS, all.length);
+  // `capped` counts files: a request of several is a folder, listed all the same.
+  out.needs.nodes = all.slice(0, TREE_FILES);
   return out;
 }
 
@@ -232,49 +196,4 @@ export function fileKids(kind: string, data: Files): Kids {
     }),
   );
   return { [`files/${kind}`]: capped([], files, filesHref(kind), total) };
-}
-
-/**
- * History: its days as folders (when the call read a page of every day's)
- * and each day's changes as files, each opening the concept at that
- * version. `tz`: the viewer's minutes behind UTC.
- */
-export function historyKids(data: HistoryRows, tz: number, day?: string): Kids {
-  const today = todayFor(tz);
-  const change = (r: HistoryRows["rows"][number]): TreeNode => ({
-    value: r.id ? `change:${r.revision}/${r.id}` : `change:${r.key}`,
-    href: r.id ? changeHref(todayFor(tz, r.at), r.revision, r.id, tz) : historyHref(day, tz),
-    name: r.title,
-    label: `${r.title}, change`,
-    kind: "file",
-    icon: "revision",
-  });
-  const out: Kids = {};
-  for (const d of data.days) {
-    const rows = data.rows.filter((r) => todayFor(tz, r.at) === d.day);
-    // The last day of a page may go on past it: its pane has them all.
-    const cut = !day && data.cursor !== null && d === data.days.at(-1);
-    out[`history/${d.day}`] = capped(
-      [],
-      rows.map(change),
-      historyHref(d.day, tz),
-      cut ? Math.max(d.count, TREE_FILES + 1) : d.count,
-    );
-  }
-  if (!day) {
-    out.history = {
-      nodes: data.days.map((d): TreeNode => {
-        const name = dayLabel(d.day, today);
-        return {
-          value: `history/${d.day}`,
-          href: historyHref(d.day, tz),
-          name,
-          label: folderLabel(name, d.count, "change"),
-          kind: "folder",
-          branch: d.count > 0,
-        };
-      }),
-    };
-  }
-  return out;
 }

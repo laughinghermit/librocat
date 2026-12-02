@@ -114,6 +114,7 @@ export default async function ConceptsPage({ params, searchParams }: Props) {
                 <Badge variant="outline">{STATUS_LABEL[concept.status]}</Badge>
               ) : undefined
             }
+            gist={concept.description || undefined}
             meta={<ConceptMeta concept={concept} />}
           />
           {change ? (
