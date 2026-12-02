@@ -148,7 +148,7 @@ describe("Home", () => {
       usedAt: NOW,
       connectedAt: Date.UTC(2026, 10, 20),
     };
-    expect(agentLine(a, NOW)).toBe("Yours, in Acme. Used today, connected Nov 20.");
+    expect(agentLine(a, NOW)).toBe("Yours, in Acme. Used today, connected Nov 20, 2026.");
     expect(
       agentLine({ ...a, you: false, usedAt: null, connectedAt: null, library: null }, NOW),
     ).toBe("Ada's. Not used yet.");

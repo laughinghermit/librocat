@@ -85,7 +85,7 @@ test("History is one timeline: changes under their dates, newest first, and one 
   await expect(browser.locator('[role="tree"] a')).toHaveCount(4);
   // History opens like the other roots, one level: its days, each a date with its count.
   await browser.locator('[role="tree"] a[href^="/dashboard/history"] > :first-child').tap();
-  const inTree = screen.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, \d+ changes$/);
+  const inTree = screen.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d+ changes$/);
   await expect(inTree).toBeVisible({ timeout: 20_000 });
   await inTree.tap();
   await expect(browser).toHaveURL(/\/dashboard\/history\?day=\d{4}-\d{2}-\d{2}/, {

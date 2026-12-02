@@ -33,19 +33,8 @@ export function formatDate(at: number | string): string {
   return new Date(ms).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
 }
 
-/** "Oct 22", or "Oct 22, 2025" outside this year: for a list's one-line dates. */
-export function shortDate(at: number | string): string {
-  const ms = typeof at === "number" ? at : Date.parse(at);
-  if (!Number.isFinite(ms)) return String(at);
-  const d = new Date(ms);
-  const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-    timeZone: "UTC",
-  });
-}
+/** A list's one-line date: the same as everywhere, with its year ("Oct 22, 2026"). */
+export const shortDate = formatDate;
 
 /** How long something that ends works for still: "6 days left", "1 day left", "less than a day left". */
 export function timeLeft(until: number, now = Date.now()): string {

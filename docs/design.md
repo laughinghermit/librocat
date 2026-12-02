@@ -244,7 +244,7 @@ Buttons in one row are one size.
   one folder there, holding its changed files. All four roots open one
   level: Needs you to its items, Concepts to folders and files, Files to
   kinds, History to days. History's days are those of the timeline's
-  first page, dates only ("Dec 2", with the year when not this year),
+  first page, dates only ("Dec 2, 2026"),
   each a leaf with a calendar icon, at most 14, then "Older" (on down the timeline). A day opens the
   timeline narrowed to it (`?day=`) and is marked; a version's address
   reveals and marks its day; History itself is the whole timeline. The
@@ -677,11 +677,14 @@ in the column heading.
 **History** is one timeline, newest first, under date headings, paged;
 its columns are Change (the title and a kind badge), Time and By, and
 each change opens the concept at that version. `?day=` narrows it to
-that day ("History › Dec 1"), as a day chosen in the tree does.
+that day ("History › Dec 1, 2026"), as a day chosen in the tree does.
 
-**Dates, one rule everywhere**: a time for today ("2:14 pm"), otherwise
-the date ("Dec 1", with the year before this year). Never "Today" or
-"Yesterday".
+**Dates, one rule everywhere**: a date is always written with its year
+("Nov 20, 2026"): in lists, facts, versions, meta lines, requests, the
+tree's days and History's headings. A time alone ("2:14 pm") stands only
+for today in a list's date column, and under a History heading that
+says the day. Never "Today" or "Yesterday". A column too narrow for a
+date is widened (`CELL.date`); the year is never dropped.
 
 **The list fits the window.** An explorer list shows as many rows as fit
 between its top and the window's foot (`Paged`, `src/lib/fit.ts`: a

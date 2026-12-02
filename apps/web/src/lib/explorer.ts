@@ -360,14 +360,14 @@ export const folderLabel = (name: string, total: number, noun = "concept") =>
 /** A concept's row as it's read aloud and by a browser agent: "Rolling back a bad release, concept". Pure. */
 export const conceptLabel = (title: string) => `${title}, concept`;
 
-/** A day `YYYY-MM-DD` as its date, "Dec 2" (the year too, outside `today`'s): never "Today" or "Yesterday". Pure. */
-export function dayLabel(day: string, today: string): string {
+/** A day `YYYY-MM-DD` as its date with its year, "Dec 2, 2026": never "Today" or "Yesterday". Pure. */
+export function dayLabel(day: string, _today?: string): string {
   const at = Date.parse(`${day}T00:00:00Z`);
   if (!Number.isFinite(at)) return day;
   return new Date(at).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
+    year: "numeric",
     timeZone: "UTC",
   });
 }

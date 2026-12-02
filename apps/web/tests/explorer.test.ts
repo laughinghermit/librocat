@@ -184,9 +184,9 @@ describe("a column's order", () => {
 
 describe("History's days", () => {
   test("a day is its date, never Today or Yesterday", () => {
-    expect(dayLabel("2026-12-02", "2026-12-02")).toBe("Dec 2");
-    expect(dayLabel("2026-12-01", "2026-12-02")).toBe("Dec 1");
-    expect(dayLabel("2026-11-28", "2026-12-02")).toBe("Nov 28");
+    expect(dayLabel("2026-12-02", "2026-12-02")).toBe("Dec 2, 2026");
+    expect(dayLabel("2026-12-01", "2026-12-02")).toBe("Dec 1, 2026");
+    expect(dayLabel("2026-11-28", "2026-12-02")).toBe("Nov 28, 2026");
     expect(dayLabel("2025-10-22", "2026-12-02")).toBe("Oct 22, 2025");
   });
 
