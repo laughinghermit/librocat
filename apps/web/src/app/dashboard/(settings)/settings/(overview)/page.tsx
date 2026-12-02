@@ -7,16 +7,8 @@ import {
   LeaveLibraryControl,
   RenameLibraryForm,
 } from "@/components/library-controls";
-import { Notices, Section, Sections } from "@/components/section";
+import { Notices, Sections, SettingRow, SettingRows, SettingsSection } from "@/components/section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
 import { deleteLibraryCopy } from "@/lib/delete-copy";
 import { getLibraries, getMe } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
@@ -25,8 +17,8 @@ export const metadata = { title: "Library settings | librocat" };
 
 /**
  * Settings › Library: its name, Approve changes (and who approves), export and import, and the
- * way out (empty, leave, delete), as sections under thin rules. Team,
- * Billing, and your account are the other tabs under the title.
+ * way out (empty, leave, delete): each a row (section.tsx SettingRow) under its
+ * section's heading. Team, Billing and your account are the side bar's other sections.
  */
 export default async function LibrarySettingsPage({
   searchParams,
@@ -81,108 +73,85 @@ export default async function LibrarySettingsPage({
           </Notices>
           <Sections>
             {admin && (
-              <Section title="Name">
-                <RenameLibraryForm name={current.name} />
-              </Section>
+              <SettingsSection title="General">
+                <SettingRows>
+                  <SettingRow title="Name" description="What your team and their agents see.">
+                    <RenameLibraryForm name={current.name} />
+                  </SettingRow>
+                </SettingRows>
+              </SettingsSection>
             )}
 
             {admin && ws && (
-              <Section
-                title="Approve changes"
-                note="Agents' changes wait for an Admin to approve them before anyone can search them."
-                action={<ApprovalsSwitch enabled={approvals} />}
-              >
-                {approvals && (
-                  <ItemGroup>
-                    <Item variant="flush" size="sm">
-                      <ItemContent>
-                        <ItemTitle>Editors can approve too</ItemTitle>
-                        <ItemDescription>Off, only Admins approve changes.</ItemDescription>
-                      </ItemContent>
-                      <ItemActions>
-                        <ApprovalsSwitch which="editors" enabled={ws.editorApprovals} />
-                      </ItemActions>
-                    </Item>
-                  </ItemGroup>
-                )}
-              </Section>
+              <SettingsSection title="Approvals">
+                <SettingRows>
+                  <SettingRow
+                    title="Approve changes"
+                    description="Agents' changes wait for an Admin to approve them before anyone can search them."
+                  >
+                    <ApprovalsSwitch enabled={approvals} />
+                  </SettingRow>
+                  {approvals && (
+                    <SettingRow
+                      title="Editors can approve too"
+                      description="Off, only Admins approve changes."
+                    >
+                      <ApprovalsSwitch which="editors" enabled={ws.editorApprovals} />
+                    </SettingRow>
+                  )}
+                </SettingRows>
+              </SettingsSection>
             )}
 
-            <Section title="Your data">
-              <ItemGroup>
-                <Item variant="flush" size="sm">
-                  <ItemContent>
-                    <ItemTitle>Export</ItemTitle>
-                    <ItemDescription>
-                      Markdown, your files, and every concept's history.
-                    </ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
-                    <ExportButton />
-                  </ItemActions>
-                </Item>
+            <SettingsSection title="Your data">
+              <SettingRows>
+                <SettingRow
+                  title="Export"
+                  description="Markdown, your files, and every concept's history."
+                >
+                  <ExportButton />
+                </SettingRow>
                 {imports && (
-                  <Item variant="flush" size="sm">
-                    <ItemContent>
-                      <ItemTitle>Import</ItemTitle>
-                      <ItemDescription>
-                        Concepts it adds keep their history; others get a new version.
-                      </ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <ImportButton />
-                    </ItemActions>
-                  </Item>
+                  <SettingRow
+                    title="Import"
+                    description="Concepts it adds keep their history; others get a new version."
+                  >
+                    <ImportButton />
+                  </SettingRow>
                 )}
-              </ItemGroup>
-            </Section>
+              </SettingRows>
+            </SettingsSection>
 
             {/* Everyone has a way out: admins delete it, and everyone but its owner can leave. */}
-            <Section title="Danger zone" description="These can't be undone.">
-              <ItemGroup>
+            <SettingsSection title="Danger zone" description="These can't be undone.">
+              <SettingRows>
                 {admin && (
-                  <Item variant="flush" size="sm">
-                    <ItemContent>
-                      <ItemTitle>Empty this library</ItemTitle>
-                      <ItemDescription>
-                        Every concept, link, and source goes. The library and its plan stay.
-                      </ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <DeleteIndexButton />
-                    </ItemActions>
-                  </Item>
+                  <SettingRow
+                    title="Empty this library"
+                    description="Every concept, link, and source goes. The library and its plan stay."
+                  >
+                    <DeleteIndexButton />
+                  </SettingRow>
                 )}
                 {!current.owner && (
-                  <Item variant="flush" size="sm">
-                    <ItemContent>
-                      <ItemTitle>Leave this library</ItemTitle>
-                      <ItemDescription>
-                        It goes from your list. The library stays for its team.
-                      </ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <LeaveLibraryControl id={current.id} name={current.name} />
-                    </ItemActions>
-                  </Item>
+                  <SettingRow
+                    title="Leave this library"
+                    description="It goes from your list. The library stays for its team."
+                  >
+                    <LeaveLibraryControl id={current.id} name={current.name} />
+                  </SettingRow>
                 )}
                 {admin && deleting && (
-                  <Item variant="flush" size="sm">
-                    <ItemContent>
-                      <ItemTitle>Delete this library</ItemTitle>
-                      <ItemDescription>{deleting.row}</ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <DeleteLibraryControl
-                        id={current.id}
-                        title={deleting.title}
-                        description={deleting.description}
-                      />
-                    </ItemActions>
-                  </Item>
+                  <SettingRow title="Delete this library" description={deleting.row}>
+                    <DeleteLibraryControl
+                      id={current.id}
+                      title={deleting.title}
+                      description={deleting.description}
+                    />
+                  </SettingRow>
                 )}
-              </ItemGroup>
-            </Section>
+              </SettingRows>
+            </SettingsSection>
           </Sections>
         </>
       )}

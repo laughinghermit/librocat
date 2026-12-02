@@ -37,7 +37,7 @@ export const needHasPage = (kind: string): boolean =>
 export type Location =
   | { root: "concepts"; folder?: string; file?: string; map?: boolean }
   // `row`: the item has no page (needHasPage): its address is its group's, with its row brought out.
-  // `change`: one change of a request of several, alone (its diff).
+  // `change`: one change of a request of several: its section on the request's page.
   | { root: "needs"; group?: NeedSlug; item?: string; row?: boolean; change?: string }
   | { root: "files"; kind?: string; file?: string }
   // `change`: one change of that day, the concept as that version left it.
@@ -57,7 +57,8 @@ export function locationHref(to: Location): string {
     case "needs": {
       const group = to.group ? `/${to.group}` : "";
       const id = to.group && to.item ? encodeURIComponent(to.item) : "";
-      const change = id && !to.row && to.change ? `/${encodeURIComponent(to.change)}` : "";
+      // One change of a request: its section on the request's one page.
+      const change = id && !to.row && to.change ? `#${encodeURIComponent(to.change)}` : "";
       return `/dashboard/needs${group}${id ? (to.row ? `?item=${id}` : `/${id}${change}`) : ""}`;
     }
     case "files": {

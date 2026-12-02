@@ -106,7 +106,7 @@ export const historyHref = (day?: string, tz?: number) => hrefOf({ root: "histor
 export const changeHref = (day: string, revision: number | string, id: string, tz?: number) =>
   hrefOf({ root: "history", day, tz, change: `${revision}/${id}` });
 
-/** One change of a change request, alone; a request of one is its own page. */
+/** One change of a change request: its section on the request's page (`#<change>`); a request of one is the page. */
 export const partHref = (request: string, change: string) =>
   hrefOf({
     root: "needs",

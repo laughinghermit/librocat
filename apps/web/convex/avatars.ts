@@ -35,6 +35,8 @@ import { waitFor } from "./limits";
 
 /** The most a stored picture may weigh: the browser's 256×256 is ~20–40 KB. */
 export const PICTURE_MAX_BYTES = 100 * 1024;
+/** The longest side a stored picture may have, in pixels: what the browser scales it to. */
+export const PICTURE_SIDE = 256;
 /** What a stored picture may be: what the browser encodes it as. */
 export const PICTURE_TYPES = ["image/webp", "image/jpeg"] as const;
 /** Changes (uploads and removals together) a person makes in a minute. */
@@ -59,7 +61,62 @@ export function pictureProblem(bytes: ArrayBuffer, contentType: string): string 
     contentType === "image/jpeg"
       ? b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
       : ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP";
-  return real ? null : "That file isn't the picture it says it is.";
+  if (!real) return "That file isn't the picture it says it is.";
+  const size = pictureSize(b, contentType);
+  if (!size) return "That picture can't be read. Try another.";
+  if (size.width > PICTURE_SIDE || size.height > PICTURE_SIDE) {
+    return `Your picture must be ${PICTURE_SIDE} by ${PICTURE_SIDE} pixels or smaller.`;
+  }
+  return null;
+}
+
+/**
+ * A picture's width and height, from its own header (a JPEG's frame marker,
+ * a WebP's first chunk); null when it has none to read. Pure.
+ */
+export function pictureSize(
+  b: Uint8Array,
+  contentType: string,
+): { width: number; height: number } | null {
+  if (contentType === "image/jpeg") {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const m = b[i + 1];
+      if (m === 0xff) {
+        i += 1;
+        continue;
+      }
+      // Markers that stand alone carry no length.
+      if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) {
+        i += 2;
+        continue;
+      }
+      const frame = m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
+      if (frame) return { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
+      if (m === 0xda || m === 0xd9) return null;
+      i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+    }
+    return null;
+  }
+  if (b.length < 30) return null;
+  const chunk = ascii(b, 12, 16);
+  if (chunk === "VP8 ") {
+    if (b[23] !== 0x9d || b[24] !== 0x01 || b[25] !== 0x2a) return null;
+    return { width: (b[26] | (b[27] << 8)) & 0x3fff, height: (b[28] | (b[29] << 8)) & 0x3fff };
+  }
+  if (chunk === "VP8L") {
+    if (b[20] !== 0x2f) return null;
+    const bits = b[21] | (b[22] << 8) | (b[23] << 16) | ((b[24] << 24) >>> 0);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === "VP8X") {
+    return {
+      width: (b[24] | (b[25] << 8) | (b[26] << 16)) + 1,
+      height: (b[27] | (b[28] << 8) | (b[29] << 16)) + 1,
+    };
+  }
+  return null;
 }
 
 /** A stored file's own size and type, as storage recorded them: why it can't be a picture, or null. Pure. */

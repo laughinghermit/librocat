@@ -191,6 +191,8 @@
    */
   --container-page: 75rem;
   --container-reading: 40rem;
+  /* A work page (a change request, Settings): wider than prose, on the lists' left edge. */
+  --container-work: 64rem;
   --container-form: 22rem;
   /*
    * Spacing: `section` between a page's sections (and under its title),

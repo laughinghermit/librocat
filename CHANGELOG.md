@@ -7,6 +7,15 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- A change request is one page: every change a section under one
+  decision, at the pane's width. A changed file in the tree goes to its
+  section; the per-change pages redirect there.
+- Settings: every setting is one kind of row (name, one line, control at
+  the right) under its section's heading, on the same left edge as the
+  Library's lists.
+- A note for agents that was answered or dismissed is deleted 90 days
+  later. A profile picture is checked to be 256 by 256 pixels at most,
+  and a browser keeps it an hour.
 - Your own picture: upload or remove it in Settings › Account. It shows
   beside your name in the side bar and on Settings › Team, only to people
   who share a library with you; your initials show without one.

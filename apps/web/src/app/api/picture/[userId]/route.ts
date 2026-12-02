@@ -2,7 +2,7 @@
 // person themself, or someone who shares a library with them. No storage URL
 // leaves Convex; anyone else, or no session, gets a 404. The address the
 // dashboard uses carries `?v=` (workspaces.me, team.overview), new with each
-// picture, so the browser keeps one it showed and asks again only for a new one.
+// picture, so the browser keeps one it showed for an hour and asks at once for a new one.
 
 import { fetchAction } from "convex/nextjs";
 import { getToken } from "@/lib/auth-server";
@@ -21,8 +21,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ userId:
     headers: {
       "Content-Type": found.contentType,
       "Content-Length": String(found.bytes.byteLength),
-      // The viewer's own browser only, for a week: a new picture has a new address.
-      "Cache-Control": "private, max-age=604800, immutable",
+      // The viewer's own browser only, for an hour (someone who no longer shares a
+      // library stops seeing it then); a new picture has a new address.
+      "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
     },

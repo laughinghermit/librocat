@@ -3,7 +3,7 @@ import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
 import { ButtonLink } from "@/components/nav-button-link";
 import { CheckoutButton } from "@/components/plan-cards";
-import { Section, SectionNote, Sections } from "@/components/section";
+import { SectionNote, Sections, SettingsSection } from "@/components/section";
 import { SortOrder } from "@/components/sort-order";
 import {
   AddSeat,
@@ -82,7 +82,7 @@ export default async function TeamPage({
       ) : (
         <Sections>
           {team.admin && (
-            <Section
+            <SettingsSection
               title="Invite people"
               note={
                 full
@@ -142,12 +142,12 @@ export default async function TeamPage({
                   ))
                 )}
               </div>
-            </Section>
+            </SettingsSection>
           )}
 
           {/* Invites an Admin's agent emailed (manage_library), still waiting: an Admin's. */}
           {team.admin && team.invites.length > 0 && (
-            <Section
+            <SettingsSection
               title="Invites waiting"
               note="Each link works only for its address. A waiting invite holds a seat."
             >
@@ -175,10 +175,10 @@ export default async function TeamPage({
                   ))}
                 </Capped>
               </ItemGroup>
-            </Section>
+            </SettingsSection>
           )}
 
-          <Section
+          <SettingsSection
             title="Members"
             description={
               !paused && team.seats > 1 && !selfHost
@@ -238,13 +238,17 @@ export default async function TeamPage({
                 })}
               </Capped>
             </ItemGroup>
-          </Section>
+          </SettingsSection>
 
           {/* Every agent in your libraries; only yours can be disconnected. None yet: no section. */}
           {all.length > 0 && (
-            <Section id="agents" title="Agents" action={all.length > 1 ? <SortOrder /> : undefined}>
+            <SettingsSection
+              id="agents"
+              title="Agents"
+              action={all.length > 1 ? <SortOrder /> : undefined}
+            >
               <ConnectedAgents agents={listed} page={Number(page) || 1} />
-            </Section>
+            </SettingsSection>
           )}
         </Sections>
       )}

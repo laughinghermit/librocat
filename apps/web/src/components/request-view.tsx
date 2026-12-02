@@ -1,23 +1,23 @@
 import { AlertTriangle } from "lucide-react";
 import { revertChange } from "@/app/dashboard/libro/actions";
+import { ChangeText } from "@/components/change-text";
 import { ConceptBody } from "@/components/concept-body";
 import { DecisionBar } from "@/components/decision-bar";
 import { DiffLines } from "@/components/diff-lines";
 import { DoneToast } from "@/components/done-toast";
 import { ErrorAlert } from "@/components/error-alert";
-import { ListRows } from "@/components/explorer-list";
-import { type Crumb, FileHead, Pane, PaneLine } from "@/components/explorer-pane";
+import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
 import { LocalDate } from "@/components/local-date";
+import { RequestFocus } from "@/components/request-focus";
 import { Fact, Facts } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
-import { TabLink } from "@/components/tab-link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { ChangeLetter, Grid, GridLink } from "@/components/ui/grid";
+import { ChangeLetter, GridLink } from "@/components/ui/grid";
 import { Who } from "@/components/who";
 import { agentMark } from "@/lib/agent-policy";
-import { changeMark, dirOf, folderHref, needsHref, partHref } from "@/lib/explorer";
-import { type ChangeRequest, getRequest, whoWrote } from "@/lib/librocat";
+import { changeMark, dirOf, folderHref, needsHref } from "@/lib/explorer";
+import { type ChangeRequest, conceptHref, getRequest, whoWrote } from "@/lib/librocat";
 
 const KIND = { add: "New concept", edit: "Edit", delete: "Deletion" } as const;
 
@@ -73,23 +73,60 @@ function Decide({ r, back }: { r: ChangeRequest; back: string }) {
   );
 }
 
+/** A new concept's facts that read as one quiet line: its type, its description, its tags. */
+const META = ["Type", "Description", "Tags"];
+
 /**
- * One change, read: its fields from → to, then its text as proposed, or
- * what it changes (the lines removed and added, with the words that
- * changed). `base` is the page's own address, for the switch between them.
+ * One change, read, by what it does. A new concept shows as it will read:
+ * one quiet line (type, description, tags), then its text. An edit shows
+ * the fields it changes, before → after, then its text as a diff, with
+ * Proposed a press away (`first` says which shows first). A deletion is
+ * one line and a link to the concept.
  */
-export function ChangeBody({
-  c,
-  proposed,
-  base,
-}: {
-  c: Change;
-  /** Show the text as it would read, not the diff. */
-  proposed: boolean;
-  base: string;
-}) {
-  const sep = base.includes("?") ? "&" : "?";
+function ChangeContent({ c, first = "changes" }: { c: Change; first?: "changes" | "proposed" }) {
+  const id = c.new_id ?? c.concept.id;
   const text = c.body?.after ?? "";
+  if (c.kind === "delete") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Deletes{" "}
+        {c.concept.exists ? (
+          <GridLink href={conceptHref(c.concept.id)}>{c.concept.title}</GridLink>
+        ) : (
+          c.concept.title
+        )}
+        .
+      </p>
+    );
+  }
+  if (c.kind === "add") {
+    const meta = META.map((name) => c.fields.find((f) => f.field === name)?.after)
+      .filter((v) => v !== null && v !== undefined && v !== "")
+      .map(said);
+    // Its title is the section's own heading.
+    const rest = c.fields.filter(
+      (f) => f.field !== "Title" && !META.includes(f.field) && said(f.after) !== "None",
+    );
+    return (
+      <div className="flex flex-col gap-4">
+        {meta.length > 0 && <p className="text-sm text-muted-foreground">{meta.join(" · ")}</p>}
+        {rest.length > 0 && (
+          <Facts>
+            {rest.map((f) => (
+              <Fact key={f.field} name={f.field}>
+                {said(f.after)}
+              </Fact>
+            ))}
+          </Facts>
+        )}
+        {text.trim() ? (
+          <ConceptBody id={id} body={text} />
+        ) : (
+          <p className="text-sm text-muted-foreground">No body.</p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-4">
       {c.fields.length > 0 && (
@@ -103,66 +140,41 @@ export function ChangeBody({
           ))}
         </Facts>
       )}
-      {c.body && c.kind !== "delete" && (
-        <nav aria-label="Show" className="flex gap-1">
-          <TabLink
-            href={`${base}${sep}show=proposed`}
-            current={proposed}
-            variant="pill"
-            size="sm"
-            control="library.view"
-          >
-            Proposed
-          </TabLink>
-          <TabLink
-            href={`${base}${sep}show=changes`}
-            current={!proposed}
-            variant="pill"
-            size="sm"
-            control="library.view"
-          >
-            Changes
-          </TabLink>
-        </nav>
-      )}
       {c.body &&
-        (c.body.diff.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No body.</p>
-        ) : proposed && c.kind !== "delete" && text.trim() ? (
-          <ConceptBody id={c.new_id ?? c.concept.id} body={text} />
+        (c.body.diff.length === 0 || !text.trim() ? (
+          c.body.diff.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No body.</p>
+          ) : (
+            <DiffLines lines={c.body.diff} context={3} />
+          )
         ) : (
-          <DiffLines lines={c.body.diff} context={3} />
+          <ChangeText
+            first={first}
+            changes={<DiffLines lines={c.body.diff} context={3} />}
+            proposed={<ConceptBody id={id} body={text} />}
+          />
         ))}
     </div>
   );
 }
 
-/** Whether a change opens to its text as proposed: a new concept does; `show` says otherwise. */
-const proposedFirst = (c: Change, show: string | undefined) =>
-  show === "proposed" || (show !== "changes" && c.kind === "add");
-
 /**
- * A change request in the pane (convex/changes.ts request), as an editor's
- * source control shows a commit. A request of several is a folder: who
- * asked and how it stands, its message, its changed files as rows (each
- * marked M, A or D), and its one decision. One of its files (`change`)
- * opens alone: that file's fields and text, proposed or as a diff, with
- * the same decision under it. A request of one is both at once. The
+ * A change request in the pane (convex/changes.ts request), one page as a
+ * pull request's "Files changed": its title, how it stands, who asked and
+ * when, its message; its one decision, kept at the top of the pane while
+ * the page scrolls; then every change in order, each a section named for
+ * its file (its letter, M, A or D, its title, its folder) over what it
+ * does. The page runs to the pane's width, on the lists' edge: diffs need
+ * the room. `#<change id>` goes to that section (request-focus.tsx). The
  * decision's note shows only when Send back or Reject is chosen; who can't
  * decide reads why instead. Revert, once approved.
  */
 export async function RequestView({
   id,
-  change,
-  show,
   libro,
   crumbs,
 }: {
   id: string;
-  /** One of its changes, alone. */
-  change?: string;
-  /** `proposed` or `changes`: how a change's text shows. */
-  show?: string;
   libro?: string;
   crumbs: Crumb[];
 }) {
@@ -182,48 +194,13 @@ export async function RequestView({
   }
   const conflict = r.changes.find((c) => c.conflict)?.conflict ?? null;
   const several = r.changes.length > 1;
-  const one = several ? (r.changes.find((c) => c.id === change) ?? null) : (r.changes[0] ?? null);
+  const only = several ? null : (r.changes[0] ?? null);
   const page = needsHref("approve", r.id);
-  const here = several && one ? partHref(r.id, one.id) : page;
-  const mark = one ? changeMark(one.kind) : undefined;
-  const standing = (
-    <>
-      {mark && <ChangeLetter mark={mark} />}
-      <Badge variant="outline">{STANDING[r.state] ?? r.state}</Badge>
-      {r.can_withdraw && <Badge variant="outline">Yours</Badge>}
-    </>
-  );
-  const asked = (
-    <>
-      <Who>{whoWrote(r.requester.name, r.requester.client)}</Who> asked <LocalDate at={r.created} />
-      .
-      {r.decided && (
-        <>
-          {" "}
-          {STANDING[r.state]}
-          {r.decided_by && r.state !== "withdrawn" && (
-            <>
-              {" "}
-              by <Who>{r.decided_by}</Who>
-            </>
-          )}{" "}
-          <LocalDate at={r.decided} />.
-        </>
-      )}
-    </>
-  );
+  // A request of one is named for its file: what it does is its letter.
+  const title = only ? only.concept.title : r.title;
   return (
-    <Pane
-      file
-      crumbs={
-        several && one
-          ? [...crumbs, { label: r.title, href: page }, { label: one.concept.title }]
-          : [...crumbs, { label: r.title }]
-      }
-      here={
-        several && !one ? { value: `needs/approve/${r.id}`, parent: "needs/approve" } : undefined
-      }
-    >
+    <Pane file wide crumbs={[...crumbs, { label: title }]}>
+      <RequestFocus request={r.id} several={several} changes={r.changes.map((c) => c.id)} />
       <DoneToast
         messages={{
           reverted: "Reverted",
@@ -234,21 +211,41 @@ export async function RequestView({
           withdraw: "Withdrawn",
         }}
       />
-      <FileHead
-        title={several && one ? one.concept.title : r.title}
-        badges={standing}
-        meta={
-          several && one ? (
+      <header className="flex flex-col gap-1 pt-4">
+        <h1 className="type-subtitle flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0 break-words">{title}</span>
+          <span className="inline-flex gap-2 font-sans tracking-normal">
+            <Badge variant="outline">{STANDING[r.state] ?? r.state}</Badge>
+            {r.can_withdraw && <Badge variant="outline">Yours</Badge>}
+          </span>
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          <Who>{whoWrote(r.requester.name, r.requester.client)}</Who> asked{" "}
+          <LocalDate at={r.created} />.
+          {r.decided && (
             <>
-              {KIND[one.kind]}, in “{r.title}”. {asked}
+              {" "}
+              {STANDING[r.state]}
+              {r.decided_by && r.state !== "withdrawn" && (
+                <>
+                  {" "}
+                  by <Who>{r.decided_by}</Who>
+                </>
+              )}{" "}
+              <LocalDate at={r.decided} />.
             </>
-          ) : (
-            asked
-          )
-        }
-      />
-      <div className="flex flex-col gap-6 pb-6">
-        {(libro || conflict) && (
+          )}
+        </p>
+        {r.message && <p className="max-w-reading pt-1 text-sm">{r.message}</p>}
+        {r.note && (
+          <p className="max-w-reading text-sm text-muted-foreground">
+            {r.state === "changes_requested" ? "Sent back: " : "Reason: "}
+            {r.note}
+          </p>
+        )}
+      </header>
+      {(libro || conflict) && (
+        <div className="pt-4">
           <Alert variant="destructive">
             <AlertTriangle />
             <AlertDescription>
@@ -261,46 +258,10 @@ export async function RequestView({
                     : conflict}
             </AlertDescription>
           </Alert>
-        )}
-        {!(several && one) && r.message && <p className="text-sm">{r.message}</p>}
-        {several && one?.reason && <p className="text-sm">{one.reason}</p>}
-        {r.note && (
-          <p className="text-sm text-muted-foreground">
-            {r.state === "changes_requested" ? "Sent back: " : "Reason: "}
-            {r.note}
-          </p>
-        )}
-        {several && !one && (
-          <Grid aria-label="Changed files">
-            <ListRows
-              head={[{ label: "Name" }, { label: "Where", kind: "where" }]}
-              rows={r.changes.map((c) => {
-                const m = changeMark(c.kind);
-                const dir = dirOf(c.new_id ?? c.concept.id);
-                return {
-                  key: c.id,
-                  href: partHref(r.id, c.id),
-                  id: c.concept.id,
-                  icon: "change" as const,
-                  name: c.concept.title,
-                  label: `${c.concept.title}, ${KIND[c.kind]}`,
-                  badge: m ? <ChangeLetter mark={m} /> : undefined,
-                  cells: [
-                    dir ? (
-                      <GridLink key="dir" href={folderHref(dir)}>
-                        {dir}
-                      </GridLink>
-                    ) : (
-                      ""
-                    ),
-                  ],
-                };
-              })}
-            />
-          </Grid>
-        )}
-        {one && <ChangeBody c={one} proposed={proposedFirst(one, show)} base={here} />}
-        <Decide r={r} back={here} />
+        </div>
+      )}
+      <div className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background py-3 empty:hidden max-md:top-12">
+        <Decide r={r} back={page} />
         {r.can_revert && (
           <form action={revertChange.bind(null, r.id)}>
             <SubmitButton variant="outline" {...agentMark("change.revert")}>
@@ -312,25 +273,52 @@ export async function RequestView({
           <p className="text-sm text-muted-foreground">{r.revert_refused}</p>
         )}
       </div>
+      <div className="flex flex-col pb-6">
+        {r.changes.map((c) => {
+          const mark = changeMark(c.kind);
+          const at = c.new_id ?? c.concept.id;
+          const dir = dirOf(at);
+          const linked = c.kind !== "add" && c.concept.exists;
+          return (
+            <section
+              key={c.id}
+              id={c.id}
+              aria-label={`${c.concept.title}, ${KIND[c.kind]}`}
+              className="-mx-2 flex scroll-mt-20 flex-col gap-3 px-2 py-5 transition-colors duration-500 data-focused:bg-muted/70 [&+&]:border-t"
+            >
+              <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                {mark && <ChangeLetter mark={mark} />}
+                {linked ? (
+                  <GridLink href={conceptHref(c.concept.id)}>
+                    <span className="font-medium text-foreground">{c.concept.title}</span>
+                  </GridLink>
+                ) : (
+                  <span className="font-medium">{c.concept.title}</span>
+                )}
+                {dir && <GridLink href={folderHref(dir)}>{dir}</GridLink>}
+              </h2>
+              <ChangeContent c={c} />
+            </section>
+          );
+        })}
+      </div>
     </Pane>
   );
 }
 
 /**
  * On a concept's own page, the change that waits on it: its text as
- * proposed (or what it changes), and the same decision, role permitting.
- * One query more, made only when Proposed is chosen.
+ * proposed (what it changes a press away), and the same decision, role
+ * permitting. One query more, made only when Proposed is chosen.
  */
 export async function ProposedChange({
   id,
   request,
-  show,
   back,
 }: {
   /** The concept. */
   id: string;
   request: string;
-  show?: string;
   /** The concept's page, on Proposed. */
   back: string;
 }) {
@@ -344,7 +332,7 @@ export async function ProposedChange({
         <LocalDate at={r.created} />
         {r.message ? `: ${r.message}` : "."}
       </p>
-      <ChangeBody c={c} proposed={show !== "changes"} base={back} />
+      <ChangeContent c={c} first="proposed" />
       <Decide r={r} back={back} />
     </div>
   );

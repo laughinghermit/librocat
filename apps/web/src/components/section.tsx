@@ -1,3 +1,12 @@
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
+
 /**
  * One part of a Settings page, in two columns: its name (and at most one
  * short muted line) in a fixed left column, what it does and its controls
@@ -51,6 +60,76 @@ export function Section({
         {children}
       </div>
     </section>
+  );
+}
+
+/**
+ * One part of a Settings page: its heading over what it holds (at most one
+ * short muted line under the heading, `description`; `note`, what the part
+ * does, in a sentence or two; `action`, the part's own button, at the
+ * heading's right), a hairline above each but the first. Its settings are
+ * SettingRows; a list or a form follows as `children`, at the full width.
+ */
+export function SettingsSection({
+  title,
+  description,
+  note,
+  action,
+  children,
+  id,
+}: {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  note?: React.ReactNode;
+  action?: React.ReactNode;
+  children?: React.ReactNode;
+  id?: string;
+}) {
+  return (
+    <section
+      id={id}
+      className="flex flex-col gap-3 border-t py-section first:border-t-0 first:pt-0"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+          <h2 className="type-heading">{title}</h2>
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          {note && <SectionNote>{note}</SectionNote>}
+        </div>
+        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A section's settings, one row each, a hairline between them. */
+export function SettingRows({ children }: { children: React.ReactNode }) {
+  return <ItemGroup>{children}</ItemGroup>;
+}
+
+/**
+ * One setting, the same row everywhere in Settings: its name, one muted
+ * line under it, and its control (a switch, a button, a field) at the
+ * row's right edge; under them on a phone when it doesn't fit beside.
+ */
+export function SettingRow({
+  title,
+  description,
+  children,
+}: {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Item variant="flush" size="sm">
+      <ItemContent>
+        <ItemTitle>{title}</ItemTitle>
+        {description && <ItemDescription>{description}</ItemDescription>}
+      </ItemContent>
+      {children && <ItemActions>{children}</ItemActions>}
+    </Item>
   );
 }
 

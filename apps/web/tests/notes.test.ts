@@ -11,6 +11,8 @@ import { READ_ONLY } from "../convex/membership";
 import {
   answerNote,
   askRefusal,
+  CLOSED_DAYS,
+  forgetAsker,
   mayDismiss,
   NOTE_EMPTY,
   NOTE_MAX,
@@ -19,6 +21,8 @@ import {
   notesForAgent,
   noteTarget,
   noteText,
+  pastKeeping,
+  prune,
   withNoteMarks,
 } from "../convex/notes";
 
@@ -60,6 +64,79 @@ describe("who may ask, and who may dismiss", () => {
     expect(mayDismiss(note, "u2", "editor")).toBe(false);
     // No longer a member: not even their own.
     expect(mayDismiss(note, "u1", null)).toBe(false);
+    // Its asker's account is gone: an Admin still can, nobody else.
+    expect(mayDismiss({}, "u2", "admin")).toBe(true);
+    expect(mayDismiss({}, "u2", "editor")).toBe(false);
+  });
+});
+
+describe("how long a note is kept", () => {
+  const DAY = 86_400_000;
+  const now = 1_800_000_000_000;
+
+  test("an open note stays; a closed one goes 90 days after it closed", () => {
+    expect(CLOSED_DAYS).toBe(90);
+    expect(pastKeeping(undefined, now)).toBe(false);
+    expect(pastKeeping(now - 89 * DAY, now)).toBe(false);
+    expect(pastKeeping(now - 90 * DAY - 1, now)).toBe(true);
+  });
+
+  test("the daily job deletes only the closed notes past it, and forgets an asker", async () => {
+    const rows: Record<string, unknown>[] = [
+      { _id: "open", status: "open", userId: "u1" },
+      { _id: "new", status: "done", doneAt: Date.now() - DAY, userId: "u1", closedBy: "u1" },
+      { _id: "old", status: "dismissed", doneAt: Date.now() - 91 * DAY, userId: "u2" },
+    ];
+    const ctx = {
+      db: {
+        query: () => ({
+          withIndex: (name: string, range: (q: unknown) => unknown) => {
+            const b = { eq: [] as unknown[], gt: -Infinity, lt: Infinity };
+            const q = {
+              eq: (_: string, v: unknown) => {
+                b.eq.push(v);
+                return q;
+              },
+              gt: (_: string, v: number) => {
+                b.gt = v;
+                return q;
+              },
+              lt: (_: string, v: number) => {
+                b.lt = v;
+                return q;
+              },
+            };
+            range(q);
+            const found =
+              name === "by_done"
+                ? rows.filter((r) => {
+                    const at = r.doneAt as number | undefined;
+                    return at !== undefined && at > b.gt && at < b.lt;
+                  })
+                : rows.filter((r) => r.userId === b.eq[0]);
+            return { take: async (n: number) => found.slice(0, n) };
+          },
+        }),
+        delete: async (id: string) => {
+          rows.splice(
+            rows.findIndex((r) => r._id === id),
+            1,
+          );
+        },
+        patch: async (id: string, patch: Record<string, unknown>) => {
+          Object.assign(rows.find((r) => r._id === id) ?? {}, patch);
+        },
+      },
+      scheduler: { runAfter: async () => {} },
+    } as unknown as MutationCtx;
+    const run = prune as unknown as { _handler: (c: MutationCtx, a: object) => Promise<unknown> };
+    expect(await run._handler(ctx, {})).toEqual({ notes: 1 });
+    expect(rows.map((r) => r._id)).toEqual(["open", "new"]);
+    await forgetAsker(ctx, "u1");
+    expect(rows.map((r) => [r.userId, r.closedBy])).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
   });
 });
 

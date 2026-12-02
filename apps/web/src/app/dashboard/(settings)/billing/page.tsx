@@ -12,7 +12,7 @@ import { LocalDate } from "@/components/local-date";
 import { Meter, Meters } from "@/components/meter";
 import { PayAsYouGoSwitch } from "@/components/pay-as-you-go-switch";
 import { CheckoutButton, PlanCards, SwitchToTeamButton } from "@/components/plan-cards";
-import { Notices, Section, SectionNote, Sections } from "@/components/section";
+import { Notices, SectionNote, Sections, SettingsSection } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -168,7 +168,7 @@ export default async function BillingPage({
       </Notices>
 
       <Sections>
-        <Section
+        <SettingsSection
           title="Usage"
           description={
             <>
@@ -208,11 +208,11 @@ export default async function BillingPage({
               />
             )}
           </Meters>
-        </Section>
+        </SettingsSection>
 
         {/* A library a Team covers is billed with the library that holds the plan (teamCover.ts). */}
         {ws.billedWith && (
-          <Section
+          <SettingsSection
             title="Subscription"
             description={endLink}
             note={
@@ -231,7 +231,7 @@ export default async function BillingPage({
         )}
 
         {plan !== "free" && !ws.billedWith && (
-          <Section
+          <SettingsSection
             title="Subscription"
             description={endLink}
             note={
@@ -264,7 +264,7 @@ export default async function BillingPage({
 
         {/* Changing plan is the admin's: Individual switches to Team in one click. */}
         {plan !== "free" && !ws.billedWith && admin && (
-          <Section
+          <SettingsSection
             title="Change plan"
             note={
               plan === "individual" ? (
@@ -290,7 +290,7 @@ export default async function BillingPage({
         )}
 
         {plan === "team" && team && !ws.billedWith && (
-          <Section
+          <SettingsSection
             title="Seats"
             note={
               <>
@@ -322,12 +322,12 @@ export default async function BillingPage({
                 </SubmitButton>
               </form>
             )}
-          </Section>
+          </SettingsSection>
         )}
 
         {/* On or off beside the title, what that does under it; then the month's spend and the cap. */}
         {credits && plan !== "free" && (
-          <Section
+          <SettingsSection
             title="Pay-as-you-go"
             note={
               <>
@@ -397,11 +397,11 @@ export default async function BillingPage({
                 )}
               </Meters>
             )}
-          </Section>
+          </SettingsSection>
         )}
         {/* The plan grid is for choosing one: a paid plan changes in Change plan, above. */}
         {plan === "free" && (
-          <Section
+          <SettingsSection
             title="Plan"
             note="Upgrading keeps this library as it is: its concepts, files, and agents."
           >
@@ -412,7 +412,7 @@ export default async function BillingPage({
                 {riskReversal} {taxNote}
               </SectionNote>
             )}
-          </Section>
+          </SettingsSection>
         )}
       </Sections>
     </>

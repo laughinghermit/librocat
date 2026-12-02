@@ -220,7 +220,20 @@ Buttons in one row are one size.
 
 - `Section`: two columns from `md`: the name and at most one short line
   (or one link) on the left; on the right a one-line `note`, an `action`
-  beside it, then the controls. One column on a phone.
+  beside it, then the controls. One column on a phone. Connect and New
+  library use it.
+- `SettingsSection`: a part of a Settings page, its heading over what it
+  holds (at most one muted line under the heading; the part's own button
+  at the heading's right), a hairline above each but the first.
+- `SettingRows` / `SettingRow`: **the setting row**, one anatomy for
+  every setting: its name (`ItemTitle`, the weight and size of a list
+  row's name), one muted line under it (`ItemDescription`, a list row's
+  gray line), its control at the row's right edge (a switch, one `sm`
+  button, a field of a fixed width), a hairline between rows. On a phone
+  a control that doesn't fit beside the words goes under them. Buttons
+  are `outline`; `destructive` only for what can't be undone (Empty,
+  Delete). A setting never appears as a bare control, or as a line of
+  words with no name.
 - `Sections`: sections under hairlines. `ruled` when they follow a body
   that isn't a section.
 - `Facts` / `Fact`: named values (a concept's folder, a link to it, and
@@ -268,11 +281,21 @@ side bar (Resizable)    | pane
 **Settings** (shadcn's settings layouts: a nav at the left, the section
 at the right) takes the same shell: the side bar's tree gives way to
 "Back to library" and Settings' sections (Library, Team, Billing,
-Account) as plain rows, the header row is the breadcrumb alone
-("Settings › Team", no search, Add or Connect), and the page has no title
-or tabs of its own: it starts with the section's parts, in two columns
-(`Section`), in one `frame` column. Connect's page and New library sit in
+Account) as rows with the tree's own anatomy (its height, padding and
+icon column: library, users, credit card, user; the same selected look),
+"Back to library" the same row with its arrow over a hairline. The
+header row is the breadcrumb alone ("Settings › Team", no search, Add or
+Connect), and the page has no title or tabs of its own: it starts with
+the section's parts, each a heading over its setting rows
+(`SettingsSection`, `SettingRow`). Connect's page and New library sit in
 the pane under a header row that names them.
+
+**A work page** (a change request, every Settings section) is not prose
+and not a list: it starts on the lists' left edge (the pane's `px-4`,
+under the breadcrumb) and runs to the pane's width up to `max-w-work`
+(64rem, `--container-work`), never a centred island, so nothing jumps
+sideways between the explorer and Settings. Only a document (a concept,
+a kept file) is centred at the reading measure.
 
 It takes the window's whole width and height; the pane scrolls, the tree
 scrolls, the page doesn't. The dashboard opens on Needs you when
@@ -291,7 +314,7 @@ any of them:
 | Needs you, a group, an item with a page, an item on its row | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>`, `/needs/<group>?item=<id>` |
 | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` |
 | History, a day, one change of it | `/dashboard/history`, `/history/<YYYY-MM-DD>`, `/history/<day>/<revision>/<concept id>` |
-| One change of a request of several | `/dashboard/needs/approve/<request>/<change>` |
+| One change of a request of several | `/dashboard/needs/approve/<request>#<change>` (its section of the request's page) |
 | A search, with Libro's answer | `/dashboard/search?q=`, `&ask=1` |
 
 A list's order and page ride in the query (`?sort=name`, `?page=2`).
@@ -389,11 +412,19 @@ what it holds; its items are file rows under them.
   holding one file per change; a request of one is a single file. Each
   changed file carries a quiet gray letter at its right: **M** edited,
   **A** new, **D** retired (`ChangeLetter`, read aloud as the word). The
-  request's page: title, how it stands (and "Yours"), who asked and when,
-  its message, its changed files as rows (name, letter, Where), and the
-  decision bar. A changed file's page shows that file alone (its fields
-  from → to, then Proposed | Changes: the text as it would read, or the
-  word diff; a new concept opens on Proposed) over the same decision bar.
+  request is **one page**, a work page, like a pull request's "Files
+  changed": its title on one line (`type-subtitle`: a work item, not a
+  document), how it stands (and "Yours"), who asked and when, its
+  message; the decision bar once, kept at the top of the pane while the
+  page scrolls; then every change in order, each a section headed by its
+  letter, its file's name and its folder. A new concept shows as it will
+  read (type, description and tags on one quiet line, then its text); an
+  edit shows only the fields it changes, before → after, and its text as
+  a diff with one small "Proposed" button to read it whole; a deletion
+  is one line and a link. No sentence repeats what the letter says, and
+  no change has a page of its own: choosing a changed file in the tree
+  goes to its section (`#<change id>`), marked for a moment, the file
+  selected in the tree (`RequestFocus`).
 - **The decision bar** (`DecisionBar`) is the same everywhere a request
   can be decided: "Approve 3 changes" (filled), Send back, Reject;
   Withdraw for the one who asked. The note's field appears only once Send
@@ -402,8 +433,9 @@ what it holds; its items are file rows under them.
   one." A request of one can be approved from its row; Revert once
   approved.
 - **From the concept itself**: a concept with a waiting edit says "A
-  change is waiting" with Current | Proposed; Proposed shows the proposed
-  text (or its changes) and the decision bar. A concept that exists only
+  change is waiting" (a link to its section of the request's page) with Current |
+  Proposed; Proposed shows the proposed text (its changes a press away)
+  and the decision bar. A concept that exists only
   as a request lists in its folder in the Concepts tree, marked **A**,
   and opens to what's proposed.
 - **Request a change** (`RequestChange`, in a concept's and a folder's

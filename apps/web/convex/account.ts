@@ -17,6 +17,7 @@ import { internalMutation, type MutationCtx, mutation } from "./_generated/serve
 import { removePicture } from "./avatars";
 import { personId } from "./identity";
 import * as model from "./model";
+import { forgetAsker } from "./notes";
 
 /**
  * Sign the caller out everywhere, cancel the subscriptions of the libraries
@@ -183,6 +184,8 @@ export async function removeIdentity(ctx: MutationCtx, userId: string) {
     .withIndex("by_owner", (q) => q.eq("ownerId", userId))
     .collect();
   for (const g of graces) await ctx.db.delete(g._id);
+  // Notes they left for agents in libraries that stay (notes.ts): the sentence stays, not who asked.
+  await forgetAsker(ctx, userId);
   // Their own picture (avatars.ts): its file and its row.
   await removePicture(ctx, userId);
 }

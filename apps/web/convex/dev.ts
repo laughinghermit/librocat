@@ -47,9 +47,12 @@ import {
 import { demoPdf } from "./demoPdf";
 import { dateReason, humanDate, KIND_DAYS } from "./libro";
 import { drainMonthly as drainMonthlyFor } from "./limits";
+import { locationV } from "./locations";
 import { createLibraryFor, newSlug, setCurrentLibrary, workspaceForUserId } from "./membership";
 import { deleteSome, getByCid, ingest, recentPage as recentPageOf, search, update } from "./model";
+import { answerNote, noteToAnswer } from "./notes";
 import { logQuestion, questionsSince, summarize } from "./reference";
+import { leavePointer } from "./show";
 import { addSource } from "./sources";
 import { ensureWorkspace } from "./workspaces";
 
@@ -1302,5 +1305,53 @@ export const bulkIngest = internalMutation({
       );
     }
     return null;
+  },
+});
+
+/**
+ * Leave a `shown` pointer for a person's dashboard, as the `show` tool does
+ * for its own person (convex/show.ts), to try the dashboard's pickup by
+ * hand. LIBROCAT_E2E=1 only.
+ */
+export const showTo = internalMutation({
+  args: {
+    userId: v.string(),
+    workspaceId: v.id("workspaces"),
+    location: locationV,
+    by: v.optional(v.string()),
+  },
+  handler: async (ctx, { userId, workspaceId, location, by }) => {
+    if (process.env.LIBROCAT_E2E !== "1") {
+      throw new Error("showTo is off: set LIBROCAT_E2E=1 on a dev deployment");
+    }
+    await leavePointer(ctx, userId, workspaceId, location, by);
+  },
+});
+
+/**
+ * Ask for an edit to a concept's body as a change request, as an agent's
+ * `update` does in a library that approves changes: `userId`'s own (theirs
+ * to withdraw), and for a person's note when `forNote` names one (the note
+ * closes, linked to the request). LIBROCAT_E2E=1 only.
+ */
+export const requestEdit = internalMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    userId: v.string(),
+    id: v.string(),
+    body: v.string(),
+    client: v.optional(v.string()),
+    forNote: v.optional(v.string()),
+  },
+  handler: async (ctx, { workspaceId, userId, id, body, client, forNote }) => {
+    if (process.env.LIBROCAT_E2E !== "1") {
+      throw new Error("requestEdit is off: set LIBROCAT_E2E=1 on a dev deployment");
+    }
+    const ws = await ctx.db.get(workspaceId);
+    if (!ws) throw new Error("no such library");
+    const writer = { by: "agent", userId, ...(client ? { client } : {}) };
+    const note = forNote ? await noteToAnswer(ctx, ws, forNote) : null;
+    const out = await requestChange(ctx, ws, writer, { kind: "edit", id, change: { body } });
+    return note ? { ...out, ...(await answerNote(ctx, note, out, writer)) } : out;
   },
 });

@@ -569,7 +569,8 @@ export default defineSchema({
   changeNotes: defineTable({
     workspaceId: v.id("workspaces"),
     text: v.string(),
-    userId: v.string(),
+    // Who asked; gone once their account is deleted (account.ts removeIdentity): the sentence stays.
+    userId: v.optional(v.string()),
     cid: v.optional(v.string()),
     dir: v.optional(v.string()),
     status: v.union(v.literal("open"), v.literal("done"), v.literal("dismissed")),
@@ -578,7 +579,11 @@ export default defineSchema({
     doneClient: v.optional(v.string()),
     doneAt: v.optional(v.number()),
     closedBy: v.optional(v.string()),
-  }).index("by_workspace_status", ["workspaceId", "status"]),
+  })
+    .index("by_workspace_status", ["workspaceId", "status"])
+    // A closed note is deleted 90 days after it closed (notes.ts prune): by when.
+    .index("by_done", ["doneAt"])
+    .index("by_user", ["userId"]),
 
   // The ready-reference file (convex/reference.ts): the questions agents ask
   // the library (MCP `search` queries) and the concept that answered each, so

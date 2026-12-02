@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CircleHelp,
   Clock,
+  CreditCard,
   FileText,
   Folder,
   FolderOpen,
@@ -13,6 +14,8 @@ import {
   Library,
   PanelLeft,
   Paperclip,
+  User,
+  Users,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -271,7 +274,14 @@ export function ExplorerShell({
                   <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
                 )}
                 <div className="min-h-0 flex-1 md:overflow-y-auto">
-                  <div className="frame pb-16">{children}</div>
+                  {settings ? (
+                    // A work page: on the lists' left edge, at a work page's width.
+                    <div className="px-4 pb-16">
+                      <div className="max-w-work">{children}</div>
+                    </div>
+                  ) : (
+                    <div className="frame pb-16">{children}</div>
+                  )}
                 </div>
               </>
             )}
@@ -309,16 +319,22 @@ export function ExplorerShell({
  */
 function SettingsSide({ current, selfHost }: { current: { href: string }; selfHost: boolean }) {
   const links = selfHost ? settingsNav.filter((t) => t.href !== "/dashboard/billing") : settingsNav;
+  // The tree's own row (ui/tree.tsx TreeItemLabel, a root): its height, its
+  // padding, the chevron's column left empty, then the icon's.
   const row =
-    "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium max-md:h-11";
+    "relative flex h-8 min-w-0 items-center gap-2 rounded-md pr-2 pl-1.5 text-sm text-foreground/80 outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:h-11";
+  const icon = "size-4 shrink-0 text-muted-foreground";
   return (
     <div className="flex flex-col gap-2">
-      <NavLink href={LIBRARY} prefetch={false} className={`${row} text-muted-foreground`}>
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Back to library
-        <LinkPending />
-      </NavLink>
-      <nav aria-label="Settings" className="flex flex-col gap-0.5">
+      <div className="border-b pb-2">
+        <NavLink href={LIBRARY} prefetch={false} className={row}>
+          <span aria-hidden="true" className="size-4 shrink-0" />
+          <ArrowLeft aria-hidden="true" className={icon} />
+          Back to library
+          <LinkPending />
+        </NavLink>
+      </div>
+      <nav aria-label="Settings" className="flex flex-col gap-px">
         {links.map((t) => (
           <NavLink
             key={t.href}
@@ -327,6 +343,8 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
             aria-current={t.href === current.href ? "page" : undefined}
             className={row}
           >
+            <span aria-hidden="true" className="size-4 shrink-0" />
+            <SettingsIcon href={t.href} className={icon} />
             {t.label}
             <LinkPending />
           </NavLink>
@@ -334,6 +352,19 @@ function SettingsSide({ current, selfHost }: { current: { href: string }; selfHo
       </nav>
     </div>
   );
+}
+
+/** A Settings section's icon, in the tree's icon column. */
+function SettingsIcon({ href, className }: { href: string; className: string }) {
+  const Icon =
+    href === "/dashboard/settings/team"
+      ? Users
+      : href === "/dashboard/billing"
+        ? CreditCard
+        : href === "/dashboard/account"
+          ? User
+          : Library;
+  return <Icon aria-hidden="true" className={className} />;
 }
 
 /** What a page off the explorer is called in its header row. */

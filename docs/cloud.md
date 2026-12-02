@@ -324,14 +324,20 @@ person makes (access, billing, approvals).
   closes: a held change shows under Approve changes with the note it
   answers (`items[].note`). Its asker or an Admin can dismiss it
   (`notes.dismiss`). A library holds at most 50 open notes; notes are
-  kept with the library (`changeNotes`) and deleted with it. An item opens on a page of its own only when there's something
+  kept with the library (`changeNotes`) and deleted with it; a closed one (answered or dismissed) is deleted 90
+  days after it closed (`notes.prune`, daily, in batches), and a deleted
+  account's notes in libraries that stay keep their sentence without who
+  asked ("Someone"). The export doesn't list them (nor the questions and
+  dismissals, its kin). An item opens on a page of its own only when there's something
   to read before deciding (a change request, a merge, a replacement:
   `src/lib/location-url.ts` `needHasPage`, which Convex imports too);
   every other kind is decided on its row, and its old page address
   redirects to the row. A change request of several is a folder of its changed files
-  (`/needs/approve/<request>/<change>` is one of them, alone), each marked
-  M, A or D (`openShelf`'s `parts`); its page and each file's show who
-  asked and why, the change as proposed or as a diff, and the buttons the
+  in the tree, each marked M, A or D (`openShelf`'s `parts`); the request
+  is one page, every change a section of it
+  (`/needs/approve/<request>#<change>`; the old
+  `/needs/approve/<request>/<change>` redirects there). It shows who
+  asked and why, each change as a diff or as proposed, and the buttons the
   reader may press (`can_*` from `changes.request`): Approve, Send back (a
   note is required), Reject, Withdraw, Revert. A concept with a waiting
   edit shows it too (Current | Proposed), and one that exists only as a
@@ -390,7 +396,8 @@ person makes (access, billing, approvals).
   people who share a library with them (a Convex action checks the
   session; no storage URL leaves Convex); `workspaces.me` and
   `team.overview` carry the address, so it costs no extra call, and the
-  browser keeps it a week, until `?v` changes. Initials stay the fallback
+  browser keeps it an hour, or until `?v` changes (the server checks
+  the picture's own header: 256 by 256 pixels at most). Initials stay the fallback
   (the side bar's row and its menu, Settings › Team). Five changes a
   minute; an agent's token can't change it.
 - No dashboard page has a `loading.tsx`: a click keeps the screen until

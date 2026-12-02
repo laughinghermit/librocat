@@ -39,6 +39,7 @@ export function ConfirmButton({
   pending = false,
   size = "sm",
   primary = false,
+  danger = false,
   className,
 }: {
   /** What it is to the agent bridge (lib/agent-policy.ts): its button asks; its dialog is the person's. */
@@ -60,6 +61,8 @@ export function ConfirmButton({
   size?: "sm" | "default";
   /** The button that opens it is the page's main action (green), not an outline. */
   primary?: boolean;
+  /** The button that opens it is red too: what it does can't be undone (deleting, emptying). */
+  danger?: boolean;
   /** The first button's width in its place (a plan card's full width). */
   className?: string;
 }) {
@@ -78,7 +81,7 @@ export function ConfirmButton({
       <AlertDialogTrigger
         render={
           <Button
-            variant={primary ? "default" : "outline"}
+            variant={danger ? "destructive" : primary ? "default" : "outline"}
             size={size}
             disabled={pending}
             className={className}

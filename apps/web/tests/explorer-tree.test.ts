@@ -407,7 +407,7 @@ describe("change requests in the tree, as an editor's source control", () => {
     });
     expect(one?.label).toMatch(/, retired$/);
     expect(kids["needs/approve/b1"]?.nodes).toMatchObject([
-      { value: "part:p1", name: "API keys", mark: "M", href: "/dashboard/needs/approve/b1/p1" },
+      { value: "part:p1", name: "API keys", mark: "M", href: "/dashboard/needs/approve/b1#p1" },
       { value: "part:p2", name: "The job queue", mark: "A", label: "The job queue, new" },
     ]);
     // A person's note for agents is a file under Waiting for your agent, leading to what it's on.
@@ -420,7 +420,7 @@ describe("change requests in the tree, as an editor's source control", () => {
 
   test("one change of a request, and one change of a day, each have an address the tree finds", async () => {
     const { placeOf, partHref, changeHref } = await import("../src/lib/explorer");
-    expect(partHref("b1", "p2")).toBe("/dashboard/needs/approve/b1/p2");
+    expect(partHref("b1", "p2")).toBe("/dashboard/needs/approve/b1#p2");
     expect(partHref("p3", "p3")).toBe("/dashboard/needs/approve/p3");
     expect(placeOf("/dashboard/needs/approve/b1/p2")).toEqual({
       root: "needs",

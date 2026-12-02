@@ -17,6 +17,7 @@ export function Pane({
   actions,
   here,
   file = false,
+  wide = false,
   children,
 }: {
   crumbs: Crumb[];
@@ -25,6 +26,8 @@ export function Pane({
   here?: { value?: string; parent?: string; kids?: Record<string, TreeChildren> };
   /** A file is open: its own title is the screen's heading, not the breadcrumb's last word. */
   file?: boolean;
+  /** A file that needs the room (a change request's diffs): the pane's width, on the lists' edge. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -32,7 +35,9 @@ export function Pane({
       {here && <Here {...here} />}
       <PaneBar crumbs={crumbs} actions={actions} file={file} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto">
-        {file ? (
+        {file && wide ? (
+          <div className="flex w-full max-w-work flex-col">{children}</div>
+        ) : file ? (
           // A file alone: one column at a reading measure, centred in the pane.
           <div className="mx-auto flex w-full max-w-2xl flex-col">{children}</div>
         ) : (

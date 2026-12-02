@@ -3,16 +3,8 @@ import { DeleteAccountControl } from "@/components/delete-account-control";
 import { NameForm } from "@/components/name-form";
 import { ProfilePicture } from "@/components/profile-picture";
 import { ReportEmailSwitch } from "@/components/report-email-switch";
-import { Notices, Section, Sections } from "@/components/section";
+import { Notices, Sections, SettingRow, SettingRows, SettingsSection } from "@/components/section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
 import { getLibraries, getMe, getReportEmail } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
@@ -61,47 +53,39 @@ export default async function AccountPage({
       </Notices>
       <Sections>
         {me && (
-          <Section title="Name" description={`You sign in with ${me.email}.`}>
-            <NameForm name={me.name} />
-          </Section>
-        )}
-        {me && (
-          <Section title="Picture" description="Your teammates see it beside your name.">
-            <ProfilePicture email={me.email} name={me.name} picture={me.picture ?? null} />
-          </Section>
+          <SettingsSection title="Profile">
+            <SettingRows>
+              <SettingRow title="Name" description={`You sign in with ${me.email}.`}>
+                <NameForm name={me.name} />
+              </SettingRow>
+              <SettingRow title="Picture" description="Your teammates see it beside your name.">
+                <ProfilePicture email={me.email} name={me.name} picture={me.picture ?? null} />
+              </SettingRow>
+            </SettingRows>
+          </SettingsSection>
         )}
         {me?.workspace && (
-          <Section title="Email">
-            <ItemGroup>
-              <Item variant="flush" size="sm">
-                <ItemContent>
-                  <ItemTitle>Libro's report</ItemTitle>
-                  <ItemDescription>
-                    {when}, for {me.workspace.name}: what's new, and what needs you.
-                  </ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <ReportEmailSwitch enabled={email ?? false} />
-                </ItemActions>
-              </Item>
-            </ItemGroup>
-          </Section>
+          <SettingsSection title="Email">
+            <SettingRows>
+              <SettingRow
+                title="Libro's report"
+                description={`${when}, for ${me.workspace.name}: what's new, and what needs you.`}
+              >
+                <ReportEmailSwitch enabled={email ?? false} />
+              </SettingRow>
+            </SettingRows>
+          </SettingsSection>
         )}
-        <Section title="Danger zone" description="This can't be undone.">
-          <ItemGroup>
-            <Item variant="flush" size="sm">
-              <ItemContent>
-                <ItemTitle>Delete your account</ItemTitle>
-                <ItemDescription>
-                  Your account and every library you own go, for good.
-                </ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <DeleteAccountControl paid={paid} />
-              </ItemActions>
-            </Item>
-          </ItemGroup>
-        </Section>
+        <SettingsSection title="Danger zone" description="This can't be undone.">
+          <SettingRows>
+            <SettingRow
+              title="Delete your account"
+              description="Your account and every library you own go, for good."
+            >
+              <DeleteAccountControl paid={paid} />
+            </SettingRow>
+          </SettingRows>
+        </SettingsSection>
       </Sections>
     </>
   );
