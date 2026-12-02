@@ -105,7 +105,9 @@ that cites a file shows it; there's no separate type for that.
   `format: "shelves"`, each with its count) and file into one that fits;
   start a new shelf only when none does. Inside a shelf, file into an
   existing folder (`dir: "<shelf>"` lists its folders); nest a sub-folder
-  (`api/auth/…`) once a folder passes about 30 concepts.
+  (`api/auth/…`) once a folder passes about 30 concepts. File every
+  concept in a folder; one written without a folder shows under Unfiled
+  until someone moves it.
 - **`title`**: the claim, not the topic. Weak: "Auth". Good: "Sessions
   expire after 30 days".
 - **`description`**: one standalone sentence a reader can act on without
