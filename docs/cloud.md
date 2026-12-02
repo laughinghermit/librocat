@@ -198,9 +198,8 @@ only a person makes (access, billing, approvals).
   page: the four coding agents, desktop agents, and any agent, in one row
   of tabs) and a quiet **Add** (Attach files, Save a link); then one row
   of four tabs, each a link, the first three with their counts: **Needs you**
-  (`/dashboard/review`: change requests, Libro's review shelf, and what
-  agents couldn't find, its kinds in the Filter (`?kind=`), bulk
-  approvals over the list, and each row's decision; its count green while something waits), **Concepts**
+  (`/dashboard/review`, below; its count is what waits for the person to
+  decide, green while something does), **Concepts**
   (`/dashboard/concepts`, the catalog, below),
   **Files** (`/dashboard?tab=files`), and **History**
   (`/dashboard?tab=history`, below). Each tab is one list that fits the
@@ -219,6 +218,48 @@ only a person makes (access, billing, approvals).
   and Back returns); History reads its own rows the first time it opens. A new library has no tabs: one sentence and its first
   step. A file's page and a change request's lead back to Files and
   Needs you.
+- **Needs you: agents and Libro prepare, a person approves.** The Library
+  asks for every kind (`dashboard:library` with `kinds: "all"`), and each
+  item says who works it (`route`, `convex/routing.ts`). What is ready for
+  the person (`route: "person"`) is the list, grouped by what they are
+  asked to do: **Approve changes**, **Check merges**, **Confirm**,
+  **Retire**, a plain heading over each group's rows, each row with its
+  decision. Where Libro is sure of two or more items of one kind, the
+  group's heading holds one button for them ("Approve 3 sure review
+  dates", `libro.approveAll` with `sure: true`; the rows it takes carry a
+  "Libro is sure" badge), and an Admin approves two or more new concepts
+  the same way. A see-also link (`related`) and a shelf move (`shelve`)
+  are rows like the rest: their line says what approving does. A row's
+  right side names its concept's shelf ("General" for none) and, when an
+  agent prepared it, which and how long ago. What an agent does first
+  (`route: "agent"`: a question with no answer, a file no concept cites,
+  a concept past its review date, a pair to draft a merge for) is one
+  quiet line under the list, "4 waiting for your agent · it picks them up
+  next time it works", which opens to the rows ("Claude Code is on it",
+  each with a Dismiss); nobody is asked to copy a prompt to an agent that
+  is connected. While none is, the line says so and offers one prompt to
+  copy, beside Connect an agent. The Filter holds Kind (`?kind=`), Shelf
+  (`?shelf=`, which a shelf's count in Concepts links to), Date and
+  Order.
+- **Each tab groups by what fits it** (docs/design.md): Concepts by shelf,
+  Needs you by what is asked, Files by kind (PDFs, Pictures, Web pages:
+  `source_counts`), History by day. A list of more than ten rows in more
+  than one group shows its groups first, one line each (its name, how
+  many, when one last changed); a group opens in place under a breadcrumb
+  ("Kinds › PDFs", `?group=`), with no request, since the rows are on the
+  page. A shorter list, a search or a filter shows the rows themselves.
+  Concepts' shelves are read by the server, so they show whenever there
+  is more than one.
+- **Ask Libro, in Concepts' search.** One field: Enter searches by words
+  and, when the text reads as a question (it ends with "?", starts with a
+  question word, or has four words or more: `src/lib/asking.ts`), also
+  asks Libro (`dashboard.ask`, one credit; never on a keystroke). The
+  answer shows over the word results: the concept's title (it opens the
+  concept), the passage quoted, "Libro is 91% sure", and the next
+  likeliest as quiet links. No answer says so, and that it's noted for an
+  agent to fill; with no credit left or Libro unreachable, one quiet line
+  and the word results. The answer isn't kept in the address: a refresh
+  shows the word results.
 - **Concepts, the catalog.** A library with more than one shelf opens
   Concepts on its **shelves** (a shelf is the part of a concept's id
   before its first `/`; ids with none share one, shown as "General"):
@@ -324,8 +365,8 @@ without the person:
   (`data-agent-confirm`) and our one dialog, "Your agent wants to …",
   Allow or Don't allow; the dialog is kept from the agent
   (`data-agent-hidden`), so it can't answer, and nothing is remembered
-  from one step to the next. Needs you's decisions (one, a group, or a
-  change request's Approve and Reject on its row), a change request's
+  from one step to the next. Needs you's decisions (one, a group's
+  "Approve … sure …", or a change request's Approve and Reject on its row), a change request's
   Approve, Reject and Withdraw, the library's name, Approve changes, Add,
   Import, Export, the invite link and who it's for, a member's role, your
   name, Libro's review by email, pay-as-you-go; and deleting your account,
@@ -686,13 +727,13 @@ What it gives back:
 - **When it comes:** by email (Resend) at 08:00 UTC, an hour after Libro's
   review: every Monday on paid plans and on a self-hosted librocat, and on
   the month's first Monday on Free; its link opens the dashboard's Needs you,
-  where what needs a decision is live, ten at a time, filtered by the
-  kind its badge names (two or more review dates, or tag pairs, approve in
-  one click).
-- **In Needs you, from the same questions:** "Couldn't find" (the report's
-  "No answer yet") and "File waiting" (sources added in the last 30 days no
-  concept cites), each with Copy prompt and a Dismiss that holds until it
-  is asked again or the source changes (`convex/dashboard.ts`).
+  where what needs a decision is live, grouped by what is asked (two or
+  more items of a kind that Libro is sure of approve in one click).
+- **In Needs you, from the same questions:** what agents couldn't find (the
+  report's "No answer yet") and files waiting (sources added in the last 30
+  days no concept cites) wait for an agent, under the one line "N waiting
+  for your agent"; each has a Dismiss that holds until it is asked again
+  or the source changes (`convex/dashboard.ts`).
 - **Who gets the email:** admins by default. Each member turns it on or off
   in Account (the menu under their email).
 - **Unsubscribing:** every email carries a one-click unsubscribe (RFC 8058
