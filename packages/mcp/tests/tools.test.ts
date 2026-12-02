@@ -142,3 +142,61 @@ test("manage_library passes the action, its fields, and confirm only when given"
   ).toEqual([["manage", [{ action: "revoke_invite", email: "maya@example.com" }]]]);
   await client.close();
 });
+
+test("held writes: update and delete pass `request`, `request_id`, and `base`; decide withdraws", async () => {
+  const { client, call } = await connected();
+  const request = { title: "Document the cache", message: "From the incident review." };
+  expect((await call("update", { id: "a", title: "A", base: 17, request })).calls).toEqual([
+    ["update", ["a", { title: "A", base: 17, request }]],
+  ]);
+  expect((await call("delete", { id: "a", request_id: "r1" })).calls).toEqual([
+    ["deleteConcept", ["a", { request_id: "r1" }]],
+  ]);
+  expect((await call("delete", { id: "a" })).calls).toEqual([["deleteConcept", ["a"]]]);
+  expect((await call("decide", { id: "r1", decision: "withdraw" })).calls).toEqual([
+    ["decide", ["r1", "withdraw", undefined]],
+  ]);
+  expect((await call("review_shelf", { kind: "edit" })).calls[0]?.[1]).toEqual([
+    { kind: "edit", route: undefined, take: undefined, limit: 50, days: 90, kinds: "all" },
+  ]);
+  await client.close();
+});
+
+test("a held batch of ingest is one request: the first opens it, the rest join by its id", async () => {
+  const seen: unknown[] = [];
+  const backend = {
+    ingestText: (o: { id?: string }) => {
+      seen.push(o);
+      return { id: o.id, proposed: true, request_id: "batch1" };
+    },
+  } as unknown as Backend;
+  const server = new McpServer({ name: "librocat", version: "0.0.0" });
+  registerTools(server, backend);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(clientSide);
+  await client.callTool({
+    name: "ingest",
+    arguments: {
+      request: { title: "Three notes" },
+      concepts: [
+        { type: "Note", id: "a" },
+        { type: "Note", id: "b" },
+        { type: "Note", id: "c" },
+      ],
+    },
+  });
+  expect(
+    seen.map((o) => [
+      (o as { id: string }).id,
+      (o as { request?: unknown }).request,
+      (o as { request_id?: unknown }).request_id,
+    ]),
+  ).toEqual([
+    ["a", { title: "Three notes" }, undefined],
+    ["b", undefined, "batch1"],
+    ["c", undefined, "batch1"],
+  ]);
+  await client.close();
+});

@@ -62,6 +62,19 @@ export interface ConceptPatch {
   new_id?: string;
   /** See also: concepts a reader may want next (frontmatter `related`), replacing the list; [] clears it. */
   related?: string[];
+  /** The `updated_at` read with `get_concept`: if the concept changed since, nothing is written. */
+  base?: number;
+}
+
+/**
+ * How a write held for approval is grouped: `request` opens a request of
+ * several (a title and the agent's message for the reviewer); `request_id`
+ * adds to one of the agent's own, or sends a sent-back one again. Ignored
+ * when the write goes in at once.
+ */
+export interface HeldAs {
+  request?: { title: string; message?: string };
+  request_id?: string;
 }
 
 /** What `get_concept` adds to a concept: its revisions, or one revision in place of it. */
@@ -102,7 +115,7 @@ export interface ProposalWrite {
   draft?: { title?: string; description?: string; tags?: string[]; body?: string };
 }
 
-export type Decision = "approve" | "dismiss" | "verify";
+export type Decision = "approve" | "dismiss" | "verify" | "withdraw";
 
 /** One preferred tag's thesaurus entry, Z39.19-shaped (see @librocat/core library.ts). */
 export interface TermPatch {
@@ -119,7 +132,13 @@ export interface TermPatch {
  * `confirm`, the backend changes nothing and returns a `preview`.
  */
 export interface ManageCall {
-  action: "rename" | "set_approvals" | "invite" | "revoke_invite" | "set_role";
+  action:
+    | "rename"
+    | "set_approvals"
+    | "set_editor_approvals"
+    | "invite"
+    | "revoke_invite"
+    | "set_role";
   name?: string;
   on?: boolean;
   email?: string;
@@ -158,14 +177,14 @@ export interface Backend {
    * unless `duplicates` is false (the batch form sets it past its first
    * BATCH_DUPLICATE_LOOKUPS concepts).
    */
-  ingestText(opts: ConceptWrite, lookup?: { duplicates?: boolean }): Maybe<unknown>;
+  ingestText(opts: ConceptWrite & HeldAs, lookup?: { duplicates?: boolean }): Maybe<unknown>;
   /** Change some fields; with `new_id`, move the concept first and rewrite the links to it. */
-  update(id: string, opts: ConceptPatch): Maybe<unknown>;
+  update(id: string, opts: ConceptPatch & HeldAs): Maybe<unknown>;
   /**
    * Delete one concept (weeding); inbound links from other concepts become
    * broken links. `source:<id>` deletes a kept source copy instead.
    */
-  deleteConcept(id: string): Maybe<unknown>;
+  deleteConcept(id: string, held?: HeldAs): Maybe<unknown>;
   /**
    * Files changed (paths from the repository root): the live concepts whose
    * OKF `resource` or `sources` name one are marked for review.
@@ -210,7 +229,7 @@ export interface Backend {
   }): Maybe<unknown>;
   /** File a proposal on the shelf, for a person to decide. */
   propose(p: ProposalWrite): Maybe<unknown>;
-  /** A person's decision on a proposal. */
+  /** A person's decision on a proposal; `withdraw`, the agent's own change request. */
   decide(id: string, decision: Decision, date?: string): Maybe<unknown>;
   /** An Admin's change to the library, previewed until `confirm` (see ManageCall). */
   manage(call: ManageCall): Maybe<unknown>;
@@ -289,6 +308,21 @@ const writes = (
   },
 });
 
+/** A held write's grouping, the same on `ingest`, `update`, and `delete` (HeldAs). */
+const heldArgs = {
+  request: z
+    .object({
+      title: z.string().min(1).max(120),
+      message: z.string().max(1000).optional().describe("Why, in your words, for the reviewer"),
+    })
+    .optional()
+    .describe("If held: open a request of several with this title"),
+  request_id: z
+    .string()
+    .optional()
+    .describe("If held: add to your open request, or send a sent-back one again"),
+};
+
 /**
  * The concepts of one `ingest` batch that are compared with the library for
  * `possible_duplicates`: each is a lookup in the word index, so a batch of
@@ -319,7 +353,8 @@ export const TOOLS = {
   status: reads("Library status"),
   add_source: writes("Keep a source", { destructive: true, openWorld: true }),
   get_source: reads("Read a kept source"),
-  review_shelf: reads("Libro's review shelf"),
+  // Not read-only: `take: true` claims items for an hour.
+  review_shelf: writes("Libro's review shelf", { idempotent: true }),
   propose: writes("Propose a change to the shelf"),
   decide: writes("Decide a shelf proposal"),
   manage_library: writes("Manage the library", { destructive: true, openWorld: true }),
@@ -480,8 +515,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "`possible_duplicates`, concepts that share its words: if one is the same subject, " +
         "`update` it and `delete` the new one, or `propose` a merge. `concepts` writes up to " +
         `100, with a result per item (the first ${BATCH_DUPLICATE_LOOKUPS} get duplicates). ` +
-        "May be held for an admin's approval: `proposed: true` and a `url` mean it waits, " +
-        "unsearchable; tell the person, and don't write it again.",
+        "May be held for approval: `proposed: true` and a `url` mean it waits, unsearchable; " +
+        "tell the person. Related writes go in one request: `request` on the first, then its " +
+        "`request_id`.",
       inputSchema: conceptWrite.extend({
         type: z
           .string()
@@ -493,16 +529,25 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         stale_after: staleAfterArg,
         sources: sourcesArg,
         concepts: z.array(conceptWrite).min(1).max(100).optional(),
+        ...heldArgs,
       }),
     },
-    async ({ concepts, ...single }, ctx) => {
+    async ({ concepts, request, request_id, ...single }, ctx) => {
       if (concepts) {
         const b = be(ctx);
         const results = [];
+        // Held, the batch is one request: the first item opens it, the rest join it.
+        let held: HeldAs = {
+          ...(request ? { request } : {}),
+          ...(request_id ? { request_id } : {}),
+        };
         for (const [i, c] of concepts.entries()) {
           try {
             const duplicates = i < BATCH_DUPLICATE_LOOKUPS;
-            results.push({ ok: true, result: await b.ingestText(c, { duplicates }) });
+            const result = await b.ingestText({ ...c, ...held }, { duplicates });
+            const joined = (result as { request_id?: unknown } | null)?.request_id;
+            if (typeof joined === "string" && held.request) held = { request_id: joined };
+            results.push({ ok: true, result });
           } catch (exc) {
             results.push({ ok: false, error: exc instanceof Error ? exc.message : String(exc) });
           }
@@ -510,7 +555,14 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         return json({ written: results.filter((r) => r.ok).length, results });
       }
       if (!single.type) return json({ error: "`type` is required (or pass `concepts`)" });
-      return run(() => be(ctx).ingestText({ ...single, type: single.type as string }));
+      return run(() =>
+        be(ctx).ingestText({
+          ...single,
+          type: single.type as string,
+          ...(request ? { request } : {}),
+          ...(request_id ? { request_id } : {}),
+        }),
+      );
     },
   );
 
@@ -520,7 +572,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       ...TOOLS.update,
       description:
         "Change some of a concept's fields; the rest stay. `new_id` moves it and rewrites " +
-        "every link to it. May be held for an admin's approval (`proposed: true`).",
+        "every link to it. `base`: the `updated_at` you read; if it changed since, you get " +
+        "`conflict: true` and nothing is written. May be held for approval (`proposed: true`; " +
+        "`request`/`request_id` as on `ingest`).",
       inputSchema: z.object({
         id: z.string(),
         new_id: z.string().optional(),
@@ -542,6 +596,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
           .max(10)
           .optional()
           .describe("See also: ids a reader may want next, replacing the list; [] clears it"),
+        base: z.number().optional().describe("The `updated_at` get_concept returned"),
+        ...heldArgs,
       }),
     },
     ({ id, ...patch }, ctx) => run(() => be(ctx).update(id, patch)),
@@ -554,10 +610,18 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       description:
         "Delete a concept (weeding): links to it break until fixed, and its id is never " +
         "given out again. `source:<id>` deletes a kept source. Deleting a concept may be held " +
-        "for an admin's approval (`proposed: true`).",
-      inputSchema: z.object({ id: z.string() }),
+        "for approval (`proposed: true`; `request`/`request_id` as on `ingest`).",
+      inputSchema: z.object({ id: z.string(), ...heldArgs }),
     },
-    ({ id }, ctx) => run(() => be(ctx).deleteConcept(id)),
+    ({ id, request, request_id }, ctx) =>
+      run(() =>
+        request || request_id
+          ? be(ctx).deleteConcept(id, {
+              ...(request ? { request } : {}),
+              ...(request_id ? { request_id } : {}),
+            })
+          : be(ctx).deleteConcept(id),
+      ),
   );
 
   server.registerTool(
@@ -727,10 +791,12 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "`support`, Libro's confidence it adds nothing. `stale`: check it, then `verify` or " +
         "fix it. `date`: `target` is a review date. `related`: `target` as a see-also of " +
         "`subject`. `shelve`: move `subject` onto shelf `target`. Also `deprecate`, `synonym` " +
-        "(tags), and `add`, `edit`, `delete`: agents' writes waiting for an admin. `sure`: " +
-        "Libro is sure. With no `kind`, `missing`: questions nothing answered this week and " +
-        "files no concept cites yet, for you to fill. `your_requests`: your own writes held " +
-        "for approval.",
+        "(tags), and `add`, `edit`, `delete`: agents' writes waiting for approval (`changes`: " +
+        "how many in one request). `sure`: Libro is sure. With no `kind`, `missing`: questions " +
+        "nothing answered this week and files no concept cites yet, for you to fill. " +
+        "`your_requests`: your own held writes and their `state`; `changes_requested` (fix as " +
+        "the `note` says) and `out_of_date` (redo from the current text) are yours to send " +
+        "again with `request_id`.",
       inputSchema: z.object({
         kind: z
           .enum([
@@ -742,6 +808,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
             "date",
             "related",
             "shelve",
+            "add",
+            "edit",
+            "delete",
           ])
           .optional(),
         route: z
@@ -793,10 +862,11 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "`dismiss` drops it, `verify` (a `stale` one) records that it holds. Approving a " +
         "`date` proposal sets `target`, or `date` if the person picked another. Only once the " +
         "person said yes to it; never on your own. Refused while the library approves " +
-        "changes: an admin decides on the dashboard.",
+        "changes: a person decides on the dashboard. `withdraw` takes back a request of your " +
+        "own (its `request` from `your_requests`).",
       inputSchema: z.object({
         id: z.string(),
-        decision: z.enum(["approve", "dismiss", "verify"]),
+        decision: z.enum(["approve", "dismiss", "verify", "withdraw"]),
         date: z
           .string()
           .optional()
@@ -815,8 +885,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       ...TOOLS.manage_library,
       description:
         "An admin's changes to this library, as the person: `rename` it (`name`), " +
-        "`set_approvals` (`on: true`: agents' writes wait for an admin; turning it off is " +
-        "an admin's, on the dashboard), `invite` someone by " +
+        "`set_approvals` (`on: true`: agents' writes wait for approval; turning it off is " +
+        "an admin's, on the dashboard), `set_editor_approvals` (`on: false`: only admins " +
+        "approve; letting Editors approve is on the dashboard), `invite` someone by " +
         "`email` (`role` editor or reader; librocat emails them a link), `revoke_invite` " +
         "(the `email` of an invite waiting), or `set_role` of a " +
         "`person` in it (email or name; admin, editor, reader). Only when the person asks. " +
@@ -826,9 +897,21 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "else is refused, with " +
         "whom to ask. Removing people, billing, and deleting stay on the dashboard.",
       inputSchema: z.object({
-        action: z.enum(["rename", "set_approvals", "invite", "revoke_invite", "set_role"]),
+        action: z.enum([
+          "rename",
+          "set_approvals",
+          "set_editor_approvals",
+          "invite",
+          "revoke_invite",
+          "set_role",
+        ]),
         name: z.string().max(200).optional().describe("rename: the new name"),
-        on: z.boolean().optional().describe("set_approvals: true; off is the dashboard's"),
+        on: z
+          .boolean()
+          .optional()
+          .describe(
+            "set_approvals: true; set_editor_approvals: false (the rest is the dashboard's)",
+          ),
         email: z
           .string()
           .max(254)
