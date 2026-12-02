@@ -1,5 +1,5 @@
 import type * as React from "react"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { NavLink } from "@/components/ui/nav-link"
@@ -37,7 +37,12 @@ function BreadcrumbItem({
 }: React.ComponentProps<"li"> & { parent?: boolean }) {
   return (
     <li
-      className={cn("inline-flex min-w-0 items-center gap-1.5", parent && "max-md:hidden", className)}
+      className={cn(
+        // A step back up gives way first, cut with an ellipsis; the place itself keeps its start.
+        "inline-flex min-w-0 items-center gap-1.5",
+        parent ? "shrink-[4] max-md:hidden" : "min-w-24 shrink",
+        className
+      )}
       {...props}
     />
   )
@@ -48,7 +53,7 @@ function BreadcrumbLink({ className, ...props }: React.ComponentProps<typeof Nav
     <NavLink
       prefetch={false}
       className={cn(
-        "hit-area rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+        "hit-area truncate rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
         className
       )}
       {...props}
@@ -74,4 +79,28 @@ function BreadcrumbSeparator() {
   )
 }
 
-export { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator }
+/** The steps left out of a long way down (shadcn's BreadcrumbEllipsis): three dots, where the last of them goes. */
+function BreadcrumbEllipsis({ href, label }: { href?: string; label: string }) {
+  const dots = <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+  return (
+    <li className="inline-flex shrink-0 items-center max-md:hidden">
+      {href ? (
+        <NavLink
+          href={href}
+          prefetch={false}
+          aria-label={label}
+          title={label}
+          className="hit-area rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {dots}
+        </NavLink>
+      ) : (
+        <span role="img" aria-label={label} title={label}>
+          {dots}
+        </span>
+      )}
+    </li>
+  )
+}
+
+export { Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator }

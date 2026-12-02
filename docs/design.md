@@ -280,7 +280,7 @@ header with the logo.
 
 ```
 side bar (Resizable)    | pane
-  [cat] Acme engineering|  [=] | Concepts › deploys     actions  [Search this library]  + Add  Connect
+  [cat] Acme engineering|  [=] | Concepts › deploys     actions  [Search, or ask Libro]  + Add  Connect
         Team · Admin    |  Grid: folders, then files       as many as fit the window
   Needs you          10 |  "Connected to" under the list
   Concepts          120 |  Paged                           page numbers on the window's last line
@@ -390,12 +390,24 @@ There is no map of folders (removed 2026-12-02): what a folder is
 connected to is the last line of its own list ("Connected to"), which is
 the graph in the explorer. `?view=map` goes to the list.
 
-**Search is the header row's field** (a button on a phone, which opens it over the row): Enter runs a word search over the
-library (one call, no credit) and the results fill the pane as file rows,
-each with its folder in Where. Escape goes back to where the person was.
-**Ask Libro** is one quiet button on the results (and on "no concept has
-these words"): it asks the same words as a question (one call, one
-credit; never on its own). The answer is the one calm block of the
+**Search and Ask Libro share one way in**: the header row's field (a
+button on a phone), or ⌘K / Ctrl K, opens a command dialog
+(`ui/command.tsx`, UI SDK's Command in shadcn's look; near the top of
+the window, across the top of a phone). With nothing typed it lists
+four questions ready to ask ("Where is…" only starts the sentence) and
+the places to go. Typed words always get two rows, "Search for …"
+(free) and "Ask Libro …" ("1 credit" at its right); the first row is
+highlighted and is what Enter runs, and it is Ask when the words read as
+a question (a "?" at the end, or a question's first word:
+`lib/ask-entry.ts`), so nothing is guessed out of sight. ⌘/Ctrl Enter
+asks either way. Under them, folders whose names match, from the tree
+the page already holds. Typing calls nothing; choosing a row does, and
+the row turns while the dialog waits for the page. A word search fills
+the pane with file rows, each with its folder in Where (one call, no
+credit), and offers "Ask Libro this" above them. An asked question's
+breadcrumb is "Ask Libro › the question"; asked where something is,
+Libro takes the person there and a toast says so ("Libro: Rolling back
+a bad release is in deploys/runbooks"). The answer is the one calm block of the
 screen, set apart on the quiet surface (`bg-muted/40`, `rounded-lg`, no
 border) under a small muted "Libro's answer": the concept's title
 (`type-entry`, it opens the concept), the passage quoted behind a
@@ -545,7 +557,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A fixed number of rows a page in the explorer | `Paged` |
 | A root with its own way to group, open or go back | Folder rows and the breadcrumb |
 | "Copy prompt" on a row an agent will pick up, or a second button in an empty state | The one "waiting for your agent" line; an empty state's one action |
-| Asking Libro on Enter, or guessing that a search is a question | The one "Ask Libro" button on the results |
+| Asking Libro without showing it will (a hidden guess, a call while typing) | The dialog's highlighted first row: what Enter runs, and its price |
 | Approve buttons for every kind over the list | One "Approve … sure …" on its open group's breadcrumb line |
 | `rounded-*`, a colour, `text-xl`, a custom gap on a page | The wrapper's variant, a token, a `type-*` class |
 | A new wrapper look from memory | shadcn/ui's recipe, then list any difference above |

@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { redirect } from "next/navigation";
 import { AskLibro } from "@/components/ask-button";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow, ListRows } from "@/components/explorer-list";
@@ -51,12 +52,15 @@ export async function SearchPane({
   /** The person's minutes east of UTC, for a question about "today" or "last week". */
   offset?: number;
 }) {
-  const crumbs = [{ label: "Search" }, { label: `“${q}”` }];
+  // An asked question says so where the screen says where it is.
+  const crumbs = ask
+    ? [{ label: "Ask Libro", href: searchHref(q) }, { label: q }]
+    : [{ label: "Search" }, { label: `“${q}”` }];
   if (!q) {
     return (
       <Pane crumbs={[{ label: "Search" }]}>
         <PaneLine icon={<Search />}>
-          Type what you're looking for in the bar above, and press Enter.
+          Search this library by word, or ask Libro a question, from the field above.
         </PaneLine>
       </Pane>
     );
@@ -65,6 +69,10 @@ export async function SearchPane({
   let asked: Asked | null = null;
   if (ask) {
     asked = await askLibro(q, offset);
+    // "Where is X": Libro takes the person there, and says so on arrival (libro-toast.tsx).
+    if (asked && !asked.fallback && asked.kind === "place" && asked.place) {
+      redirect(placeSaid(asked.place, asked.answer));
+    }
     found = (asked?.results ?? []).filter((r) => r.id !== asked?.answer?.id);
   } else {
     const { data, error } = await searchLibrary(q);
@@ -81,8 +89,16 @@ export async function SearchPane({
   }
   const base = searchHref(q, ask);
   return (
-    <Pane crumbs={crumbs} actions={ask ? undefined : <AskLibro q={q} />}>
-      {ask && <LibroAnswer asked={asked} />}
+    <Pane crumbs={crumbs}>
+      {ask ? (
+        <LibroAnswer asked={asked} />
+      ) : (
+        // Not asked yet: the same words, as a question, one press away.
+        <p className={`${quietLine} flex flex-wrap items-center gap-x-2 pt-3`}>
+          These are the concepts with these words.
+          <AskLibro q={q} />
+        </p>
+      )}
       {found.length === 0 ? (
         !asked?.answer &&
         (!asked || asked.kind === "answer") && (
@@ -104,6 +120,22 @@ export async function SearchPane({
 }
 
 const quietLine = "text-sm text-muted-foreground";
+
+/**
+ * A place's address with what Libro says about it, for the toast there:
+ * its title and folder, and the concept that answers the question when it
+ * isn't the place itself.
+ */
+function placeSaid(place: NonNullable<Asked["place"]>, answer: Asked["answer"]): string {
+  const url = new URL(place.link, "https://librocat.invalid");
+  url.searchParams.set("libro", place.title);
+  if (place.dir) url.searchParams.set("libro_in", place.dir);
+  if (answer && answer.id !== place.id) {
+    url.searchParams.set("libro_also", answer.title);
+    url.searchParams.set("libro_read", conceptHref(answer.id));
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
 
 const others = (list: { id: string; title: string }[]) =>
   list.map((o, i) => (

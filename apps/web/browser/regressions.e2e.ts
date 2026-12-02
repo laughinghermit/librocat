@@ -83,7 +83,7 @@ test("on a phone, the explorer fits the screen: the pane alone, the tree in a dr
     ]) {
       await app.open(path);
       // A phone's header row: the side bar's button, the place's name, a search button, Add.
-      await expect(screen.getByRole("button", "Search this library")).toBeVisible();
+      await expect(screen.getByRole("button", "Search, or ask Libro").first()).toBeVisible();
       expect(await browser.evaluate(noSideScroll), `${path} at ${width}`).toBe(true);
     }
   }

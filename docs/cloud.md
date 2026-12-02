@@ -337,12 +337,16 @@ person makes (access, billing, approvals).
   note is required), Reject, Withdraw, Revert. A concept with a waiting
   edit shows it too (Current | Proposed), and one that exists only as a
   request lists in the Concepts tree (`explorer.tree`'s `needs.marks.adds`).
-- **Search, and Ask Libro.** The header row's field runs a word search on
-  Enter (`dashboard.library` with `query`: one call, no credit), and the
-  results fill the pane, each with its folder. Ctrl or ⌘ K focuses it;
-  Escape returns to where the person was. Libro is asked only by the
-  "Ask Libro" button on the results (`dashboard.ask`, one credit; its
-  answer comes with the word matches, so it is one request): the
+- **Search, and Ask Libro.** The header row's field (Ctrl or ⌘ K) opens a
+  command dialog (`header-search.tsx`): typed words get "Search for …"
+  (`dashboard.library` with `query`: one call, no credit; the results
+  fill the pane, each with its folder) and "Ask Libro …"
+  (`dashboard.ask`, one credit; its answer comes with the word matches,
+  so it is one request). Enter runs the first row, which is Ask when the
+  words read as a question (`lib/ask-entry.ts`); nothing is called while
+  typing, and matching folders come from the tree already in the page.
+  Asked where something is (`kind: "place"`), the page goes there and
+  says so in a toast: the
   concept's title (it opens the concept), the passage quoted, "Libro is
   91% sure", and the next likeliest as quiet links, over the other
   matches. A question about the library itself (what changed, what
