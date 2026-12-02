@@ -244,34 +244,40 @@ server actions and permission checks as the person's clicks. The bridge
 grants nothing the person's role lacks.
 
 Every control carries an id from `src/lib/agent-policy.ts` (`agentMark`),
-in one of three tiers (the unit tests list them all):
+in one of two tiers (the unit tests list them all). Every control is the
+agent's to drive (owner decision, 2026-12-01); none changes anything
+without the person:
 
 - **Free**: reading and moving around. The Library's and Settings' tabs,
   rows and their pages, search fields, the Filter menu (its kinds, people,
   order and Clear), "Show all" and pages, opening a concept, a file, a
   change request or a History entry, the way back, Copy link, the library
   selector, Connect and its copy buttons, typing in a form's field (it
-  saves nothing).
-- **Ask first**: an ordinary write. The step waits while the page asks
-  the person, in UI SDK's own "needs a person" mark (`data-agent-confirm`)
-  and our one dialog, "Your agent wants to …", Allow or Don't allow; the
-  dialog is kept from the agent (`data-agent-hidden`), so it can't answer,
-  and nothing is remembered from one step to the next. Needs you's
-  decisions (one, a group, or a change request's Approve and Reject on
-  its row), a change request's Approve, Reject and Withdraw, the
-  library's name, Approve changes, Add, Import, Export, the
-  invite link and who it's for, a member's role, your name, Libro's
-  review by email, pay-as-you-go. An allowed switch shows "Changed by your
-  agent" with Undo, which puts it back as the person (`agent.subscribe`);
-  a decision says nothing more, since it can't be undone.
-- **Person only**: refused. Deleting your account, deleting, emptying or
-  leaving a library, removing a member, disconnecting an agent, turning the
-  invite link off, creating a library, plans, seats, checkout, the billing
-  portal and its cap, signing out, and the Reload a tab left open over a
-  new version offers.
+  saves nothing), and the Reload a tab left open over a new version
+  offers.
+- **Ask first**: anything that changes something. The step waits while
+  the page asks the person, in UI SDK's own "needs a person" mark
+  (`data-agent-confirm`) and our one dialog, "Your agent wants to …",
+  Allow or Don't allow; the dialog is kept from the agent
+  (`data-agent-hidden`), so it can't answer, and nothing is remembered
+  from one step to the next. Needs you's decisions (one, a group, or a
+  change request's Approve and Reject on its row), a change request's
+  Approve, Reject and Withdraw, the library's name, Approve changes, Add,
+  Import, Export, the invite link and who it's for, a member's role, your
+  name, Libro's review by email, pay-as-you-go; and deleting your account,
+  deleting, emptying or leaving a library, removing a member,
+  disconnecting an agent, turning the invite link off, creating a
+  library, plans, seats, checkout, the billing portal and its cap, and
+  signing out. A control with a confirmation of its own (`ConfirmButton`'s
+  dialog) keeps it: the agent's ask opens it, and the dialog is
+  `data-agent-hidden`, so the person confirms it themselves. An allowed
+  switch shows "Changed by your agent" with Undo, which puts it back as
+  the person (`agent.subscribe`); a decision says nothing more, since it
+  can't be undone.
 
 Anything without an id, or with one not on the lists, is refused
-(default-deny), and an ask or person id is checked again in the `allow`
+(default-deny: an unlabelled control is a bug, not a permission), and an
+ask id is checked again in the `allow`
 `registerTools` takes. The invite link itself is `data-agent-hidden`: the
 agent can ask for a new one but never reads it. A person's own clicks and
 typing never pass through the policy. `browser/agent-bridge.e2e.ts` gives

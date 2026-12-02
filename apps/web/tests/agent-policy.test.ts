@@ -1,7 +1,8 @@
 /**
  * What a person's browser agent may do on the dashboard (src/lib/agent-policy.ts):
- * the three lists in full, so a control that moves between them shows here,
- * and the default-deny for anything not on them.
+ * the two lists in full, so a control that moves between them shows here,
+ * and the default-deny for anything not on them. Every control is the
+ * agent's to drive (2026-12-01); what changes anything asks the person.
  */
 
 import { describe, expect, test } from "vitest";
@@ -32,6 +33,7 @@ const FREE = [
   "form.field",
   "form.cancel",
   "library.add-menu",
+  "nav.update",
 ];
 
 const ASK = [
@@ -52,10 +54,6 @@ const ASK = [
   "account.name",
   "account.report-email",
   "billing.pay-as-you-go",
-];
-
-const PERSON = [
-  "nav.update",
   "account.sign-out",
   "account.delete",
   "library.create",
@@ -79,18 +77,15 @@ const stepOn = (id: ControlId, action = "press") => {
   return { action, confirm: mark["data-agent-confirm"], control: mark["data-control"] };
 };
 
-describe("the three lists", () => {
+describe("the two lists", () => {
   test("free: reading and moving around", () => {
     expect(idsIn("free")).toEqual(FREE);
   });
-  test("ask first: ordinary writes, once the person allows them", () => {
+  test("ask first: every write, deleting, access and billing too, once the person allows it", () => {
     expect(idsIn("ask")).toEqual(ASK);
   });
-  test("person only: access, billing, deleting, signing out", () => {
-    expect(idsIn("person")).toEqual(PERSON);
-  });
   test("every control is on exactly one list", () => {
-    expect([...FREE, ...ASK, ...PERSON].sort()).toEqual(Object.keys(CONTROLS).sort());
+    expect([...FREE, ...ASK].sort()).toEqual(Object.keys(CONTROLS).sort());
   });
 });
 
@@ -107,9 +102,11 @@ describe("what a step on each control does", () => {
     expect(d).toEqual({ ask: (CONTROLS[id] as { does: string }).does, control: id });
   });
 
-  test.each(PERSON as ControlId[])("%s is refused outright", (id) => {
-    expect(confirmOf(id)).toMatch(/^Only the person can do this: .+\.$/);
-    expect(decide(stepOn(id))).toMatchObject({ run: false });
+  test("nothing is refused outright any more: deleting a library asks", () => {
+    expect(decide(stepOn("library.delete"))).toEqual({
+      ask: "Delete this library",
+      control: "library.delete",
+    });
   });
 });
 
@@ -130,27 +127,26 @@ describe("default-deny", () => {
     ).toMatchObject({ run: false });
   });
 
-  test("an ask or person control reached without its mark is refused", () => {
+  test("an ask control reached without its mark is refused", () => {
     expect(decide({ action: "press", control: "library.rename" })).toMatchObject({ run: false });
     expect(decide({ action: "press", control: "library.delete" })).toMatchObject({ run: false });
   });
 
-  test("a step touching several marks: the strictest decides", () => {
+  test("a step touching several marks asks about each", () => {
     const ask = confirmOf("library.rename");
-    const person = confirmOf("library.delete");
-    expect(decide({ action: "press", confirm: `${ask}; ${person}` })).toMatchObject({
-      run: false,
-    });
+    expect(
+      decide({ action: "press", confirm: `${ask}; ${confirmOf("library.delete")}` }),
+    ).toMatchObject({ ask: "Rename this library; Delete this library" });
     expect(
       decide({ action: "press", confirm: `${ask}; ${confirmOf("library.approvals")}` }),
     ).toMatchObject({ ask: expect.stringContaining("Rename this library") });
   });
 
-  test("a button inside a free control's open part, with a person's mark, is refused", () => {
+  test("a button inside a free control's open part, with an ask mark, asks", () => {
     // The account menu is free; its Sign out carries its own mark.
     expect(
       decide({ action: "press", control: "account.menu", confirm: confirmOf("account.sign-out") }),
-    ).toMatchObject({ run: false });
+    ).toMatchObject({ ask: "Sign out" });
   });
 });
 

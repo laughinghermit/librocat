@@ -75,8 +75,8 @@ it or quieten it.
     `ButtonLink` from `nav-button-link.tsx`, `TabLink` and `Paged` use it);
     collapsibles and tabs are marked in their wrappers, `SaveField` and
     `ConfirmButton` take a `control`. A new control takes an id from the
-    right tier (free, ask first, person only) with its tests; without one
-    the agent is refused. A value only the person may read (an invite
+    right tier (free, or ask first for anything that changes something)
+    with its tests; without one the agent is refused. A value only the person may read (an invite
     link) sits in `data-agent-hidden`.
 
 ## Tokens (`apps/web/src/app/globals.css`)
