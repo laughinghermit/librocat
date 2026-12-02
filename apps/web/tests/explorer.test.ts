@@ -101,7 +101,7 @@ describe("where an address is in the tree", () => {
     });
     expect(placeOf("/dashboard/needs/merges")?.value).toBe("needs");
     expect(placeOf("/dashboard/needs")?.value).toBe("needs");
-    expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("history");
+    expect(placeOf("/dashboard/history/2026-12-01")?.value).toBe("day:2026-12-01");
     expect(placeOf("/dashboard/history")?.value).toBe("history");
   });
 

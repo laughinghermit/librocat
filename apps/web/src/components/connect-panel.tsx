@@ -84,6 +84,8 @@ export function ConnectButton({
         render={
           <Button
             variant={quiet ? "outline" : "default"}
+            // In the header row (quiet) it is the row's size, as the search and Add are.
+            size={quiet && !wide ? "sm" : "default"}
             className={wide ? "w-full" : undefined}
             {...agentMark("connect.open")}
           />

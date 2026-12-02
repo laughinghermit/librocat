@@ -14,12 +14,11 @@ import { cn } from "@/lib/utils"
 
 /**
  * A sheet from the screen's edge (UI SDK's Drawer; shadcn's names): a
- * phone's way to the explorer's folders, and a narrow window's way to a
- * file's facts (from the right). It traps focus, closes on Escape,
+ * phone's way to the explorer's folders. It traps focus, closes on Escape,
  * a press outside or a swipe, and gives focus back to what opened it.
  */
-function Drawer({ side = "left", ...props }: React.ComponentProps<typeof DrawerPrimitive>) {
-  return <DrawerPrimitive side={side} {...props} />
+function Drawer(props: React.ComponentProps<typeof DrawerPrimitive>) {
+  return <DrawerPrimitive side="left" {...props} />
 }
 
 function DrawerTrigger(props: React.ComponentProps<typeof DrawerTriggerPrimitive>) {
@@ -30,20 +29,18 @@ function DrawerClose(props: React.ComponentProps<typeof DrawerClosePrimitive>) {
   return <DrawerClosePrimitive {...props} />
 }
 
-/** The sheet and the dimmed page behind it. It scrolls inside itself. `side`: the edge it's on, as its Drawer's. */
+/** The sheet and the dimmed page behind it. It scrolls inside itself. */
 function DrawerContent({
   className,
   children,
-  side = "left",
   ...props
-}: React.ComponentProps<typeof DrawerContentPrimitive> & { side?: "left" | "right" }) {
+}: React.ComponentProps<typeof DrawerContentPrimitive>) {
   return (
     <>
       <DrawerBackdropPrimitive className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
       <DrawerContentPrimitive
         className={cn(
-          "fixed inset-y-0 z-50 flex w-[min(20rem,85vw)] flex-col gap-2 overflow-y-auto bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
-          side === "right" ? "right-0" : "left-0",
+          "fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col gap-2 overflow-y-auto bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
           className
         )}
         {...props}

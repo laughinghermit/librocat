@@ -8,21 +8,25 @@
 import {
   changeMark,
   conceptLabel,
+  dayLabel,
   fileHref,
   filesHref,
   folderHref,
   folderLabel,
+  historyHref,
   MARK_WORD,
   NEED_GROUPS,
   NEEDS,
   partHref,
   searchHref,
+  TREE_DAYS,
   TREE_FILES,
   type TreeChildren,
   type TreeNode,
+  todayFor,
 } from "./explorer";
 import { conceptHref } from "./hrefs";
-import type { Files, Needs } from "./librocat";
+import type { Files, HistoryRows, Needs } from "./librocat";
 import { itemHref, itemId, nameOf, noteHref } from "./need-words";
 
 type Kids = Record<string, TreeChildren>;
@@ -196,4 +200,38 @@ export function fileKids(kind: string, data: Files): Kids {
     }),
   );
   return { [`files/${kind}`]: capped([], files, filesHref(kind), total) };
+}
+
+/**
+ * History's days, as the timeline's first page has them: each a leaf named
+ * by its date (never "Today") with how many changes, the latest TREE_DAYS;
+ * "Older" goes on down the timeline. `tz`: the viewer's minutes behind UTC.
+ */
+export function historyKids(data: HistoryRows, tz: number): Kids {
+  const today = todayFor(tz);
+  const days = data.days.slice(0, TREE_DAYS);
+  const nodes = days.map((d): TreeNode => {
+    const name = dayLabel(d.day, today);
+    return {
+      value: `day:${d.day}`,
+      href: historyHref(d.day, tz),
+      name,
+      label: `${name}, ${d.count.toLocaleString("en-US")} change${d.count === 1 ? "" : "s"}`,
+      kind: "file",
+      icon: "day",
+      count: d.count,
+    };
+  });
+  const older =
+    data.cursor !== null
+      ? `${historyHref(undefined, tz)}${tz ? "&" : "?"}after=${encodeURIComponent(data.cursor)}`
+      : data.days.length > TREE_DAYS
+        ? historyHref(undefined, tz)
+        : null;
+  return {
+    history: {
+      nodes,
+      ...(older ? { more: { href: older, total: data.days.length, label: "Older" } } : {}),
+    },
+  };
 }

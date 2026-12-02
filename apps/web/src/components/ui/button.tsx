@@ -24,21 +24,21 @@ const buttonVariants = cva(
         // Muted words that darken on hover, at the text's edge.
         quiet: "font-normal text-muted-foreground hover:text-foreground",
       },
-      // shadcn/ui's sizes and radii: rounded-lg, the small ones a step rounder
-      // than their height allows. sm sits in rows and toolbars, default in forms
+      // shadcn/ui's sizes: default 36px, sm 32px (dense rows and the header row), every
+      // word 14px (xs alone is 12). sm sits in rows and toolbars, default in forms
       // and page headers, lg beside a Library tab's search, xl only for the
       // landing page's Start free.
       size: {
         default:
-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+          "h-9 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        sm: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        lg: "h-10 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         xl: "h-12 gap-2 px-6 text-base has-data-[icon=inline-end]:pr-5 has-data-[icon=inline-start]:pl-5 [&_svg:not([class*='size-'])]:size-5",
-        icon: "size-8",
+        icon: "size-9",
         "icon-xs": "size-6 rounded-[min(var(--radius-md),10px)] [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-7 rounded-[min(var(--radius-md),12px)]",
-        "icon-lg": "size-9",
+        "icon-sm": "size-8",
+        "icon-lg": "size-10",
       },
     },
     compoundVariants: [{ variant: ["quiet", "link"], class: "h-auto px-0" }],

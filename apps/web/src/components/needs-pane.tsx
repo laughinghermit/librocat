@@ -201,7 +201,7 @@ export async function NeedsPane({
     const [primary, ...more] = actionsOf(p, here, null);
     const worked = workedBy(p);
     // With something to read (a diff, a draft) it opens alone; else the row is all of it:
-    // its one sentence under its name, the concept to check in Where, its decision at the end.
+    // its one sentence beside its name (every row is one line), its folder, its decision at the end.
     const paged = needHasPage(p.kind);
     const several = isChange(p) && "changes" in p && (p.changes ?? 1) > 1;
     const letter = changeMark(p.kind);
@@ -221,10 +221,10 @@ export async function NeedsPane({
       name: nameOf(p, data.titles),
       // A change an agent wrote for a person's note says whose, and their words.
       ...("note" in p && p.note
-        ? { line: `${p.note.by} asked: ${p.note.text}` }
+        ? { gist: `${p.note.by} asked: ${p.note.text}` }
         : paged
           ? {}
-          : { line: p.reason }),
+          : { gist: p.reason }),
       badge: isChange(p) ? (
         <>
           {!several && letter && <ChangeLetter mark={letter} />}
@@ -297,7 +297,7 @@ export async function NeedsPane({
         id: n.id,
         icon: "change",
         name: n.text,
-        line: `${n.by} asked for a change to ${n.target.title}.`,
+        gist: `${n.by} asked for a change to ${n.target.title}.`,
         cells: [
           AGENT_GROUP.kind,
           <GridLink key="on" href={noteHref(n.target)}>

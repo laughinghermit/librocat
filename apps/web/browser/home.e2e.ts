@@ -107,12 +107,7 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   });
   // A file is open alone: no list beside it, and the breadcrumb leads back to its folder.
   await expect(browser.locator('[data-slot="grid-row"]')).toHaveCount(0);
-  // The tree hasn't moved, and the search keeps its line and its width; a document's
-  // header row ends in the details button, so the search sits that button to the left.
-  const [search = "", root = ""] = (await chrome()).split(" ");
-  const [was = "", wasRoot = ""] = still.split(" ");
-  expect(root).toBe(wasRoot);
-  expect(search.split(",").slice(1)).toEqual(was.split(",").slice(1));
+  expect(await chrome()).toBe(still);
   await screen.getByRole("navigation", "Breadcrumb").getByRole("link", "auth").tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/auth/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Token refresh").first()).toBeVisible();

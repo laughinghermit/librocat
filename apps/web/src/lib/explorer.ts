@@ -199,8 +199,12 @@ export function placeOf(pathname: string): Place | null {
       : { root: "files", value: kind };
   }
   if (first === "history") {
-    // History has nothing under it in the tree: a change's own page marks History.
-    return { root: "history", value: "history" };
+    // A version's address names its day: that day is marked under History (`?day=` is the
+    // day's own screen, which says so itself).
+    const [day] = path;
+    return day && /^\d{4}-\d{2}-\d{2}$/.test(day)
+      ? { root: "history", value: `day:${day}`, parent: "history" }
+      : { root: "history", value: "history" };
   }
   if (first === "search") return { root: "search", value: "" };
   return null;
@@ -232,7 +236,9 @@ export type TreeNode = {
   label: string;
   kind: "folder" | "file";
   /** A file's icon: what it is. */
-  icon?: "concept" | "file" | "change" | "question" | "revision";
+  icon?: "concept" | "file" | "change" | "question" | "revision" | "day";
+  /** How many it stands for, quiet at the row's end (a day's changes). */
+  count?: number;
   /** A folder with something inside: it opens. */
   branch?: boolean;
   /** A change waiting for approval: what it does to the file. */
@@ -242,7 +248,14 @@ export type TreeNode = {
 };
 
 /** What the tree lists under a folder; `more`: the folder holds more than these (its pane lists all `total`). */
-export type TreeChildren = { nodes: TreeNode[]; more?: { href: string; total: number } };
+export type TreeChildren = {
+  nodes: TreeNode[];
+  /** `label`: the row's own word ("Older"), in place of "Show all N". */
+  more?: { href: string; total: number; label?: string };
+};
+
+/** The most days the tree lists under History. */
+export const TREE_DAYS = 14;
 
 /** The most files the tree lists under one folder (convex/explorer.ts TREE_FILES). */
 export const TREE_FILES = 20;

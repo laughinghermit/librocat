@@ -41,7 +41,7 @@ function TreeItemLabel({ className, ...props }: React.ComponentProps<typeof Tree
   return (
     <TreeItemLabelPrimitive
       className={cn(
-        "relative flex h-8 min-w-0 cursor-default items-center gap-2 rounded-md pr-2 pl-[calc(var(--tree-level)*0.875rem-0.5rem)] text-foreground/80 outline-none select-none hover:bg-muted/60 hover:text-foreground pointer-coarse:h-11 data-current:bg-muted data-current:font-medium data-current:text-foreground group-focus-visible/tree-item:ring-2 group-focus-visible/tree-item:ring-ring/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex h-9 min-w-0 cursor-default items-center gap-2 rounded-md pr-2 pl-[calc(var(--tree-level)*0.875rem-0.5rem)] text-foreground/80 outline-none select-none hover:bg-muted/60 hover:text-foreground pointer-coarse:h-11 data-current:bg-muted data-current:font-medium data-current:text-foreground group-focus-visible/tree-item:ring-2 group-focus-visible/tree-item:ring-ring/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

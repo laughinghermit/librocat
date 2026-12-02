@@ -68,29 +68,31 @@ export function NeedActions({ primary, more = [] }: { primary?: NeedAction; more
       {/* The same room on a row with one decision: the first buttons end on one line. */}
       {primary && more.length === 0 && <span aria-hidden="true" className="w-20 shrink-0" />}
       {more.length > 1 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label="More"
-                disabled={pending}
-                {...agentMark("library.row-menu")}
-              />
-            }
-          >
-            <MoreHorizontal />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-36">
-            {more.map((a) => (
-              <DropdownMenuItem key={a.label} {...agentMark(a.control)} onClick={() => run(a)}>
-                {a.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <span className="flex w-20 shrink-0 justify-start">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="More"
+                  disabled={pending}
+                  {...agentMark("library.row-menu")}
+                />
+              }
+            >
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-36">
+              {more.map((a) => (
+                <DropdownMenuItem key={a.label} {...agentMark(a.control)} onClick={() => run(a)}>
+                  {a.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
       )}
     </>
   );

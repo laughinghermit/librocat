@@ -22,7 +22,7 @@ import { link } from "@/lib/utils";
  */
 export function ConceptBody({ id, body }: { id: string; body: string }) {
   return (
-    <div className="flex max-w-reading flex-col gap-4 text-sm leading-relaxed break-words">
+    <div className="flex max-w-reading flex-col gap-4 text-base leading-relaxed break-words">
       <Markdown remarkPlugins={[remarkGfm]} components={components(id)}>
         {body}
       </Markdown>
@@ -68,14 +68,14 @@ function components(id: string): Components {
         (alt ?? null)
       ),
     pre: ({ children }) => (
-      <pre className="overflow-x-auto rounded-lg bg-muted p-4 font-mono text-xs">{children}</pre>
+      <pre className="overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm">{children}</pre>
     ),
     // A fenced block's text ends in a newline; an inline code span's never does.
     code: ({ children }) =>
       String(children).endsWith("\n") ? (
         <code>{children}</code>
       ) : (
-        <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs font-semibold">
+        <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm font-semibold">
           {children}
         </code>
       ),

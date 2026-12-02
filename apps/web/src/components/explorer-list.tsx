@@ -49,6 +49,8 @@ export type ListRow = {
   label?: string;
   /** A folder's one muted line under its name: a row with a line is a folder's. */
   line?: string;
+  /** A file's one sentence, beside its name on the row's one line (Needs you): never with `line`. */
+  gist?: string;
   /** What its green dot says. */
   mark?: string;
   badge?: ReactNode;
@@ -215,6 +217,7 @@ export function ListRows({
               icon={r.media ?? ICONS[r.icon]}
               label={r.label}
               line={r.line}
+              gist={r.gist}
               mark={r.mark}
               badge={r.badge}
             >

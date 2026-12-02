@@ -37,8 +37,9 @@ export default async function HistoryPage({ params, searchParams }: Props) {
         here={
           concept
             ? {
-                // History lists nothing under it in the tree: its own row is marked.
-                value: "history",
+                // Its day is marked under History.
+                value: `day:${named}`,
+                parent: "history",
               }
             : undefined
         }
