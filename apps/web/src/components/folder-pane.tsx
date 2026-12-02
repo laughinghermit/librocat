@@ -3,10 +3,8 @@ import { CopyButton } from "@/components/copy-button";
 import { ErrorAlert } from "@/components/error-alert";
 import { ExplorerList, type ListRow } from "@/components/explorer-list";
 import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
-import { FolderMapPane } from "@/components/folder-map-pane";
 import { Stamp } from "@/components/local-date";
 import { RequestChange } from "@/components/request-change";
-import { TabLink } from "@/components/tab-link";
 import { Badge } from "@/components/ui/badge";
 import { GridLink } from "@/components/ui/grid";
 import {
@@ -41,41 +39,11 @@ const READER_PROMPT = "Search librocat for how we deploy.";
  * A folder of Concepts, the root too: its folders first (two lines each:
  * the name, and what the folder is for), then its concepts, newest first
  * or as a column's name orders them; what it is connected to on the last
- * line. One counted call (convex/explorer.ts folder). At the root, `view=map`
- * shows the library's map instead.
+ * line. One counted call (convex/explorer.ts folder).
  */
 export async function FolderPane({ path, params }: { path: string; params: FolderParams }) {
   const base = folderHref(path);
   const top: Crumb = { label: "Concepts", href: path ? CONCEPTS : undefined };
-  const views = !path && (
-    <nav aria-label="View" className="flex gap-1 max-md:hidden">
-      <TabLink
-        href={CONCEPTS}
-        current={params.view !== "map"}
-        variant="pill"
-        size="sm"
-        control="library.view"
-      >
-        List
-      </TabLink>
-      <TabLink
-        href={`${CONCEPTS}?view=map`}
-        current={params.view === "map"}
-        variant="pill"
-        size="sm"
-        control="library.view"
-      >
-        Map
-      </TabLink>
-    </nav>
-  );
-  if (!path && params.view === "map") {
-    return (
-      <Pane crumbs={[top]} actions={views}>
-        <FolderMapPane />
-      </Pane>
-    );
-  }
   const order = orderOf(params.sort);
   const { data, error } = await getFolder(path, order, params.after);
   if (!data) {
@@ -142,9 +110,9 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
     <Pane
       crumbs={crumbs}
       actions={
-        path
-          ? role !== undefined && role !== "reader" && <RequestChange target={{ dir: path }} />
-          : views
+        path && role !== undefined && role !== "reader" ? (
+          <RequestChange target={{ dir: path }} />
+        ) : undefined
       }
       here={here}
     >

@@ -50,7 +50,6 @@ const dashboardPages = [
   ["home", "/dashboard"],
   ["needs-you", "/dashboard/needs"],
   ["concepts", "/dashboard/concepts"],
-  ["map", "/dashboard/concepts?view=map"],
   ["folder", "/dashboard/folders/auth"],
   ["concept", "/dashboard/concepts/ops/deploy"],
   ["files", "/dashboard/files"],

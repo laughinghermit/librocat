@@ -157,9 +157,6 @@ export const getHistory = (opts: { day?: string; cursor?: string; offset: number
   });
 export type HistoryRows = FunctionReturnType<typeof api.explorer.history>;
 
-/** The library's map: its top folders and the links between them. One counted call. */
-export const getMap = () => mutate(api.explorer.map, {});
-
 /** A word search over the library's concepts (convex/dashboard.ts library): one counted call, no credit. */
 export const searchLibrary = (query: string) =>
   mutate(api.dashboard.library, { query: query.trim(), cursor: null });

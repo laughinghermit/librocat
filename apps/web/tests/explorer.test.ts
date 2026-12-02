@@ -1,7 +1,7 @@
 /**
  * The explorer's addresses and pure parts (src/lib/explorer.ts): where each
  * place lives, what an old link becomes, where an address sits in the tree,
- * a column's order, a day's name, and the map's layout.
+ * a column's order, and a day's name.
  */
 
 import { describe, expect, test } from "vitest";
@@ -9,15 +9,12 @@ import {
   ancestors,
   dayLabel,
   dirOf,
-  edgeWidth,
   fileHref,
   folderHref,
   folderLabel,
   folderOfValue,
   hrefOf,
   legacyHref,
-  MAP_BOX,
-  mapLayout,
   needGroup,
   needSlug,
   needsHref,
@@ -39,7 +36,7 @@ describe("every place has one address", () => {
     expect(hrefOf({ root: "concepts", file: "deploys/rollback" })).toBe(
       "/dashboard/concepts/deploys/rollback",
     );
-    expect(hrefOf({ root: "concepts", map: true })).toBe("/dashboard/concepts?view=map");
+    expect(hrefOf({ root: "concepts", map: true })).toBe("/dashboard/concepts");
     expect(hrefOf({ root: "needs", group: "merges", item: "p1" })).toBe(
       "/dashboard/needs/merges/p1",
     );
@@ -155,7 +152,9 @@ describe("links from before the explorer", () => {
 
   test("today's addresses stay", () => {
     expect(legacyHref("/dashboard")).toBeNull();
-    expect(legacyHref("/dashboard/concepts", { sort: "name", view: "map" })).toBeNull();
+    expect(legacyHref("/dashboard/concepts", { sort: "name" })).toBeNull();
+    // The map of folders is gone: its address is the list.
+    expect(legacyHref("/dashboard/concepts", { view: "map" })).toBe("/dashboard/concepts");
     expect(legacyHref("/dashboard/concepts/deploys/rollback", { tab: "concepts" })).toBeNull();
   });
 });
@@ -199,66 +198,6 @@ describe("History's days", () => {
     expect(tzOf("-60")).toBe(-60);
     expect(tzOf("x")).toBe(0);
     expect(tzOf("99999")).toBe(0);
-  });
-});
-
-describe("the map", () => {
-  const nodes = [
-    { path: "api", total: 20 },
-    { path: "billing", total: 5 },
-    { path: "deploys", total: 10 },
-    { path: "oncall", total: 10 },
-  ];
-  const edges = [
-    { from: "api", to: "billing", count: 4 },
-    { from: "deploys", to: "oncall", count: 2 },
-    { from: "api", to: "deploys", count: 1 },
-  ];
-
-  test("the same every time, whatever order the folders come in", () => {
-    const a = mapLayout(nodes, edges);
-    expect(mapLayout([...nodes].reverse(), [...edges].reverse())).toEqual(a);
-    expect(a).toHaveLength(4);
-  });
-
-  test("the most connected folder in the middle, everything inside the box", () => {
-    const placed = mapLayout(nodes, edges);
-    expect(placed[0]).toMatchObject({ path: "api", x: MAP_BOX.width / 2, y: MAP_BOX.height / 2 });
-    for (const p of placed) {
-      expect(p.x - p.r).toBeGreaterThanOrEqual(0);
-      expect(p.x + p.r).toBeLessThanOrEqual(MAP_BOX.width);
-      expect(p.y - p.r).toBeGreaterThanOrEqual(0);
-      expect(p.y + p.r + 24).toBeLessThanOrEqual(MAP_BOX.height);
-    }
-  });
-
-  test("a bigger folder is a bigger circle, within bounds; none overlap", () => {
-    const placed = mapLayout(nodes, edges);
-    const r = (path: string) => placed.find((p) => p.path === path)?.r ?? 0;
-    expect(r("api")).toBeGreaterThan(r("deploys"));
-    expect(r("deploys")).toBeGreaterThan(r("billing"));
-    expect(r("api") / r("billing")).toBeLessThan(3);
-    for (const a of placed) {
-      for (const b of placed) {
-        if (a.path < b.path) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.r + b.r);
-      }
-    }
-  });
-
-  test("many folders still fit, in two rings", () => {
-    const many = Array.from({ length: 30 }, (_, i) => ({ path: `f${i}`, total: i + 1 }));
-    const placed = mapLayout(many, []);
-    expect(new Set(placed.map((p) => `${p.x}:${p.y}`)).size).toBe(30);
-    expect(mapLayout([], [])).toEqual([]);
-    expect(mapLayout([{ path: "a", total: 1 }], [])).toHaveLength(1);
-  });
-
-  test("a line's width follows its links, in three steps", () => {
-    expect(edgeWidth(4, 4)).toBe(8);
-    expect(edgeWidth(3, 4)).toBe(8);
-    expect(edgeWidth(2, 4)).toBe(4);
-    expect(edgeWidth(1, 4)).toBe(1.5);
-    expect(edgeWidth(0, 4)).toBe(1.5);
   });
 });
 

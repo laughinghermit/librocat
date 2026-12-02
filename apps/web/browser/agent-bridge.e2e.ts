@@ -81,7 +81,6 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   expect(page.find((c) => c.label === "Search this library")).toMatchObject({ component: "input" });
   // Reading and moving around ask nothing; what changes something says so before the agent tries.
   expect(page.find((c) => c.label === "ops, folder, 1 concept")?.confirm).toBeUndefined();
-  expect(page.find((c) => c.label === "Map")?.confirm).toBeUndefined();
 
   expect(await act(browser, [{ ref: "Files, 0 files", action: "press" }])).toMatchObject({
     ok: true,
@@ -94,10 +93,6 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   // A column's heading orders the list.
   expect(await act(browser, [{ ref: "Name", action: "press" }])).toMatchObject({ ok: true });
   await expect(browser).toHaveURL(/sort=name/, { timeout: 20_000 });
-  // The map's folders are links too, named as their rows are.
-  expect(await act(browser, [{ ref: "Map", action: "press" }])).toMatchObject({ ok: true });
-  await expect(browser).toHaveURL(/view=map/, { timeout: 20_000 });
-  await expect(browser.locator('svg a[aria-label="auth, folder, 1 concept"]')).toHaveCount(1);
   // A search's results carry "Ask Libro", which spends a credit: the person is asked first.
   await app.open("/dashboard/search?q=deploy");
   await expect(screen.getByRole("link", "How we deploy")).toBeVisible({ timeout: 20_000 });

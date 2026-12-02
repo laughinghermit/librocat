@@ -495,7 +495,7 @@ describe("the readers' pure parts", () => {
 describe("addresses", () => {
   test("every place has one", () => {
     expect(locationHref({ root: "concepts" })).toBe("/dashboard/concepts");
-    expect(locationHref({ root: "concepts", map: true })).toBe("/dashboard/concepts?view=map");
+    expect(locationHref({ root: "concepts", map: true })).toBe("/dashboard/concepts");
     expect(locationHref({ root: "concepts", folder: "platform/run books" })).toBe(
       "/dashboard/folders/platform/run%20books",
     );

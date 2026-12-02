@@ -236,7 +236,7 @@ the dashboard is where a person reads it and makes the calls only a
 person makes (access, billing, approvals).
 
 - **The Library is a file explorer** (docs/design.md, "The explorer";
-  the functions are under "The explorer: folders, files, and the map"
+  the functions are under "The explorer: folders and files"
   below). There is no bar across the window: a side bar runs its height
   (the library selector with librocat's mark at its top, the tree, the
   account and Settings at its foot), and the pane beside it has one
@@ -261,7 +261,6 @@ person makes (access, billing, approvals).
   | Place | Address | Call |
   | --- | --- | --- |
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
-  | The map | `/dashboard/concepts?view=map` | `explorer.map` |
   | A concept | `/dashboard/concepts/<id>` (`?rev=N` a version) | `dashboard.concept` |
   | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` (an item with a diff or a draft to read), `/needs/<group>?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
   | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` | `explorer.files`; a file its own |
@@ -292,10 +291,6 @@ person makes (access, billing, approvals).
   that leads back to the folder on the page the person left, with its
   title, its text, and one closed "Details" (a concept's type, folder,
   tags, links, files and versions).
-- **The map** (Concepts' root, List | Map): the top folders as circles
-  sized by their concepts, joined where their concepts link, thicker for
-  more; each circle a link to its folder. The layout is computed from the
-  counts, the same every time (`mapLayout`), with no library for it.
 - **Needs you: agents and Libro prepare, a person approves.** Each item
   says who works it (`route`, `convex/routing.ts`). What is ready for the
   person (`route: "person"`) is grouped by what they are asked to do:
@@ -436,8 +431,7 @@ without the person:
 - **Free**: reading and moving around. The explorer's tree (its roots,
   folders and kinds are links; opening a branch, showing the tree on a
   phone, resizing it), a list's rows, a column heading that sorts, a row's
-  menu (Open, Copy link, Copy id), pages, the breadcrumb, Concepts' List
-  and Map and the map's folders (each a link, named as its row is), a
+  menu (Open, Copy link, Copy id), pages, the breadcrumb, a
   file's Details, the search field, Settings' tabs, "Show all", Copy
   link, the library selector, Connect and its copy buttons, typing in a
   form's field (it saves nothing), and the Reload a tab left open over a
@@ -930,7 +924,7 @@ made in one project is still found from another. Every shelf gets a finding
 aid. Make a second library only when access must differ (a client under
 NDA, personal vs employer), never to get a per-project view.
 
-## The explorer: folders, files, and the map
+## The explorer: folders and files
 
 The dashboard's Library reads like a file explorer: a search bar, and four
 roots. **Needs you** (what waits for the person, by group, and what waits
@@ -976,7 +970,9 @@ allowed:
   on), by when each was written, so an import's changes show on their day.
 - `map()`: the top folders (the 60 largest) and the pairs between them (the
   300 most connected), deeper folders rolled up to their top ones, both
-  ways summed.
+  ways summed. Nothing calls it since 2026-12-02 (the dashboard's Map view
+  was removed; `?view=map` goes to the list); kept one release for tabs
+  opened before, then removed. `folderLinks` stays: "Connected to" reads it.
 
 Connections from an open folder roll up to the folders beside its line:
 from `api/auth`, a link into `api/keys/rotation` shows as `api/keys`, one

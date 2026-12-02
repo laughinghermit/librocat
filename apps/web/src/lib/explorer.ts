@@ -2,10 +2,10 @@
  * The explorer's addresses and its pure parts (docs/design.md, "The
  * explorer"; docs/cloud.md, "The dashboard"): where each folder and file
  * lives, what an old link becomes, where an address sits in the tree, the
- * words a row is read by, and the map's layout. No request, no React.
+ * words a row is read by. No request, no React.
  *
  *   /dashboard                         Needs you while something waits, else Concepts
- *   /dashboard/concepts                Concepts' root        (?view=map: the map)
+ *   /dashboard/concepts                Concepts' root
  *   /dashboard/folders/<path>          a folder, at any depth
  *   /dashboard/concepts/<id>           a concept, the file   (?rev=N: that version)
  *   /dashboard/needs[/<group>]         Needs you, a group    (approve, merges, confirm, retire, agent)
@@ -280,7 +280,9 @@ export function legacyHref(pathname: string, q: Query = {}): string | null {
     return historyHref(/^\d{4}-\d{2}-\d{2}$/.test(q.group ?? "") ? q.group : undefined);
   if (q.q?.trim()) return searchHref(q.q.trim());
   if (q.shelf) return folderHref(q.shelf === "/" ? "" : q.shelf);
-  if (q.tab === "concepts" || q.view === "recent" || q.view === "shelves") return CONCEPTS;
+  // `view=map`: the map of folders, removed 2026-12-02; each folder's "Connected to" is the graph.
+  if (q.tab === "concepts" || q.view === "recent" || q.view === "shelves" || q.view === "map")
+    return CONCEPTS;
   return null;
 }
 
@@ -353,89 +355,4 @@ export const todayFor = (tz: number, now = Date.now()) =>
 export function tzOf(value: string | undefined): number {
   const m = Math.round(Number(value));
   return Number.isFinite(m) && Math.abs(m) <= 14 * 60 ? m : 0;
-}
-
-// ---- the map ----------------------------------------------------------------
-
-export type MapNode = { path: string; total: number };
-export type MapEdge = { from: string; to: string; count: number };
-
-/** A folder on the map: its centre and radius, in a 1000 × 600 box. */
-export type Placed = MapNode & { x: number; y: number; r: number };
-
-export const MAP_BOX = { width: 1000, height: 600 } as const;
-
-/**
- * The map's layout, the same every time for the same folders: no physics.
- * The most connected folder sits in the middle, the rest on an ellipse
- * around it (a second, wider one past twelve), in the order that keeps
- * each beside what it links to most; a circle's area follows its count,
- * within bounds, so the largest is never more than three times the
- * smallest across. Pure.
- */
-export function mapLayout(nodes: MapNode[], edges: MapEdge[]): Placed[] {
-  if (nodes.length === 0) return [];
-  const { width, height } = MAP_BOX;
-  const weight = new Map<string, number>(nodes.map((nd) => [nd.path, 0]));
-  for (const e of edges) {
-    weight.set(e.from, (weight.get(e.from) ?? 0) + e.count);
-    weight.set(e.to, (weight.get(e.to) ?? 0) + e.count);
-  }
-  const most = Math.max(...nodes.map((nd) => nd.total), 1);
-  const radius = (total: number) => 20 + 28 * Math.sqrt(Math.max(0, total) / most);
-  const ranked = [...nodes].sort(
-    (a, b) =>
-      (weight.get(b.path) ?? 0) - (weight.get(a.path) ?? 0) ||
-      b.total - a.total ||
-      (a.path < b.path ? -1 : 1),
-  );
-  const [hub, ...rest] = ranked as [MapNode, ...MapNode[]];
-  if (rest.length === 0) return [{ ...hub, x: width / 2, y: height / 2, r: radius(hub.total) }];
-  // Around the hub: each next to the one before it that it shares the most links with.
-  const between = (a: string, b: string) =>
-    edges.find((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a))?.count ?? 0;
-  const ring: MapNode[] = [];
-  const left = [...rest];
-  while (left.length) {
-    const last = ring.at(-1);
-    let pick = 0;
-    if (last) {
-      for (let i = 1; i < left.length; i++) {
-        if (
-          between(last.path, (left[i] as MapNode).path) >
-          between(last.path, (left[pick] as MapNode).path)
-        ) {
-          pick = i;
-        }
-      }
-    }
-    ring.push(...left.splice(pick, 1));
-  }
-  const INNER = 12;
-  const placed: Placed[] = [{ ...hub, x: width / 2, y: height / 2, r: radius(hub.total) }];
-  const rings = [ring.slice(0, INNER), ring.slice(INNER)];
-  rings.forEach((members, k) => {
-    const rx = width * (k === 0 ? 0.33 : 0.45);
-    const ry = height * (k === 0 ? 0.33 : 0.44);
-    members.forEach((nd, i) => {
-      const angle = -Math.PI / 2 + (2 * Math.PI * (i + (k === 0 ? 0 : 0.5))) / members.length;
-      placed.push({
-        ...nd,
-        x: Math.round(width / 2 + rx * Math.cos(angle)),
-        y: Math.round(height / 2 + ry * Math.sin(angle)),
-        r: k === 0 ? radius(nd.total) : Math.min(radius(nd.total), 28),
-      });
-    });
-  });
-  return placed;
-}
-
-/**
- * A line's width on the map for `count` links, in three steps a glance
- * tells apart (thin, medium, heavy), by its share of the most connected
- * pair's. Pure.
- */
-export function edgeWidth(count: number, most: number): 1.5 | 4 | 8 {
-  const share = Math.max(0, count) / Math.max(1, most);
-  return share > 2 / 3 ? 8 : share > 1 / 3 ? 4 : 1.5;
 }

@@ -7,6 +7,8 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- The map of folders is gone from Concepts: each folder's "Connected to"
+  line is the graph. `?view=map` opens the list.
 - A change request is one page: every change a section under one
   decision, at the pane's width. A changed file in the tree goes to its
   section; the per-change pages redirect there.
