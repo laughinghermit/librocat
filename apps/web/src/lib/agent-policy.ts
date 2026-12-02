@@ -34,7 +34,7 @@ export const CONTROLS = {
   "library.switch": { tier: "free" }, // the library selector
   "library.search": { tier: "free" },
   "library.filter": { tier: "free" }, // Filter and order
-  "library.row": { tier: "free" }, // a row opening in place, "Show more"
+  "library.row": { tier: "free" }, // a row opening in place, a short list's "Show all" toggle
   "library.view": { tier: "free" }, // a file's Preview and Text, a plan's Monthly or Annual
   "account.menu": { tier: "free" }, // the top bar's account menu (its Sign out is person-only)
   "connect.open": { tier: "free" }, // Connect an agent, its agents' tabs

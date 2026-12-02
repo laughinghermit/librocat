@@ -86,11 +86,11 @@ test("the Library to a browser agent: its tabs, search and rows; a tab and a sea
 
   expect(await act(browser, [{ ref: "Files 0", action: "press" }])).toMatchObject({ ok: true });
   await expect(screen.getByRole("textbox", "Search files")).toBeVisible({ timeout: 10_000 });
+  // A tab is a link: its panel's search is on the page once it has opened.
+  expect(await act(browser, [{ ref: "Concepts 2", action: "press" }])).toMatchObject({ ok: true });
+  await expect(screen.getByRole("textbox", "Search concepts")).toBeVisible({ timeout: 10_000 });
   expect(
-    await act(browser, [
-      { ref: "Concepts 2", action: "press" },
-      { ref: "Search concepts", action: "setValue", args: ["deploy"] },
-    ]),
+    await act(browser, [{ ref: "Search concepts", action: "setValue", args: ["deploy"] }]),
   ).toMatchObject({ ok: true });
   await expect(screen.getByText("How we deploy")).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByText("Sessions last a week")).toBeHidden();
@@ -131,7 +131,7 @@ test("a write waits for the person's Allow, which the agent can't give, and Undo
   await screen.getByRole("button", "Allow").tap();
   expect(await allowed).toMatchObject({ ok: true });
   await expect(approvals).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
-  await expect(screen.getByText("Changed by your agent")).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByText("Changed by your agent").first()).toBeVisible({ timeout: 10_000 });
   await app.screenshot("agent-undo");
   await screen.getByRole("button", "Undo").tap();
   await expect(approvals).toHaveAttribute("aria-checked", "false", { timeout: 10_000 });

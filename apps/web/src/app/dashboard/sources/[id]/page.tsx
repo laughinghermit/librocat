@@ -11,6 +11,7 @@ import { DeleteSource } from "@/components/delete-source";
 import { DoneToast } from "@/components/done-toast";
 import { DownloadParts } from "@/components/download-parts";
 import { ErrorAlert } from "@/components/error-alert";
+import { LocalDate } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { RefreshWhile } from "@/components/refresh-while";
@@ -29,7 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONCEPTS, FILES, REVIEW } from "@/lib/hrefs";
 import { getMe, type IndexCredits, originOf, readSource, sourceHref } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
-import { formatBytes, formatDate, stillReading } from "@/lib/utils";
+import { formatBytes, stillReading } from "@/lib/utils";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -210,7 +211,12 @@ export default async function SourcePage(props: Props) {
       <PageHeader
         back={BACK[back ?? ""] ?? FILES_BACK}
         title={src.title}
-        description={`${[...originOf(src).split(" · "), fileSize].join(", ")}. Added ${dateOf(src.updated_at)}.`}
+        description={
+          <>
+            {[...originOf(src).split(" · "), fileSize].join(", ")}. Added{" "}
+            <LocalDate at={src.updated_at} />.
+          </>
+        }
       >
         {actions}
       </PageHeader>
@@ -304,5 +310,3 @@ export default async function SourcePage(props: Props) {
 /** What to tell an agent to draw concepts from a source. */
 const derivePrompt = (title: string) =>
   `Read the source '${title}' in librocat and save what matters as concepts.`;
-
-const dateOf = formatDate;
