@@ -422,8 +422,8 @@ describe("what Libro understood", () => {
 
 describe("the readers' pure parts", () => {
   test("each kind of waiting has its Needs you address", () => {
-    expect(locationHref(needsLocation("approve"))).toBe("/dashboard/needs/approve");
-    expect(locationHref(needsLocation("stale"))).toBe("/dashboard/needs/agent");
+    expect(locationHref(needsLocation("approve"))).toBe("/dashboard/needs?kind=approve");
+    expect(locationHref(needsLocation("stale"))).toBe("/dashboard/needs?kind=agent");
     expect(locationHref(needsLocation("any"))).toBe("/dashboard/needs");
   });
 
@@ -496,7 +496,7 @@ describe("the readers' pure parts", () => {
       },
       "https://librocat.test/",
     );
-    expect(r.list?.link).toBe("https://librocat.test/dashboard/needs/approve");
+    expect(r.list?.link).toBe("https://librocat.test/dashboard/needs?kind=approve");
     expect(r.stats?.facts.map((f) => f.link)).toEqual([
       "https://librocat.test/dashboard/files",
       undefined,
@@ -520,7 +520,7 @@ describe("addresses", () => {
     expect(locationHref({ root: "files", kind: "pdf" })).toBe("/dashboard/files/pdf");
     expect(locationHref({ root: "files", file: "s1" })).toBe("/dashboard/files/all/s1");
     expect(locationHref({ root: "history", day: "2026-12-01", tz: 480 })).toBe(
-      "/dashboard/history/2026-12-01?tz=480",
+      "/dashboard/history?day=2026-12-01&tz=480",
     );
     expect(locationHref({ root: "search", q: "roll back" })).toBe(
       "/dashboard/search?q=roll%20back",

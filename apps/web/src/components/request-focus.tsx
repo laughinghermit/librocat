@@ -63,8 +63,8 @@ export function RequestFocus({
   }, [known]);
   if (!several) return null;
   return at ? (
-    <Here value={`part:${at}`} parent={`needs/approve/${request}`} />
+    <Here value={`part:${at}`} parent={`needs/${request}`} />
   ) : (
-    <Here value={`needs/approve/${request}`} parent="needs/approve" />
+    <Here value={`needs/${request}`} parent="needs" />
   );
 }

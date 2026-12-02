@@ -81,6 +81,14 @@ export async function signIn(
  * its window. `rows` on the page, `over` px the page scrolls (0: it fits),
  * `foot` px from the page numbers to the window's last line.
  */
+/**
+ * Opens one of the tree's roots in place, by its chevron (the row itself
+ * would also go there): the tree starts with every folder closed.
+ */
+export async function openRoot(browser: Browser, root: "needs" | "concepts" | "files") {
+  await browser.locator(`[role="tree"] a[href="/dashboard/${root}"] > :first-child`).tap();
+}
+
 export const fitted = () =>
   new Promise<{ rows: number; over: number; foot: number }>((done, fail) => {
     const seen = <T extends Element>(q: string) =>

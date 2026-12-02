@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ConceptFacts, ConceptView, conceptPage } from "@/components/concept-view";
 import { ErrorAlert } from "@/components/error-alert";
 import { FileHead, Pane } from "@/components/explorer-pane";
@@ -9,12 +9,13 @@ export const metadata = { title: "History | librocat" };
 
 type Props = {
   params: Promise<{ day?: string[] }>;
-  searchParams: Promise<{ tz?: string; after?: string; from?: string }>;
+  searchParams: Promise<{ tz?: string; day?: string; after?: string; from?: string }>;
 };
 
 /**
- * History (`/dashboard/history`), one day of it (`/2026-12-01`), or one
- * change of that day (`/2026-12-01/<revision>/<concept id>`): the concept's
+ * History (`/dashboard/history`), one timeline (`?day=2026-12-01`: that
+ * day's changes; the old `/2026-12-01` goes there), or one change
+ * (`/2026-12-01/<revision>/<concept id>`): the concept's
  * document as that version left it, under History's own way back, with
  * that version's facts and the way to the current one in the side bar. `?tz=` is the
  * viewer's minutes behind UTC.
@@ -36,9 +37,8 @@ export default async function HistoryPage({ params, searchParams }: Props) {
         here={
           concept
             ? {
-                value: `change:${rev}/${id}`,
-                parent: `history/${named}`,
-                name: concept.title || id,
+                // History lists nothing under it in the tree: its own row is marked.
+                value: "history",
               }
             : undefined
         }
@@ -55,12 +55,15 @@ export default async function HistoryPage({ params, searchParams }: Props) {
           </div>
         ) : (
           <>
-            <FileHead title={concept.title || id} />
+            <FileHead title={concept.title || id} gist={concept.description || undefined} />
             <ConceptView id={id} page={data} />
           </>
         )}
       </Pane>
     );
   }
-  return <HistoryPane day={named} tz={tzOf(sp.tz)} params={sp} />;
+  // A day was a folder once: its address is the timeline from that day.
+  if (named) redirect(historyHref(named, tz));
+  const on = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : undefined;
+  return <HistoryPane day={on} tz={tz} params={sp} />;
 }

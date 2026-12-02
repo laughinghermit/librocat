@@ -197,8 +197,8 @@ test("a decision in Needs you waits for the person: refused, the item stays", as
   await withWebMCP(browser);
   const who = await signIn(browser, "bridge-needs", "team");
   await askUnanswered(who, "rollback runbook");
-  await app.open("/dashboard/needs/agent");
-  // The question waits for an agent, in its own folder, with a Dismiss on its row.
+  await app.open("/dashboard/needs");
+  // The question waits for an agent, last in Needs you's one list, with a Dismiss on its row.
   await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
   // By its ref: the row's own link reads "… Dismiss" too, and a name two components share is refused.
   const button = (await snapshot(browser)).find(
@@ -211,6 +211,6 @@ test("a decision in Needs you waits for the person: refused, the item stays", as
   ).toBeVisible({ timeout: 10_000 });
   await screen.getByRole("button", "Don't allow").tap();
   expect((await dismiss).ok).toBe(false);
-  await app.open("/dashboard/needs/agent");
+  await app.open("/dashboard/needs");
   await expect(screen.getByText(/rollback runbook/).first()).toBeVisible({ timeout: 20_000 });
 });

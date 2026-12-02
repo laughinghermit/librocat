@@ -38,9 +38,7 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
     screen.getByRole("navigation", "Breadcrumb").getByText("Needs you", { exact: true }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 1 item")).toBeVisible();
-  // Needs you lists its groups; the request is in Approve changes, marked as a new file.
-  await screen.getByRole("link", "Approve changes, folder, 1 item").first().tap();
-  await expect(browser).toHaveURL(/\/dashboard\/needs\/approve$/, { timeout: 20_000 });
+  // Needs you is one list; the request is in it, a change request marked as a new file.
   const row = screen.getByRole("link", /^New concept: /).first();
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(
@@ -53,8 +51,8 @@ test("Approve changes: an agent's new concept waits in Needs you until an admin 
   await expect(screen.getByRole("region", "Deploy freeze, New concept")).toBeVisible();
   await expect(screen.getByRole("link", "Changes")).toBeHidden();
   await expect(
-    screen.getByRole("navigation", "Breadcrumb").getByRole("link", "Approve changes"),
-  ).toHaveAttribute("href", "/dashboard/needs/approve");
+    screen.getByRole("navigation", "Breadcrumb").getByRole("link", "Needs you"),
+  ).toHaveAttribute("href", "/dashboard/needs");
   // The note's field isn't on screen until Send back or Reject is chosen; Approve needs none.
   await expect(screen.getByRole("textbox")).toBeHidden();
   await screen.getByRole("button", "Send back").tap();

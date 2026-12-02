@@ -93,9 +93,11 @@ import {
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
 export type TreeRoots = {
   needs: number;
+  /** What waits for an agent: listed under Needs you too, after the person's. */
+  waiting: number;
   concepts: number;
   files: number;
-  /** What's under Needs you, Concepts and Files (lib/tree-nodes.ts); History's days are read when it opens. */
+  /** What's under Concepts and Files (lib/tree-nodes.ts); Needs you's items are read when it opens. History has nothing under it. */
   kids: Record<string, TreeChildren>;
   /** What waits for the person: the concepts it names, and how many items beneath each folder. */
   marks: {
@@ -527,6 +529,7 @@ export function TreeToggle() {
       variant="ghost"
       size="icon-sm"
       aria-label="Side bar"
+      title="Show or hide the side bar"
       className="-ml-1.5"
       {...agentMark("library.tree")}
       onClick={toggle}
@@ -644,7 +647,7 @@ function ExplorerTree() {
     (item: string) => {
       const was = asked.current.get(item);
       if (was) return was;
-      const read = treeChildren(item, new Date().getTimezoneOffset()).then(learn, (exc) => {
+      const read = treeChildren(item).then(learn, (exc) => {
         asked.current.delete(item);
         throw exc;
       });
@@ -792,8 +795,12 @@ function ExplorerTree() {
                   <TreeItemSpacer />
                   {FILE_ICONS[n.icon ?? "concept"]}
                   <span className="truncate">{n.name}</span>
-                  {n.mark && <ChangeLetter mark={n.mark} className="ml-auto" />}
-                  {mark && <NeedsDot label={mark} className={n.mark ? undefined : "ml-auto"} />}
+                  {/* One slot at the row's right edge, as an editor's decorations: its letter, else its dot. */}
+                  {(n.mark || mark) && (
+                    <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
+                      {n.mark ? <ChangeLetter mark={n.mark} /> : mark && <NeedsDot label={mark} />}
+                    </span>
+                  )}
                   <LinkPending />
                 </TreeItemLabel>
               </TreeItem>
@@ -815,7 +822,11 @@ function ExplorerTree() {
                 {n.branch ? <TreeItemIndicator onClick={stay} /> : <TreeItemSpacer />}
                 {open && n.branch ? <FolderOpen /> : <Folder />}
                 <span className="truncate">{n.name}</span>
-                {mark && <NeedsDot label={mark} className="ml-auto" />}
+                {mark && (
+                  <span className="ml-auto flex w-4 shrink-0 items-center justify-center">
+                    <NeedsDot label={mark} />
+                  </span>
+                )}
                 <LinkPending />
               </TreeItemLabel>
               {n.branch && known[n.value] && <TreeGroup>{inside(n.value)}</TreeGroup>}
@@ -858,8 +869,12 @@ function ExplorerTree() {
         loadChildren={(item: string) => load(item)}
       >
         {ROOTS.map((r) => {
-          // History's days are read when it opens; the other roots' folders came with the tree.
-          const branch = r.value === "history" || (known[r.value]?.nodes.length ?? 0) > 0;
+          // Needs you's items are read when it opens; Concepts' and Files' folders came with
+          // the tree; History is one timeline, with nothing under it.
+          const branch =
+            r.value === "needs"
+              ? roots.needs + roots.waiting > 0
+              : r.value !== "history" && (known[r.value]?.nodes.length ?? 0) > 0;
           const n = counts[r.value];
           return (
             <TreeItem key={r.value} value={r.value} branch={branch} label={r.name}>
@@ -885,7 +900,9 @@ function ExplorerTree() {
                 <Count n={n} waiting={r.value === "needs" && roots.decides} />
                 {/* Closed, Concepts still says something waits inside it. */}
                 {r.value === "concepts" && roots.marks.concepts.length > 0 && (
-                  <NeedsDot label={needsMark(roots.marks.concepts.length, true) ?? "Needs you"} />
+                  <span className="flex w-4 shrink-0 items-center justify-center">
+                    <NeedsDot label={needsMark(roots.marks.concepts.length, true) ?? "Needs you"} />
+                  </span>
                 )}
                 <LinkPending />
               </TreeItemLabel>

@@ -17,6 +17,7 @@ import {
   GridCell,
   type GridCellKind,
   GridColumn,
+  GridGroup,
   GridHead,
   GridName,
   GridOpens,
@@ -55,6 +56,8 @@ export type ListRow = {
   cells: ReactNode[];
   /** In the `actions` column: the row's buttons (a row with none shows its cell there). */
   actions?: ReactNode;
+  /** Not a row of its own: a heading over the rows after it (History's dates), its `name` the words. */
+  heading?: boolean;
 };
 
 /** A column: its name, what its cells hold (none: the name's own), and what pressing it orders the list by. */
@@ -195,37 +198,41 @@ export function ListRows({
         ))}
         {opens && <GridOpens />}
       </GridHead>
-      {rows.slice(from, to).map((r) => (
-        <GridRow
-          key={r.key}
-          data-row-key={r.key}
-          tall={r.line !== undefined}
-          menu={r.href ? { href: r.href, id: r.id } : undefined}
-          focused={focus === r.key}
-          decides={Boolean(r.actions)}
-        >
-          <GridName
-            href={r.href || undefined}
-            icon={r.media ?? ICONS[r.icon]}
-            label={r.label}
-            line={r.line}
-            mark={r.mark}
-            badge={r.badge}
+      {rows.slice(from, to).map((r) =>
+        r.heading ? (
+          <GridGroup key={r.key}>{r.name}</GridGroup>
+        ) : (
+          <GridRow
+            key={r.key}
+            data-row-key={r.key}
+            tall={r.line !== undefined}
+            menu={r.href ? { href: r.href, id: r.id } : undefined}
+            focused={focus === r.key}
+            decides={Boolean(r.actions)}
           >
-            {r.name}
-          </GridName>
-          {shown.map((c) =>
-            c.kind === "actions" && r.actions ? (
-              <GridActions key={c.label}>{r.actions}</GridActions>
-            ) : (
-              <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
-                {r.cells[c.i]}
-              </GridCell>
-            ),
-          )}
-          {opens && <GridOpens shown={r.icon === "folder"} />}
-        </GridRow>
-      ))}
+            <GridName
+              href={r.href || undefined}
+              icon={r.media ?? ICONS[r.icon]}
+              label={r.label}
+              line={r.line}
+              mark={r.mark}
+              badge={r.badge}
+            >
+              {r.name}
+            </GridName>
+            {shown.map((c) =>
+              c.kind === "actions" && r.actions ? (
+                <GridActions key={c.label}>{r.actions}</GridActions>
+              ) : (
+                <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
+                  {r.cells[c.i]}
+                </GridCell>
+              ),
+            )}
+            {opens && <GridOpens shown={r.icon === "folder"} />}
+          </GridRow>
+        ),
+      )}
     </Grid>
   );
 }

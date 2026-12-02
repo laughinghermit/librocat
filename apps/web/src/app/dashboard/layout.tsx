@@ -17,7 +17,7 @@ import { getLibraries, getMe, getTree, libraryItems, type Me, mcpUrl } from "@/l
 import { requireSession } from "@/lib/require-session";
 import { selfHost } from "@/lib/self-host";
 import { indexOveragePrice, usd } from "@/lib/site";
-import { folderKids, kindNodes, needGroups } from "@/lib/tree-nodes";
+import { folderKids, kindNodes } from "@/lib/tree-nodes";
 import { formatBytes } from "@/lib/utils";
 
 // A person's own library: never in a search engine.
@@ -72,10 +72,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
         selfHost={selfHost}
         roots={{
           needs: tree.needs.count,
+          waiting: tree.needs.agent,
           concepts: tree.concepts.total,
           files: tree.files.total,
           kids: {
-            needs: { nodes: needGroups(tree.needs.groups, tree.needs.agent) },
             ...folderKids("", tree.concepts.folders, tree.concepts.files, tree.concepts.unfiled),
             files: { nodes: kindNodes(tree.files.kinds) },
           },

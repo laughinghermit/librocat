@@ -144,6 +144,7 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
                 <span className="text-muted-foreground">
                   {" · "}
                   {r.libro ? "Libro" : [r.person, r.agent].filter(Boolean).join(", ") || "An agent"}
+                  {r.imported_at ? ", imported" : ""}
                 </span>
               </NavLink>
             </FactItem>
@@ -182,10 +183,21 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
   }
   return (
     <Facts stacked>
-      {concept.description && <Fact name="Description">{concept.description}</Fact>}
       {folder}
-      <Fact name="Type">{concept.type}</Fact>
       {concept.tags.length > 0 && <Fact name="Tags">{concept.tags.join(", ")}</Fact>}
+      {outbound.length > 0 && (
+        <Fact name="Links to">
+          <Linked
+            items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
+          />
+        </Fact>
+      )}
+      {inbound.length > 0 && (
+        <Fact name="Linked from">
+          <Linked items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
+        </Fact>
+      )}
+      {versions}
       {concept.stale_after && (
         <Fact name="Review by">
           {formatDate(concept.stale_after.slice(0, 10))}
@@ -205,19 +217,6 @@ export function ConceptFacts({ id, page }: { id: string; page: Page }) {
           </FactList>
         </Fact>
       )}
-      {outbound.length > 0 && (
-        <Fact name="Links to">
-          <Linked
-            items={outbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: exists(nid) }))}
-          />
-        </Fact>
-      )}
-      {inbound.length > 0 && (
-        <Fact name="Linked from">
-          <Linked items={inbound.map((nid) => ({ id: nid, title: titleOf(nid), ok: true }))} />
-        </Fact>
-      )}
-      {versions}
     </Facts>
   );
 }

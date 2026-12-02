@@ -74,17 +74,21 @@ export function Pane({
 }
 
 /**
- * A file alone in the pane: its title in the book face, at most one muted
- * line under it, then the document, in the pane's one centred column
+ * A file alone in the pane: its title in the book face, its gist (a
+ * concept's description: what it says, in a line), at most one muted line
+ * of who and when, then the document, in the pane's one centred column
  * (72 characters or so: `Pane file`).
  */
 export function FileHead({
   title,
   badges,
+  gist,
   meta,
 }: {
   title: string;
   badges?: ReactNode;
+  /** What the file says, in a line: under the title, and nowhere else. */
+  gist?: string;
   meta?: ReactNode;
 }) {
   return (
@@ -97,6 +101,7 @@ export function FileHead({
           </span>
         )}
       </h1>
+      {gist && <p className="text-base text-pretty text-muted-foreground">{gist}</p>}
       {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
     </header>
   );

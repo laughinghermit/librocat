@@ -1,6 +1,6 @@
 /**
  * The folders open in the explorer's tree, as a set of their values
- * (`needs`, `needs/confirm`, `concepts/api/auth`, `files/pdf`): one level
+ * (`needs`, `concepts`, `concepts/api/auth`, `files/pdf`): one level
  * opens at a time. Opening a folder adds it alone, so its own folders show
  * closed; closing one forgets everything under it, so it opens again one
  * level deep; and only the way down to where the screen is opens by itself.
