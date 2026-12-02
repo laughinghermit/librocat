@@ -1,34 +1,52 @@
 /**
- * Managing a library: its name, Approve changes, and people's roles. One set of rules for both doors: the dashboard's own mutations
+ * Managing a library: its name, Approve changes, inviting people, and their
+ * roles. One set of rules for both doors: the dashboard's own mutations
  * (workspaces.renameLibrary, changes.setApprovals, team.setRole), which a
  * person runs, and the MCP's `manage_library` (mcp.ts manage), which their
  * agent runs as them, in the library it signed in to. Each change is an
  * Admin's: the role is read here, from the library, never taken from a
  * call's arguments.
  *
- * Inviting stays an Admin's, in the dashboard (Settings › Team): an agent
- * never reads the share link (docs/cloud.md), so `invite` says where.
+ * Inviting by email is the agent's door only: an agent never reads the
+ * dashboard's share link (docs/cloud.md), so it names the person instead,
+ * and librocat emails them a link that only their address can use, for
+ * INVITE_DAYS days (team.accept checks both).
  *
  * The rules a change follows and the sentence that previews it are pure,
  * for the unit tests (tests/manage.test.ts).
  */
 
-import { ConvexError } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { internalAction, internalMutation } from "./_generated/server";
+import { sendEmail } from "./email";
+import { limitInvites } from "./limits";
 import { pausedIn, type Role, roleIn } from "./membership";
+import { seatsOf } from "./model";
 import { peopleOf } from "./people";
+import { teamHomeOf, teamPeople } from "./teamCover";
+
+/** How long an emailed invite works. */
+export const INVITE_DAYS = 7;
+export const DAY_MS = 86_400_000;
+
+/** What a library on one seat is told when someone would be invited. */
+export const INVITES_NEED_TEAM = "invites need the Team plan: choose it on the Billing page";
 
 /** What one manage_library call asks for. Roles as people say them. */
 export type ManageRequest =
   | { action: "rename"; name: string }
   | { action: "set_approvals"; on: boolean }
+  | { action: "invite"; email: string; role: "editor" | "reader" }
   | { action: "set_role"; person: string; role: Role };
 
 /** Each action, as the sentence that refuses it says it. */
 const VERBS: Record<ManageRequest["action"], string> = {
   rename: "rename it",
   set_approvals: "turn Approve changes on or off",
+  invite: "invite people",
   set_role: "change someone's role",
 };
 
@@ -53,6 +71,15 @@ export function cleanName(name: string): string {
   if (!n) throw new ConvexError("give the library a name");
   if (n.length > 60) throw new ConvexError("a library name is at most 60 characters");
   return n;
+}
+
+/** An email address as invites keep it, or why it isn't one. Pure. */
+export function cleanEmail(email: string): string {
+  const e = email.trim().toLowerCase();
+  if (e.length > 254 || !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(e)) {
+    throw new ConvexError(`"${email.trim()}" isn't an email address`);
+  }
+  return e;
 }
 
 /** A role as people read it. Pure. */
@@ -101,6 +128,25 @@ export function setRoleRefusal(target: Member, me: string): string | null {
   return null;
 }
 
+/** Seats as an invite sees them: the plan's, the people in, and the invites waiting. */
+export type Seats = { total: number; used: number; waiting: number };
+
+/** Why this invite can't go, or null when it can. Pure. */
+export function inviteRefusal(seats: Seats, library: string): string | null {
+  if (seats.total <= 1) return INVITES_NEED_TEAM;
+  if (seats.used + seats.waiting >= seats.total) {
+    const waiting =
+      seats.waiting > 0
+        ? ` (${seats.used} taken and ${seats.waiting} invite${seats.waiting === 1 ? "" : "s"} waiting)`
+        : "";
+    return (
+      `${library} has no free seat for an invite: ${seats.total} on its plan${waiting}. ` +
+      "An admin adds a seat on the Billing page."
+    );
+  }
+  return null;
+}
+
 const quoted = (s: string) => `"${s}"`;
 
 /**
@@ -111,7 +157,10 @@ export function previewOf(
   req: ManageRequest,
   facts: {
     library: string;
+    approvals?: boolean;
+    seats?: Seats;
     target?: Member;
+    replaces?: boolean;
   },
 ): string {
   const lib = quoted(facts.library);
@@ -127,6 +176,18 @@ export function previewOf(
             "waits for an admin's approval on the dashboard, and isn't searchable until then."
         : `Turn Approve changes off for ${lib}: agents' writes go in at once, with no admin's ` +
             "approval. Change requests already waiting stay for an admin to decide.";
+    case "invite": {
+      const s = facts.seats as Seats;
+      const free = s.total - s.used - s.waiting;
+      return (
+        `Email an invite to ${req.email} to join ${lib} as ${roleWord(req.role)} ` +
+        `(${roleDoes(req.role)}). librocat sends it from mail@librocat.com, naming you as ` +
+        `the one who invited them; its link works only for that address, for ${INVITE_DAYS} ` +
+        `days. It holds 1 of ${free} free seat${free === 1 ? "" : "s"} ` +
+        `(${s.total} on the plan) until they join or it expires.` +
+        (facts.replaces ? ` It replaces the invite already sent to ${req.email}.` : "")
+      );
+    }
     case "set_role": {
       const t = facts.target as Member;
       const who = t.name && t.email ? `${t.name} (${t.email})` : (t.email ?? t.name ?? "them");
@@ -136,6 +197,30 @@ export function previewOf(
       );
     }
   }
+}
+
+/** The invite as an email to the person invited. Pure. */
+export function inviteEmail(d: {
+  library: string;
+  inviter: string;
+  role: "editor" | "reader";
+  url: string;
+  email: string;
+}): { subject: string; text: string } {
+  const as =
+    d.role === "reader"
+      ? "a Reader: your AI agents search and read it"
+      : "an Editor: your AI agents read it and add to it";
+  const text = [
+    `${d.inviter} invited you to join "${d.library}" on librocat as ${as}.`,
+    "",
+    `Join: ${d.url}`,
+    "",
+    `The link works only for ${d.email}, for ${INVITE_DAYS} days. librocat is a shared ` +
+      "knowledge base for AI agents. If you didn't expect this, ignore it: nothing happens " +
+      "unless you join.",
+  ].join("\n");
+  return { subject: `${d.inviter} invited you to ${d.library} on librocat`, text };
 }
 
 // ---- the rules over the library ----------------------------------------------
@@ -250,13 +335,53 @@ export async function setRoleIn(
   await ctx.db.patch(row._id, { role: stored(role) });
 }
 
+/** Whether an invite is the share link (none is emailed) or one emailed to a person. */
+export const isShareLink = (row: Doc<"invites">) => row.email === undefined;
+
+/** Whether an emailed invite still works. */
+export const inviteLive = (row: Doc<"invites">, now: number) =>
+  row.expiresAt === undefined || row.expiresAt > now;
+
+/** The library's emailed invites, waiting or expired, oldest first. */
+export async function emailedInvites(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">,
+): Promise<Doc<"invites">[]> {
+  const rows = await ctx.db
+    .query("invites")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+    .take(200);
+  return rows.filter((r) => !isShareLink(r));
+}
+
+/** An invite's code: what its link carries. */
+export const newCode = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(18)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+/** The seats an invite would take one of: the plan's, the people in, and the invites waiting. */
+export async function seatsFor(
+  ctx: QueryCtx,
+  ws: Doc<"workspaces">,
+  waiting: number,
+): Promise<Seats> {
+  // On a Team, a person takes one seat across all its libraries (teamCover.ts).
+  const home = await teamHomeOf(ctx, ws);
+  const used = home
+    ? (await teamPeople(ctx, home)).size
+    : (
+        await ctx.db
+          .query("members")
+          .withIndex("by_workspace", (q) => q.eq("workspaceId", ws._id))
+          .take(200)
+      ).length;
+  return { total: seatsOf(home ?? ws), used, waiting };
+}
+
 // ---- manage_library (mcp.ts manage) -------------------------------------------
 
 const SITE = () => (process.env.SITE_URL ?? "https://librocat.com").replace(/\/$/, "");
-
-/** Where invites are made, and what an agent asking to invite is told. */
-export const INVITES_IN_DASHBOARD = () =>
-  `Invites are made by an Admin in the dashboard: Settings › Team (${SITE()}/dashboard/settings/team).`;
 
 /** What an unconfirmed call returns: the preview, and how to go on. */
 const previewed = (preview: string) => ({
@@ -276,9 +401,10 @@ export const APPROVALS_OFF_IN_DASHBOARD =
 
 /** The request a call's arguments make, or what it lacks. Pure. */
 export function requestOf(a: {
-  action: ManageRequest["action"] | "invite";
+  action: ManageRequest["action"];
   name?: string;
   on?: boolean;
+  email?: string;
   person?: string;
   role?: "admin" | "editor" | "reader";
 }): ManageRequest {
@@ -292,7 +418,13 @@ export function requestOf(a: {
       if (!a.on) throw new ConvexError(APPROVALS_OFF_IN_DASHBOARD);
       return { action: "set_approvals", on: a.on };
     case "invite":
-      throw new ConvexError(INVITES_IN_DASHBOARD());
+      if (a.email === undefined) throw need("email");
+      if (a.role === "admin") {
+        throw new ConvexError(
+          "invite people as an Editor or a Reader; make them an admin once they join",
+        );
+      }
+      return { action: "invite", email: a.email, role: a.role ?? "editor" };
     case "set_role":
       if (a.person === undefined) throw need("person");
       if (a.role === undefined) throw need("role");
@@ -343,5 +475,84 @@ export async function manageIn(
       await setRoleIn(ctx, ws, userId, target.userId, req.role);
       return { done: true, person: who, role: req.role };
     }
+    case "invite": {
+      const email = cleanEmail(req.email);
+      const members = await membersOf(ctx, ws);
+      if (members.some((m) => m.email?.toLowerCase() === email)) {
+        throw new ConvexError(`${email} is already in this library: see \`status\``);
+      }
+      const now = Date.now();
+      const emailed = await emailedInvites(ctx, ws._id);
+      const waiting = emailed.filter((r) => inviteLive(r, now));
+      const earlier = emailed.filter((r) => r.email === email);
+      const replaces = earlier.some((r) => inviteLive(r, now));
+      const seats = await seatsFor(ctx, ws, waiting.length - (replaces ? 1 : 0));
+      const refusal = inviteRefusal(seats, library);
+      if (refusal) throw new ConvexError(refusal);
+      const preview = previewOf({ ...req, email }, { library, seats, replaces });
+      if (!confirm) return previewed(preview);
+      await limitInvites(ctx, ws);
+      // One invite a person: a new one replaces theirs, and expired ones go.
+      for (const r of emailed) {
+        if (r.email === email || !inviteLive(r, now)) await ctx.db.delete(r._id);
+      }
+      const code = newCode();
+      const expiresAt = now + INVITE_DAYS * DAY_MS;
+      const invite = await ctx.db.insert("invites", {
+        workspaceId: ws._id,
+        code,
+        createdBy: userId,
+        ...(req.role === "reader" ? { role: "reader" as const } : {}),
+        email,
+        expiresAt,
+      });
+      const me = members.find((m) => m.userId === userId);
+      const message = inviteEmail({
+        library,
+        inviter: me?.name ?? me?.email ?? "A teammate",
+        role: req.role,
+        url: `${SITE()}/invite/${code}`,
+        email,
+      });
+      // Sent once the invite is saved; Resend's answer can't undo it.
+      await ctx.scheduler.runAfter(0, internal.manage.sendInvite, { to: email, ...message });
+      // Its address is kept no longer than the invite works.
+      await ctx.scheduler.runAt(expiresAt, internal.manage.expireInvite, { id: invite });
+      return {
+        done: true,
+        invited: email,
+        role: req.role,
+        expires_at: new Date(expiresAt).toISOString().slice(0, 10),
+        note:
+          `librocat is emailing ${email} a link to join. They take a seat when they join; ` +
+          "until then the invite waits in `status`.",
+      };
+    }
   }
 }
+
+/** An emailed invite's days are over: its row, and the address it holds, go. */
+export const expireInvite = internalMutation({
+  args: { id: v.id("invites") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const row = await ctx.db.get(id);
+    if (row && !isShareLink(row) && !inviteLive(row, Date.now())) await ctx.db.delete(id);
+    return null;
+  },
+});
+
+/** Send one invite email (scheduled by manageIn, after its transaction commits). */
+export const sendInvite = internalAction({
+  args: { to: v.string(), subject: v.string(), text: v.string() },
+  returns: v.null(),
+  handler: async (_ctx, email) => {
+    try {
+      await sendEmail(email);
+    } catch (exc) {
+      const error = exc instanceof Error ? exc.message : String(exc);
+      console.warn(JSON.stringify({ inviteEmail: { error } }));
+    }
+    return null;
+  },
+});

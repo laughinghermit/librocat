@@ -112,15 +112,15 @@ export interface TermPatch {
 }
 
 /**
- * A change to the library itself, for `manage_library`: its name, turning
- * Approve changes on, or a person's role (`invite` answers where invites
- * are made). Without `confirm`, the backend changes nothing and returns a
- * `preview`.
+ * A change to the library itself, for `manage_library`: its name, Approve
+ * changes, an invite emailed to someone, or a person's role. Without
+ * `confirm`, the backend changes nothing and returns a `preview`.
  */
 export interface ManageCall {
   action: "rename" | "set_approvals" | "invite" | "set_role";
   name?: string;
   on?: boolean;
+  email?: string;
   person?: string;
   role?: "admin" | "editor" | "reader";
   confirm?: boolean;
@@ -306,7 +306,7 @@ export const TOOLS = {
   review_shelf: reads("Libro's review shelf"),
   propose: writes("Propose a change to the shelf"),
   decide: writes("Decide a shelf proposal"),
-  manage_library: writes("Manage the library", { destructive: true }),
+  manage_library: writes("Manage the library", { destructive: true, openWorld: true }),
 } as const;
 
 /** Register the librocat tools on an MCP server over the given backend. */
@@ -586,9 +586,9 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "The library: counts, the type and tag vocabulary, links, plan, quota, Libro's " +
         "credits used and left this month, kept sources, your role in it (a reader only " +
         "reads), its people and each one's connected agents (app, last connected), and " +
-        "the other libraries you can reach, and whether Approve changes is on. Read-only: " +
-        "`manage_library` changes the name, Approve changes, and roles; invites and billing " +
-        "are on the dashboard.",
+        "the other libraries you can reach, whether Approve changes is on, and for an admin " +
+        "the seats and the invites waiting. Read-only: `manage_library` changes the name, " +
+        "Approve changes, invites, and roles; billing is on the dashboard.",
     },
     (ctx) => run(() => be(ctx).status()),
   );
@@ -756,23 +756,24 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
       description:
         "An admin's changes to this library, as the person: `rename` it (`name`), " +
         "`set_approvals` (`on: true`: agents' writes wait for an admin; turning it off is " +
-        "an admin's, on the dashboard), or `set_role` of a `person` in it (email or name; " +
-        "admin, editor, reader). `invite` isn't done here: it says where an admin invites " +
-        "people on the dashboard. Only when the person asks. " +
+        "an admin's, on the dashboard), `invite` someone by " +
+        "`email` (`role` editor or reader; librocat emails them a link), or `set_role` of a " +
+        "`person` in it (email or name; admin, editor, reader). Only when the person asks. " +
         "Call first without `confirm`: nothing changes, and `preview` says exactly what " +
         "will. Show the person that preview, word for word. Send `confirm: true`, with the " +
         "same arguments, only after the person has seen the preview and said yes. Anyone " +
         "else is refused, with " +
-        "whom to ask. Invites, removing people, billing, and deleting stay on the dashboard.",
+        "whom to ask. Removing people, billing, and deleting stay on the dashboard.",
       inputSchema: z.object({
         action: z.enum(["rename", "set_approvals", "invite", "set_role"]),
         name: z.string().max(200).optional().describe("rename: the new name"),
         on: z.boolean().optional().describe("set_approvals: true; off is the dashboard's"),
+        email: z.string().max(254).optional().describe("invite: their email address"),
         person: z.string().max(254).optional().describe("set_role: their email or name"),
         role: z
           .enum(["admin", "editor", "reader"])
           .optional()
-          .describe("set_role: the role to give"),
+          .describe("invite (editor by default) or set_role"),
         confirm: z.boolean().optional().describe("Only after the person said yes to the preview"),
       }),
     },

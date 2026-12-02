@@ -17,13 +17,13 @@ token (OAuth 2.1) and is stateless. Seventeen tools.
 | `files_changed` | Files changed (after a commit or PR): the concepts whose `sources` name one come up for review | `paths`, `commit?`, `shelf?` |
 | `thesaurus` | Read the tag thesaurus | — |
 | `set_term` | Set one preferred tag's `broader`/`narrower`/`related`/`use_for` and `scope_note`, or drop its entry (`remove: true`) | `tag`, `broader?`, `narrower?`, `related?`, `use_for?`, `scope_note?`, `remove?` |
-| `status` | Counts, the type/tag vocabulary, links, plan, quota, `library.role` (`admin`, `editor`, or `reader`: a reader's agent only reads), and Libro's credits this month (`index_credits`, librocat.com) or `models` (self-hosted: what runs Libro's model, or why it's off), `review_shelf` (Libro's open proposals), `sources` (what's kept, and how much of it is text), and `team` (the library's people and each one's connected agents, as Settings › Team shows them), and `approvals` (whether Approve changes is on). Broken links are in `review_shelf`'s `weeding`, unread sources in `get_source` | — |
+| `status` | Counts, the type/tag vocabulary, links, plan, quota, `library.role` (`admin`, `editor`, or `reader`: a reader's agent only reads), and Libro's credits this month (`index_credits`, librocat.com) or `models` (self-hosted: what runs Libro's model, or why it's off), `review_shelf` (Libro's open proposals), `sources` (what's kept, and how much of it is text), and `team` (the library's people and each one's connected agents, as Settings › Team shows them), `approvals` (whether Approve changes is on), and for an Admin's agent `seats` (`{ total, used, waiting }`, librocat.com) and `invites` (the emailed invites waiting). Broken links are in `review_shelf`'s `weeding`, unread sources in `get_source` | — |
 | `add_source` | Keep a source: a file (two steps: `file` returns an upload URL, then `storage_id` attaches the upload), or the exact text of a document, page, or transcript; the same file or text again returns the kept copy, and new text for a kept URL (or `id`) replaces it and puts the concepts citing it up for review | `title?`, `text?`, `location?`, `kind?`, `id?`, `file?`, `storage_id?`, `filename?` |
 | `get_source` | Read a kept source: the list (unread first), passages for a `query`, or one source's parts; a file comes with a link that lasts an hour or two (`download_url`, or `download_parts` past 16 MB), its parts say what they are, and a picture comes back as an image | `ref?`, `query?`, `part?`, `parts?`, `limit?`, `cursor?` |
 | `review_shelf` | Libro's review shelf: the open proposals, oldest first, with each one's reason, author, and a merge's draft and Libro's `support`; and `weeding`, the CREW/MUSTIE report: deprecated, broken links, orphans, blank records, `stale` (past `stale_after`), and circulation (never retrieved in `days` days, most retrieved). With no `kind`, also `missing`: this week's questions no concept answered and the files no concept cites yet, for the agent to fill (a question leaves once a search for it finds something; a file, once a concept cites it). `your_requests`: the caller's newest 20 change requests, each `waiting`, `approved`, `rejected` (with the admin's `note`), or `withdrawn` (see "Approve changes" below) | `kind?`, `limit?`, `days?` |
 | `propose` | File a proposal for the person to decide: a `merge` with the agent's draft of the target (Libro checks it), `supersede`, `deprecate`, or `synonym` | `kind`, `subject`, `target?`, `reason`, `draft?` |
 | `decide` | Carry out the person's decision on a proposal: `approve` (applied as a revision), `dismiss`, or `verify` (a concept past its review date still holds). Approving a `date` proposal may carry the review date the person picked instead. Refused while the library approves changes | `id`, `decision`, `date?` |
-| `manage_library` | An Admin's changes to the library, as the person: `rename` it, `set_approvals` (Approve changes on; off is the dashboard's), or `set_role` of a person in it; `invite` answers where invites are made (the dashboard). Without `confirm` it changes nothing and returns a `preview`; `confirm: true`, sent only after the person saw the preview and said yes, does it ("Managing the library" below) | `action`, `name?`, `on?`, `person?`, `role?`, `confirm?` |
+| `manage_library` | An Admin's changes to the library, as the person: `rename` it, `set_approvals` (Approve changes on; off is the dashboard's), `invite` someone by email as an Editor or a Reader, or `set_role` of a person in it. Without `confirm` it changes nothing and returns a `preview`; `confirm: true` does it ("Managing the library" below) | `action`, `name?`, `on?`, `email?`, `person?`, `role?`, `confirm?` |
 
 ### Who changed what: `changed`
 
@@ -114,7 +114,7 @@ with no revision to restore it from; every concept write keeps a revision.
 | `delete` | no | yes | no | It deletes a concept or a kept source |
 | `set_term` | no | yes | no | It sets a tag's thesaurus entry; `remove: true` deletes the entry |
 | `add_source` | no | yes | yes | New text for a kept copy replaces the old text, and a URL alone makes librocat fetch that page |
-| `manage_library` | no | yes | no | A rename, a role, or the Approve changes switch overwrites what was there with no revision to restore it from |
+| `manage_library` | no | yes | yes | A rename, a role, or the Approve changes switch overwrites what was there with no revision to restore it from, and an invite emails someone outside the library |
 
 ## Your agent works Libro's shelf
 
@@ -187,7 +187,7 @@ as a change request until an Admin approves it on the dashboard:
 
 ## Managing the library
 
-An Admin's agent can do three of the dashboard's Settings changes with
+An Admin's agent can do four of the dashboard's Settings changes with
 `manage_library`, as its person, in the library it signed in to
 (`convex/manage.ts`, the same rules as the dashboard's buttons):
 
@@ -195,14 +195,16 @@ An Admin's agent can do three of the dashboard's Settings changes with
 |----------|-----------|--------------|
 | `rename` | `name` (at most 60 characters) | Renames the library; its slug, and so every agent's MCP URL, stays |
 | `set_approvals` | `on: true` | Turns Approve changes on. `on: false` is refused: "Turning approvals off is done by an Admin in the dashboard: Settings › Library." Approvals are the check on agents' own writes, so an agent never takes them off |
-| `invite` | — | Changes nothing: "Invites are made by an Admin in the dashboard: Settings › Team (https://librocat.com/dashboard/settings/team)." |
+| `invite` | `email`, `role?` (`editor`, the default, or `reader`) | Emails that address a link to join; only that address can use it, for 7 days, and it holds a seat until then |
 | `set_role` | `person` (email, or a name only one member has), `role` (`admin`, `editor`, `reader`) | Changes their role; never the owner's (always an admin), nor your own (another admin changes it) |
 
 - **A preview, then the change.** A call without `confirm` changes
   nothing and returns `{ preview, confirm }`: `preview` says exactly what
-  will happen, in plain words ("Make Di (di@example.com) an Editor in
-  "Acme", instead of a Reader: they and their agents read it and add to
-  it."). The agent shows it to the person. It sends
+  will happen, in plain words ("Email an invite to maya@example.com to
+  join "Acme" as an Editor (…). librocat sends it from mail@librocat.com,
+  naming you as the one who invited them; its link works only for that
+  address, for 7 days. It holds 1 of 2 free seats (5 on the plan) until
+  they join or it expires."). The agent shows it to the person. It sends
   `confirm: true`, with the same arguments, only after the person has seen
   the preview and said yes; that call returns `done: true`. The server
   can't see that the person saw it, which is why turning approvals off
@@ -211,9 +213,17 @@ An Admin's agent can do three of the dashboard's Settings changes with
 - **Admins only, by the library's own record.** The role is read from the
   library on every call, never from the arguments. Anyone else's agent is
   refused, and told whom to ask by the names the Admins gave: "Only an
-  admin of this library can change someone's role. Ask Ada or Bo."
-- **Not here.** Inviting people (an agent never reads the share link,
-  docs/cloud.md), removing a person, turning Approve changes off, leaving, deleting a library or an
+  admin of this library can invite people. Ask Ada or Bo."
+- **Invites.** An agent never reads the dashboard's share link
+  (docs/cloud.md); it names the person instead, and librocat emails them.
+  The emailed link works only for the address it was sent to (`team.accept`
+  checks the signed-in email), for 7 days, once. Inviting the same address
+  again replaces the earlier invite. An invite needs a free seat, counting
+  the invites still waiting; on a plan of one seat it's refused ("invites
+  need the Team plan"), and on librocat.com a library sends at most 20
+  invite emails a day. Joining still checks the seats. An Admin's `status`
+  lists the invites waiting.
+- **Not here.** Removing a person, leaving, deleting a library or an
   account, billing, seats and plans, signing out, and disconnecting an
   agent stay on the dashboard. Nothing is written to History for these
   changes: History records concepts.
@@ -417,9 +427,9 @@ someone else's laptop.
     of the others only a name (never an email; "A teammate" when they gave
     none), the role, and how many agents they have; and of `index_credits`
     only `period`, `included`, `used`, and `remaining`.
-  `manage_library` changes the library's name, turns Approve changes on,
-  and sets roles, for an Admin's agent; invites, removing people, turning
-  approvals off, payment, approving a change request, disconnecting an agent, and deleting stay on the
+  `manage_library` changes the library's name, Approve changes, invites,
+  and roles, for an Admin's agent; removing people, payment, approving a
+  change request, disconnecting an agent, and deleting stay on the
   dashboard.
 - **Rate limits.** Writes and searches are limited per library, per minute
   (Free 60, Individual 300, Team 600). Over the limit, the call says when to

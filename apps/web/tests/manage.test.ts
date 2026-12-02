@@ -1,8 +1,7 @@
 /**
  * Managing a library through an Admin's agent (convex/manage.ts, the MCP's
- * `manage_library`): who may, the preview that comes before any change, that
- * Approve changes goes on but never off, and that invites stay on the
- * dashboard. The rules run over a small in-memory stand-in
+ * `manage_library`): who may, the preview that comes before any change, and
+ * the seats an invite needs. The rules run over a small in-memory stand-in
  * for Convex's ctx, so the role is the library's, never the call's.
  */
 
@@ -10,7 +9,10 @@ import { describe, expect, test } from "vitest";
 import type { Doc } from "../convex/_generated/dataModel";
 import type { MutationCtx } from "../convex/_generated/server";
 import {
+  cleanEmail,
   findMember,
+  inviteEmail,
+  inviteRefusal,
   type Member,
   manageIn,
   onlyAdmin,
@@ -134,6 +136,7 @@ describe("only an Admin manages the library", () => {
   const calls = [
     { action: "rename", name: "Acme Docs" },
     { action: "set_approvals", on: true },
+    { action: "invite", email: "maya@example.com" },
     { action: "set_role", person: "di@example.com", role: "editor" },
   ] as const;
 
@@ -197,8 +200,8 @@ describe("only an Admin manages the library", () => {
   });
 
   test("the refusal names Admins by the names they gave, never an email", () => {
-    expect(onlyAdmin("rename", ["Ada"])).toBe(
-      "Only an admin of this library can rename it. Ask Ada.",
+    expect(onlyAdmin("invite", ["Ada"])).toBe(
+      "Only an admin of this library can invite people. Ask Ada.",
     );
     expect(onlyAdmin("set_role", [])).toBe(
       "Only an admin of this library can change someone's role. Ask one of its admins.",
@@ -247,16 +250,104 @@ describe("a preview first, then the change on confirm", () => {
     );
     expect(ws.approvals).toBe(true);
   });
-});
 
-describe("invites stay on the dashboard", () => {
-  test("asking to invite says where an Admin does it, and changes nothing", async () => {
-    const { tables } = library();
-    expect(() => requestOf({ action: "invite" })).toThrow(
-      "Invites are made by an Admin in the dashboard: Settings › Team " +
-        "(https://librocat.com/dashboard/settings/team).",
+  test("an invite previews the email to a third party and the seat; confirmed, it's saved and sent", async () => {
+    const { ctx, ws, tables, scheduled } = library({ seats: 5 });
+    const call = requestOf({ action: "invite", email: " Maya@Example.com ", role: "reader" });
+    const preview = (await manageIn(ctx, ws, "ada", call, false)) as { preview: string };
+    expect(preview.preview).toBe(
+      'Email an invite to maya@example.com to join "Acme" as a Reader (they and their ' +
+        "agents only read it). librocat sends it from mail@librocat.com, naming you as the " +
+        "one who invited them; its link works only for that address, for 7 days. It holds " +
+        "1 of 1 free seat (5 on the plan) until they join or it expires.",
     );
     expect(tables.invites).toEqual([]);
+    expect(scheduled).toEqual([]);
+
+    const done = await manageIn(ctx, ws, "ada", call, true);
+    expect(done).toMatchObject({ done: true, invited: "maya@example.com", role: "reader" });
+    expect(tables.invites).toHaveLength(1);
+    expect(tables.invites?.[0]).toMatchObject({
+      email: "maya@example.com",
+      role: "reader",
+      createdBy: "ada",
+      expiresAt: expect.any(Number),
+    });
+    expect(scheduled).toEqual([
+      expect.objectContaining({
+        to: "maya@example.com",
+        subject: "Ada invited you to Acme on librocat",
+        text: expect.stringContaining(`/invite/${tables.invites?.[0]?.code}`),
+      }),
+      // Its row, and the address, go when its days are over.
+      { id: tables.invites?.[0]?._id },
+    ]);
+  });
+
+  test("invite refuses someone already in, and a malformed address", async () => {
+    const { ctx, ws } = library();
+    await expect(
+      manageIn(ctx, ws, "ada", requestOf({ action: "invite", email: "DI@example.com" }), false),
+    ).rejects.toThrow("di@example.com is already in this library");
+    expect(() => cleanEmail("not an email")).toThrow(/isn't an email address/);
+    expect(() => requestOf({ action: "invite", email: "x@y.z", role: "admin" })).toThrow(
+      /Editor or a Reader/,
+    );
+    expect(() => requestOf({ action: "set_role", person: "Di" })).toThrow(
+      "`set_role` needs `role`",
+    );
+  });
+});
+
+describe("an invite needs a free seat", () => {
+  test("a full Team is refused, and invites waiting hold seats", async () => {
+    // 4 people on 5 seats: one invite fits, the second doesn't.
+    const { ctx, ws, tables } = library({ seats: 5 });
+    await manageIn(ctx, ws, "ada", requestOf({ action: "invite", email: "a@example.com" }), true);
+    await expect(
+      manageIn(ctx, ws, "ada", requestOf({ action: "invite", email: "b@example.com" }), false),
+    ).rejects.toThrow(
+      "Acme has no free seat for an invite: 5 on its plan (4 taken and 1 invite waiting). " +
+        "An admin adds a seat on the Billing page.",
+    );
+    // Inviting the same person again replaces their invite: no second seat.
+    const again = await manageIn(
+      ctx,
+      ws,
+      "ada",
+      requestOf({ action: "invite", email: "a@example.com" }),
+      false,
+    );
+    expect((again as { preview: string }).preview).toMatch(
+      /It replaces the invite already sent to a@example\.com\.$/,
+    );
+    await manageIn(ctx, ws, "ada", requestOf({ action: "invite", email: "a@example.com" }), true);
+    expect(tables.invites).toHaveLength(1);
+  });
+
+  test("an expired invite holds no seat", async () => {
+    const { ctx, ws, tables } = library({ seats: 5 });
+    tables.invites?.push({
+      _id: "invites:old",
+      workspaceId: ws._id,
+      code: "old",
+      createdBy: "ada",
+      email: "late@example.com",
+      expiresAt: Date.now() - 1,
+    });
+    await manageIn(ctx, ws, "ada", requestOf({ action: "invite", email: "b@example.com" }), true);
+    // The expired one is cleared when the next goes.
+    expect(tables.invites?.map((r) => r.email)).toEqual(["b@example.com"]);
+  });
+
+  test("a plan of one seat has no invites", () => {
+    expect(inviteRefusal({ total: 1, used: 1, waiting: 0 }, "Mine")).toBe(
+      "invites need the Team plan: choose it on the Billing page",
+    );
+    expect(inviteRefusal({ total: 3, used: 2, waiting: 0 }, "Mine")).toBeNull();
+    expect(inviteRefusal({ total: 3, used: 3, waiting: 0 }, "Mine")).toBe(
+      "Mine has no free seat for an invite: 3 on its plan. An admin adds a seat on the Billing page.",
+    );
   });
 });
 
@@ -279,5 +370,20 @@ describe("the words", () => {
       'Rename the library "Acme" to "Acme Docs". Its address stays the same, so every ' +
         "agent's MCP URL keeps working.",
     );
+  });
+
+  test("the invite email says who, where, as what, and for how long", () => {
+    const { subject, text } = inviteEmail({
+      library: "Acme",
+      inviter: "Ada",
+      role: "editor",
+      url: "https://librocat.com/invite/abc",
+      email: "maya@example.com",
+    });
+    expect(subject).toBe("Ada invited you to Acme on librocat");
+    expect(text).toContain('Ada invited you to join "Acme" on librocat as an Editor');
+    expect(text).toContain("Join: https://librocat.com/invite/abc");
+    expect(text).toContain("works only for maya@example.com, for 7 days");
+    expect(text).not.toMatch(/Jev|librocat Cloud/);
   });
 });

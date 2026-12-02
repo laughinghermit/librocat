@@ -166,6 +166,27 @@ export async function limitCalls(
 }
 
 /**
+ * Invites a library emails in a day (manage.ts, through an Admin's agent):
+ * each reaches someone outside it, so a tricked or looping agent can't
+ * send many.
+ */
+export const INVITES_PER_DAY = 20;
+
+/** Count one invite email against its library's day; past it, say when more can go. */
+export async function limitInvites(ctx: MutationCtx, ws: Doc<"workspaces">): Promise<void> {
+  const { ok, retryAfter } = await limiter.limit(ctx, "inviteEmails", {
+    key: ws._id,
+    config: { kind: "token bucket", rate: INVITES_PER_DAY, period: DAY },
+  });
+  if (!ok) {
+    throw new ConvexError(
+      `This library has sent its ${INVITES_PER_DAY} invites for today: more can go in ` +
+        `${waitFor(retryAfter)}.`,
+    );
+  }
+}
+
+/**
  * Whether a library may move `bytes` more of its files this month (served,
  * or read when attached), and counts them when it may; if not, when it can
  * (`retryAfter`, ms). More than the whole allowance never fits.
