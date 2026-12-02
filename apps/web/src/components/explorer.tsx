@@ -249,7 +249,7 @@ export function ExplorerShell({
           {/* Two fixed panes: the tree at its one width, and the place. Nothing here opens,
             closes or resizes; below `lg` the tree is the drawer the header row's button opens. */}
           <div data-explorer className="flex min-h-0 min-w-0 flex-1">
-            <aside className="flex w-68 shrink-0 flex-col border-r max-lg:hidden print:hidden">
+            <aside className="flex w-64 shrink-0 flex-col border-r max-lg:hidden xl:w-72 2xl:w-84 print:hidden">
               <div className="flex h-14 shrink-0 items-center border-b px-2">{switcher}</div>
               <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto py-2 pr-0 pl-2">
                 {settings ? (

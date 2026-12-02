@@ -230,7 +230,7 @@ Buttons in one row are one size.
 
 - `ExplorerShell`: the dashboard's shell, shadcn's `sidebar-07` on our
   parts, **two fixed panes**: from `lg` (1024px) a side bar the window's
-  height at one fixed width (17rem, `w-68`), always there (no collapse
+  height at a fixed width that steps with the window (16rem; 18rem from 1280; 21rem from 1536: `w-64 xl:w-72 2xl:w-84`), always there (no collapse
   button, no shortcut, no resize handle), beside the pane. Side bar header:
   `LibrarySwitcher` (the cat mark, the library's name, its plan and your
   role; its menu lists every library, then Connect an agent and New
@@ -427,7 +427,7 @@ across the window. The signed-out pages and the landing keep their own
 header with the logo.
 
 ```
-side bar (17rem, fixed) | pane
+side bar (16 / 18 / 21rem by window, fixed) | pane
   [cat] Acme engineering|  Concepts › deploys      [Search    ⌘K][✦ Ask Libro]      + Add
         Team · Admin    |  Grid: folders, then files       as many as fit the window
   Needs you          10 |  "Connected to" under the list
