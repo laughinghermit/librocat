@@ -9,7 +9,7 @@ import { FolderRead } from "@/components/folder-read";
 import { FolderView } from "@/components/folder-view";
 import { Stamp } from "@/components/local-date";
 import { RequestChange } from "@/components/request-change";
-import { RowDocument } from "@/components/row-document";
+import { conceptPanel } from "@/components/row-document";
 import { Badge } from "@/components/ui/badge";
 import { GridLink } from "@/components/ui/grid";
 import {
@@ -149,7 +149,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
   }));
   const opened =
     params.open && files.some((f) => f.key === params.open)
-      ? { key: params.open, content: <RowDocument id={params.open} /> }
+      ? { key: params.open, panel: await conceptPanel(params.open) }
       : undefined;
   const rows = [...folders, ...files];
   if (rows.length === 0) {

@@ -41,7 +41,8 @@ it or quieten it.
    they import it. State is styled by the SDK's attributes (`data-open:`,
    `data-selected:`).
 3. **A screen is read at a glance.** One place open at a time: a folder's
-   list or one file, never both, and nothing opens in place under a row.
+   list or one file, and a row's details in the panel beside its list;
+   nothing opens in place under a row.
    A list shows one screen: an explorer list fits the window (see "The
    list fits the window"), a concept's latest 5 versions then "Show all",
    10 members then "Show all", 5 agents a page. No list renders an
@@ -179,6 +180,9 @@ Buttons in one row are one size.
   all N" row. Going to a place by a link, the breadcrumb, a search or
   `show` opens only the folders above it; a folder the person closed
   stays closed (kept in `sessionStorage` by library, no server call).
+  One level opens at a time (`lib/tree-open.ts`): a folder shows what's
+  directly in it with its own folders closed, and closing a folder
+  forgets everything open under it.
   The first time, the root the screen is in opens. Choosing a root or a
   file closes a phone's drawer.
 - **The green dot** is the one mark, with one meaning, as an editor marks
@@ -331,7 +335,7 @@ any of them:
 | A concept | `/dashboard/concepts/<id>` goes to `/dashboard/folders/<dir>?open=<id>`: its row, open |
 | A folder as one page | `/dashboard/folders/<path>?view=read` |
 | Needs you, a group, an item with a page, an item on its row | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>`, `/needs/<group>?item=<id>` |
-| Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` |
+| Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>?open=<id>` (its panel) |
 | History, a day, one change of it | `/dashboard/history`, `/history/<YYYY-MM-DD>`, `/history/<day>/<revision>/<concept id>` |
 | One change of a request of several | `/dashboard/needs/approve/<request>#<change>` (its section of the request's page) |
 | A search, with Libro's answer | `/dashboard/search?q=`, `&ask=1` |
@@ -368,31 +372,39 @@ move, retiring) has no page: its row carries its name, its one sentence
 as the second line, the concept to check in Where, Since, and in Decide
 its primary button with Dismiss in the `…` menu. In the tree it is still
 a file under its group; choosing it opens the group with that row
-brought out (`?item=<id>`: its page shows, it's scrolled to and shaded).
+open in the panel (`?item=<id>`: its page shows, the row shaded).
 Its old `/needs/<group>/<id>` address redirects there. "Approve N sure …"
 stays in the header row.
 
-**Concepts open in the row; files and change requests open as pages.**
-A concept never needs a third level. Pressing its row (chevron down at
-the row's end, where a folder has chevron right) opens it in place,
-under the row, on the list's own edges with a faint surface
-(`GridExpanded`): the whole body at the reading measure, what it's filed
-as and tied to, its versions (five, then "Show all"; each goes to
-History's address for that change), Current | Proposed with the
-decision when a change waits, and Copy link and Request a change. The
-gray gist line gives way to the body. Several rows may be open; Escape
-closes the last; the address names the last one opened (`?open=<id>`),
-so Back closes it and a concept's own address lands on its row. Space
-opens the focused row; nothing is modal. The tree selects an open
-row's file and goes back to the folder when it closes. A Needs-you item
-decided on its row is the same row state (`?item=`): brought out on the
-same faint surface, with its decision at the row's end. One read a row, when it opens
-(never on hover), kept for the session. A body over the soft limit
-(2,000 characters, `CONCEPT_SOFT_LIMIT`) scrolls inside the row and
-says "Long concept: N characters. Ask your agent to split it." A kept
-file's row opens a preview (the first 600 characters, where it's from,
-what cites it) with "Open file". The same list serves folders, search
-results and Files.
+**A row opens a side panel (shadcn's Drawer pattern); only change
+requests and merges are pages.** A concept never needs a third level.
+Pressing its row opens `DetailPanel` (`detail-panel.tsx`, UI SDK's
+Drawer as shadcn's data-table uses it): from the right on a wide screen,
+30rem, under the top bar, beside the page (not modal: the list behind
+scrolls and another row's press swaps what the panel shows); a sheet
+from the bottom on a phone, over a dimmed page. Header: the title and
+one line (the gist). Body, which scrolls: the whole text at the panel's
+measure, then its facts as a labelled list, its versions (five, then
+"Show all"), and Current | Proposed with the decision when a change
+waits. Footer, right-aligned, primary first: Request a change, Copy
+link, Done. Rows don't expand: only a folder's row ends in a chevron.
+The open row is shaded and selected in the tree; J and K step to the
+next and previous row; Escape and Done close it and focus returns to
+the row. The address names the open row (`?open=<id>`), so Back closes
+it, a reload reopens it, and a concept's own address lands on it. A
+Needs-you item decided on its row opens the same panel (`?item=<id>`):
+its sentence, the concept to check, and its decision in the footer (the
+row keeps its own button). One read a row, when it opens (never on
+hover), kept for the session. A body over the soft limit (2,000
+characters, `CONCEPT_SOFT_LIMIT`) says "Long concept: N characters. Ask
+your agent to split it." A kept
+file has no page either, and none of its text shows in librocat: its
+row opens the same panel with what it is (kind, size, added), where
+it's from and what cites it, and a footer of Open in browser (a new
+tab: a saved page's own address, the stored PDF or picture in the
+browser's viewer, or its text as plain text), Download, Copy link and,
+at the far left, Delete. The same list serves folders, search results
+and Files. Only change requests and merges are pages.
 
 A folder also **reads as one page**: List | Read in the header row
 (`?view=read`; List is always where a folder opens, and nothing is
@@ -401,17 +413,13 @@ list, each of its own concepts as a section, and its sub-folders as
 links at the end; 20 concepts a page, "Next" going on; it prints as the
 document alone.
 
-**A file opens alone.** A kept file, a change request and a
-merge fill the pane under the header row, in one centred column
-(`max-w-2xl`, about 72 characters; a diff may run wider). From `xl` up a
-kept file's facts (kind, size, origin, cited by) sit in a column of
-their own at the pane's right edge (`Pane aside`), level with the
-title; below that they are the closed Details under the text. Prose is
-the page's own text, with no card around it; a card holds a preview of
-what isn't prose (a PDF, a picture, a sheet):
+**A work page opens alone.** A change request and a merge fill the pane
+under the header row, in one centred column (`max-w-2xl`, about 72
+characters; a diff may run wider). Prose is the page's own text, with no
+card around it:
 
 ```
-Pane crumbs = the way back ("Concepts › deploys › Release process")   actions: Copy link, Download, Delete
+Pane crumbs = the way back ("Concepts › deploys › Release process")   actions: its decision
   FileHead title, one badge, one meta line ("Updated Dec 1, 2026 by Maya with Claude Code.")
   Notices
   the body (prose), or a Card (a document, a preview)

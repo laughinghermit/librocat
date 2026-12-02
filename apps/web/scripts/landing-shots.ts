@@ -53,16 +53,15 @@ const SHOTS: {
   rows?: boolean;
   /** `until` is that text's own element, not its row or section: the picture ends under it. */
   cut?: boolean;
+  /** The window as it is, this tall, instead of a part of the page: a panel over the page is in it. */
+  window?: number;
 }[] = [
   // Change agents, keep your memory: a folder as an explorer lists it, its folders
-  // then its concepts, one of them open in its row, down to the table in its text.
+  // then its concepts, one of them open in the panel over the list (a phone's sheet).
   {
     name: "library",
     path: "/dashboard/folders/deploys?sort=name&open=deploys%2Fcanary",
-    from: "Name",
-    until: "Any crash loop",
-    rows: true,
-    cut: true,
+    window: 880,
   },
   // Your whole team, in sync: the people in Settings › Team, the demo's four.
   {
@@ -263,12 +262,16 @@ try {
         fullPage: true,
       });
     }
-    const png = await page.screenshot({
-      fullPage: true,
-      clip: await part(page, shot.from, shot.until, shot.rows, shot.cut),
-      animations: "disabled",
-      caret: "hide",
-    });
+    if (shot.window) await page.setViewportSize({ width: WIDTH, height: shot.window });
+    const png = shot.window
+      ? await page.screenshot({ animations: "disabled", caret: "hide" })
+      : await page.screenshot({
+          fullPage: true,
+          clip: await part(page, shot.from, shot.until, shot.rows, shot.cut),
+          animations: "disabled",
+          caret: "hide",
+        });
+    if (shot.window) await page.setViewportSize({ width: WIDTH, height: 900 });
     const file = `${out}${shot.name}.webp`;
     const info = await sharp(png).webp({ lossless: true, effort: 6 }).toFile(file);
     console.log(

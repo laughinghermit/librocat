@@ -261,10 +261,10 @@ person makes (access, billing, approvals).
   | Place | Address | Call |
   | --- | --- | --- |
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
-  | A concept | `/dashboard/concepts/<id>`, which goes to its folder with its row open (`/dashboard/folders/<dir>?open=<id>`): a concept has no page, it is read in its row | `explorer.folder`, and `dashboard.concept` for the open row |
+  | A concept | `/dashboard/concepts/<id>`, which goes to its folder with its panel open (`/dashboard/folders/<dir>?open=<id>`): a concept has no page, it is read in the panel beside its list | `explorer.folder`, and `dashboard.concept` for the open row |
   | A folder read as one page | `/dashboard/folders/<path>?view=read` | `explorer.folder` with `bodies` (20 concepts a page) |
   | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` (an item with a diff or a draft to read), `/needs/<group>?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
-  | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` | `explorer.files`; a file its own |
+  | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>?open=<id>` (its panel; `/files/<kind>/<id>` goes there) | `explorer.files`; a file's panel `sources.read` |
   | History, a day | `/dashboard/history`, `/history/<YYYY-MM-DD>?tz=` | `explorer.history` |
   | A search | `/dashboard/search?q=` (`&ask=1` asks Libro) | `dashboard.library`, or `dashboard.ask` |
 
@@ -623,14 +623,19 @@ how). Libro is the same on every plan, and self-hosted:
   and a source by its stemmed title (`sources.titleStem`), so a picture or a
   scanned PDF is found by its title and by the concepts written about it.
   No model reads a file, and deleting a source deletes its file.
-  A source's page has a Preview tab (the file as it is: a PDF's pages drawn
-  by PDF.js through react-pdf, the picture, Markdown formatted, a
-  transcript's lines, a spreadsheet's first 200 rows; `previewable` in
-  `@librocat/core/sources`) and a Text tab (what agents read). A PDF or a
-  picture previews from its file link, so it counts as a download: up to
-  5 MB it shows at once, up to 16 MB on "Show preview" (`AUTO_PREVIEW_BYTES`,
-  `src/components/preview-on-demand.tsx`), and a bigger one only downloads.
-  Office documents and web pages show their text alone.
+  A kept file has no page and isn't shown inside librocat: its row opens
+  the side panel (what it is, where it's from, what cites it), and "Open
+  in browser" opens a new tab: a saved page's own address; else the
+  stored file by its file link with `?inline=1`, which `files.ts` serves
+  inline only when its stored type can't script (a PDF, a PNG, JPEG, WebP
+  or GIF, or text, always as `text/plain`), with `nosniff`, a
+  `Content-Security-Policy` of `default-src 'none'` (sandboxed but for a
+  PDF, which the browser's viewer draws), `no-store` and no referrer;
+  HTML, SVG, office files and anything unknown only download. A source
+  with text and no file gets a text link (`text_<id>`, up to 2 MB) served
+  the same way. Each counts against the library's file transfer, as a
+  download does. `/dashboard/files/<kind>/<id>` goes to
+  `/dashboard/files/<kind>?open=<id>`.
 - **The review shelf** (`convex/libro.ts`, table `proposals`): once a week
   (cron, Monday 07:00 UTC, 200 libraries a run, each review a little
   apart), Libro reads

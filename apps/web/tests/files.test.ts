@@ -46,3 +46,31 @@ test("a file over 16 MiB is served in parts of 16 MiB", () => {
   expect(largest).toHaveLength(12);
   expect(largest.at(-1)?.[1]).toBe(200_000_000);
 });
+
+test("a file shows in the browser only when its stored type can't script", async () => {
+  const { inlineType } = await import("../convex/files");
+  expect(inlineType("application/pdf")?.type).toBe("application/pdf");
+  // The browser's viewer draws a PDF: no sandbox there, and nothing else loads.
+  expect(inlineType("application/pdf")?.csp).toContain("default-src 'none'");
+  expect(inlineType("application/pdf")?.csp).not.toContain("sandbox");
+  for (const picture of ["image/png", "image/jpeg", "image/webp", "image/gif"]) {
+    expect(inlineType(picture)).toMatchObject({ type: picture });
+    expect(inlineType(picture)?.csp).toContain("sandbox");
+  }
+  // Text is always plain text, whatever kind it was kept as.
+  expect(inlineType("text/markdown; charset=utf-8")?.type).toBe("text/plain; charset=utf-8");
+  expect(inlineType("text/vtt")?.type).toBe("text/plain; charset=utf-8");
+  // What could run, and what the browser can't draw, only downloads.
+  for (const saved of [
+    "text/html",
+    "application/xhtml+xml",
+    "image/svg+xml",
+    "text/xml",
+    "text/javascript",
+    "application/octet-stream",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "",
+  ]) {
+    expect(inlineType(saved)).toBeNull();
+  }
+});

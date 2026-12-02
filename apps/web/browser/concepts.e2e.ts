@@ -58,7 +58,7 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await screen.getByRole("link", "runbooks, folder, 1 concept").tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\/runbooks$/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "runbooks", { level: 1 })).toBeVisible();
-  // A concept has no page: its row opens in place, whole, and the address names it.
+  // A concept has no page: its row opens the panel beside the list, whole, and the address names it.
   const row = screen.getByRole("link", "Rolling back");
   await expect(row).toHaveAttribute("aria-expanded", "false");
   await row.tap();
@@ -71,7 +71,8 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   );
   await expect(screen.getByText("Links to")).toBeVisible();
   await expect(screen.getByRole("button", "Copy link")).toBeVisible();
-  // Escape closes the row and the address forgets it; Back does the same from an open one.
+  await expect(screen.getByRole("button", "Done")).toBeVisible();
+  // Escape closes the panel and the address forgets it; Back does the same from an open one.
   await browser.keyboard.press("Escape");
   await expect(screen.getByText("Re-run the last good deploy.", { exact: false })).toBeHidden();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\/runbooks$/);
@@ -103,6 +104,35 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys$/, { timeout: 20_000 });
   await app.open("/dashboard?tab=concepts");
   await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+});
+
+test("the tree opens one level at a time, and a folder closed forgets what was open under it", async ({
+  app,
+  browser,
+}) => {
+  const who = await signIn(browser, "concepts-tree-levels", "individual");
+  await seedConcepts(who, [
+    { type: "Note", id: "deploys/release", title: "Release process", body: "Merge to main." },
+    { type: "Note", id: "deploys/runbooks/rollback", title: "Rolling back", body: "Re-run." },
+  ]);
+  await app.open("/dashboard/concepts");
+  const tree = (href: string) => browser.locator(`[role="tree"] a[href="${href}"]`);
+  const deploys = tree("/dashboard/folders/deploys");
+  const runbooks = tree("/dashboard/folders/deploys/runbooks");
+  const rollback = tree("/dashboard/concepts/deploys/runbooks/rollback");
+  // Opening a folder shows what's directly in it: its own folder is there, closed.
+  await deploys.tap();
+  await expect(runbooks).toHaveCount(1, { timeout: 20_000 });
+  await expect(rollback).toHaveCount(0);
+  // Each level opens by its own press.
+  await runbooks.tap();
+  await expect(rollback).toHaveCount(1, { timeout: 20_000 });
+  // Closed and opened again, deploys shows one level: runbooks is closed.
+  await deploys.tap();
+  await expect(runbooks).toHaveCount(0);
+  await deploys.tap();
+  await expect(runbooks).toHaveCount(1, { timeout: 20_000 });
+  await expect(rollback).toHaveCount(0);
 });
 
 test("a folder's list fits the window at two heights, pages in place, sorts from its headings, and a concept's way back keeps the page", async ({

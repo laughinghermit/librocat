@@ -9,12 +9,11 @@ export function DeleteSource({ id }: { id: string }) {
       control="file.delete"
       label={
         <>
-          <Trash2 /> Delete
+          <Trash2 /> <span className="sr-only">Delete</span>
         </>
       }
       title="Delete this file?"
       description="Its text goes too. Concepts that cite it keep a citation that stops working."
-      size="default"
       confirm="Delete the file"
       action={deleteSource}
       fields={{ id }}

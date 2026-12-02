@@ -830,6 +830,7 @@ export const read = mutation({
       const link = linker(c, ws);
       const src = await surfaced(() => requireSource(c, ws._id, `source:${id}`));
       const out = await surfaced(async () => readPart(c, ws._id, src, part, undefined, link));
+      const textUrl = part === undefined && src.parts > 0 ? await link.text(src) : undefined;
       // How far Libro has read a person's file (fileCatalog.ts), for its page.
       const reading = await c.db
         .query("fileReads")
@@ -849,6 +850,8 @@ export const read = mutation({
       const titled = {
         ...out,
         ...(libro ? { libro } : {}),
+        // Its text in a browser tab, as plain text ("Open in browser"), when it has some.
+        ...(part === undefined && textUrl ? { text_url: textUrl } : {}),
         previewable: previewable(out),
         cited_concepts: out.cited_by ? await citedConcepts(c, ws._id, out.cited_by) : undefined,
         // No concept cites it yet: whether an agent is there to draw them, or

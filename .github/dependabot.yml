@@ -18,9 +18,6 @@ updates:
         versions: [">=1.7.0"]
       - dependency-name: "@better-auth/*"
         versions: [">=1.7.0"]
-      # moves with react-pdf, by hand: pdf.js refuses a worker of another
-      # version than its API (tests/pdf-viewer.test.ts).
-      - dependency-name: "pdfjs-dist"
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -6,7 +6,7 @@ import { ExplorerList, type ListRow, ListRows } from "@/components/explorer-list
 import { Pane, PaneLine } from "@/components/explorer-pane";
 import { Stamp } from "@/components/local-date";
 import { ButtonLink } from "@/components/nav-button-link";
-import { RowDocument } from "@/components/row-document";
+import { conceptPanel } from "@/components/row-document";
 import { GridLink } from "@/components/ui/grid";
 import { NavLink } from "@/components/ui/nav-link";
 import { folderHref, openHref, searchHref } from "@/lib/explorer";
@@ -123,7 +123,7 @@ export async function SearchPane({
           base={base}
           opened={
             open && found.some((c) => c.id === open)
-              ? { key: open, content: <RowDocument id={open} /> }
+              ? { key: open, panel: await conceptPanel(open) }
               : undefined
           }
         />

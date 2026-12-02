@@ -42,6 +42,11 @@ export type FileLink = {
 export type Links = { download_url?: string; download_parts?: string[] };
 export type Link = (storageId: Id<"_storage">, name: string) => Promise<Links>;
 
+/** The most text one text link serves (a mutation reads it whole). */
+export const TEXT_LINK_BYTES = 2_000_000;
+/** A text link's token names its source in the file's place: `text_<source's id>`. */
+const TEXT = "text_";
+
 /**
  * When a link made at `nowMs` expires, in seconds: the top of the hour after
  * next. It lasts one to two hours, and is the same URL all hour, so a
@@ -99,7 +104,14 @@ const numbered = (n: number, of: number) => String(n).padStart(Math.max(2, Strin
  * than what's left of the library's file transfer for now gets none, and
  * `capped()` says so; the link itself counts what it serves.
  */
-export function linker(ctx: MutationCtx, ws: Doc<"workspaces">): Link & { capped: () => boolean } {
+export function linker(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+): Link & {
+  capped: () => boolean;
+  /** A link to a kept source's own text, as plain text, when one answer holds it. */
+  text: (src: Doc<"sources">) => Promise<string | undefined>;
+} {
   const exp = linkExpiry(Date.now());
   const site = (process.env.CONVEX_SITE_URL ?? "").replace(/\/$/, "");
   const made = new Map<string, Promise<Links>>();
@@ -128,6 +140,21 @@ export function linker(ctx: MutationCtx, ws: Doc<"workspaces">): Link & { capped
     const [only] = urls;
     return urls.length === 1 && only ? { download_url: only } : { download_parts: urls };
   };
+  // A source's own text, for the browser to show as plain text ("Open in browser").
+  const text = async (src: Doc<"sources">): Promise<string | undefined> => {
+    if (src.workspaceId !== ws._id || src.bytes <= 0 || src.bytes > TEXT_LINK_BYTES) return;
+    room ??= transferLeft(ctx, ws).then((d) => (d ? d.left : null));
+    const left = await room;
+    if (left !== null && src.bytes > left) {
+      capped = true;
+      return;
+    }
+    const token = await signLink(
+      { workspaceId: ws._id, storageId: `${TEXT}${src._id}`, start: 0, end: src.bytes, exp },
+      secret(),
+    );
+    return `${site}/files/${token}/${encodeURIComponent(`${src.sid}.txt`)}?inline=1`;
+  };
   const link: Link = (storageId, name) => {
     const key = `${storageId}/${name}`;
     let links = made.get(key);
@@ -137,7 +164,7 @@ export function linker(ctx: MutationCtx, ws: Doc<"workspaces">): Link & { capped
     }
     return links;
   };
-  return Object.assign(link, { capped: () => capped });
+  return Object.assign(link, { capped: () => capped, text });
 }
 
 /**
@@ -188,6 +215,69 @@ export const take = internalMutation({
   },
 });
 
+/** A source's text, whole, counted against its library's file transfer as it's served. */
+export const takeText = internalMutation({
+  args: { workspaceId: v.id("workspaces"), sourceId: v.id("sources") },
+  returns: v.union(
+    v.object({ status: v.literal(404) }),
+    v.object({ status: v.literal(429), message: v.string(), retryAfter: v.number() }),
+    v.object({ status: v.literal(200), text: v.string() }),
+  ),
+  handler: async (ctx, { workspaceId, sourceId }) => {
+    const ws = await ctx.db.get(workspaceId);
+    const src = await ctx.db.get(sourceId);
+    if (!ws || !src || src.workspaceId !== workspaceId || src.bytes > TEXT_LINK_BYTES) {
+      return { status: 404 as const };
+    }
+    const taken = await takeTransfer(ctx, ws, Math.max(1, src.bytes));
+    if (!taken.ok) {
+      const retryAfter = taken.retryAfter ?? 0;
+      return { status: 429 as const, message: transferUsed(ws, retryAfter), retryAfter };
+    }
+    const rows = await ctx.db
+      .query("sourceParts")
+      .withIndex("by_source_n", (q) => q.eq("sourceId", src._id))
+      .collect();
+    return { status: 200 as const, text: rows.map((r) => r.text).join("\n\n") };
+  },
+});
+
+/**
+ * What the browser may show in a tab of its own (`?inline=1`, the dashboard's
+ * "Open in browser"), by the stored file's type: a PDF, a picture that can't
+ * script (never SVG), and text, always as plain text. Anything else (HTML,
+ * XML, SVG, office files, the unknown) is only ever saved.
+ */
+export function inlineType(contentType: string): { type: string; csp: string } | null {
+  const mime = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (mime === "application/pdf") {
+    // The browser's own viewer draws it: a sandbox would stop the viewer, so none here.
+    return {
+      type: mime,
+      csp: "default-src 'none'; object-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    };
+  }
+  if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(mime)) {
+    return {
+      type: mime,
+      csp: "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+    };
+  }
+  if (mime.startsWith("text/") && !/html|xml|javascript|css/.test(mime)) {
+    return { type: "text/plain; charset=utf-8", csp: "sandbox; default-src 'none'" };
+  }
+  return null;
+}
+
+/** What a response the browser shows carries, whatever it is: nothing sniffed, kept, or told where it came from. */
+const shown = (csp: string) => ({
+  "Content-Disposition": "inline",
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": csp,
+  "Cache-Control": "private, no-store",
+  "Referrer-Policy": "no-referrer",
+});
+
 const text = (status: number, body: string, headers: Record<string, string> = {}) =>
   new Response(body, {
     status,
@@ -221,11 +311,31 @@ async function bytesOf(ctx: ActionCtx, link: FileLink, size: number) {
 
 /** GET /files/<token>/<name>: a file link (http.ts). */
 export const serve = httpAction(async (ctx, req) => {
-  const [token = "", rawName = ""] = new URL(req.url).pathname.slice("/files/".length).split("/");
+  const url = new URL(req.url);
+  const [token = "", rawName = ""] = url.pathname.slice("/files/".length).split("/");
   const link = await readLink(token, secret(), Date.now());
   if (link === "forged") return text(403, "This isn't a librocat file link.");
   if (link === "expired") {
     return text(410, "This file link expired: get_source hands out a new one.");
+  }
+  const gone = "This file is gone: it was deleted, or replaced by a newer copy.";
+  const wait = (t: { message: string; retryAfter: number }) =>
+    text(429, t.message, { "Retry-After": String(Math.max(1, Math.ceil(t.retryAfter / 1000))) });
+  // A source's own text: plain text, shown and never run.
+  if (link.storageId.startsWith(TEXT)) {
+    const got = await ctx.runMutation(internal.files.takeText, {
+      workspaceId: link.workspaceId as Id<"workspaces">,
+      sourceId: link.storageId.slice(TEXT.length) as Id<"sources">,
+    });
+    if (got.status === 404) return text(404, gone);
+    if (got.status === 429) return wait(got);
+    return new Response(got.text, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        ...shown("sandbox; default-src 'none'"),
+      },
+    });
   }
   const taken = await ctx.runMutation(internal.files.take, {
     workspaceId: link.workspaceId as Id<"workspaces">,
@@ -233,13 +343,8 @@ export const serve = httpAction(async (ctx, req) => {
     start: link.start,
     end: link.end,
   });
-  const gone = "This file is gone: it was deleted, or replaced by a newer copy.";
   if (taken.status === 404) return text(404, gone);
-  if (taken.status === 429) {
-    return text(429, taken.message, {
-      "Retry-After": String(Math.max(1, Math.ceil(taken.retryAfter / 1000))),
-    });
-  }
+  if (taken.status === 429) return wait(taken);
   const body = await bytesOf(ctx, link, taken.size);
   if (!body) return text(404, gone);
   let name = "file";
@@ -247,6 +352,21 @@ export const serve = httpAction(async (ctx, req) => {
     name = decodeURIComponent(rawName) || name;
   } catch {
     // A name that doesn't decode: the default.
+  }
+  // `?inline=1`: in a tab of its own, when it's a whole file of a kind that can't script.
+  const inline =
+    url.searchParams.get("inline") === "1" && link.start === 0 && link.end === taken.size
+      ? inlineType(taken.contentType)
+      : null;
+  if (inline) {
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "Content-Type": inline.type,
+        "Content-Length": String(link.end - link.start),
+        ...shown(inline.csp),
+      },
+    });
   }
   return new Response(body, {
     status: 200,

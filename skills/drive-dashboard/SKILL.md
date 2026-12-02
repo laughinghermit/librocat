@@ -94,10 +94,13 @@ Anything else on the page is refused too. A refused step comes back with
    one file. In a list a folder's row reads `"deploys, folder, 21
    concepts"` and a concept's row is its title; press a folder's row to
    go there, and a word of the breadcrumb (`"Concepts"`, `"deploys"`) to
-   go back. A concept has no page: pressing its row opens it in place
-   (`aria-expanded`), whole, with its facts, versions and `"Copy link"`
-   under it; press it again to close. A kept file's row opens a preview
-   with `"Open file"`. `"Read deploys as one page"` shows a folder's
+   go back. A concept has no page: pressing its row opens a panel beside
+   the list (a dialog labelled `"Details: <title>"`), whole, with its
+   facts, versions, `"Request a change"` and `"Copy link"`; `"Done"` or
+   Escape closes it, and another row's press swaps what it shows. A kept
+   file has no page and isn't shown in the dashboard: its row opens the
+   same panel with `"Open in browser"` (a new tab) and `"Download"`, and
+   a Needs-you item decided on its row, with its decision. `"Read deploys as one page"` shows a folder's
    concepts as one document. Every place has an address you can read
    from the page (`/dashboard/folders/deploys/runbooks`; a concept's
    `/dashboard/concepts/<id>` lands on its row, open, in its folder).

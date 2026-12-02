@@ -11,7 +11,7 @@
  *   /dashboard/needs[/<group>]         Needs you, a group    (approve, merges, confirm, retire, agent)
  *   /dashboard/needs/<group>/<id>      one item, to decide
  *   /dashboard/files[/<kind>]          Files, one kind
- *   /dashboard/files/<kind>/<id>       a kept file           (`all` when the kind isn't known)
+ *   /dashboard/files/<kind>?open=<id>  a kept file, in its panel (`/files/<kind>/<id>` goes there)
  *   /dashboard/history[/<day>]         History, one day      (YYYY-MM-DD; ?tz= the viewer's minutes behind UTC)
  *   /dashboard/search?q=               what a search found       (&ask=1: with Libro's answer)
  *
@@ -95,9 +95,11 @@ export const needsHref = (slug?: string, id?: string) =>
 
 export const filesHref = (kind?: string) => hrefOf({ root: "files", kind });
 
-/** A kept file's address; `all` when its kind isn't known (the page reads it). */
-export const fileHref = (id: string, kind = "all", part?: number) =>
-  `${hrefOf({ root: "files", kind, file: id })}${part && part > 1 ? `?part=${part}` : ""}`;
+/**
+ * A kept file's address: its kind's list with its panel open (a file has no page);
+ * `/files/all/<id>` when its kind isn't known, which reads it and goes there.
+ */
+export const fileHref = (id: string, kind = "all") => hrefOf({ root: "files", kind, file: id });
 
 /** History's address, a day's; `tz` is the viewer's minutes behind UTC (Date#getTimezoneOffset). */
 export const historyHref = (day?: string, tz?: number) => hrefOf({ root: "history", day, tz });
