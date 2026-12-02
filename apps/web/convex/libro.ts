@@ -57,7 +57,15 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { hasAi } from "./ai";
-import { ADMINS_DECIDE, applyChange, checkNote, conflictFor, DECIDE_ON_DASHBOARD } from "./changes";
+import {
+  applyChange,
+  checkNote,
+  conflictFor,
+  DECIDE_ON_DASHBOARD,
+  decideChanges,
+  mayApprove,
+  tellApproved,
+} from "./changes";
 import { type Evaluation, evaluate, type Question, yes } from "./jev";
 import { roleIn } from "./membership";
 import {
@@ -2064,34 +2072,67 @@ export async function openShelf(
 ) {
   // The oldest OPEN_COUNTED: a shelf longer than that is worked from its
   // oldest. Change requests are read on their own, so none is hidden past it.
+  // One sent back waits for its agent, not the person: it isn't on the shelf.
+  const changes = (await openChanges(ctx, workspaceId)).filter(
+    (r) => r.state !== "changes_requested",
+  );
+  // A request of several is one item: its first change, its title, and how
+  // many changes it holds (the request's page decides them together).
+  const batches = new Map<string, { title: string; rows: Doc<"proposals">[] }>();
+  for (const r of changes) {
+    if (!r.batch) continue;
+    const had = batches.get(r.batch);
+    if (had) had.rows.push(r);
+    else {
+      const b = await ctx.db.get(r.batch);
+      batches.set(r.batch, { title: b?.title ?? r.reason, rows: [r] });
+    }
+  }
   const rows = [
-    ...(await openChanges(ctx, workspaceId)),
+    ...changes.filter((r) => !r.batch || batches.get(r.batch)?.rows[0] === r),
     ...(await openProposals(ctx, workspaceId)),
   ].filter(
     (r) => (opts.all || !isNewKind(r.kind)) && !(r.kind === "supersede" && r.doneAt !== undefined),
   );
-  return rows.map((r) => ({
-    id: r._id,
-    kind: r.kind,
-    subject: r.subject,
-    target: r.target ?? null,
-    reason: r.reason,
-    by: r.by ?? "libro",
-    client: r.client ?? null,
-    draft: r.draft ?? null,
-    support: r.support ?? null,
-    created_at: r._creationTime,
-    // The concept's shelf ("" for none); a tag pair is on none (null).
-    shelf: r.kind === "synonym" ? null : shelfOf(r.subject),
-    route: routeOf(r),
-    group: groupOf(r),
-    sure: r.sure === true,
-    done_by: doneBy(r),
-    taken:
-      r.takenAt !== undefined
-        ? { client: r.takenClient ?? null, by: r.takenBy ?? null, at: r.takenAt }
-        : null,
-  }));
+  return rows.map((r) => {
+    const group = r.batch ? batches.get(r.batch) : undefined;
+    return {
+      id: r._id,
+      kind: r.kind,
+      subject: r.subject,
+      target: r.target ?? null,
+      reason: group ? `${group.title} (${group.rows.length} changes)` : r.reason,
+      by: r.by ?? "libro",
+      client: r.client ?? null,
+      draft: r.draft ?? null,
+      support: r.support ?? null,
+      created_at: r._creationTime,
+      // The concept's shelf ("" for none); a tag pair is on none (null).
+      shelf: r.kind === "synonym" ? null : shelfOf(r.subject),
+      route: routeOf(r),
+      group: groupOf(r),
+      sure: r.sure === true,
+      done_by: doneBy(r),
+      taken:
+        r.takenAt !== undefined
+          ? { client: r.takenClient ?? null, by: r.takenBy ?? null, at: r.takenAt }
+          : null,
+      // A change request: its request (a request of several's id, else the
+      // change's), its title, how many changes, the concepts they touch, and
+      // whether it's out of date (for the person to reject).
+      ...(isChangeKind(r.kind)
+        ? {
+            request: (r.batch ?? r._id) as string,
+            title: group?.title ?? r.reason,
+            changes: group?.rows.length ?? 1,
+            subjects: group ? group.rows.map((x) => x.subject) : [r.subject],
+            out_of_date: group
+              ? group.rows.some((x) => x.state === "out_of_date")
+              : r.state === "out_of_date",
+          }
+        : {}),
+    };
+  });
 }
 
 export type Decision = "approve" | "dismiss" | "verify";
@@ -2128,22 +2169,46 @@ export async function decideProposal(
   date?: string,
   /** Why a change request is rejected, for its agent (convex/changes.ts). */
   note?: string,
-): Promise<{ status: string }> {
+  /** `quiet`: no decision email for a change request (approveAll sends one per requester). */
+  opts: { quiet?: boolean } = {},
+): Promise<{ status: string; conflict?: string }> {
   const p = await ctx.db.get(id);
   if (!p || p.workspaceId !== ws._id) throw new Error("proposal not found");
-  const change = isChangeKind(p.kind);
-  // While a library approves changes, and always for a change request, an
-  // Admin decides, on the dashboard; a change request's proposer may
-  // withdraw it.
-  if (ws.approvals || change) {
-    if (who.viaAgent) throw new ConvexError(DECIDE_ON_DASHBOARD);
-    const own = change && decision === "dismiss" && !!who.userId && p.userId === who.userId;
-    if (!own && (!who.userId || (await roleIn(ctx, ws, who.userId)) !== "admin")) {
-      throw new ConvexError(ADMINS_DECIDE);
-    }
+  // A change request (convex/changes.ts): this one change, decided by its
+  // rules (who may approve, out of date, the requester told). Dismissing
+  // is rejecting, or withdrawing one's own.
+  if (isChangeKind(p.kind)) {
+    if (decision === "verify") throw new Error("only a stale concept can be verified");
+    if (date !== undefined) throw new ConvexError("a date goes only with approving a review date");
+    const out = await decideChanges(
+      ctx,
+      ws,
+      { batch: null, rows: [p] },
+      decision === "approve" ? "approve" : "reject",
+      {
+        userId: who.userId,
+        client: typeof who.writer === "string" ? undefined : who.writer.client,
+        viaAgent: who.viaAgent === true,
+      },
+      note,
+      { quiet: opts.quiet },
+    );
+    return out;
   }
-  const reason = checkNote(note);
-  if (reason !== undefined && (!change || decision !== "dismiss")) {
+  // While a library approves changes, those who approve its changes decide
+  // Libro's proposals too, on the dashboard: its Admins, and its Editors
+  // when they approve too.
+  if (ws.approvals) {
+    if (who.viaAgent) throw new ConvexError(DECIDE_ON_DASHBOARD);
+    const refusal = mayApprove({
+      role: who.userId ? await roleIn(ctx, ws, who.userId) : null,
+      isRequester: false,
+      editorApprovals: ws.editorApprovals === true,
+      admins: 1,
+    });
+    if (refusal) throw new ConvexError(refusal);
+  }
+  if (checkNote(note) !== undefined) {
     throw new ConvexError("a reason goes only with rejecting a change request");
   }
   if (p.status !== "open") return { status: p.status };
@@ -2168,7 +2233,7 @@ export async function decideProposal(
     who.viaAgent && typeof who.writer !== "string" && who.writer.client
       ? { doneClient: who.writer.client, doneAt: decided.decidedAt }
       : {};
-  await ctx.db.patch(id, { status, ...decided, ...agent, ...(reason ? { note: reason } : {}) });
+  await ctx.db.patch(id, { status, ...decided, ...agent });
   if (decision === "dismiss" && p.kind === "merge" && p.target) {
     // The merge is off: the pair's supersede, held behind it, is back on the shelf.
     await markPair(ctx, ws._id, p.subject, p.target, undefined);
@@ -2309,7 +2374,13 @@ export const approveAll = mutation({
     checkGroup(rows, sure === true);
     let approved = 0;
     let left = 0;
+    const changes: Doc<"proposals">[] = [];
     for (const p of rows) {
+      // A change of a request of several is decided with its request, on its page.
+      if (p.batch !== undefined) {
+        left += 1;
+        continue;
+      }
       if (p.kind === "add" && (await conflictFor(ctx, ws, p))) {
         left += 1;
         continue;
@@ -2318,13 +2389,23 @@ export const approveAll = mutation({
         left += 1;
         continue;
       }
-      await decideProposal(ctx, ws, p._id, "approve", {
-        userId: userId ?? undefined,
-        writer,
-        viaAgent: agent,
-      });
-      approved += 1;
+      const out = await decideProposal(
+        ctx,
+        ws,
+        p._id,
+        "approve",
+        { userId: userId ?? undefined, writer, viaAgent: agent },
+        undefined,
+        undefined,
+        { quiet: true },
+      );
+      if (out.status === "approved") {
+        approved += 1;
+        if (isChangeKind(p.kind)) changes.push(p);
+      } else left += 1;
     }
+    // One email to each requester for what was approved of theirs.
+    await tellApproved(ctx, ws, changes, userId ?? undefined);
     return { approved, left };
   },
 });

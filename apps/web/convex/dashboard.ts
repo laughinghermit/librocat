@@ -18,6 +18,7 @@ import {
 } from "./_generated/server";
 import { appLabel } from "./apps";
 import { type AskResult, prepareAsk, runAsk } from "./ask";
+import { returnedTo } from "./changes";
 import { surfaced } from "./errors";
 import { linker } from "./files";
 import { pinnedNeedsOf } from "./home";
@@ -220,7 +221,13 @@ export function shelfNeeds(shelf: { shelf: string | null; route: string }[]) {
  * (the open shelf's, this week's questions with no answer, the files no
  * concept cites), items ready for the person, and what agents did this week.
  */
-export async function libroCounts(ctx: MutationCtx, ws: Doc<"workspaces">, shelf?: Shelf) {
+export async function libroCounts(
+  ctx: MutationCtx,
+  ws: Doc<"workspaces">,
+  shelf?: Shelf,
+  /** The caller: their own change requests back with their agent (sent back, out of date) count too. */
+  userId?: string,
+) {
   const open = shelf ?? (await openShelf(ctx, ws._id, { all: true }));
   const now = Date.now();
   const { gaps } = await questionsOf(ctx, ws, now);
@@ -230,7 +237,11 @@ export async function libroCounts(ctx: MutationCtx, ws: Doc<"workspaces">, shelf
     .withIndex("by_workspace_done", (q) => q.eq("workspaceId", ws._id).gte("doneAt", now - 7 * DAY))
     .take(model.OPEN_COUNTED);
   return {
-    for_agents: open.filter((p) => p.route === "agent").length + gaps.length + files.length,
+    for_agents:
+      open.filter((p) => p.route === "agent").length +
+      gaps.length +
+      files.length +
+      (userId ? await returnedTo(ctx, ws._id, userId) : 0),
     for_person: open.filter((p) => routeOf(p) === "person").length,
     done_this_week: done.length,
   };
@@ -501,9 +512,10 @@ export const concept = mutation({
   handler: async (ctx, { id, revision }) => {
     const ws = await requireWorkspace(ctx);
     const me = await authUserId(ctx);
-    // While the library approves changes, only its Admins decide (libro.ts decideProposal).
-    const admin = me !== null && (await roleIn(ctx, ws, me)) === "admin";
-    const decides = !ws.approvals || admin;
+    // While the library approves changes, only those who approve decide (libro.ts decideProposal).
+    const role = me !== null ? await roleIn(ctx, ws, me) : null;
+    const admin = role === "admin";
+    const decides = !ws.approvals || admin || (role === "editor" && ws.editorApprovals === true);
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const concept = await model.getConcept(c, ws._id, id);
@@ -520,7 +532,9 @@ export const concept = mutation({
           };
         }
         const proposals = (await openShelf(c, ws._id)).filter(
-          (p) => p.kind !== "synonym" && (p.subject === id || p.target === id),
+          (p) =>
+            p.kind !== "synonym" &&
+            (p.subject === id || p.target === id || (p.subjects?.includes(id) ?? false)),
         );
         return {
           decides,

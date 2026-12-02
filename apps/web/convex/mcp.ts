@@ -20,7 +20,16 @@ import { action, internalMutation, internalQuery, mutation, query } from "./_gen
 import { agentAllowed, noteUse, pickOf } from "./agents";
 import { selfHosted } from "./ai";
 import { type AskResult, prepareAsk, runAsk } from "./ask";
-import { requestChange, requestsOf, SET_TERM_HELD } from "./changes";
+import {
+  BASE_CONFLICT,
+  decideChanges,
+  type Held,
+  movedOn,
+  requestChange,
+  requestsOf,
+  SET_TERM_HELD,
+  targetOf,
+} from "./changes";
 import { libroCounts, questionsOf, waitingOf } from "./dashboard";
 import { surfaced } from "./errors";
 import * as files from "./files";
@@ -513,7 +522,7 @@ async function statusFor(ctx: MutationCtx, ws: Doc<"workspaces">, userId: string
     // "Approve changes": agents' writes wait for an Admin (convex/changes.ts).
     approvals: ws.approvals === true,
     // What Libro's shelf leaves to agents (work them unasked) and to the person.
-    libro: await libroCounts(ctx, ws),
+    libro: await libroCounts(ctx, ws, undefined, userId),
     // An Admin's agent, which can invite (manage_library): the seats and the invites waiting.
     ...(admin ? await seatsAndInvites(ctx, ws) : {}),
     // Libro's credits used and left this month; pay-as-you-go's money, an Admin's agent only.
@@ -566,6 +575,7 @@ export const manage = mutation({
     action: v.union(
       v.literal("rename"),
       v.literal("set_approvals"),
+      v.literal("set_editor_approvals"),
       v.literal("invite"),
       v.literal("revoke_invite"),
       v.literal("set_role"),
@@ -606,17 +616,21 @@ export const ingest = mutation({
      * request's lookups stay bounded.
      */
     duplicates: v.optional(v.boolean()),
+    /** Held for approval: a new request of several (the agent's title and message for the reviewer). */
+    request: v.optional(v.object({ title: v.string(), message: v.optional(v.string()) })),
+    /** Held for approval: add to (or send again) one of the agent's own open requests. */
+    request_id: v.optional(v.string()),
   },
-  handler: async (ctx, { library: slug, duplicates, ...args }) =>
+  handler: async (ctx, { library: slug, duplicates, request, request_id, ...args }) =>
     await asWriter(ctx, slug, async (c, ws, writer) => {
-      // "Approve changes" on: the write waits for an Admin (convex/changes.ts).
+      // "Approve changes" on: the write waits for approval (convex/changes.ts).
       if (ws.approvals) {
         return await requestChange(
           c,
           ws,
           writer,
           { kind: "add", change: args },
-          { duplicates: duplicates ?? true },
+          { duplicates: duplicates ?? true, held: heldOf(request, request_id) },
         );
       }
       return await model.ingest(c, ws, args, writer, { duplicates: duplicates ?? true });
@@ -641,16 +655,38 @@ export const update = mutation({
     sources: v.optional(v.array(v.string())),
     /** See also (frontmatter `related`): ids, replacing the list; [] clears it. */
     related: v.optional(v.array(v.string())),
+    /**
+     * The `updated_at` the agent read (`get_concept`): when the concept has
+     * changed since, nothing is written and the result says so.
+     */
+    base: v.optional(v.number()),
+    /** Held for approval: a new request of several (the agent's title and message for the reviewer). */
+    request: v.optional(v.object({ title: v.string(), message: v.optional(v.string()) })),
+    /** Held for approval: add to (or send again) one of the agent's own open requests. */
+    request_id: v.optional(v.string()),
   },
-  handler: async (ctx, { library: slug, id, new_id, ...args }) =>
+  handler: async (ctx, { library: slug, id, new_id, base, request, request_id, ...args }) =>
     await asWriter(ctx, slug, async (c, ws, writer) => {
+      if (base !== undefined) {
+        const row = await model.getByCid(c, ws._id, id);
+        if (row && movedOn(base, row.updatedAt)) {
+          return {
+            conflict: true,
+            id: row.cid,
+            updated_at: row.updatedAt ?? null,
+            note: BASE_CONFLICT,
+          };
+        }
+      }
       if (ws.approvals) {
         const move = new_id !== undefined && new_id !== id ? { new_id } : {};
-        return await requestChange(c, ws, writer, {
-          kind: "edit",
-          id,
-          change: { ...args, ...move },
-        });
+        return await requestChange(
+          c,
+          ws,
+          writer,
+          { kind: "edit", id, change: { ...args, ...move } },
+          { held: heldOf(request, request_id) },
+        );
       }
       if (new_id === undefined || new_id === id) return await model.update(c, ws, id, args, writer);
       // The move first, then the fields at the new id, in one transaction.
@@ -659,6 +695,14 @@ export const update = mutation({
       return { ...moved, ...(await model.update(c, ws, moved.id, args, writer)) };
     }),
 });
+
+/** How a held write is grouped, from a writing tool's arguments (convex/changes.ts). */
+function heldOf(
+  request: { title: string; message?: string } | undefined,
+  request_id: string | undefined,
+): Held {
+  return { ...(request ? { request } : {}), ...(request_id ? { request_id } : {}) };
+}
 
 /** `files_changed`: the concepts that describe the changed files come up for review (model.changed). */
 export const changed = mutation({
@@ -707,12 +751,27 @@ export const findingAid = mutation({
 });
 
 export const remove = mutation({
-  args: { library, id: v.string() },
-  handler: async (ctx, { library: slug, id }) =>
+  args: {
+    library,
+    id: v.string(),
+    /** Held for approval: a new request of several (the agent's title and message for the reviewer). */
+    request: v.optional(v.object({ title: v.string(), message: v.optional(v.string()) })),
+    /** Held for approval: add to (or send again) one of the agent's own open requests. */
+    request_id: v.optional(v.string()),
+  },
+  handler: async (ctx, { library: slug, id, request, request_id }) =>
     await asWriter(ctx, slug, async (c, ws, writer) => {
       // `source:<id>` deletes a kept source copy (convex/sources.ts): never held.
       if (id.trim().startsWith("source:")) return await sources.removeSource(c, ws, id.trim());
-      if (ws.approvals) return await requestChange(c, ws, writer, { kind: "delete", id });
+      if (ws.approvals) {
+        return await requestChange(
+          c,
+          ws,
+          writer,
+          { kind: "delete", id },
+          { held: heldOf(request, request_id) },
+        );
+      }
       return await model.deleteConcept(c, ws, id);
     }),
 });
@@ -934,9 +993,13 @@ export const shelf = mutation({
           }
         }
         const weeding = await model.keptWeedReport(c, ws, { days, limit: n });
-        // The caller's own change requests, newest first: waiting, approved,
-        // rejected (with the Admin's reason), or withdrawn (convex/changes.ts).
-        const mine = await requestsOf(c, ws._id, caller.userId);
+        // The caller's own change requests, newest first: waiting, sent back
+        // (with the reviewer's note), out of date, approved, rejected (with
+        // a reason), or withdrawn; a request of several as one (convex/changes.ts).
+        // Found out of date as it's read: marked so, for its agent to redo.
+        const mine = await requestsOf(c, ws, caller.userId, 20, async (row, conflict) => {
+          await c.db.patch(row._id, { state: "out_of_date", conflict });
+        });
         const yours = mine.length > 0 || ws.approvals ? { your_requests: mine } : {};
         if (kind || route === "person") return { total: rows.length, proposals, weeding, ...yours };
         const now = Date.now();
@@ -1018,16 +1081,36 @@ export const propose = mutation({
     }),
 });
 
-/** Approve, dismiss, or verify a proposal: the person's decision, which their agent passes on. */
+/**
+ * Approve, dismiss, or verify a proposal: the person's decision, which their
+ * agent passes on. `withdraw`: the agent takes back a change request of its
+ * own (a request of several, or one change).
+ */
 export const decide = mutation({
   args: {
     library,
     id: v.string(),
-    decision: v.union(v.literal("approve"), v.literal("dismiss"), v.literal("verify")),
+    decision: v.union(
+      v.literal("approve"),
+      v.literal("dismiss"),
+      v.literal("verify"),
+      v.literal("withdraw"),
+    ),
     date: v.optional(v.string()),
   },
   handler: async (ctx, { library: slug, id, decision, date }) =>
     await asWriter(ctx, slug, async (c, ws, writer) => {
+      if (decision === "withdraw") {
+        const t = await targetOf(c, ws, id);
+        if (!t)
+          throw new ConvexError(`no request ${id} of yours: see review_shelf's your_requests`);
+        const w: { userId?: string; client?: string } = typeof writer === "string" ? {} : writer;
+        return await decideChanges(c, ws, t, "withdraw", {
+          userId: w.userId,
+          client: w.client,
+          viaAgent: true,
+        });
+      }
       const proposal = c.db.normalizeId("proposals", id);
       if (!proposal) throw new ConvexError(`no proposal ${id} on the shelf: see review_shelf`);
       const userId = typeof writer === "string" ? undefined : writer.userId;

@@ -68,6 +68,8 @@ export default async function ChangePage({ params, searchParams }: Props) {
   }
   if (!c) notFound();
   const decided = c.status !== "waiting";
+  // A change of a request of several: the page decides the whole request.
+  const target = c.request?.id ?? c.id;
   const diff = c.body ? lineDiff(c.body.before ?? "", c.body.after) : null;
 
   return (
@@ -114,6 +116,13 @@ export default async function ChangePage({ params, searchParams }: Props) {
             }
             note={
               <>
+                {c.request && (
+                  <>
+                    Part of "{c.request.title}" ({c.request.changes}{" "}
+                    {c.request.changes === 1 ? "change" : "changes"} waiting, decided together).
+                    {c.request.message && <> {c.request.message}</>}{" "}
+                  </>
+                )}
                 {c.reason}
                 {decided && c.decidedAt && (
                   <>
@@ -155,7 +164,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
                   <div className="flex flex-wrap gap-2">
                     {c.canDecide && !c.conflict && (
                       <SubmitButton
-                        formAction={approveChange.bind(null, c.id)}
+                        formAction={approveChange.bind(null, target)}
                         {...agentMark("change.approve")}
                       >
                         Approve
@@ -164,7 +173,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
                     {c.canDecide && (
                       <SubmitButton
                         variant="outline"
-                        formAction={rejectChange.bind(null, c.id)}
+                        formAction={rejectChange.bind(null, target)}
                         {...agentMark("change.reject")}
                       >
                         Reject
@@ -173,7 +182,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
                     {c.canWithdraw && (
                       <SubmitButton
                         variant="outline"
-                        formAction={withdrawChange.bind(null, c.id)}
+                        formAction={withdrawChange.bind(null, target)}
                         {...agentMark("change.withdraw")}
                       >
                         Withdraw

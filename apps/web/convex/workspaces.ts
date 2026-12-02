@@ -295,6 +295,8 @@ export const me = query({
         role,
         // "Approve changes": agents' writes wait for an Admin (convex/changes.ts).
         approvals: ws.approvals === true,
+        // "Editors can approve too" (changes.ts mayApprove).
+        editorApprovals: ws.editorApprovals === true,
         plan: ws.plan,
         // This library's own; `usage` has what counts against the plan.
         conceptCount: ws.conceptCount,

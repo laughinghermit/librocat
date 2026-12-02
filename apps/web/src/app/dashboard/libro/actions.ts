@@ -80,24 +80,26 @@ export async function approveAll(ids: string[], sure = false): Promise<void> {
 }
 
 /**
- * A change request, on its page (/dashboard/libro/<id>): approve it (an
- * Admin), reject it with an optional reason for its agent (an Admin), or
- * withdraw your own. A failure comes back to the page, saying why.
+ * A change request, on its page (/dashboard/libro/<id>): approve it, reject
+ * it with an optional reason for its agent, or withdraw your own. `id` is
+ * the change, or the request of several it belongs to (decided together).
+ * A failure, or a request found out of date, comes back to the page.
  */
 async function decideChange(
   id: string,
-  decision: "approve" | "dismiss",
+  decision: "approve" | "reject" | "withdraw",
   note?: string,
 ): Promise<void> {
   const page = `/dashboard/libro/${encodeURIComponent(id)}`;
   let failed = false;
   try {
     const token = await getToken();
-    await fetchMutation(
-      api.libro.decide,
-      { id: id as Id<"proposals">, decision, ...(note ? { note } : {}) },
+    const out = await fetchMutation(
+      api.changes.decide,
+      { id, decision, ...(note ? { note } : {}) },
       { token },
     );
+    failed = out.status === "out_of_date";
   } catch {
     failed = true;
   }
@@ -111,11 +113,11 @@ export async function approveChange(id: string): Promise<void> {
 
 export async function rejectChange(id: string, form: FormData): Promise<void> {
   const note = form.get("note");
-  await decideChange(id, "dismiss", typeof note === "string" ? note.trim().slice(0, 1_000) : "");
+  await decideChange(id, "reject", typeof note === "string" ? note.trim().slice(0, 1_000) : "");
 }
 
 export async function withdrawChange(id: string): Promise<void> {
-  await decideChange(id, "dismiss");
+  await decideChange(id, "withdraw");
 }
 
 /** "Approve changes" on or off for the open library (Settings › Library; its Admins only). */
