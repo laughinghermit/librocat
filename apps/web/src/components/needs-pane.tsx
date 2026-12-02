@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import { redirect } from "next/navigation";
 import {
   approveAll,
   decideChange,
@@ -34,25 +35,12 @@ import {
   searchHref,
 } from "@/lib/explorer";
 import { ago } from "@/lib/groups";
-import { getNeeds, getTree, type Need } from "@/lib/librocat";
+import { conceptHref, getNeeds, getTree, type Need } from "@/lib/librocat";
+import { needHasPage } from "@/lib/location-url";
+import { isChange, itemHref, nameOf } from "@/lib/need-words";
 import { SURE_NOUNS, sureGroups, workedBy } from "@/lib/review-groups";
+import { needKids } from "@/lib/tree-nodes";
 import { formatDate } from "@/lib/utils";
-
-/** Each kind of item in a person's words. */
-const KIND: Record<Need["kind"], string> = {
-  date: "Needs a review date",
-  stale: "Past its review date",
-  synonym: "Two names for one tag",
-  merge: "Possible duplicate",
-  supersede: "Replaced by a newer concept",
-  deprecate: "Ready to retire",
-  gap: "Couldn't answer a question",
-  add: "New concept",
-  edit: "Edit",
-  delete: "Deletion",
-  related: "See also",
-  shelve: "Move to a folder",
-};
 
 /** Approve, named for what it does, so a glance says what a press changes. */
 const APPROVE: Partial<Record<Need["kind"], string>> = {
@@ -64,8 +52,6 @@ const APPROVE: Partial<Record<Need["kind"], string>> = {
   shelve: "Move",
 };
 
-const isChange = (p: Need) => p.kind === "add" || p.kind === "edit" || p.kind === "delete";
-
 /** What to tell an agent about what waits for one, while none is connected. */
 const WAITING_PROMPT = "Check librocat's review shelf and do what's waiting for an agent.";
 
@@ -74,19 +60,6 @@ const FAILED: Record<string, string> = {
   decision: "That decision couldn't be saved. Please try again.",
   date: "Pick a review date after today.",
 };
-
-/** An item's address: a change request's by its request, the rest by their own id. */
-const itemHref = (p: Need) =>
-  needsHref(needSlug(p.group), isChange(p) && "request" in p && p.request ? p.request : p.id);
-
-/** What an item is called in a list: a request's title, else its kind and its concept. */
-function nameOf(p: Need, titles: Record<string, string>): string {
-  if (p.kind === "synonym") return `${KIND.synonym}: ${p.subject} → ${p.target}`;
-  if (isChange(p) && "title" in p && p.title && "changes" in p && (p.changes ?? 1) > 1) {
-    return `${p.title} (${counted(p.changes ?? 1, "change")})`;
-  }
-  return `${KIND[p.kind]}: ${titles[p.subject] ?? p.subject}`;
-}
 
 /**
  * An item's decisions: the one it suggests, and the rest. `back`: the page
@@ -150,11 +123,14 @@ function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...
 export async function NeedsPane({
   slug,
   item,
+  focus,
   libro,
   landing = false,
 }: {
   slug?: string;
   item?: string;
+  /** A row to bring out (`?item=`): an item decided on its row, named by an address. */
+  focus?: string;
   libro?: string;
   /** Shown at `/dashboard`: the tree is told where this is. */
   landing?: boolean;
@@ -195,9 +171,15 @@ export async function NeedsPane({
 
   if (item) {
     const p = data.items.find((x) => x.id === item);
+    // Nothing to read before deciding: it has no page, and its old address is its row's.
+    if (p && !needHasPage(p.kind)) redirect(itemHref(p));
     const back = needsHref(slug);
     return (
-      <Pane file={!!p} crumbs={[...crumbs, { label: p ? nameOf(p, data.titles) : "Decided" }]}>
+      <Pane
+        file={!!p}
+        crumbs={[...crumbs, { label: p ? nameOf(p, data.titles) : "Decided" }]}
+        here={{ kids: needKids(data, !group) }}
+      >
         {failed}
         {p ? (
           <NeedItem p={p} titles={data.titles} decides={decides} reader={reader} back={back} />
@@ -213,12 +195,16 @@ export async function NeedsPane({
   const itemRow = (p: Need): ListRow => {
     const [primary, ...more] = actionsOf(p, here, null);
     const worked = workedBy(p);
+    // With something to read (a diff, a draft) it opens alone; else the row is all of it:
+    // its one sentence under its name, the concept to check in Where, its decision at the end.
+    const paged = needHasPage(p.kind);
     return {
       key: p.id,
-      href: itemHref(p),
+      href: paged ? itemHref(p) : "",
       id: p.id,
       icon: isChange(p) ? "change" : "concept",
       name: nameOf(p, data.titles),
+      ...(paged ? {} : { line: p.reason }),
       badge:
         p.sure && SURE_NOUNS[p.kind] ? (
           <Badge variant="outline">Libro is sure</Badge>
@@ -228,12 +214,21 @@ export async function NeedsPane({
           </Badge>
         ) : undefined,
       cells: [
-        p.dir ? (
-          <GridLink key="dir" href={folderHref(p.dir)}>
-            {p.dir}
-          </GridLink>
-        ) : (
+        paged ? (
+          p.dir ? (
+            <GridLink key="dir" href={folderHref(p.dir)}>
+              {p.dir}
+            </GridLink>
+          ) : (
+            ""
+          )
+        ) : p.kind === "synonym" ? (
           ""
+        ) : (
+          // The concept it's about, to check before deciding.
+          <GridLink key="concept" href={conceptHref(p.subject)}>
+            {data.titles[p.subject] ?? p.subject}
+          </GridLink>
         ),
         <Stamp key="at" at={p.created_at} />,
         who,
@@ -299,7 +294,7 @@ export async function NeedsPane({
           key: `group:${g.group}`,
           href: needsHref(words?.slug),
           id: g.group,
-          icon: "group",
+          icon: "folder",
           name: g.label,
           label: folderLabel(g.label, g.count, "item"),
           count: counted(g.count, "item"),
@@ -312,7 +307,7 @@ export async function NeedsPane({
         key: "group:agent",
         href: needsHref(AGENT_GROUP.slug),
         id: AGENT_GROUP.slug,
-        icon: "group",
+        icon: "folder",
         name: AGENT_GROUP.label,
         label: folderLabel(AGENT_GROUP.label, waiting.count, "item"),
         count: counted(waiting.count, "item"),
@@ -320,7 +315,8 @@ export async function NeedsPane({
         cells: ["", "", ""],
       });
     }
-    rows = [...groups, ...person.map(itemRow)];
+    // The root is its groups, as folders; an item is listed in its group, once.
+    rows = groups;
   }
 
   // "Approve all", in a group: each kind Libro is sure of two or more of, and an Admin's new concepts.
@@ -360,7 +356,13 @@ export async function NeedsPane({
     <Pane
       crumbs={crumbs}
       actions={bulk || prompt || undefined}
-      here={landing ? { value: "needs" } : undefined}
+      here={{
+        ...(landing ? { value: "needs" } : {}),
+        ...(focus && slug && rows.some((r) => r.key === focus)
+          ? { value: `need:${focus}`, parent: `needs/${slug}` }
+          : {}),
+        kids: needKids(data, !group),
+      }}
     >
       {failed}
       {rows.length === 0 ? (
@@ -371,15 +373,15 @@ export async function NeedsPane({
         </PaneLine>
       ) : (
         <ExplorerList
-          columns="needs"
           head={[
             { label: "Name" },
-            { label: "Where" },
-            { label: "Since" },
-            { label: decides ? "Decide" : "" },
+            { label: "Where", kind: "where" },
+            { label: "Since", kind: "date" },
+            { label: slug === AGENT_GROUP.slug ? "Dismiss" : "Decide", kind: "actions" },
           ]}
           rows={rows}
           base={here}
+          focus={focus}
         />
       )}
     </Pane>
@@ -431,7 +433,7 @@ function NeedItem({
           </>
         }
       />
-      <div className="flex max-w-reading flex-col gap-6 pb-6">
+      <div className="flex flex-col gap-6 pb-6">
         {named.length > 0 && (
           <p className="text-sm">
             {named.map((id, i) => (

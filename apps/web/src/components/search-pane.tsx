@@ -1,7 +1,9 @@
 import { AskLibro } from "@/components/ask-button";
 import { ErrorAlert } from "@/components/error-alert";
-import { ExplorerList, type ListRow } from "@/components/explorer-list";
+import { ExplorerList, type ListRow, ListRows } from "@/components/explorer-list";
 import { Pane, PaneLine } from "@/components/explorer-pane";
+import { Stamp } from "@/components/local-date";
+import { ButtonLink } from "@/components/nav-button-link";
 import { GridLink } from "@/components/ui/grid";
 import { NavLink } from "@/components/ui/nav-link";
 import { folderHref, searchHref } from "@/lib/explorer";
@@ -38,7 +40,16 @@ const rowOf = (c: Found): ListRow => ({
  * "Ask Libro" asks the same words as a question (`&ask=1`: one call, one
  * credit) and shows its answer over the rows, which that call brings too.
  */
-export async function SearchPane({ q, ask }: { q: string; ask: boolean }) {
+export async function SearchPane({
+  q,
+  ask,
+  offset = 0,
+}: {
+  q: string;
+  ask: boolean;
+  /** The person's minutes east of UTC, for a question about "today" or "last week". */
+  offset?: number;
+}) {
   const crumbs = [{ label: "Search" }, { label: `“${q}”` }];
   if (!q) {
     return (
@@ -50,7 +61,7 @@ export async function SearchPane({ q, ask }: { q: string; ask: boolean }) {
   let found: Found[];
   let asked: Asked | null = null;
   if (ask) {
-    asked = await askLibro(q);
+    asked = await askLibro(q, offset);
     found = (asked?.results ?? []).filter((r) => r.id !== asked?.answer?.id);
   } else {
     const { data, error } = await searchLibrary(q);
@@ -70,7 +81,8 @@ export async function SearchPane({ q, ask }: { q: string; ask: boolean }) {
     <Pane crumbs={crumbs} actions={ask ? undefined : <AskLibro q={q} />}>
       {ask && <LibroAnswer asked={asked} />}
       {found.length === 0 ? (
-        !asked?.answer && (
+        !asked?.answer &&
+        (!asked || asked.kind === "answer") && (
           <PaneLine>
             {ask
               ? "No other concept has these words."
@@ -79,8 +91,7 @@ export async function SearchPane({ q, ask }: { q: string; ask: boolean }) {
         )
       ) : (
         <ExplorerList
-          columns="search"
-          head={[{ label: ask ? "Also relevant" : "Name" }, { label: "Where" }]}
+          head={[{ label: ask ? "Also relevant" : "Name" }, { label: "Where", kind: "wide" }]}
           rows={found.map(rowOf)}
           base={base}
         />
@@ -106,7 +117,11 @@ const others = (list: { id: string; title: string }[]) =>
  * concept that answers (its title opens it), the passage that does, quoted
  * as the concept has it, and how sure Libro is, with the next likeliest as
  * quiet links. No answer: one line says so, and that it's noted for an
- * agent to write. Libro not asked (no credit left, or it couldn't be
+ * agent to write. A question about the library itself (what changed, what
+ * waits, where something is, how much there is) is answered from its
+ * records instead (convex/librarian.ts): what Libro understood, in one
+ * gray line, then a list, a place to open, a few counts, or a hint. Libro
+ * not asked (no credit left, or it couldn't be
  * reached): one quiet line, and the word matches stand.
  */
 function LibroAnswer({ asked: r }: { asked: Asked | null }) {
@@ -141,7 +156,43 @@ function LibroAnswer({ asked: r }: { asked: Asked | null }) {
       <h2 id="libro-answer" className="text-sm font-medium text-muted-foreground">
         Libro's answer
       </h2>
-      {a ? (
+      {r.understood.line && <p className={quietLine}>Libro understood: {r.understood.line}</p>}
+      {r.kind === "list" && r.list ? (
+        <LibroList list={r.list} />
+      ) : r.kind === "place" && r.place ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <ButtonLink href={r.place.link} size="sm" prefetch={false}>
+            Open {r.place.title}
+          </ButtonLink>
+          {r.place.dir && <span className={quietLine}>in {r.place.dir}</span>}
+        </div>
+      ) : r.kind === "stats" && r.stats ? (
+        <div className="flex max-w-reading flex-col gap-1">
+          <p className="text-sm font-medium">{r.stats.title}</p>
+          <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 text-sm">
+            {r.stats.facts.map((f) => (
+              <div key={f.label} className="col-span-full grid grid-cols-subgrid border-b py-2">
+                <dt className="text-muted-foreground">{f.label}</dt>
+                <dd className="text-right tabular-nums">
+                  {f.link ? (
+                    <NavLink href={f.link} prefetch={false} className={link}>
+                      {typeof f.value === "number" ? f.value.toLocaleString("en-US") : f.value}
+                    </NavLink>
+                  ) : typeof f.value === "number" ? (
+                    f.value.toLocaleString("en-US")
+                  ) : (
+                    f.value
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : r.kind === "none" ? (
+        <p className="max-w-reading text-sm">
+          {r.hint ?? "Libro couldn't tell what this asks. Try it another way."}
+        </p>
+      ) : a ? (
         <div className="flex max-w-reading flex-col gap-2">
           <p className="type-entry">
             <NavLink href={conceptHref(a.id)} prefetch={false} className={entryLink}>
@@ -164,5 +215,52 @@ function LibroAnswer({ asked: r }: { asked: Asked | null }) {
         </div>
       )}
     </section>
+  );
+}
+
+type Listed = NonNullable<Asked["list"]>;
+
+/**
+ * A librarian's list (convex/librarian.ts): the same rows as any folder's,
+ * each with why it's here as its muted line, and a link to the place that
+ * lists them all.
+ */
+function LibroList({ list }: { list: Listed }) {
+  const rows = list.rows.map(
+    (row, i): ListRow => ({
+      key: `${row.link}:${i}`,
+      href: row.link,
+      id: row.id ?? row.source ?? row.path ?? row.title,
+      icon: row.id ? "concept" : row.source ? "file" : "folder",
+      name: row.title,
+      line: row.why ?? "",
+      cells: [
+        row.updatedAt ? <Stamp key="at" at={row.updatedAt} /> : "",
+        [row.by, row.client].filter(Boolean).join(", "),
+      ],
+    }),
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.length === 0 ? (
+        <p className="text-sm">{list.title}: nothing.</p>
+      ) : (
+        <ListRows
+          head={[
+            { label: list.title },
+            { label: "Changed", kind: "date" },
+            { label: "By", kind: "who" },
+          ]}
+          rows={rows}
+        />
+      )}
+      <p className={quietLine}>
+        <NavLink href={list.link} prefetch={false} className={link}>
+          {list.more || list.total > rows.length
+            ? `See all ${list.total.toLocaleString("en-US")}`
+            : "Open this list"}
+        </NavLink>
+      </p>
+    </div>
   );
 }

@@ -11,8 +11,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Details } from "@/components/ui/collapsible";
 import { NavLink } from "@/components/ui/nav-link";
 import { Who } from "@/components/who";
-import { dirOf, fileHref, folderHref, needSlug, needsHref } from "@/lib/explorer";
+import { dirOf, fileHref, folderHref } from "@/lib/explorer";
 import { conceptHref, getConceptPage, whoWrote } from "@/lib/librocat";
+import { itemHref } from "@/lib/need-words";
 import { formatDate, link } from "@/lib/utils";
 
 // The page and its tab title share one counted call per request.
@@ -57,17 +58,19 @@ export function ConceptView({ id, page }: { id: string; page: Page }) {
   const revisions = page.history?.revisions ?? [];
   const downloads = page.downloads ?? {};
   const dir = dirOf(concept.id);
+  // What waits for a person on it: what its green dot in the tree and the lists stands for.
+  const waiting = page.proposals.filter((p) => p.route === "person");
   return (
-    <div className="flex max-w-reading flex-col gap-6 pb-6">
-      {page.proposals.length > 0 && (
+    <div className="flex flex-col gap-6 pb-6">
+      {waiting.length > 0 && (
         <Alert>
           <AlertTriangle />
           <AlertDescription>
             Needs you:{" "}
-            {page.proposals.map((p, i) => (
+            {waiting.map((p, i) => (
               <Fragment key={p.id}>
                 {i > 0 && ", "}
-                <NavLink href={needsHref(needSlug(p.group), p.id)} prefetch={false}>
+                <NavLink href={itemHref(p)} prefetch={false}>
                   {WAITS[p.kind] ?? "a decision"}
                 </NavLink>
               </Fragment>

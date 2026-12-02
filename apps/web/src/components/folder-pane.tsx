@@ -13,11 +13,13 @@ import {
   counted,
   folderHref,
   folderLabel,
+  needsMark,
   orderOf,
   sortOf,
   withOrder,
 } from "@/lib/explorer";
 import { conceptHref, getFolder, getTree, mcpUrl } from "@/lib/librocat";
+import { folderKids } from "@/lib/tree-nodes";
 
 /** What a folder's address carries. */
 export type FolderParams = { sort?: string; after?: string; from?: string; view?: string };
@@ -92,6 +94,11 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
     })),
   ];
   const sorted = withOrder(base, order);
+  // The tree lists a folder's newest files: this call read them when it's in that order, from the top.
+  const here =
+    order === "newest" && !params.after
+      ? { kids: folderKids(path, data.folders, data.files, data.count) }
+      : undefined;
   const folders: ListRow[] = params.after
     ? []
     : data.folders.map((f) => ({
@@ -103,7 +110,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         label: folderLabel(f.name, f.total),
         count: counted(f.total, "concept"),
         line: f.line,
-        mark: f.needs > 0 ? `${counted(f.needs, "item")} in it need you` : undefined,
+        mark: needsMark(f.needs, true),
         cells: [f.updatedAt ? <Stamp key="at" at={f.updatedAt} /> : "", ""],
       }));
   const files: ListRow[] = data.files.map((c) => ({
@@ -112,7 +119,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
     id: c.id,
     icon: "concept",
     name: c.title,
-    mark: c.needs ? "Needs you" : undefined,
+    mark: needsMark(c.needs ? 1 : 0, false),
     badge: STATUS_LABEL[c.status] ? (
       <Badge variant="outline">{STATUS_LABEL[c.status]}</Badge>
     ) : undefined,
@@ -121,7 +128,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
   const rows = [...folders, ...files];
   if (rows.length === 0) {
     return (
-      <Pane crumbs={crumbs} here={{ path, folders: data.folders }}>
+      <Pane crumbs={crumbs} here={here}>
         {path ? <PaneLine>This folder is empty.</PaneLine> : <FirstRun />}
       </Pane>
     );
@@ -129,16 +136,16 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
   const name = sortOf("name", order);
   const changed = sortOf("changed", order);
   return (
-    <Pane crumbs={crumbs} actions={views} here={{ path, folders: data.folders }}>
+    <Pane crumbs={crumbs} actions={views} here={here}>
       <ExplorerList
-        columns="concepts"
         head={[
           { label: "Name", sort: { href: withOrder(base, name.next), direction: name.direction } },
           {
             label: "Changed",
+            kind: "date",
             sort: { href: withOrder(base, changed.next), direction: changed.direction },
           },
-          { label: "By" },
+          { label: "By", kind: "who" },
         ]}
         rows={rows}
         base={sorted}
@@ -150,14 +157,19 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
         moreFrom="from"
         offset={params.after ? Math.max(0, Number(params.from) - 1 || 0) : 0}
         first={sorted}
-        foot={
+        under={
           data.connected.length > 0 && (
-            <p className="truncate">
-              Connected to{" "}
-              {data.connected.map((c, i) => (
-                <span key={c.path}>
-                  {i > 0 && ", "}
-                  <GridLink href={folderHref(c.path)}>{c.path}</GridLink>
+            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 pl-7.5 text-sm">
+              <span className="text-xs font-medium text-muted-foreground">Connected to</span>
+              {data.connected.map((c) => (
+                <span key={c.path} className="flex items-baseline gap-1.5">
+                  <GridLink
+                    href={folderHref(c.path)}
+                    aria-label={`${c.path}, ${counted(c.count, "link")}`}
+                  >
+                    {c.path}
+                  </GridLink>
+                  <span className="text-xs text-muted-foreground tabular-nums">{c.count}</span>
                 </span>
               ))}
             </p>

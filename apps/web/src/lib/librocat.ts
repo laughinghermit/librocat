@@ -134,11 +134,12 @@ export const getFolder = (path: string, order: "newest" | "oldest" | "name", cur
 export type Folder = FunctionReturnType<typeof api.explorer.folder>;
 
 /** The folders inside one, for opening a branch of the tree. One counted call. */
-export const getChildren = (path: string) => mutate(api.explorer.children, { path });
+export const getChildren = (path: string, files = false) =>
+  mutate(api.explorer.children, { path, ...(files ? { files: true } : {}) });
 
 /** The kept files, one kind or all, newest first. One counted call. */
-export const getFiles = (kind?: string, cursor?: string) =>
-  mutate(api.explorer.files, { ...(kind ? { kind } : {}), cursor: cursor ?? null, limit: 100 });
+export const getFiles = (kind?: string, cursor?: string, limit = 100) =>
+  mutate(api.explorer.files, { ...(kind ? { kind } : {}), cursor: cursor ?? null, limit });
 export type Files = FunctionReturnType<typeof api.explorer.files>;
 
 /** Needs you: its groups, what waits for an agent, and the items (one group's, when named). One counted call. */
@@ -165,32 +166,46 @@ export const searchLibrary = (query: string) =>
 
 export type Library = FunctionReturnType<typeof api.dashboard.library>;
 
-/** What Libro answered (convex/ask.ts), as the Library's answer block shows it. */
-export type Asked = Pick<
-  FunctionReturnType<typeof api.dashboard.ask>,
-  "question" | "answer" | "maybe" | "runners_up" | "results" | "gap" | "fallback"
->;
+/** What Libro answered (convex/ask.ts, convex/librarian.ts), as the search's answer block shows it. */
+export type Asked = FunctionReturnType<typeof api.dashboard.ask>;
 
 /**
- * Ask Libro (the Library's search, when it reads as a question): one
- * counted call and, when Libro reads, one credit; it brings the word
- * matches too, so the screen makes no second call. Null when it failed.
+ * Ask Libro (a search's "Ask Libro"): one counted call and, when Libro
+ * reads, one credit; it brings the word matches too, so the screen makes
+ * no second call. `offset`: the person's minutes east of UTC, for "today"
+ * and "last week". Null when it failed.
  */
-export async function askLibro(question: string): Promise<Asked | null> {
+export async function askLibro(question: string, offset = 0): Promise<Asked | null> {
   if (!CONVEX_URL) return null;
   try {
-    const r = await fetchAction(api.dashboard.ask, { question }, { token: await getToken() });
-    return {
-      question: r.question,
-      answer: r.answer,
-      maybe: r.maybe,
-      runners_up: r.runners_up,
-      results: r.results,
-      gap: r.gap,
-      fallback: r.fallback,
-    };
+    return await fetchAction(api.dashboard.ask, { question, offset }, { token: await getToken() });
   } catch {
     return null;
+  }
+}
+
+/** The person's libraries as the switcher lists them (library-switcher.tsx). */
+export const libraryItems = (
+  libraries: FunctionReturnType<typeof api.workspaces.libraries> | null,
+) =>
+  (libraries ?? []).map((l) => ({
+    id: l.id,
+    name: l.name,
+    plan: l.plan,
+    current: l.current,
+    role: l.owner ? "owner" : l.role,
+  }));
+
+/** The place an agent asked this person's dashboard to show, if one waits (convex/show.ts). A query: not counted. */
+export const getShown = () => call(api.show.pendingNow, {});
+
+/** The dashboard went where an agent's pointer said: clear it (`at` is the pointer's own). */
+export async function consumeShown(at: number): Promise<void> {
+  if (!CONVEX_URL) return;
+  try {
+    await fetchMutation(api.show.consumeShown, { at }, { token: await getToken() });
+  } catch {
+    // It expires by itself.
   }
 }
 

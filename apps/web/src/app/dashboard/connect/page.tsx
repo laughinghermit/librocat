@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { ConnectTabs } from "@/components/connect-panel";
+import { ConnectPicker } from "@/components/connect-panel";
 import { DoneToast } from "@/components/done-toast";
 import { PageHeader } from "@/components/page-header";
 import { mcpUrl } from "@/lib/librocat";
@@ -8,7 +8,7 @@ import { connectPage } from "@/lib/site";
 
 export const metadata = { title: "Connect an agent | librocat" };
 
-// What Home's Connect an agent opens, as its own page: where a new library
+// What the top bar's Connect opens (connect-panel.tsx), as its own page: where a new library
 // lands, and what links from emails, the docs, and an agent's sign-in open.
 // The same on every library: an agent's person picks its library when it
 // signs in (/consent, the open one checked). The agents already connected,
@@ -26,7 +26,7 @@ export default async function ConnectPage({
     <>
       <PageHeader title="Connect an agent" description={connectPage.panel} />
       <DoneToast messages={{ created: "Library created. Connect an agent to it here." }} />
-      <ConnectTabs remote={remote} />
+      <ConnectPicker remote={remote} />
     </>
   );
 }

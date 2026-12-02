@@ -29,8 +29,18 @@ function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
   )
 }
 
-function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
-  return <li className={cn("inline-flex items-center gap-1.5", className)} {...props} />
+/** A step. `parent`: a step back up, which a phone leaves out (it shows the place alone). */
+function BreadcrumbItem({
+  className,
+  parent = false,
+  ...props
+}: React.ComponentProps<"li"> & { parent?: boolean }) {
+  return (
+    <li
+      className={cn("inline-flex min-w-0 items-center gap-1.5", parent && "max-md:hidden", className)}
+      {...props}
+    />
+  )
 }
 
 function BreadcrumbLink({ className, ...props }: React.ComponentProps<typeof NavLink>) {
@@ -53,12 +63,12 @@ function BreadcrumbPage({
   ...props
 }: Omit<React.ComponentProps<"span">, "ref"> & { heading?: boolean }) {
   const Tag = heading ? "h1" : "span"
-  return <Tag aria-current="page" className={cn("font-medium text-foreground", className)} {...props} />
+  return <Tag aria-current="page" className={cn("truncate font-medium text-foreground", className)} {...props} />
 }
 
 function BreadcrumbSeparator() {
   return (
-    <li role="presentation" aria-hidden="true" className="[&>svg]:size-3.5">
+    <li role="presentation" aria-hidden="true" className="max-md:hidden [&>svg]:size-3.5">
       <ChevronRightIcon />
     </li>
   )

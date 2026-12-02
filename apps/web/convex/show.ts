@@ -8,8 +8,8 @@
  * (`shown`), overwritten by the next call, deleted after SHOW_MS (search
  * words that look like a key or token are never kept). Nothing polls for
  * it: the dashboard reads it with what it already loads (workspaces.me, read
- * on every page and again when the tab comes back, refresh-on-return.tsx),
- * goes there, and clears it (`consumeShown`). An agent only reaches its own
+ * on every page; and `pendingNow` when the tab comes back to the front,
+ * shown-pickup.tsx), goes there, and clears it (`consumeShown`). An agent only reaches its own
  * person's dashboard: the row is the token's user's, in a library they
  * belong to (mcp.ts requireMember).
  */
@@ -18,10 +18,17 @@ import { ConvexError, v } from "convex/values";
 import { type Location, locationUrl, NEED_SLUGS, type NeedSlug } from "../src/lib/location-url";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+  query,
+} from "./_generated/server";
 import { folderOf } from "./folders";
 import { authUserId } from "./identity";
 import * as model from "./model";
+import { workspaceFor } from "./workspaces";
 
 /** How long a pointer waits for the dashboard to pick it up. */
 export const SHOW_MS = 10 * 60_000;
@@ -168,6 +175,22 @@ export async function pendingShown(
   if (!row || !pending(row.at, now)) return null;
   return { location: row.location as Location, by: row.by ?? null, at: row.at };
 }
+
+/**
+ * The pointer waiting for the signed-in person in the open library, as
+ * `workspaces.me` carries it: the dashboard asks when its tab comes back to
+ * the front (not on a timer). One indexed read; null when none waits, or
+ * signed out.
+ */
+export const pendingNow = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await authUserId(ctx);
+    if (!userId) return null;
+    const ws = await workspaceFor(ctx);
+    return ws ? await pendingShown(ctx, userId, ws._id) : null;
+  },
+});
 
 /**
  * The dashboard went where the pointer said (or the person dismissed it):

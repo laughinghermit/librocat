@@ -237,15 +237,25 @@ person makes (access, billing, approvals).
 
 - **The Library is a file explorer** (docs/design.md, "The explorer";
   the functions are under "The explorer: folders, files, and the map"
-  below). The top bar holds the library selector, the search field, a
-  quiet **Add** (Attach files, Save a link), **Connect** (a panel over
-  the page: the four coding agents, desktop agents, and any agent),
-  Settings and the account. Under it, a tree of four roots beside the one
-  place that's open: **Needs you** (its count is what waits for the
-  person to decide), **Concepts** (its folders under it, to any depth),
-  **Files** (its kinds under it) and **History**. The tree and the pane
-  are resizable panels across the whole window; on a phone the pane alone,
-  with the tree in a drawer.
+  below). There is no bar across the window: a side bar runs its height
+  (the library selector with librocat's mark at its top, the tree, the
+  account and Settings at its foot), and the pane beside it has one
+  header row: the side bar's button, the breadcrumb, the place's own
+  actions, the search field, a quiet **Add** (Attach files, Save a link)
+  and **Connect** (a panel over the page: pick Claude Code, Codex, Grok
+  Build, GitHub Copilot or any other agent that uses MCP, and copy its
+  one command or config; nothing is remembered). The tree has four
+  roots that work alike, folders with files under them: **Needs you**
+  (its count is what waits for the person to decide; its groups, then
+  the items), **Concepts** (its folders to any depth, then the
+  concepts), **Files** (its kinds, then the files) and **History** (its
+  days by date, then each change). A folder opens and closes on a click;
+  what's open is kept in the browser tab (`sessionStorage`), with no
+  call. A green dot marks a file with something in Needs you and every
+  folder above it (`explorer.tree`'s `needs.marks`). The side bar and
+  the pane are resizable panels across the whole window; on a phone the
+  pane alone, with the side bar in a drawer. Settings sits in the same
+  shell.
 - **One address a place**, and one counted call to open it:
 
   | Place | Address | Call |
@@ -253,7 +263,7 @@ person makes (access, billing, approvals).
   | Concepts' root, a folder | `/dashboard/concepts`, `/dashboard/folders/<path>` | `explorer.folder` |
   | The map | `/dashboard/concepts?view=map` | `explorer.map` |
   | A concept | `/dashboard/concepts/<id>` (`?rev=N` a version) | `dashboard.concept` |
-  | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` | `explorer.needs`; a change request `changes.request` |
+  | Needs you, a group, an item | `/dashboard/needs`, `/needs/<group>`, `/needs/<group>/<id>` (an item with a diff or a draft to read), `/needs/<group>?item=<id>` (any other: its row, brought out) | `explorer.needs`; a change request `changes.request` |
   | Files, a kind, a file | `/dashboard/files`, `/files/<kind>`, `/files/<kind>/<id>` | `explorer.files`; a file its own |
   | History, a day | `/dashboard/history`, `/history/<YYYY-MM-DD>?tz=` | `explorer.history` |
   | A search | `/dashboard/search?q=` (`&ask=1` asks Libro) | `dashboard.library`, or `dashboard.ask` |
@@ -302,11 +312,15 @@ person makes (access, billing, approvals).
   **Waiting for your agent** ("Claude Code is on it", each with a
   Dismiss); nobody is asked to copy a prompt to an agent that is
   connected. While none is, the group says so and offers one prompt to
-  copy. A change request's page shows who asked and why, each change
+  copy. An item opens on a page of its own only when there's something
+  to read before deciding (a change request, a merge, a replacement:
+  `src/lib/location-url.ts` `needHasPage`, which Convex imports too);
+  every other kind is decided on its row, and its old page address
+  redirects to the row. A change request's page shows who asked and why, each change
   before and after, and the buttons its reader may press (`can_*` from
   `changes.request`): Approve, Send back (a note is required), Reject,
   Withdraw, Revert.
-- **Search, and Ask Libro.** The top bar's field runs a word search on
+- **Search, and Ask Libro.** The header row's field runs a word search on
   Enter (`dashboard.library` with `query`: one call, no credit), and the
   results fill the pane, each with its folder. Ctrl or ⌘ K focuses it;
   Escape returns to where the person was. Libro is asked only by the
@@ -314,7 +328,11 @@ person makes (access, billing, approvals).
   answer comes with the word matches, so it is one request): the
   concept's title (it opens the concept), the passage quoted, "Libro is
   91% sure", and the next likeliest as quiet links, over the other
-  matches. No answer says so, and that it's noted for an agent to fill;
+  matches. A question about the library itself (what changed, what
+  waits, where something is, how many) comes back as a list, a place or
+  its numbers (`dashboard.ask`'s `kind`, with `understood.line` shown as
+  "Libro understood: …"; the browser's `offset` goes with the question so
+  days are the person's). No answer says so, and that it's noted for an agent to fill;
   with no credit left or Libro unreachable, one quiet line and the word
   results.
 - **History, the audit trail.** Every write to a concept is a numbered
@@ -763,9 +781,10 @@ itself is answered from its records, by code, never by a model's words:
 It returns the place's `url`, always, and leaves a pointer: one `shown` row
 per person per library, overwritten by the next call, for 10 minutes, only
 ever for the token's own person. The dashboard reads it with what it
-already loads (`workspaces.me`'s `workspace.shown`, read on each page and
-when the tab comes back, at most once a minute), goes there, and clears it
-(`show.consumeShown`). Nothing polls. The row goes with the library and
+already loads (`workspaces.me`'s `workspace.shown`, read on each page),
+and asks once when the tab comes back into view (`show.pendingNow`, a
+small query, at most once every 10 seconds); it goes there, says "<agent>
+showed you this", and clears it (`show.consumeShown`). Nothing polls. The row goes with the library and
 with the person.
 
 **The ready-reference file** (`convex/reference.ts`). Every MCP `search` is

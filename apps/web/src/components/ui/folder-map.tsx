@@ -7,7 +7,7 @@ import { edgeWidth, MAP_BOX, type MapEdge, type Placed } from "@/lib/explorer"
 import { NavLink } from "@/components/ui/nav-link"
 
 /** A folder on the map: where it is, where it opens, and how it is read aloud. */
-type MapFolder = Placed & { name: string; href: string; label: string }
+type MapFolder = Placed & { name: string; href: string; label: string; about?: string }
 
 /**
  * The library's map (docs/design.md, "The map"): its top folders as
@@ -18,6 +18,30 @@ type MapFolder = Placed & { name: string; href: string; label: string }
  * or focusing it, brings out its lines. One drawing that scales with the
  * pane.
  */
+/**
+ * Where a folder's name goes: on the side of its circle away from the
+ * middle, where the lines to the others don't run (the middle one's, under
+ * it). Its paper-coloured outline keeps a line that does pass from
+ * touching the letters.
+ */
+function labelAt(f: MapFolder) {
+  const dx = f.x - MAP_BOX.width / 2
+  const dy = f.y - MAP_BOX.height / 2
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+    return { x: f.x, y: f.y + f.r + 20, textAnchor: "middle" as const }
+  }
+  // Mostly above or below the middle: over or under the circle; else beside it.
+  if (Math.abs(dy) * MAP_BOX.width >= Math.abs(dx) * MAP_BOX.height) {
+    return { x: f.x, y: dy < 0 ? f.y - f.r - 10 : f.y + f.r + 20, textAnchor: "middle" as const }
+  }
+  return {
+    x: dx < 0 ? f.x - f.r - 10 : f.x + f.r + 10,
+    y: f.y,
+    textAnchor: dx < 0 ? ("end" as const) : ("start" as const),
+    dominantBaseline: "central" as const,
+  }
+}
+
 function FolderMap({
   folders,
   edges,
@@ -72,6 +96,7 @@ function FolderMap({
           onFocus={() => setActive(f.path)}
           onBlur={() => setActive(null)}
         >
+          <title>{f.about ? `${f.name}: ${f.about}` : f.label}</title>
           <circle
             cx={f.x}
             cy={f.y}
@@ -89,11 +114,9 @@ function FolderMap({
             {f.total.toLocaleString("en-US")}
           </text>
           <text
-            x={f.x}
-            y={f.y + f.r + 18}
-            textAnchor="middle"
+            {...labelAt(f)}
             paintOrder="stroke"
-            strokeWidth={5}
+            strokeWidth={8}
             strokeLinejoin="round"
             className="fill-foreground stroke-background text-sm font-medium"
           >

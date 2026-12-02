@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { counted, FILES, fileHref, filesHref, folderLabel } from "@/lib/explorer";
 import { fileKindWords } from "@/lib/groups";
 import { getFiles, getMe, type IndexCredits, originOf, readSource } from "@/lib/librocat";
+import { fileKids } from "@/lib/tree-nodes";
 import { formatBytes, stillReading } from "@/lib/utils";
 
 const size = formatBytes;
@@ -73,21 +74,22 @@ export async function FilesPane({
     );
   }
   const base = filesHref(kind);
-  const folders: ListRow[] =
-    kind || params.after || data.kinds.length < 2
-      ? []
-      : data.kinds.map((k) => ({
-          key: `kind:${k.kind}`,
-          href: filesHref(k.kind),
-          id: k.kind,
-          icon: "folder",
-          name: k.label,
-          label: folderLabel(k.label, k.count, "file"),
-          count: counted(k.count, "file"),
-          line: KIND_LINE[k.kind] ?? "Files kept as they are",
-          cells: ["", "", ""],
-        }));
-  const files: ListRow[] = data.files.map((f) => ({
+  // The root is its kinds, as folders; a kind lists its files. Nothing is listed twice.
+  const root = !kind && data.kinds.length > 0;
+  const folders: ListRow[] = !root
+    ? []
+    : data.kinds.map((k) => ({
+        key: `kind:${k.kind}`,
+        href: filesHref(k.kind),
+        id: k.kind,
+        icon: "folder",
+        name: k.label,
+        label: folderLabel(k.label, k.count, "file"),
+        count: counted(k.count, "file"),
+        line: KIND_LINE[k.kind] ?? "Files kept as they are",
+        cells: ["", "", ""],
+      }));
+  const files: ListRow[] = (root ? [] : data.files).map((f) => ({
     key: f.id,
     href: fileHref(f.id, f.kind),
     id: f.id,
@@ -102,7 +104,7 @@ export async function FilesPane({
   }));
   const rows = [...folders, ...files];
   return (
-    <Pane crumbs={crumbs}>
+    <Pane crumbs={crumbs} here={kind && !params.after ? { kids: fileKids(kind, data) } : undefined}>
       <DoneToast messages={DONE} />
       {/* A file just attached is still being read: the list fills in when it's done. */}
       <RefreshWhile
@@ -120,11 +122,15 @@ export async function FilesPane({
         </PaneLine>
       ) : (
         <ExplorerList
-          columns="files"
-          head={[{ label: "Name" }, { label: "Size" }, { label: "Added" }, { label: "By" }]}
+          head={[
+            { label: "Name" },
+            { label: "Size", kind: "size" },
+            { label: "Added", kind: "date" },
+            { label: "By", kind: "who" },
+          ]}
           rows={rows}
           base={base}
-          more={data.cursor ? `${base}?after=${encodeURIComponent(data.cursor)}` : null}
+          more={!root && data.cursor ? `${base}?after=${encodeURIComponent(data.cursor)}` : null}
           moreFrom="from"
           offset={params.after ? Math.max(0, Number(params.from) - 1 || 0) : 0}
           first={base}
@@ -192,12 +198,10 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
   const kind = previewKind(src.kind);
   // A PDF or a picture over one link's 16 MB only downloads, in parts.
   const tooBig = (kind === "pdf" || kind === "image") && Boolean(src.download_parts);
-  // A PDF, a picture or a sheet is drawn at the page's width; formatted text reads at the reading width.
-  const drawn = kind === "pdf" || kind === "image" || kind === "sheet";
   const page = src.kind === "html" && src.location && isUrl(src.location) ? src.location : null;
   const text = (
     // Text is a document at the reading width, as a concept is: a short one is a short page, not a wide empty box.
-    <Card className="max-w-reading">
+    <Card>
       {src.parts > 1 && (
         <CardHeader>
           <CardTitle>{`Part ${current} of ${src.parts}`}</CardTitle>
@@ -289,7 +293,7 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
     </>
   );
   const preview = (
-    <Card className={drawn ? undefined : "max-w-reading"}>
+    <Card>
       <CardContent>
         <SourcePreview src={src} />
       </CardContent>
@@ -305,7 +309,7 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
         { label: src.title },
       ]}
       actions={actions}
-      here={{ value: `files/${src.kind}` }}
+      here={{ value: `file:${src.id}`, parent: `files/${src.kind}` }}
     >
       {/* Saved from Add's Save a link: said once, and counted. */}
       {done === "saved" && <CountOnce event="link_saved" />}
@@ -362,7 +366,7 @@ export async function FileView({ id, part, done }: { id: string; part?: string; 
             {view === "preview" ? preview : text}
           </div>
         )}
-        <div className="max-w-reading">
+        <div>
           <Details>
             <Facts>
               <Fact name="Kind">{fileKindWords(src.kind)}</Fact>

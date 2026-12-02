@@ -1,11 +1,12 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { useGoTo } from "@/components/explorer";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
+import { askHref } from "@/lib/explorer";
 
 /**
  * "Ask Libro", on a search's results: the same words, asked of Libro as a
@@ -13,7 +14,7 @@ import { agentMark } from "@/lib/agent-policy";
  * asked unasked. A browser agent's press asks the person first.
  */
 export function AskLibro({ q }: { q: string }) {
-  const go = useGoTo();
+  const router = useRouter();
   const [pending, start] = useTransition();
   return (
     <Button
@@ -21,7 +22,12 @@ export function AskLibro({ q }: { q: string }) {
       size="sm"
       variant="outline"
       disabled={pending}
-      onClick={() => start(() => go({ root: "search", q, ask: true }))}
+      onClick={() =>
+        start(() =>
+          // The asker's clock goes with the question: "today" and "last week" are theirs.
+          router.push(askHref(q, new Date().getTimezoneOffset())),
+        )
+      }
       {...agentMark("library.ask")}
     >
       {pending ? <Spinner /> : <Sparkles />}

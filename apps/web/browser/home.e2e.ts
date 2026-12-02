@@ -28,8 +28,10 @@ test("a new library is one step: Connect an agent, in a panel that Escape closes
   await expect(
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
-  await screen.getByRole("tab", "Any agent").tap();
-  await expect(screen.getByText(/^\S+\/mcp$/).first()).toBeVisible();
+  await screen.getByRole("tab", "Any other agent").tap();
+  await expect(
+    screen.getByText(/^Any agent that uses MCP: add the server at \S+\/mcp\./),
+  ).toBeVisible();
   await browser.keyboard.press("Escape");
   await expect(screen.getByRole("dialog")).toBeHidden();
   // Focus goes back to the button that opened it.
@@ -37,15 +39,15 @@ test("a new library is one step: Connect an agent, in a panel that Escape closes
   expect(focused).toBe("Connect an agent");
 });
 
-test("moving around is one screen: no grey placeholders, the bar and the tree never redrawn or moved", {
+test("moving around is one screen: no grey placeholders, the side bar and the tree never redrawn or moved", {
   session: "library",
 }, async ({ app, screen, browser }) => {
   await app.open("/dashboard/concepts");
   await expect(screen.getByRole("heading", "Concepts", { level: 1 })).toBeVisible();
-  // Watch the page from here on: the bar's and the tree's nodes, and any placeholder that shows.
+  // Watch the page from here on: the side bar's and the tree's nodes, and any placeholder that shows.
   await browser.evaluate(() => {
     const w = window as unknown as { bar: Element | null; tree: Element | null; grey: number };
-    w.bar = document.querySelector("header");
+    w.bar = document.querySelector("[data-explorer]");
     w.tree = document.querySelector('[aria-label="Library"][role="tree"]');
     w.grey = 0;
     const seen = () => {
@@ -79,7 +81,10 @@ test("moving around is one screen: no grey placeholders, the bar and the tree ne
   expect(await chrome()).toBe(still);
   await screen.getByRole("link", "History").tap();
   await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
-  await expect(screen.getByRole("link", /^Today, folder, \d+ changes$/)).toBeVisible();
+  // A day is named by its date, never "Today".
+  await expect(
+    screen.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, folder, \d+ changes$/).first(),
+  ).toBeVisible();
   expect(await chrome()).toBe(still);
   await screen.getByRole("link", /^Needs you, \d+ items?$/).tap();
   await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
@@ -90,22 +95,22 @@ test("moving around is one screen: no grey placeholders, the bar and the tree ne
   // A folder from the tree, then a concept alone in the pane, still slow: no placeholder meanwhile.
   await screen.getByRole("link", "auth, folder, 2 concepts").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/auth$/, { timeout: 20_000 });
-  await screen.getByRole("link", "Sessions").tap();
+  await screen.getByRole("link", "Sessions").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/auth\/sessions$/, { timeout: 20_000 });
   await expect(screen.getByText("Sessions last 30 days.", { exact: false })).toBeVisible({
     timeout: 20_000,
   });
   // A file is open alone: no list beside it, and the breadcrumb leads back to its folder.
-  await expect(screen.getByRole("link", "Token refresh")).toBeHidden();
+  await expect(browser.locator('[data-slot="grid-row"]')).toHaveCount(0);
   expect(await chrome()).toBe(still);
   await screen.getByRole("navigation", "Breadcrumb").getByRole("link", "auth").tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/auth/, { timeout: 20_000 });
-  await expect(screen.getByRole("link", "Token refresh")).toBeVisible();
+  await expect(screen.getByRole("link", "Token refresh").first()).toBeVisible();
   await browser.unrouteAll();
   const kept = await browser.evaluate(() => {
     const w = window as unknown as { bar: Element | null; tree: Element | null; grey: number };
     return {
-      bar: w.bar === document.querySelector("header"),
+      bar: w.bar === document.querySelector("[data-explorer]"),
       tree: w.tree === document.querySelector('[aria-label="Library"][role="tree"]'),
       grey: w.grey,
     };
@@ -149,31 +154,42 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
   await app.open("/dashboard");
   await expect(browser).toHaveURL(/\/dashboard\/needs$/, { timeout: 20_000 });
   await expect(screen.getByRole("link", "Needs you, 2 items")).toBeVisible();
-  // The groups are folders, then the items, each with its one decision on its row.
-  await expect(screen.getByRole("link", "Confirm, folder, 2 items")).toBeVisible();
-  await expect(screen.getByRole("link", "Needs a review date: Pricing")).toBeVisible();
-  await expect(screen.getByText("Libro is sure").first()).toBeVisible();
-  await expect(screen.getByRole("button", /^Set /).first()).toBeVisible();
+  // Needs you lists its groups, as folders; the items are inside them.
+  await expect(screen.getByRole("link", "Confirm, folder, 2 items").first()).toBeVisible();
+  await expect(screen.getByText("Needs a review date: Pricing")).toBeHidden();
   await expect(screen.getByRole("button", "Filter")).toBeHidden();
   // What waits for an agent is its own folder, never among the person's items.
   await expect(screen.getByText(/zebra crossing rules/)).toBeHidden();
-  await screen.getByRole("link", "Waiting for your agent, folder, 1 item").tap();
+  await screen.getByRole("link", "Waiting for your agent, folder, 1 item").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/needs\/agent$/, { timeout: 20_000 });
   await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
   // In Concepts, a folder with something waiting carries a dot that says how many.
   await app.open("/dashboard/concepts");
-  await expect(browser.locator('[role="row"] [title="2 items in it need you"]')).toHaveCount(1, {
-    timeout: 20_000,
-  });
-  // An item opens alone, with the concept it's about; the breadcrumb leads back to its group.
+  await expect(browser.locator('[role="row"] [title="Needs you: 2 waiting inside"]')).toHaveCount(
+    1,
+    {
+      timeout: 20_000,
+    },
+  );
+  // A review date has nothing to read before deciding: it has no page. Its row carries
+  // its one sentence, the concept to check, and its decision.
   await app.open("/dashboard/needs/confirm");
-  await screen.getByRole("link", "Needs a review date: Launch").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/needs\/confirm\/./, { timeout: 20_000 });
+  await expect(screen.getByText("Needs a review date: Launch")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("link", "Needs a review date: Launch")).toBeHidden();
+  await expect(screen.getByText("Libro is sure").first()).toBeVisible();
+  await expect(screen.getByRole("button", /^Set /).first()).toBeVisible();
   await expect(
-    screen.getByRole("heading", "Needs a review date: Launch", { level: 1 }),
-  ).toBeVisible();
-  await screen.getByRole("navigation", "Breadcrumb").getByRole("link", "Confirm").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/needs\/confirm$/, { timeout: 20_000 });
+    browser.locator('[data-slot="grid-row"] a[href="/dashboard/concepts/plans/launch"]'),
+  ).toHaveCount(1);
+  // In the tree it's a file under its folder: choosing it brings its row out, on the same screen.
+  await screen.getByRole("link", "Confirm, folder, 2 items").first().tap();
+  await screen.getByRole("link", "Needs a review date: Launch, item").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/needs\/confirm\?item=./, { timeout: 20_000 });
+  await expect(browser.locator('[data-slot="grid-row"][data-focused]')).toHaveCount(1);
+  // The address it had as a page lands on its row.
+  const row = new URL(await browser.evaluate(() => window.location.href)).searchParams.get("item");
+  await app.open(`/dashboard/needs/confirm/${row}`);
+  await expect(browser).toHaveURL(/\/dashboard\/needs\/confirm\?item=./, { timeout: 20_000 });
   // Libro is sure of both dates: one press approves them, and the count goes down in the tree.
   await screen.getByRole("button", "Approve 2 sure review dates").tap();
   await expect(screen.getByRole("link", "Needs you, 0 items")).toBeVisible({ timeout: 20_000 });
@@ -187,16 +203,38 @@ test("Needs you is a folder: its groups, a decision on its row, Approve all for 
   await expect(screen.getByRole("link", "notes, folder, 1 concept").first()).toBeVisible();
 });
 
-test("the logo is the home button: from Settings, one tap back to the Library", {
+test("Settings sits in the same shell: the side bar's tree leads back to the Library", {
   session: "library",
 }, async ({ app, screen, browser }) => {
   await app.open("/dashboard/settings");
   await expect(screen.getByRole("heading", "Settings", { level: 1 })).toBeVisible({
     timeout: 20_000,
   });
-  // Settings has no search or Add: they are the Library's.
-  await expect(screen.getByLabel("Search this library")).toBeHidden();
-  await screen.getByRole("link", "librocat, home").tap();
-  await expect(browser).toHaveURL(/\/dashboard\/(concepts|needs)$/, { timeout: 20_000 });
-  await expect(screen.getByLabel("Search this library")).toBeVisible();
+  // No bar across the window, and no wordmark: the side bar runs the window's height.
+  await expect(screen.getByRole("link", "librocat, home")).toBeHidden();
+  await expect(screen.getByLabel("Search this library").first()).toBeVisible();
+  await screen.getByRole("link", /^Concepts, \d+ concepts?$/).tap();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
+});
+
+test("a folder in the tree opens and closes on a click, and one closed stays closed", {
+  session: "library",
+}, async ({ app, browser }) => {
+  await app.open("/dashboard/concepts");
+  const folder = browser.locator('[role="tree"] a[href="/dashboard/folders/auth"]');
+  // Closed: a click anywhere on its row opens it, in the tree and in the pane.
+  await folder.tap();
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/auth$/, { timeout: 20_000 });
+  const inside = browser.locator('[role="tree"] a[href="/dashboard/concepts/auth/sessions"]');
+  await expect(inside).toHaveCount(1, { timeout: 20_000 });
+  // Open: the same click closes it; the pane keeps showing it.
+  await folder.tap();
+  await expect(inside).toHaveCount(0);
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/auth$/);
+  // Opening a file elsewhere, on a full load, opens only the way down to it: auth stays closed.
+  await app.open("/dashboard/concepts/ops/deploy");
+  await expect(
+    browser.locator('[role="tree"] a[href="/dashboard/concepts/ops/deploy"]'),
+  ).toHaveCount(1, { timeout: 20_000 });
+  await expect(inside).toHaveCount(0);
 });

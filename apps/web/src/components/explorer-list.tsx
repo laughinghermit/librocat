@@ -1,23 +1,14 @@
 "use client";
 
-import {
-  Calendar,
-  CircleHelp,
-  FileText,
-  Folder,
-  GitPullRequest,
-  History,
-  Inbox,
-  Paperclip,
-} from "lucide-react";
+import { CircleHelp, FileText, Folder, GitPullRequest, History, Paperclip } from "lucide-react";
 import type { ReactNode } from "react";
 import { Paged } from "@/components/paged";
 import {
   Grid,
   GridActions,
   GridCell,
+  type GridCellKind,
   GridColumn,
-  type GridColumns,
   GridHead,
   GridName,
   GridRow,
@@ -27,16 +18,15 @@ const ICONS = {
   folder: <Folder />,
   concept: <FileText />,
   file: <Paperclip />,
-  group: <Inbox />,
   change: <GitPullRequest />,
   question: <CircleHelp />,
-  day: <Calendar />,
   revision: <History />,
 } as const;
 
 /** A row of the explorer's list: a folder (`line` set, two lines) or a file. */
 export type ListRow = {
   key: string;
+  /** Where the row opens; "" when the row is all there is (a Needs you item decided in place). */
   href: string;
   /** What "Copy id" copies. */
   id: string;
@@ -50,34 +40,29 @@ export type ListRow = {
   /** What its green dot says. */
   mark?: string;
   badge?: ReactNode;
-  /** The cells after the name, one for each of the set's columns. */
+  /** The cells after the name, one for each column after it; "" where the row has nothing to say. */
   cells: ReactNode[];
-  /** In place of the last cell: the row's buttons. */
+  /** In the `actions` column: the row's buttons (a row with none shows its cell there). */
   actions?: ReactNode;
 };
 
-/** A column's name, and what pressing it orders the list by. */
+/** A column: its name, what its cells hold (none: the name's own), and what pressing it orders the list by. */
 export type ListColumn = {
   label: string;
+  kind?: GridCellKind;
   sort?: { href: string; direction: "ascending" | "descending" | null };
 };
 
-/** Of each set's columns after the name, the one a phone keeps: the date. */
-const PHONE: Record<GridColumns, number> = {
-  concepts: 0,
-  files: 1,
-  needs: 1,
-  search: 1,
-  history: 0,
-};
+const blank = (cell: ReactNode) => cell === "" || cell === null || cell === undefined;
 
 /**
  * The explorer's list (ui/grid.tsx), a window's worth at a time
- * (paged.tsx): folders first, then files, every root's rows in the same
- * columns. `foot` sits on the page numbers' line.
+ * (paged.tsx): folders first, then files. A column no row of the list has
+ * anything for isn't shown, so a list of folders alone has no dead
+ * columns; a phone keeps the name and the date. `foot` sits on the page
+ * numbers' line; `under`, straight under the last row.
  */
 export function ExplorerList({
-  columns,
   head,
   rows,
   base,
@@ -86,8 +71,11 @@ export function ExplorerList({
   first,
   moreFrom,
   foot,
+  under,
+  focus,
 }: {
-  columns: GridColumns;
+  /** The key of a row to bring out: its page shows, and it's marked. */
+  focus?: string;
   /** The name's column first. */
   head: ListColumn[];
   rows: ListRow[];
@@ -97,6 +85,7 @@ export function ExplorerList({
   first?: string;
   moreFrom?: string;
   foot?: ReactNode;
+  under?: ReactNode;
 }) {
   const tall = rows.filter((r) => r.line !== undefined).length;
   return (
@@ -109,43 +98,78 @@ export function ExplorerList({
       first={first}
       moreFrom={moreFrom}
       foot={foot}
+      focus={focus ? rows.findIndex((r) => r.key === focus) : undefined}
       render={(from, to) => (
-        <Grid columns={columns}>
-          <GridHead>
-            {head.map((c, i) => (
-              <GridColumn key={c.label} phone={i === 0 || i - 1 === PHONE[columns]} sort={c.sort}>
-                {c.label}
-              </GridColumn>
-            ))}
-          </GridHead>
-          {rows.slice(from, to).map((r) => (
-            <GridRow key={r.key} tall={r.line !== undefined} menu={{ href: r.href, id: r.id }}>
-              <GridName
-                href={r.href}
-                icon={ICONS[r.icon]}
-                label={r.label}
-                count={r.count}
-                line={r.line}
-                mark={r.mark}
-                badge={r.badge}
-              >
-                {r.name}
-              </GridName>
-              {r.cells.map((cell, i) =>
-                r.actions && i === r.cells.length - 1 ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its column
-                  <GridActions key={i}>{r.actions}</GridActions>
-                ) : (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its column
-                  <GridCell key={i} phone={i === PHONE[columns]}>
-                    {cell}
-                  </GridCell>
-                ),
-              )}
-            </GridRow>
-          ))}
-        </Grid>
+        <>
+          <ListRows head={head} rows={rows} from={from} to={to} focus={focus} />
+          {to >= rows.length && under}
+        </>
       )}
     />
+  );
+}
+
+/** The list's rows `from` to `to` under their headings: a column no row of the whole list fills is left out. */
+export function ListRows({
+  head,
+  rows,
+  from = 0,
+  to = rows.length,
+  focus,
+}: {
+  focus?: string;
+  head: ListColumn[];
+  rows: ListRow[];
+  from?: number;
+  to?: number;
+}) {
+  // The columns after the name that some row fills (its buttons count).
+  const shown = head
+    .slice(1)
+    .map((c, i) => ({ ...c, i }))
+    .filter((c) => rows.some((r) => (c.kind === "actions" && r.actions) || !blank(r.cells[c.i])));
+  return (
+    <Grid>
+      <GridHead>
+        <GridColumn phone sort={head[0]?.sort}>
+          {head[0]?.label}
+        </GridColumn>
+        {shown.map((c) => (
+          <GridColumn key={c.label} kind={c.kind} phone={c.kind === "date"} sort={c.sort}>
+            {c.label}
+          </GridColumn>
+        ))}
+      </GridHead>
+      {rows.slice(from, to).map((r) => (
+        <GridRow
+          key={r.key}
+          tall={r.line !== undefined}
+          menu={r.href ? { href: r.href, id: r.id } : undefined}
+          focused={focus === r.key}
+          decides={Boolean(r.actions)}
+        >
+          <GridName
+            href={r.href || undefined}
+            icon={ICONS[r.icon]}
+            label={r.label}
+            count={r.count}
+            line={r.line}
+            mark={r.mark}
+            badge={r.badge}
+          >
+            {r.name}
+          </GridName>
+          {shown.map((c) =>
+            c.kind === "actions" && r.actions ? (
+              <GridActions key={c.label}>{r.actions}</GridActions>
+            ) : (
+              <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.kind === "date"}>
+                {r.cells[c.i]}
+              </GridCell>
+            ),
+          )}
+        </GridRow>
+      ))}
+    </Grid>
   );
 }

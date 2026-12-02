@@ -19,7 +19,16 @@
  * page `?page=`, its next read `?after=` with `?from=`.
  */
 
-const seg = (s: string) => s.split("/").map(encodeURIComponent).join("/");
+import { type Location, locationHref, type NeedSlug } from "./location-url";
+
+export type { Location, NeedSlug };
+
+/**
+ * The one address of a location: every place the explorer shows has one,
+ * built in one function (location-url.ts, which Convex imports too). Every
+ * helper below is that function, named for what it's given.
+ */
+export const hrefOf = locationHref;
 
 export const CONCEPTS = "/dashboard/concepts";
 export const NEEDS = "/dashboard/needs";
@@ -28,7 +37,7 @@ export const HISTORY = "/dashboard/history";
 export const SEARCH = "/dashboard/search";
 
 /** A folder's address; "" is Concepts' root. */
-export const folderHref = (path: string) => (path ? `/dashboard/folders/${seg(path)}` : CONCEPTS);
+export const folderHref = (path: string) => hrefOf({ root: "concepts", folder: path || undefined });
 
 /** The folder an id sits in: its part before the last `/`, "" for none (convex/folders.ts dirOf). */
 export function dirOf(id: string): string {
@@ -67,7 +76,6 @@ export const NEED_GROUPS = [
   },
 ] as const;
 export type NeedGroup = (typeof NEED_GROUPS)[number]["group"];
-export type NeedSlug = (typeof NEED_GROUPS)[number]["slug"] | "agent";
 
 /** What waits for an agent: Needs you's last folder. */
 export const AGENT_GROUP = {
@@ -83,57 +91,34 @@ export const needGroup = (slug: string | undefined): NeedGroup | undefined =>
   NEED_GROUPS.find((g) => g.slug === slug)?.group;
 
 export const needsHref = (slug?: string, id?: string) =>
-  `${NEEDS}${slug ? `/${slug}` : ""}${slug && id ? `/${encodeURIComponent(id)}` : ""}`;
+  hrefOf({ root: "needs", group: slug as NeedSlug | undefined, item: id });
 
-export const filesHref = (kind?: string) => `${FILES}${kind ? `/${encodeURIComponent(kind)}` : ""}`;
+export const filesHref = (kind?: string) => hrefOf({ root: "files", kind });
 
 /** A kept file's address; `all` when its kind isn't known (the page reads it). */
 export const fileHref = (id: string, kind = "all", part?: number) =>
-  `${FILES}/${encodeURIComponent(kind)}/${encodeURIComponent(id)}${part && part > 1 ? `?part=${part}` : ""}`;
+  `${hrefOf({ root: "files", kind, file: id })}${part && part > 1 ? `?part=${part}` : ""}`;
 
 /** History's address, a day's; `tz` is the viewer's minutes behind UTC (Date#getTimezoneOffset). */
-export function historyHref(day?: string, tz?: number): string {
-  return `${HISTORY}${day ? `/${day}` : ""}${tz ? `?tz=${tz}` : ""}`;
-}
+export const historyHref = (day?: string, tz?: number) => hrefOf({ root: "history", day, tz });
 
 /** A search's address; `ask`: with Libro's answer over what it found (one credit). */
-export const searchHref = (q: string, ask = false) =>
-  `${SEARCH}?q=${encodeURIComponent(q)}${ask ? "&ask=1" : ""}`;
+export const searchHref = (q: string, ask = false) => hrefOf({ root: "search", q, ask });
 
-/**
- * Anywhere the explorer can show, as data: what a link, the tree, and
- * (later) an agent's "show this in the dashboard" all name.
- */
-export type Location =
-  | { root: "concepts"; folder?: string; file?: string; map?: boolean }
-  | { root: "needs"; group?: NeedSlug; item?: string }
-  | { root: "files"; kind?: string; file?: string }
-  | { root: "history"; day?: string; tz?: number }
-  | { root: "search"; q: string; ask?: boolean };
-
-/** The one address of a location: every place the explorer shows has one. Pure. */
-export function hrefOf(to: Location): string {
-  switch (to.root) {
-    case "concepts":
-      if (to.file) return `${CONCEPTS}/${seg(to.file)}`;
-      return `${folderHref(to.folder ?? "")}${to.map && !to.folder ? "?view=map" : ""}`;
-    case "needs":
-      return needsHref(to.group, to.item);
-    case "files":
-      return to.file ? fileHref(to.file, to.kind) : filesHref(to.kind);
-    case "history":
-      return historyHref(to.day, to.tz);
-    case "search":
-      return searchHref(to.q, to.ask);
-  }
-}
+/** "Ask Libro" about `q`: its search, asked, with the asker's minutes behind UTC (`tz`) for "today" and "last week". */
+export const askHref = (q: string, tz = 0) => `${searchHref(q, true)}${tz ? `&tz=${tz}` : ""}`;
 
 // ---- where an address is ----------------------------------------------------
 
 export type Root = "needs" | "concepts" | "files" | "history" | "search";
 
-/** A place in the explorer: its root, and the tree's value for it (`concepts/api/auth`, `files/pdf`). */
-export type Place = { root: Root; value: string };
+/**
+ * A place in the explorer: its root, and the tree's value for it. A folder
+ * is `concepts/api/auth`, `needs/approve`, `files/pdf`, `history/2026-12-01`;
+ * a file is `concept:<id>`, `need:<id>`, `file:<id>`, with the folder it's
+ * listed under as `parent`.
+ */
+export type Place = { root: Root; value: string; parent?: string };
 
 const decoded = (parts: string[]) =>
   parts.map((p) => {
@@ -145,29 +130,79 @@ const decoded = (parts: string[]) =>
   });
 
 /**
- * Where a pathname is in the tree: a folder is itself, a concept is in its
- * folder, a kept file in its kind, a Needs you item in its group. Null off
- * the explorer (Settings), and at `/dashboard`, whose screen says where it
- * landed. Pure.
+ * Where a pathname is in the tree: a folder is itself; a file is itself,
+ * under its folder (a concept's folder, a kept file's kind, an item's
+ * group). Null off the explorer (Settings), and at `/dashboard`, whose
+ * screen says where it landed. Pure.
  */
 export function placeOf(pathname: string): Place | null {
   const [, dash, first, ...rest] = decoded(pathname.split("/"));
   if (dash !== "dashboard") return null;
   const path = rest.filter(Boolean);
   if (first === "concepts") {
-    const dir = dirOf(path.join("/"));
-    return { root: "concepts", value: dir ? `concepts/${dir}` : "concepts" };
+    if (path.length === 0) return { root: "concepts", value: "concepts" };
+    const id = path.join("/");
+    const dir = dirOf(id);
+    return {
+      root: "concepts",
+      value: `concept:${id}`,
+      parent: dir ? `concepts/${dir}` : "concepts",
+    };
   }
   if (first === "folders") return { root: "concepts", value: ["concepts", ...path].join("/") };
-  if (first === "needs") return { root: "needs", value: "needs" };
-  if (first === "files") {
-    const kind = path[0] && path[0] !== "all" ? path[0] : null;
-    return { root: "files", value: kind ? `files/${kind}` : "files" };
+  if (first === "needs") {
+    const [slug, item] = path;
+    if (!slug) return { root: "needs", value: "needs" };
+    // A row-only item (`?item=`) is its group's address: the screen says which row (Here).
+    if (!item) return { root: "needs", value: `needs/${slug}` };
+    return { root: "needs", value: `need:${item}`, parent: `needs/${slug}` };
   }
-  if (first === "history") return { root: "history", value: "history" };
+  if (first === "files") {
+    const [slug, file] = path;
+    const kind = slug && slug !== "all" ? `files/${slug}` : "files";
+    return file
+      ? { root: "files", value: `file:${file}`, parent: kind }
+      : { root: "files", value: kind };
+  }
+  if (first === "history") {
+    return { root: "history", value: path[0] ? `history/${path[0]}` : "history" };
+  }
   if (first === "search") return { root: "search", value: "" };
   return null;
 }
+
+/** The tree values to open on the way down to a folder's value, itself last: `concepts`, `concepts/api`, `concepts/api/auth`. Pure. */
+export function wayTo(value: string): string[] {
+  if (!value || value.includes(":")) return [];
+  const parts = value.split("/");
+  return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+}
+
+/** A row of the tree under a folder: a folder (it may hold more) or a file. */
+export type TreeNode = {
+  value: string;
+  href: string;
+  name: string;
+  /** How it's read aloud and by a browser agent: "Rolling back a bad release, concept". */
+  label: string;
+  kind: "folder" | "file";
+  /** A file's icon: what it is. */
+  icon?: "concept" | "file" | "change" | "question" | "revision";
+  /** A folder with something inside: it opens. */
+  branch?: boolean;
+  /** What waits for the person here: on a file, 1; on a folder, how many inside. */
+  needs?: number;
+};
+
+/** What the tree lists under a folder; `more`: the folder holds more than these (its pane lists all `total`). */
+export type TreeChildren = { nodes: TreeNode[]; more?: { href: string; total: number } };
+
+/** The most files the tree lists under one folder (convex/explorer.ts TREE_FILES). */
+export const TREE_FILES = 20;
+
+/** What a green dot says: on a file, "Needs you"; on a folder, how many wait inside. Pure. */
+export const needsMark = (n: number | undefined, folder: boolean) =>
+  !n ? undefined : folder ? `Needs you: ${n.toLocaleString("en-US")} waiting inside` : "Needs you";
 
 /** A tree value's folder path (`concepts/api/auth` is `api/auth`); null when it isn't a folder. */
 export const folderOfValue = (value: string) =>
@@ -262,14 +297,13 @@ export const counted = (x: number, one: string, many = `${one}s`) =>
 export const folderLabel = (name: string, total: number, noun = "concept") =>
   `${name}, folder, ${counted(total, noun)}`;
 
-/** "Today", "Yesterday", then "Nov 28" (the year too, outside this one), for a day `YYYY-MM-DD` seen on `today`. Pure. */
+/** A concept's row as it's read aloud and by a browser agent: "Rolling back a bad release, concept". Pure. */
+export const conceptLabel = (title: string) => `${title}, concept`;
+
+/** A day `YYYY-MM-DD` as its date, "Dec 2" (the year too, outside `today`'s): never "Today" or "Yesterday". Pure. */
 export function dayLabel(day: string, today: string): string {
   const at = Date.parse(`${day}T00:00:00Z`);
-  const now = Date.parse(`${today}T00:00:00Z`);
   if (!Number.isFinite(at)) return day;
-  const days = Math.round((now - at) / 86_400_000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
   return new Date(at).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -363,6 +397,12 @@ export function mapLayout(nodes: MapNode[], edges: MapEdge[]): Placed[] {
   return placed;
 }
 
-/** A line's width on the map for `count` links, 1 to 7, the most connected pair the widest. Pure. */
-export const edgeWidth = (count: number, most: number) =>
-  1 + 6 * Math.sqrt(Math.max(0, count) / Math.max(1, most));
+/**
+ * A line's width on the map for `count` links, in three steps a glance
+ * tells apart (thin, medium, heavy), by its share of the most connected
+ * pair's. Pure.
+ */
+export function edgeWidth(count: number, most: number): 1.5 | 4 | 8 {
+  const share = Math.max(0, count) / Math.max(1, most);
+  return share > 2 / 3 ? 8 : share > 1 / 3 ? 4 : 1.5;
+}

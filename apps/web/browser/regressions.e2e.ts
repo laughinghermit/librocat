@@ -82,14 +82,15 @@ test("on a phone, the explorer fits the screen: the pane alone, the tree in a dr
       "/dashboard/search?q=deploy",
     ]) {
       await app.open(path);
-      await expect(screen.getByLabel("Search this library")).toBeVisible();
+      // A phone's header row: the side bar's button, the place's name, a search button, Add.
+      await expect(screen.getByRole("button", "Search this library")).toBeVisible();
       expect(await browser.evaluate(noSideScroll), `${path} at ${width}`).toBe(true);
     }
   }
   // The tree isn't beside the pane on a phone: its button opens it over the screen.
   await app.open("/dashboard/concepts");
   await expect(screen.getByRole("link", /^Files, \d+ files?$/)).toBeHidden();
-  await screen.getByRole("button", "Folders").tap();
+  await screen.getByRole("button", "Side bar").tap();
   await screen.getByRole("link", /^Files, \d+ files?$/).tap();
   await expect(browser).toHaveURL(/\/dashboard\/files$/, { timeout: 20_000 });
   // Choosing a place closes it.
@@ -116,13 +117,15 @@ test("on a phone, Connect's tabs and copy blocks fit", { session: "library" }, a
   expect(overflowing).toEqual([]);
 });
 
-test("on a phone, Connect fits the screen from the Library's bar", {
+test("on a phone, Connect is in the drawer and its panel fits the screen", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   await browser.setViewport({ width: 390, height: 844 });
   await app.open("/dashboard");
-  await screen.getByRole("link", "Connect").tap();
-  await expect(screen.getByRole("heading", "Connect an agent")).toBeVisible({ timeout: 20_000 });
+  await screen.getByRole("button", "Side bar").tap();
+  await screen.getByRole("button", "Connect").tap();
+  await expect(screen.getByRole("dialog", "Connect an agent")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("tab", "Any other agent")).toBeVisible();
   expect(await browser.evaluate(noSideScroll)).toBe(true);
 });
 
@@ -157,13 +160,17 @@ test("on a phone, Team keeps a member's badges on screen", { session: "library" 
   expect(clipped).toEqual([]);
 });
 
-test("the dashboard's address opens the Library, with Settings in the bar", {
+test("the dashboard's address opens the Library, with Settings in the account menu", {
   session: "library",
 }, async ({ app, browser, screen }) => {
   await app.open("/dashboard");
   await expect(browser).toHaveURL(/\/dashboard\/(concepts|needs)$/, { timeout: 20_000 });
-  await expect(screen.getByRole("link", "Settings")).toBeVisible();
   await expect(screen.getByRole("tree", "Library")).toBeVisible();
+  // The account, at the side bar's foot: Settings' sections, then Sign out.
+  await screen.getByRole("button", /^Account, /).tap();
+  await expect(screen.getByRole("menuitem", "Settings")).toBeVisible();
+  await expect(screen.getByRole("menuitem", "Sign out")).toBeVisible();
+  await browser.keyboard.press("Escape");
   const concept = await browser.evaluate(() =>
     fetch("/dashboard/concepts/ops/deploy").then((r) => r.text()),
   );

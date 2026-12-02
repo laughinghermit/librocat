@@ -1,22 +1,16 @@
-import { Fragment, type ReactNode } from "react";
-import { CrumbLink, Here, type TreeFolder, TreeToggle } from "@/components/explorer";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+import type { ReactNode } from "react";
+import { type Crumb, Here, PaneBar } from "@/components/explorer";
+import type { TreeChildren } from "@/lib/explorer";
 
-/** A step of the way down to the open place; the last has no `href`. */
-export type Crumb = { label: string; href?: string };
+export type { Crumb };
 
 /**
  * The explorer's main pane, one shape for every place (docs/design.md,
- * "The explorer"): a bar that never moves (the folders' button, the
- * breadcrumb, and the place's own actions at its end), and under it the
- * place, scrolling inside the pane: a folder's list fitted to the window,
- * or a file alone. `here`: what the tree is told (explorer.tsx Here).
+ * "The explorer"): one header row that never moves (explorer.tsx PaneBar:
+ * the side bar's button, the breadcrumb, the place's own actions, the
+ * search, Add and Connect), and under it the place, scrolling inside the
+ * pane: a folder's list fitted to the window, or a file alone. `here`:
+ * what the tree is told (explorer.tsx Here).
  */
 export function Pane({
   crumbs,
@@ -28,7 +22,7 @@ export function Pane({
   crumbs: Crumb[];
   /** The place's actions: `sm` buttons, `outline` but for one filled. */
   actions?: ReactNode;
-  here?: { value?: string; path?: string; folders?: TreeFolder[] };
+  here?: { value?: string; parent?: string; kids?: Record<string, TreeChildren> };
   /** A file is open: its own title is the screen's heading, not the breadcrumb's last word. */
   file?: boolean;
   children: ReactNode;
@@ -36,28 +30,14 @@ export function Pane({
   return (
     <>
       {here && <Here {...here} />}
-      <div className="flex h-12 min-w-0 shrink-0 items-center gap-2 border-b px-4 md:px-6">
-        <TreeToggle />
-        <Breadcrumb className="flex-1">
-          <BreadcrumbList>
-            {crumbs.map((c, i) => (
-              <Fragment key={`${c.label}:${c.href ?? ""}`}>
-                {i > 0 && <BreadcrumbSeparator />}
-                <BreadcrumbItem>
-                  {c.href ? (
-                    <CrumbLink href={c.href}>{c.label}</CrumbLink>
-                  ) : (
-                    <BreadcrumbPage heading={!file}>{c.label}</BreadcrumbPage>
-                  )}
-                </BreadcrumbItem>
-              </Fragment>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-      </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto md:px-6">
-        {children}
+      <PaneBar crumbs={crumbs} actions={actions} file={file} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-2 pb-4 md:overflow-y-auto">
+        {file ? (
+          // A file alone: one column at a reading measure, centred in the pane.
+          <div className="mx-auto flex w-full max-w-2xl flex-col">{children}</div>
+        ) : (
+          children
+        )}
       </div>
     </>
   );
@@ -65,7 +45,8 @@ export function Pane({
 
 /**
  * A file alone in the pane: its title in the book face, at most one muted
- * line under it, then the document at the reading width.
+ * line under it, then the document, in the pane's one centred column
+ * (72 characters or so: `Pane file`).
  */
 export function FileHead({
   title,

@@ -25,6 +25,7 @@ export const locationV = v.union(
     root: v.literal("needs"),
     group: v.optional(needSlugV),
     item: v.optional(v.string()),
+    row: v.optional(v.boolean()),
   }),
   v.object({
     root: v.literal("files"),

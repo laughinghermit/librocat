@@ -17,29 +17,28 @@ import { NavLink } from "@/components/ui/nav-link"
 import { LinkPending } from "@/components/link-pending"
 
 /**
- * The explorer's one list (docs/design.md, "The grid"): rows under
- * hairlines in columns that sit at the same place on every row and in
- * every root. A root picks its column set; from the right, the last two
- * columns are always a date (7rem) and who or what to do (14rem), so the
- * eye finds them in one place whatever the root. A file's row is one line,
- * 44px; a folder's is two, its name and one muted line, 56px. A phone
- * keeps the name and the date. Right-click or long-press a row for its
- * menu (Open, Copy link, Copy id): nothing in it changes anything.
+ * The explorer's one list (docs/design.md, "The explorer"): rows under
+ * hairlines, each cell a fixed width by what it holds (`CELL`), so a
+ * column sits at the same place on every row and in every root, a heading
+ * sits over its cells, and a list leaves out a column it has nothing for.
+ * A file's row is one line, 40px; a folder's is two, its name and one
+ * muted line, 56px (the tree's rows are 32px: one 8px scale). A phone
+ * keeps the name and the date. Right-click a row for its menu (Open, Copy
+ * link, Copy id): nothing in it changes anything.
  */
-const COLUMNS = {
-  /** Name · Changed · By */
-  concepts: "md:grid-cols-[minmax(0,1fr)_7rem_14rem]",
-  /** Name · Size · Changed · By */
-  files: "md:grid-cols-[minmax(0,1fr)_6rem_7rem_14rem]",
-  /** Name · Where · Changed · what to do */
-  needs: "md:grid-cols-[minmax(0,1fr)_12rem_7rem_14rem]",
-  /** Name · Where */
-  search: "md:grid-cols-[minmax(0,1fr)_20rem]",
-  /** What · When · Who */
-  history: "md:grid-cols-[minmax(0,1fr)_7rem_14rem]",
+const CELL = {
+  /** A folder's path. */
+  where: "w-48",
+  /** A search's Where: the only other column. */
+  wide: "w-80",
+  size: "w-20",
+  date: "w-28",
+  who: "w-56",
+  /** A row's buttons: they end at the row's edge, and so does their heading. */
+  actions: "w-56 justify-end text-right",
 } as const
 
-type GridColumns = keyof typeof COLUMNS
+type GridCellKind = keyof typeof CELL
 
 /** What a row's menu acts on: where it opens, and the id to copy. */
 type RowTarget = { href: string; id: string }
@@ -50,12 +49,7 @@ const RowMenuContext = React.createContext<RowMenu | null>(null)
 const MENU_ITEM =
   "relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none pointer-coarse:min-h-11 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
 
-function Grid({
-  columns,
-  className,
-  children,
-  ...props
-}: React.ComponentProps<"div"> & { columns: GridColumns }) {
+function Grid({ className, children, ...props }: React.ComponentProps<"div">) {
   const router = useRouter()
   const [menu] = React.useState(() => createMenuController<RowTarget>())
   const copy = (text: string, said: string) =>
@@ -65,17 +59,7 @@ function Grid({
     )
   return (
     <RowMenuContext value={menu}>
-      <div
-        role="table"
-        data-slot="grid"
-        data-columns={columns}
-        className={cn(
-          "grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 text-sm",
-          COLUMNS[columns],
-          className
-        )}
-        {...props}
-      >
+      <div role="table" data-slot="grid" className={cn("flex flex-col text-sm", className)} {...props}>
         {children}
       </div>
       <MenuPrimitive
@@ -106,7 +90,8 @@ function Grid({
   )
 }
 
-const ROW = "col-span-full grid grid-cols-subgrid items-center px-2"
+/** A row and the headings share one line-up: the icon on the pane's edge, the name under the breadcrumb's words. */
+const ROW = "-mx-2 flex shrink-0 items-center gap-x-6 px-2"
 
 /** The column names, one quiet line over the rows. */
 function GridHead({ className, ...props }: React.ComponentProps<"div">) {
@@ -121,16 +106,20 @@ function GridHead({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
- * A column's name. `sort`: pressing it orders the list by this column (the
- * address keeps it), with one quiet arrow on the column in force.
+ * A column's name, as wide as its cells (`kind`; none: the name's, which
+ * starts over the names, past the icons). `sort`: pressing it orders the
+ * list by this column (the address keeps it), with one quiet arrow on the
+ * column in force.
  */
 function GridColumn({
   className,
   children,
+  kind,
   phone = false,
   sort,
   ...props
 }: React.ComponentProps<"div"> & {
+  kind?: GridCellKind
   /** Whether a phone keeps this column (the name and the date). */
   phone?: boolean
   sort?: { href: string; direction: "ascending" | "descending" | null }
@@ -139,7 +128,12 @@ function GridColumn({
     <div
       role="columnheader"
       aria-sort={sort?.direction ?? undefined}
-      className={cn("flex min-w-0 items-center", !phone && "max-md:hidden", className)}
+      className={cn(
+        "flex min-w-0 items-center",
+        kind ? ["shrink-0", CELL[kind]] : "flex-1 pl-7.5",
+        !phone && "max-md:hidden",
+        className
+      )}
       {...props}
     >
       {sort ? (
@@ -163,25 +157,42 @@ function GridColumn({
 }
 
 /**
- * A row: a file's (44px) or, `tall`, a folder's (56px, two lines). `menu`:
+ * A row: a file's (40px; 44px on a phone, to touch) or, `tall`, a folder's
+ * (56px, two lines). `menu`:
  * what its right-click menu opens and copies.
  */
 function GridRow({
   className,
   tall = false,
   menu,
+  focused = false,
+  decides = false,
   ...props
-}: React.ComponentProps<"div"> & { tall?: boolean; menu?: RowTarget }) {
+}: React.ComponentProps<"div"> & {
+  tall?: boolean
+  menu?: RowTarget
+  /** The row an address names (`?item=`): brought out, and scrolled into view. */
+  focused?: boolean
+  /** The row holds its decision: a phone shows it on a line of its own under the name. */
+  decides?: boolean
+}) {
   const controller = React.useContext(RowMenuContext)
+  const self = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (focused) self.current?.scrollIntoView({ block: "nearest" })
+  }, [focused])
   const row = (
     <div
+      ref={self}
       role="row"
       data-slot="grid-row"
       data-fit-row={tall ? "tall" : "row"}
+      data-focused={focused || undefined}
       className={cn(
         ROW,
-        "relative border-b outline-none hover:bg-muted/40 has-[a:focus-visible]:bg-muted/40",
-        tall ? "h-14" : "h-11",
+        "relative border-b outline-none hover:bg-muted/40 has-[a:focus-visible]:bg-muted/40 data-focused:bg-accent",
+        tall ? "h-14" : "h-10 max-md:h-11",
+        decides && "max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-2",
         className
       )}
       {...props}
@@ -208,7 +219,8 @@ function GridName({
   badge,
   children,
 }: {
-  href: string
+  /** Where it opens; none: the row is all there is (decided in place). */
+  href?: string
   icon?: React.ReactNode
   label?: string
   /** A folder's count, quiet beside its name. */
@@ -221,7 +233,7 @@ function GridName({
   children: React.ReactNode
 }) {
   return (
-    <div role="cell" className="flex min-w-0 items-center gap-3">
+    <div role="cell" className="flex min-w-0 flex-1 items-center gap-3.5">
       {icon && (
         <span aria-hidden="true" className="flex shrink-0 text-muted-foreground [&_svg]:size-4">
           {icon}
@@ -229,26 +241,26 @@ function GridName({
       )}
       <div className="flex min-w-0 flex-col">
         <div className="flex min-w-0 items-center gap-2">
-          <NavLink
-            href={href}
-            prefetch={false}
-            aria-label={label}
-            className={cn(
-              "truncate outline-none after:absolute after:inset-0",
-              line !== undefined && "font-medium"
-            )}
-          >
-            {children}
-            <LinkPending />
-          </NavLink>
+          {href ? (
+            <NavLink
+              href={href}
+              prefetch={false}
+              aria-label={label}
+              className={cn(
+                "truncate outline-none after:absolute after:inset-0",
+                line !== undefined && "font-medium"
+              )}
+            >
+              {children}
+              <LinkPending />
+            </NavLink>
+          ) : (
+            <span className={cn("truncate", line !== undefined && "font-medium")}>{children}</span>
+          )}
           {count !== undefined && (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{count}</span>
           )}
-          {mark && (
-            <span title={mark} className="size-1.5 shrink-0 rounded-full bg-primary">
-              <span className="sr-only">{mark}</span>
-            </span>
-          )}
+          {mark && <NeedsDot label={mark} />}
           {badge && <span className="flex shrink-0 max-md:hidden">{badge}</span>}
         </div>
         {line !== undefined && (
@@ -259,17 +271,36 @@ function GridName({
   )
 }
 
+/**
+ * The small green dot: something here needs the person. It says so to a
+ * pointer (its tooltip) and to a screen reader (its name): "Needs you: 2
+ * items". The one mark of its kind, in a list's rows and in the tree.
+ */
+function NeedsDot({ label, className }: { label: string; className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-slot="needs-dot"
+      className={cn("relative z-10 size-1.5 shrink-0 rounded-full bg-primary", className)}
+    />
+  )
+}
+
 /** A row's quiet cell: where, when, who. One line; a phone keeps only `phone` ones. */
 function GridCell({
   className,
+  kind,
   phone = false,
   ...props
-}: React.ComponentProps<"div"> & { phone?: boolean }) {
+}: React.ComponentProps<"div"> & { kind: GridCellKind; phone?: boolean }) {
   return (
     <div
       role="cell"
       className={cn(
-        "min-w-0 truncate text-muted-foreground tabular-nums",
+        "min-w-0 shrink-0 truncate text-muted-foreground tabular-nums",
+        CELL[kind],
         !phone && "max-md:hidden",
         className
       )}
@@ -278,12 +309,16 @@ function GridCell({
   )
 }
 
-/** A row's last cell when it holds buttons: over the row's link, ending at the row's edge. Not on a phone, where the row opens to decide. */
+/** A row's last cell when it holds buttons: over the row's link, ending at the row's edge. On a phone it's the row's second line, under the name. */
 function GridActions({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       role="cell"
-      className={cn("relative z-10 flex min-w-0 items-center justify-end gap-1 max-md:hidden", className)}
+      className={cn(
+        "relative z-10 flex min-w-0 shrink-0 items-center gap-1 max-md:w-full max-md:justify-start max-md:pl-7.5",
+        CELL.actions,
+        className
+      )}
       {...props}
     />
   )
@@ -303,5 +338,5 @@ function GridLink({ className, ...props }: React.ComponentProps<typeof NavLink>)
   )
 }
 
-export { Grid, GridActions, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow }
-export type { GridColumns, RowTarget }
+export { Grid, GridActions, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, NeedsDot }
+export type { GridCellKind, RowTarget }

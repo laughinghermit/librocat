@@ -13,34 +13,24 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
   await expect(
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
-  // Grok Build: its CLI, or its desktop app's config file.
+  // One block to copy for the agent chosen; nothing else under it.
   await screen.getByRole("tab", "Grok Build").tap();
   await expect(screen.getByText(/^grok mcp add --transport http librocat \S+\/mcp$/)).toBeVisible();
-  await expect(
-    screen.getByText("Or in the Grok Build desktop app, add this to ~/.cursor/mcp.json:"),
-  ).toBeVisible();
-  await expect(
-    screen.getByText(/^\{"mcpServers":\{"librocat":\{"url":"\S+\/mcp"\}\}\}$/),
-  ).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
   await expect(screen.getByText("Add this to ~/.copilot/mcp-config.json:")).toBeVisible();
   await expect(
     screen.getByText(/^\{"mcpServers":\{"librocat":\{"type":"http","url":"\S+\/mcp"\}\}\}$/),
   ).toBeVisible();
-  // The desktop agents, each its own app: the address as a connector.
-  await screen.getByRole("tab", "Desktop").tap();
-  await expect(screen.getByText(/^\S+\/mcp$/).first()).toBeVisible();
+  // Any other agent that uses MCP: the server's address, and the config most take.
+  await screen.getByRole("tab", "Any other agent").tap();
   await expect(
-    screen.getByText(/Customize › Connectors › \+ Add › Add custom connector/),
+    screen.getByText(/^Any agent that uses MCP: add the server at \S+\/mcp\./),
   ).toBeVisible();
-  await expect(screen.getByText(/Claude loads librocat's skills with the connector/)).toBeVisible();
-  await expect(screen.getByText(/Settings › MCP servers › Add server/)).toBeVisible();
-  await expect(screen.getByText(/ask it to add this address/)).toBeVisible();
-  // Any other agent: the address, or every one at once: MCP + Skills.
-  await screen.getByRole("tab", "Any agent").tap();
-  await expect(screen.getByText(/^\S+\/mcp$/).first()).toBeVisible();
-  await expect(screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible();
-  await expect(screen.getByText("npx skills add laughinghermit/librocat -g")).toBeVisible();
+  await expect(
+    screen.getByText(/^\{"mcpServers":\{"librocat":\{"type":"http","url":"\S+\/mcp"\}\}\}$/),
+  ).toBeVisible();
+  // No desktop apps' steps, and nothing remembered.
+  await expect(screen.getByRole("tab", "Desktop")).toBeHidden();
 });
 
 test("a person creates a second library and switches between them", async ({
@@ -60,8 +50,10 @@ test("a person creates a second library and switches between them", async ({
   await expect(
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
-  await screen.getByRole("tab", "Any agent").tap();
-  await expect(screen.getByText(/^npx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible();
+  await screen.getByRole("tab", "Any other agent").tap();
+  await expect(
+    screen.getByText(/^Any agent that uses MCP: add the server at \S+\/mcp\./),
+  ).toBeVisible();
   await expect(screen.getByText(/library=/)).toBeHidden();
   // The sign-in's consent page asks which library, the open one checked.
   await app.open("/consent?client_id=e2e-no-such-client&scope=openid");

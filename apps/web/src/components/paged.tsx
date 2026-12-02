@@ -84,7 +84,10 @@ export function Paged({
   more = null,
   offset = 0,
   first,
+  focus,
 }: {
+  /** A row to bring out (its index): the page that holds it shows. */
+  focus?: number;
   /** The rows; or `total` and `render`. */
   items?: ReactNode[];
   total?: number;
@@ -128,6 +131,12 @@ export function Paged({
     if (was.measured)
       setAsked(pageOfRow(was.starts[Math.min(asked, was.starts.length) - 1] ?? 0, starts));
   }
+  // A row asked for by name: its page, once the window's size is known.
+  const startsKey = starts.join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `startsKey` stands for the pages
+  useEffect(() => {
+    if (focus !== undefined && focus >= 0) setAsked(pageOfRow(focus, starts));
+  }, [focus, startsKey]);
   const page = Math.min(Math.max(1, asked), count);
   const from = starts[page - 1] ?? 0;
   const to = starts[page] ?? length;

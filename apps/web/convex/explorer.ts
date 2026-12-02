@@ -125,6 +125,17 @@ async function topFromShelves(ctx: QueryCtx, ws: Id<"workspaces">) {
   };
 }
 
+/** The most files the tree lists under one folder; the rest are a "Show all" away, in the pane. */
+export const TREE_FILES = 20;
+
+/** The newest concepts directly in a folder, as the tree lists them under it: at most TREE_FILES. */
+async function treeFiles(ctx: QueryCtx, ws: Id<"workspaces">, path: string, needs: Needs) {
+  const { docs } = await filesIn(ctx, ws, path, { order: "newest", limit: TREE_FILES });
+  return docs
+    .filter((d) => d.cid !== THESAURUS_ID)
+    .map((d) => ({ id: d.cid, title: d.title ?? d.cid, needs: needs.concepts.has(d.cid) }));
+}
+
 /**
  * The explorer's four roots with their counts, and what the screen around
  * them needs: the person's role, whether an agent is connected, the plan's
@@ -146,13 +157,27 @@ export const tree = mutation({
           : await topFromShelves(c, ws._id);
         const filed = top.folders.reduce((n, f) => n + f.total, 0);
         const kinds = await model.topCounts(c, ws._id, "source_kind", 50);
+        const unfiled = Math.max(0, total - filed);
+        const person = shelf.filter((p) => p.route === "person");
         return {
-          needs: { count: needs.total },
+          needs: {
+            count: needs.total,
+            // Its folders, as the tree lists them: each group's count, and what waits for an agent.
+            groups: GROUPS.map((g) => ({
+              ...g,
+              count: person.filter((p) => p.group === g.group).length,
+            })),
+            agent: (await agentWork(c, ws, shelf, who.me)).count,
+            // The dots: the concepts something waits on, and how many items beneath each folder.
+            marks: { concepts: [...needs.concepts], folders: [...needs.folders.entries()] },
+          },
           concepts: {
             total,
             // The concepts at the root, in no folder (exact unless `capped`).
-            unfiled: Math.max(0, total - filed),
+            unfiled,
             folders: top.folders.map((f) => folderRowOf(f, needs)),
+            // The first of those concepts, for the tree (at most TREE_FILES).
+            files: unfiled > 0 && ws.foldersBuilt ? await treeFiles(c, ws._id, "", needs) : [],
             capped: top.capped,
           },
           files: { total: ws.sourceCount ?? 0, kinds: kindsOf(kinds) },
@@ -288,9 +313,13 @@ export const folder = mutation({
   },
 });
 
-/** The folders directly inside one, for opening a branch of the tree: as `folder` lists them. */
+/**
+ * The folders directly inside one, for opening a branch of the tree: as
+ * `folder` lists them. `files`: its newest concepts too (at most
+ * TREE_FILES), and how many it holds (`count`).
+ */
 export const children = mutation({
-  args: { path: v.string() },
+  args: { path: v.string(), files: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
     const path = pathArg(args.path);
@@ -312,10 +341,13 @@ export const children = mutation({
             capped: scan.length === UNBUILT_SCAN,
           };
         }
+        const own = args.files && ws.foldersBuilt;
         return {
           path,
           folders: kids.folders.map((f) => folderRowOf(f, needs)),
           capped: kids.capped,
+          files: own ? await treeFiles(c, ws._id, path, needs) : [],
+          count: own && path ? ((await folderOf(c, ws._id, path))?.count ?? 0) : 0,
         };
       }),
     );
@@ -532,7 +564,12 @@ export const map = mutation({
       surfaced(async () => {
         if (!ws.foldersBuilt) {
           const top = await topFromShelves(c, ws._id);
-          return { ...mapOf(top.folders, []), built: false };
+          const out = mapOf(top.folders, []);
+          return {
+            ...out,
+            nodes: out.nodes.map((n) => ({ ...n, about: null as string | null })),
+            built: false,
+          };
         }
         const top = await childFolders(c, ws._id, "");
         const rows = await c.db
@@ -540,7 +577,14 @@ export const map = mutation({
           .withIndex("by_workspace_from_to", (q) => q.eq("workspaceId", ws._id))
           .take(MAP_SCAN);
         const out = mapOf(top.folders, rows);
-        return { ...out, capped: out.capped || rows.length === MAP_SCAN, built: true };
+        // Each with its scope note, when it has one: what a pointer resting on it reads.
+        const about = new Map(top.folders.map((f) => [f.path, f.about ?? null]));
+        return {
+          ...out,
+          nodes: out.nodes.map((n) => ({ ...n, about: about.get(n.path) ?? null })),
+          capped: out.capped || rows.length === MAP_SCAN,
+          built: true,
+        };
       }),
     );
   },
