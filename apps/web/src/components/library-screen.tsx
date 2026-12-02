@@ -1,3 +1,5 @@
+// Its rows open concepts and versions in place: their client parts load with the page.
+import "@/components/in-place-views";
 import { AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
