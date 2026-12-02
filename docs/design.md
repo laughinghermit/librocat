@@ -37,8 +37,8 @@ it or quieten it.
    screen: a Library tab's list fits the window (see "The list fits the
    window"), a concept's latest 5 versions then "Show all", 10 members
    then "Show all", 5 agents a page. No list renders an unbounded number
-   of rows, and a library that grows gets more shelves and pages, never a
-   longer screen.
+   of rows, and a library that grows gets more groups and pages (see "Each
+   tab groups by what fits it"), never a longer screen.
 4. **One line of meaning per row.** A row is a title, at most one badge,
    who and when, and one muted line. The rest lives where the row opens.
 5. **No redundancy.** Nothing is said or offered twice on a screen: no
@@ -152,17 +152,22 @@ Buttons in one row are one size.
   block. `RowText` centres `ItemMeta`; `Item` centres `ItemActions`. From
   `sm` a row's buttons end it in a column of one width (`ItemActions
   wrap`), so the times before them line up down the list.
-- `DayGroups`: a tab's rows under hairlines, each row saying its own day
+- `DayGroups`: a tab's rows under hairlines (Concepts, Files, History), each row saying its own day
   ("2:14 pm" today, "Yesterday", then "Nov 28"). A short list that isn't
   filtered keeps the timeline's headings (Today, Yesterday, Earlier this
   week, a month) while they cost no row: the whole list is one page and
   fits the window with them. A list that pages, a shelf, and a filtered or
   searched list never have headings.
 - `Paged`: numbered pages under a list. `fit`: a Library list (below).
-- `ShelfList` (`shelf-list.tsx`): Concepts' shelves, one line a shelf: its
-  name (`type-entry`), "N concepts" and when one last changed on the
-  right. `CatalogViews`: the quiet Shelves · Recent switch (two `pill`
-  links, `sm`). `ShelfCrumb`: "Shelves › deploys", the first the way back.
+- `GroupList` (`group-list.tsx`): a tab's groups, one line a group: its
+  name (`type-entry`), how many it holds ("12 concepts") and when one last
+  changed on the right. `Crumb`: "Shelves › deploys", the first word the
+  way back. Every tab's groups are these two (see "Each tab groups by what
+  fits it"); `ShelfList` and `ShelfCrumb` are Concepts'. A shelf's row
+  ends with a small outlined count when some of its concepts wait for the
+  person: a link to Needs you filtered to that shelf; none at zero.
+  `CatalogViews`: Concepts' quiet Shelves · Recent switch (two `pill`
+  links, `sm`).
 - `ItemActions wrap`: a row's buttons, under its text on a phone.
 - `Capped`: a short list that isn't paged; "Show all N" brings the rest.
 - `EmptyLine`: a list with nothing says so in one muted line ("No files
@@ -210,10 +215,31 @@ Settings as pills, you. On a phone the two places take a second row.
 PageHeader title="Library" nav={<LibraryNav/>}   actions: Add (outline), Connect an agent (filled)
 PageBody
   toolbar: SearchBox, chips, one Filter button    nothing else filters
-  Concepts only: Shelves · Recent, or "Shelves › deploys"
-  ShelfList, or DayGroups of RowText rows         as many as fit the window
+  an open group's Crumb ("Shelves › deploys"); Concepts' Shelves · Recent
+  Concepts only: Libro's answer, when the search was a question
+  GroupList, or RowText rows                      as many as fit the window
   Paged fit                                       page numbers on the window's last line
+  Needs you only: the one line for what waits for an agent
 ```
+
+**Each tab groups by what fits it**, and all four group the same way:
+
+| Tab | Its groups |
+| --- | --- |
+| Concepts | Shelf |
+| Needs you | What you're asked to do: Approve changes · Check merges · Confirm · Retire |
+| Files | Kind: PDFs · Pictures · Web pages … |
+| History | Day: Today · Yesterday · Nov 28 … |
+
+The same group row (`GroupList`), the same open in place under a
+breadcrumb (`Crumb`; "Kinds › PDFs"), the same Filter and chips, the same
+fit to the window. **Groups only when needed** (`src/lib/groups.ts`
+`needsGroups`): a list with more than one group and more than ten rows
+shows its groups first; a shorter list shows its rows, so a short list
+never costs a click. A search or a filter always lists rows. Concepts'
+shelves come from the server, which shows them whenever there is more
+than one. Needs you's short list keeps its groups as plain headings over
+the rows, because each heading carries the group's "Approve all".
 
 **Concepts opens on its shelves** when the library has more than one (a
 shelf is the part of a concept's id before its first `/`; ids with none
@@ -231,7 +257,7 @@ the tab's sections, each opening its choices beside it, then **Clear**.
 | --- | --- |
 | Concepts | Type · Subject (the most used tags) · Who · Date · Order |
 | Files | Kind · Who · Date · Order |
-| Needs you | Kind · Date · Order |
+| Needs you | Kind · Shelf · Date · Order |
 | History | Action · Who · Date · Order |
 
 A section with one choice or none is left out. Ticks are OR within a
@@ -243,6 +269,38 @@ that one off; on a phone the chips take the line under the search. The
 button carries no count (the chips are the count), and there is no "All"
 option. The address carries it all (`?q=&kind=a,b&who=x&when=week&sort=oldest`),
 so the way back restores it.
+
+**Ask Libro** is the search field, not a second one (`ask-libro.tsx`).
+Enter runs the search; when the text reads as a question
+(`src/lib/asking.ts`: it ends with "?", starts with a question word, or
+has four words or more) Libro is asked too, on Enter only. Its answer is
+one calm block over the usual results, at `max-w-reading`, with no box:
+the concept's title (`type-entry`, it opens the concept), the passage
+quoted behind a hairline, at most six lines, then one muted line, "Libro
+is 91% sure", with the next likeliest as quiet links. No answer is one
+sentence: nothing answers this yet, and it's noted for an agent to fill.
+When Libro isn't asked (no credit left, unreachable) the word results
+stand under one quiet line; no credits links to Billing. The wait is the
+Filter's spinner, as for any search.
+
+**Needs you: agents and Libro prepare, a person approves.** The tab lists
+only what is ready to decide, and nothing asks a person to carry a prompt
+to an agent that is connected.
+
+- A row: its title, "Libro is sure" as its one badge when it is, one line
+  of why (a see-also link and a shelf move say what approving does), and
+  on the right its shelf ("General" for none; a tag pair has none) with
+  the agent that prepared it, then its decision.
+- **Approve all** for what Libro is sure of: a group's heading (or an open
+  group's breadcrumb line) holds one outline `sm` button for each kind
+  with two or more sure items, named for what it takes ("Approve 3 sure
+  review dates"). One item has its own button; a filtered list has none.
+- **Waiting for your agent** is one quiet line under the list
+  (`Button quiet`): "4 waiting for your agent · it picks them up next
+  time it works" (the first half on a phone). It opens to the rows, ten a
+  page, each saying which agent is on it and holding a Dismiss. With no
+  agent connected the line says so and holds the one Copy prompt, beside
+  the header's Connect an agent.
 
 **Date** is one control everywhere (`date-filter.tsx`): Today, This week,
 This month, This year, Custom, one or none. Custom puts two date fields,
@@ -333,5 +391,9 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A time on the title's baseline beside centred buttons | The row's centre line for all of its right side |
 | A fixed number of rows a page on a Library tab | `Paged fit` |
 | Day headings over a list that pages or is filtered | The day on the row |
+| A tab with its own way to group, open or go back | `GroupList` and `Crumb`, groups only when needed |
+| "Copy prompt" on a row an agent will pick up | The one "waiting for your agent" line |
+| A second field or a switch for asking Libro | The search field: a question is asked on Enter |
+| Approve buttons for every kind over the list | One "Approve … sure …" on its group's heading |
 | `rounded-*`, a colour, `text-xl`, a custom gap on a page | The wrapper's variant, a token, a `type-*` class |
 | A new wrapper look from memory | shadcn/ui's recipe, then list any difference above |

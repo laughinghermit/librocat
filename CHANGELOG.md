@@ -21,6 +21,15 @@ change a tool argument. A patch version never does.
   `route: "agent"` and `take: true`), and nothing is applied without a
   person. Items Libro is sure of are marked `sure`, and a group of one
   kind can be approved at once.
+- The dashboard follows: the Library's search asks Libro when what you
+  type reads as a question (Enter; keywords stay a free word search), and
+  shows the answer over the results. Needs you lists only what is ready
+  for you to decide, under a heading for what's asked (Approve changes,
+  Check merges, Confirm, Retire), with one button to approve what Libro
+  is sure of; what an agent does first is one line under it, and "Copy
+  prompt" is gone wherever an agent is connected. A long Needs you, Files
+  (by kind) or History (by day) shows its groups first, as Concepts shows
+  its shelves, and a shelf says how many of its concepts need you.
 - Libro proposes two more things: a see-also between two concepts a
   reader of one would want next (`related`, a new frontmatter list shown
   with a concept's links and in `graph`, and settable with `update`), and
