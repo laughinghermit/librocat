@@ -43,6 +43,7 @@ import type * as jev from "../jev.js";
 import type * as judgeCases from "../judgeCases.js";
 import type * as libro from "../libro.js";
 import type * as limits from "../limits.js";
+import type * as manage from "../manage.js";
 import type * as mcp from "../mcp.js";
 import type * as membership from "../membership.js";
 import type * as metered from "../metered.js";
@@ -106,6 +107,7 @@ declare const fullApi: ApiFromModules<{
   judgeCases: typeof judgeCases;
   libro: typeof libro;
   limits: typeof limits;
+  manage: typeof manage;
   mcp: typeof mcp;
   membership: typeof membership;
   metered: typeof metered;

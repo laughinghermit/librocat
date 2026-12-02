@@ -25,6 +25,7 @@ import * as files from "./files";
 import { creditsForAgent, teamForAgent, teamOf } from "./home";
 import { decideProposal, openShelf, proposeOnShelf } from "./libro";
 import { limitCalls, monthlyLeft } from "./limits";
+import { manageIn, requestOf } from "./manage";
 import {
   belongsTo,
   bySlug,
@@ -484,6 +485,8 @@ async function statusFor(ctx: MutationCtx, ws: Doc<"workspaces">, userId: string
   const { index_credits, ...counts } = await model.statusOf(ctx, ws);
   return {
     ...counts,
+    // "Approve changes": agents' writes wait for an Admin (convex/changes.ts).
+    approvals: ws.approvals === true,
     // Libro's credits used and left this month; pay-as-you-go's money, an Admin's agent only.
     ...(index_credits ? { index_credits: creditsForAgent(index_credits, admin) } : {}),
     // Calls, writes, and file links in 30 days, refilled day by day, and left now.
@@ -500,6 +503,44 @@ async function statusFor(ctx: MutationCtx, ws: Doc<"workspaces">, userId: string
     })),
   };
 }
+
+// ---- managing the library (convex/manage.ts) ------------------------------
+//
+// An Admin's agent renames the library, turns Approve changes on, and
+// changes a person's role, as its person, in the library it signed in to,
+// under the same rules as the dashboard (manage.ts). Without `confirm`, a call changes nothing and returns what it
+// would do, for the agent to show its person; `confirm: true` does it.
+
+/**
+ * `manage_library`: rename the library, turn Approve changes on, or change
+ * someone's role. An Admin's, refused for anyone else with whom to ask;
+ * `invite` says where invites are made. It counts a call, like a read.
+ */
+export const manage = mutation({
+  args: {
+    library,
+    action: v.union(
+      v.literal("rename"),
+      v.literal("set_approvals"),
+      v.literal("invite"),
+      v.literal("set_role"),
+    ),
+    name: v.optional(v.string()),
+    on: v.optional(v.boolean()),
+    person: v.optional(v.string()),
+    role: v.optional(v.union(v.literal("admin"), v.literal("editor"), v.literal("reader"))),
+    confirm: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { library: slug, confirm, ...args }) => {
+    const { ws, caller } = await reached(ctx, slug);
+    return await metered(
+      ctx,
+      ws,
+      (c) => surfaced(() => manageIn(c, ws, caller.userId, requestOf(args), confirm === true)),
+      { burst: true },
+    );
+  },
+});
 
 export const ingest = mutation({
   args: {

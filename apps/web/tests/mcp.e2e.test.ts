@@ -884,3 +884,60 @@ run(
     await client.close();
   },
 );
+
+run(
+  "manage_library: an Editor's agent is refused; an Admin's previews, then renames and turns approvals on, never off",
+  async () => {
+    const tag = Date.now().toString(36);
+    const admin = runDev("dev:issueTestAccessToken", {
+      plan: "team",
+      email: `manage-admin-${tag}@example.com`,
+    });
+    const editor = runDev("dev:issueTestAccessToken", {
+      email: `manage-editor-${tag}@example.com`,
+    });
+    runDev("dev:addMember", { workspaceId: admin.workspaceId, userId: editor.userId });
+    const asAdmin = await connect(admin.token);
+    const { library } = await call(asAdmin, "status", {});
+    const asEditor = await connect(editor.token, library.slug);
+
+    // The role is the library's: an Editor's agent can't, even with confirm.
+    const refused = await call(asEditor, "manage_library", {
+      action: "rename",
+      name: "Taken over",
+      confirm: true,
+    });
+    expect(refused.error).toMatch(/^Only an admin of this library can rename it\. Ask /);
+
+    // An Admin's agent: a preview first, which changes nothing.
+    const name = `Renamed ${tag}`;
+    const preview = await call(asAdmin, "manage_library", { action: "rename", name });
+    expect(preview.preview).toBe(
+      `Rename the library "${library.name}" to "${name}". Its address stays the same, so ` +
+        "every agent's MCP URL keeps working.",
+    );
+    expect((await call(asAdmin, "status", {})).library.name).toBe(library.name);
+    expect(
+      await call(asAdmin, "manage_library", { action: "rename", name, confirm: true }),
+    ).toEqual({ done: true, library: { name, slug: library.slug } });
+
+    expect((await call(asAdmin, "status", {})).library.name).toBe(name);
+
+    // Invites stay on the dashboard: the tool says where.
+    expect((await call(asAdmin, "manage_library", { action: "invite" })).error).toMatch(
+      /^Invites are made by an Admin in the dashboard: Settings › Team \(.+\/dashboard\/settings\/team\)\.$/,
+    );
+
+    // Approve changes: an agent turns it on, never off.
+    expect(
+      (await call(asAdmin, "manage_library", { action: "set_approvals", on: false, confirm: true }))
+        .error,
+    ).toBe("Turning approvals off is done by an Admin in the dashboard: Settings › Library.");
+    expect(
+      await call(asAdmin, "manage_library", { action: "set_approvals", on: true, confirm: true }),
+    ).toEqual({ done: true, approvals: true });
+    expect((await call(asAdmin, "status", {})).approvals).toBe(true);
+    await asAdmin.close();
+    await asEditor.close();
+  },
+);

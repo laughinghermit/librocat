@@ -85,11 +85,16 @@ suites are the only callers.
 An agent does the library's work without the dashboard: it writes, searches,
 reads, keeps sources, works Libro's review shelf with the person, and fills
 what `review_shelf` lists as `missing` (the questions no concept answered,
-the files no concept cites). What only the person does stays on the
-dashboard, behind their own sign-in: the team and roles, billing, deleting
-a library or the account, and disconnecting agents. An agent's token is
-refused there (`identity.ts` personId), so a prompt it read can't do them;
-the MCP's instructions give it each page's link to hand the person.
+the files no concept cites). An Admin's agent also renames the library,
+turns Approve changes on, and changes roles, with
+`manage_library` (`convex/manage.ts`, the dashboard's own rules), and only
+after it showed the person a preview and they said yes (docs/mcp-tools.md,
+"Managing the library"). What only the person does stays on the dashboard,
+behind their own sign-in: inviting and removing people, turning Approve
+changes off, billing, deleting a library or the account, and disconnecting
+agents. An agent's token is refused there
+(`identity.ts` personId), so a prompt it read can't do them; the MCP's
+instructions give it each page's link to hand the person.
 
 ### Auth: OAuth 2.1, one identity for both doors
 
@@ -121,7 +126,9 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   `convex/auth.ts`), moves to the library its calls reach, and records its
   use at most hourly. Only its own person can disconnect it, immediately.
 - Teams: each person has their own account; an admin shares an invite link
-  (`convex/team.ts`, `/invite/[code]`), as many as Team's seats.
+  (`convex/team.ts`, `/invite/[code]`), as many as Team's seats. An
+  agent never reads the link; `manage_library`'s `invite` tells it where
+  an Admin makes one.
 - Roles, one per person in each library (`members.role`, `convex/membership.ts`
   canWrite): an **Admin** runs it (team, billing, deleting it; the owner is
   always one), an **Editor** (`member`) and their agents change it, and a
@@ -130,7 +137,8 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   fetch before it fetches) and the dashboard's (`requireWritableWorkspace`),
   since an agent's token reaches every public function. Admins set roles in
   Settings › Team, and an invite link says who joins as what (Editors by
-  default). Readers take a seat like everyone.
+  default). Readers take a seat like everyone. An Admin's agent sets a
+  role with `manage_library`, under the same rule (`manage.ts` setRoleIn).
 - **Approve changes** (`workspaces.approvals`, `convex/changes.ts`; Settings ›
   Library, Admins only, on every plan, off by default): while it's on, every
   agent write that changes a concept (`ingest`, `update`, `delete` through
@@ -149,13 +157,20 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   leaves open requests on the shelf, to be decided. The Admins get one
   email when a request arrives and none was waiting, at most once a day
   per library (`approvalNoticeAt`; off with their report email), and the
-  weekly report counts what's waiting. The switch itself is person-only:
-  an agent can never flip it.
+  weekly report counts what's waiting. The switch is an Admin's: on the
+  dashboard in person (`changes.setApprovals` refuses an agent's token).
+  Their agent can turn it on, never off, with `manage_library`, after a
+  preview the person said yes to (`manage.ts` setApprovalsIn, the same
+  check): approvals guard agents' own writes.
 - What only a person does: an agent's token acts as its person, but names
   its agent (`azp`), and is refused for their account, their libraries
-  (create, switch, rename, delete, leave, empty), the team, billing and
-  pay-as-you-go, and disconnecting agents (`convex/identity.ts` personId).
-  An agent tricked by what it read can't do any of these.
+  (create, switch, delete, leave, empty), removing people and the share
+  link, billing and pay-as-you-go, and disconnecting agents
+  (`convex/identity.ts` personId). An agent tricked by what it read can't
+  do any of these. Three Admin changes have an agent's door instead, the
+  MCP's `manage_library` (rename, turning Approve changes on, a role): it checks the Admin role the same way, and changes nothing until
+  a second call with `confirm: true`, which its description tells the
+  agent to make only after the person said yes to the preview.
 - Not built yet: client ID metadata documents (the MCP 2026-07-28
   preference over dynamic registration) wait for `@convex-dev/better-auth`
   to support Better Auth 1.7 (`@better-auth/cimd`).

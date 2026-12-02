@@ -101,5 +101,7 @@ export function convexBackend(token: string, library?: string): Backend {
     propose: (p) => fetchMutation(api.mcp.propose, { ...lib, ...p }, auth),
     decide: (id, decision, date) =>
       fetchMutation(api.mcp.decide, { ...lib, id, decision, ...(date ? { date } : {}) }, auth),
+    // An Admin's change to the library, previewed until `confirm` (convex/mcp.ts manage).
+    manage: (call) => fetchMutation(api.mcp.manage, { ...lib, ...call }, auth),
   };
 }
