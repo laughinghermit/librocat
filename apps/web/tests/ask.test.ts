@@ -22,6 +22,7 @@ const m = vi.hoisted(() => ({
   readyReference: vi.fn(),
   hasAi: vi.fn(),
   evaluate: vi.fn(),
+  candidatesOf: vi.fn(),
 }));
 
 vi.mock("../convex/model", async (actual) => ({
@@ -44,6 +45,10 @@ vi.mock("../convex/ai", async (actual) => ({
 vi.mock("../convex/jev", async (actual) => ({
   ...(await actual<typeof import("../convex/jev")>()),
   evaluate: m.evaluate,
+}));
+vi.mock("../convex/librarian", async (actual) => ({
+  ...(await actual<typeof import("../convex/librarian")>()),
+  candidatesOf: m.candidatesOf,
 }));
 
 const {
@@ -216,6 +221,12 @@ beforeEach(() => {
   m.readyReference.mockResolvedValue(null);
   m.hasAi.mockReturnValue(true);
   m.spendCredits.mockResolvedValue({ kind: "credit", period: "2026-12", n: 1 });
+  m.candidatesOf.mockImplementation(async (_c: unknown, _w: unknown, concepts: unknown[]) => ({
+    members: [{ userId: "u-maya", name: "Maya" }],
+    agents: ["Claude Code"],
+    folders: [{ path: "ops", titles: [] }],
+    concepts,
+  }));
 });
 
 describe("before Jev", () => {
@@ -241,12 +252,13 @@ describe("before Jev", () => {
     expect(m.spendCredits).not.toHaveBeenCalled();
   });
 
-  test("nothing found: a gap, free", async () => {
+  test("nothing found: still one request, since the question may be about the library", async () => {
     m.search.mockResolvedValue([]);
-    const r = await prepareAsk(ctxWith(), WS, {}, { question: "What is our node size?" });
-    expect(r).toMatchObject({ done: { gap: true, answer: null } });
-    expect(m.spendCredits).not.toHaveBeenCalled();
-    expect(m.logQuestion).toHaveBeenCalledOnce();
+    const r = await prepareAsk(ctxWith(), WS, {}, { question: "What changed last week?" });
+    expect("job" in r && r.job.candidates).toEqual([]);
+    expect("job" in r && r.job.librarian?.members).toEqual([{ userId: "u-maya", name: "Maya" }]);
+    expect(m.spendCredits).toHaveBeenCalledOnce();
+    expect(m.logQuestion).not.toHaveBeenCalled();
   });
 
   test("no Libro on this server, or no credit left: the words answer", async () => {
@@ -294,5 +306,87 @@ describe("after Jev", () => {
     const none = await runAsk({ runMutation } as unknown as ActionCtx, await job());
     expect(none).toMatchObject({ answer: null, gap: true });
     expect(runMutation.mock.calls[1]?.[1].libro).toEqual({ p: 0.2 });
+  });
+
+  /** Ask's answers, and the librarian's: the intent, whether it's about the library, and fills. */
+  const routed = (
+    intent: string,
+    p: number,
+    library: number,
+    fills: Record<string, string> = {},
+  ): Evaluation => {
+    const base = answers([0.2, 0.1]);
+    const choice = (key: string, sure = 0.9) => ({
+      type: "choice" as const,
+      choice: key,
+      probabilities: { [key]: sure, other: 1 - sure },
+    });
+    return {
+      cost: 0,
+      answers: {
+        ...base.answers,
+        library: { type: "boolean", probability: library },
+        intent: choice(intent, p),
+        ...Object.fromEntries(Object.entries(fills).map(([id, key]) => [id, choice(key)])),
+      },
+    };
+  };
+
+  test("one request, every question: Ask's and the librarian's", async () => {
+    m.evaluate.mockResolvedValue(null);
+    await runAsk({ runMutation: vi.fn() } as unknown as ActionCtx, await job());
+    const asked = Object.keys(m.evaluate.mock.calls[0]?.[1] ?? {});
+    expect(m.evaluate).toHaveBeenCalledOnce();
+    expect(asked).toEqual(
+      expect.arrayContaining(["answers0", "library", "intent", "person", "when", "group"]),
+    );
+  });
+
+  test("about the library: a report from records, said how it was understood, nothing logged", async () => {
+    const list = {
+      title: "What changed",
+      rows: [],
+      total: 0,
+      link: "/dashboard/history",
+      to: { root: "history" },
+    };
+    const runMutation = vi.fn().mockResolvedValue({ kind: "list", list });
+    m.evaluate.mockResolvedValue(routed("changed", 0.8, 0.9, { person: "m0", when: "last_week" }));
+    const r = await runAsk({ runMutation } as unknown as ActionCtx, await job());
+    expect(r).toMatchObject({
+      kind: "list",
+      list,
+      answer: null,
+      maybe: [],
+      gap: false,
+      understood: {
+        intent: "changed",
+        person: "Maya",
+        when: "last_week",
+        line: "changes by Maya, last week",
+      },
+    });
+    expect(runMutation).toHaveBeenCalledOnce();
+    const args = runMutation.mock.calls[0]?.[1];
+    expect(args.plan).toMatchObject({ reader: "history", userId: "u-maya" });
+    expect(args.libro).toBeUndefined();
+    expect(m.refundCredit).not.toHaveBeenCalled();
+  });
+
+  test("not for the library at all: none, with no read and nothing logged", async () => {
+    const runMutation = vi.fn();
+    m.evaluate.mockResolvedValue(routed("none", 0.8, 0.1));
+    const r = await runAsk({ runMutation } as unknown as ActionCtx, await job());
+    expect(r).toMatchObject({ kind: "none", understood: { intent: "none" } });
+    expect(r.hint).toMatch(/isn't something Libro can answer/);
+    expect(runMutation).not.toHaveBeenCalled();
+  });
+
+  test("below the bar: Ask's answer, as before, and the question logged", async () => {
+    const runMutation = vi.fn();
+    m.evaluate.mockResolvedValue(routed("changed", 0.5, 0.9));
+    const r = await runAsk({ runMutation } as unknown as ActionCtx, await job());
+    expect(r).toMatchObject({ kind: "answer", understood: { intent: "content" } });
+    expect(runMutation.mock.calls[0]?.[1]).toHaveProperty("libro");
   });
 });

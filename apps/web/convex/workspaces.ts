@@ -27,6 +27,7 @@ import {
   sourceQuota,
   usedPayAsYouGo,
 } from "./model";
+import { pendingShown } from "./show";
 import { coveredFields, homeWithRoom, isTeamHome, pooled, poolOf, syncCover } from "./teamCover";
 
 export { authUserId, ensureWorkspace, workspaceForUserId };
@@ -320,6 +321,9 @@ export const me = query({
         // A paid plan ended and this library is over Free's limits, or past
         // its one library: what goes, and when (grace.ts). Its owner's to see.
         grace: ws.ownerId === userId ? await graceFor(ctx, ws) : null,
+        // Where an agent asked this dashboard to go (MCP `show`, show.ts), until
+        // it goes there (show.consumeShown) or SHOW_MS pass; null when none waits.
+        shown: await pendingShown(ctx, userId as string, ws._id),
       },
     };
   },

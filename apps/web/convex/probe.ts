@@ -83,7 +83,7 @@ function failure(failed: string): { failed: string; hint?: string } {
  * How well this deployment's System One (Jev, or a server that speaks
  * TypeSafe's API) does librocat's jobs: librocat's own labeled questions
  * (judgeCases.ts), scored at the product's thresholds, family by family.
- * Fifteen requests on made-up text.
+ * Fifty-three requests on made-up text (27 of them the librarian's desk).
  */
 export const judge = internalAction({
   args: {},

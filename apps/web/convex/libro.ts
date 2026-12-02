@@ -1568,19 +1568,29 @@ const SHELVE_PER_RUN = 20;
 const SHELVE_SHELVES = 50;
 const SHELVE_TITLES = 3;
 
-/** A shelf as Jev reads it: its name and a few titles on it. */
-export type ShelfChoice = { shelf: string; titles: string[] };
+/** A shelf as Jev reads it: its name, a few titles on it, and its scope note when it has one. */
+export type ShelfChoice = { shelf: string; titles: string[]; about?: string };
 /** A concept with no shelf, as Jev reads it. */
 export type ShelveConcept = { id: string; title: string; description: string; tags: string[] };
 
-/** One Choice a concept: which shelf, or none. Options are `s<i>` (`shelves[i]`) and `none`. Pure. */
-export function shelveQuestions(n: number, shelves: ShelfChoice[]): Record<string, Question> {
+/**
+ * The shelving Choice's options: `s<i>` for `shelves[i]`, and `none`. Also
+ * Ask Libro's "which shelf does this belong on" (librarian.ts). Pure.
+ */
+export function shelveCriteria(shelves: ShelfChoice[]): Record<string, string> {
   const criteria: Record<string, string> = {};
   shelves.forEach((s, i) => {
     criteria[`s${i}`] =
-      `it is part of the "${s.shelf}" area${s.titles.length > 0 ? `, whose concepts include: ${s.titles.join("; ")}` : ""}`;
+      `it is part of the "${s.shelf}" area${s.about ? ` (${s.about})` : ""}` +
+      (s.titles.length > 0 ? `, whose concepts include: ${s.titles.join("; ")}` : "");
   });
   criteria.none = "it is part of none of these areas";
+  return criteria;
+}
+
+/** One Choice a concept: which shelf, or none. Options are `s<i>` (`shelves[i]`) and `none`. Pure. */
+export function shelveQuestions(n: number, shelves: ShelfChoice[]): Record<string, Question> {
+  const criteria = shelveCriteria(shelves);
   const q: Record<string, Question> = {};
   for (let i = 0; i < n; i++) {
     q[`shelf${i}`] = {

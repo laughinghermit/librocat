@@ -117,6 +117,18 @@ function evaluateAnswers(
       answers[id] = { type: "boolean", probability: says ? 0.93 : 0.1 };
       continue;
     }
+    // Ask Libro's librarian (convex/librarian.ts): every question is one for the concepts.
+    if (id === "library" || id === "target_listed") {
+      answers[id] = { type: "boolean", probability: 0.1 };
+      continue;
+    }
+    if (id === "intent") {
+      const probabilities = Object.fromEntries(
+        Object.keys(q.criteria ?? {}).map((k) => [k, k === "content" ? 0.9 : 0.1 / 7]),
+      );
+      answers[id] = { type: "choice", choice: "content", probabilities };
+      continue;
+    }
     // Libro's screening: two concepts whose titles both say "twin" are one subject.
     const same = /^same(\d+)$/.exec(id);
     if (same) {

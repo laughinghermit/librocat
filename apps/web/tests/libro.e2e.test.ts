@@ -620,7 +620,7 @@ run(
     const again = await client.action(api.mcp.ask, { question: "rotate the signing key: how?" });
     expect(again).toMatchObject({ reused: true, answer: { id: "ops/rotate" } });
     expect(await credits()).toBe(before + 1);
-    // Nothing found: a gap, free, waiting for an agent in review_shelf.
+    // Nothing found: a gap (one credit: Libro asks whether it's about the library), waiting for an agent in review_shelf.
     const gap = await client.action(api.mcp.ask, { question: "What colour is the office sofa?" });
     expect(gap).toMatchObject({ answer: null, gap: true });
     const shelf = (await client.mutation(api.mcp.shelf, { route: "agent" })) as {

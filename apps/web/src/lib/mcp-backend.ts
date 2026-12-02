@@ -58,6 +58,8 @@ export function convexBackend(token: string, library?: string): Backend {
     search: (query, f) => fetchMutation(api.mcp.searchWords, { ...lib, query, ...f }, auth),
     // A question for Libro: an action, since Libro's judgment is a model call (convex/ask.ts).
     ask: (question, { shelf }) => fetchAction(api.mcp.ask, { ...lib, question, shelf }, auth),
+    // A pointer for the person's own open dashboard (convex/show.ts), and the place's address.
+    show: (place) => fetchMutation(api.mcp.show, { ...lib, ...place }, auth),
     // One past revision is a look at the record, not a read of the concept:
     // circulation doesn't count it.
     getConcept: async (id, { history, revision } = {}) =>

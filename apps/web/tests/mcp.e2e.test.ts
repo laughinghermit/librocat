@@ -133,6 +133,7 @@ run("the hosted tool surface works end to end over Streamable HTTP", async () =>
     "review_shelf",
     "search",
     "set_term",
+    "show",
     "status",
     "thesaurus",
     "update",

@@ -105,6 +105,16 @@ export interface SourceWrite {
   filename?: string;
 }
 
+/** One place on the dashboard, for `show`: a concept, a folder, a kept file, a Needs you group, a History day, or a search. */
+export interface ShowPlace {
+  id?: string;
+  dir?: string;
+  source?: string;
+  needs?: "approve" | "merges" | "confirm" | "retire" | "agent" | "all";
+  history?: string;
+  query?: string;
+}
+
 /** A proposal a person's agent files on Libro's review shelf, for `propose`. */
 export interface ProposalWrite {
   kind: "merge" | "supersede" | "deprecate" | "synonym";
@@ -161,6 +171,12 @@ export interface Backend {
    * and the word hits; `gap` when nothing answers.
    */
   ask(question: string, opts: { shelf?: string }): Maybe<unknown>;
+  /**
+   * Make the person's open dashboard go to one place: `{ url, shown }`, the
+   * place's address always, and whether a pointer was left for the dashboard.
+   * Optional: a backend with no dashboard leaves it out.
+   */
+  show?(place: ShowPlace): Maybe<unknown>;
   /**
    * One concept with its `links` (outbound and inbound), and its revisions
    * with `history`; with `revision`, that revision instead. Null when the
@@ -342,6 +358,8 @@ export const BATCH_DUPLICATE_LOOKUPS = 20;
 export const TOOLS = {
   search: reads("Search the library"),
   ask: reads("Ask Libro"),
+  // Not read-only: it leaves a pointer for the person's open dashboard.
+  show: writes("Show in the dashboard", { idempotent: true }),
   get_concept: reads("Read a concept"),
   list: reads("List concepts"),
   graph: reads("Concept graph"),
@@ -399,13 +417,46 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "Libro reads what the words find and returns `answer`: the concept, the `passage` " +
         'that answers, and `sure` ("Libro is 91% sure"); `maybe` and `runners_up` when ' +
         "it isn't sure. `gap: true`: nothing answers, so it waits in `review_shelf` for an " +
-        "agent to write. One Libro credit when Libro reads; for exact words, `search` (free).",
+        "agent to write. Asked about the library itself (what waits, what changed, where " +
+        "something is, who wrote it, its numbers), it reports from records: `kind` is " +
+        "`list`, `place`, `stats`, or `none`, and `understood` says how it read the question. " +
+        "One Libro credit when Libro reads; for exact words, `search` (free).",
       inputSchema: z.object({
         question: z.string().min(1).max(300).describe("The question, as the person asked it"),
         shelf: shelfArg,
       }),
     },
     ({ question, shelf }, ctx) => run(() => be(ctx).ask(question, { shelf })),
+  );
+
+  server.registerTool(
+    "show",
+    {
+      ...TOOLS.show,
+      description:
+        "Make the person's open librocat dashboard go to one place, when they ask where " +
+        "something is: a concept (`id`), a folder (`dir`), a kept file (`source`), a Needs " +
+        "you group (`needs`), a History day (`history`, YYYY-MM-DD), or a word search " +
+        "(`query`). Returns its `url` (give it to the person) and `shown`: the dashboard " +
+        "goes there when they return to it, within 10 minutes.",
+      inputSchema: z.object({
+        id: z.string().optional().describe("A concept id"),
+        dir: z.string().optional().describe("A folder path, e.g. 'platform/deploys'"),
+        source: z.string().optional().describe("A kept source's id or `cite`"),
+        needs: z.enum(["approve", "merges", "confirm", "retire", "agent", "all"]).optional(),
+        history: z.string().optional().describe("A day, YYYY-MM-DD"),
+        query: z.string().max(300).optional().describe("Words to search"),
+      }),
+    },
+    (place, ctx) =>
+      run(() => {
+        const b = be(ctx);
+        if (!b.show) return { error: "this librocat has no dashboard to show" };
+        const given = Object.fromEntries(
+          Object.entries(place).filter(([, v]) => v !== undefined),
+        ) as ShowPlace;
+        return b.show(given);
+      }),
   );
 
   server.registerTool(

@@ -25,6 +25,13 @@
  *      for an agent to fill (reference.ts unanswered). Jev unreachable: the
  *      credit comes back and the word hits are the answer.
  *
+ * The same request also asks whether the question is about the library
+ * itself rather than its content (what waits, what changed, where something
+ * is, who wrote it, its numbers): then code answers from records instead
+ * (convex/librarian.ts), and nothing goes in the ready-reference file. Every
+ * reply says what Libro understood (`understood`) and what kind it is
+ * (`kind`: answer, list, place, stats, none). One credit either way.
+ *
  * A question carrying a key or a token is never sent to Jev, nor kept: it
  * is answered by words alone. Plain word search (`search`) stays free.
  */
@@ -36,6 +43,22 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { type ActionCtx, internalMutation, type MutationCtx } from "./_generated/server";
 import { hasAi } from "./ai";
 import { type Evaluation, evaluate, type Question, yes } from "./jev";
+import {
+  type Candidates,
+  candidatesOf,
+  decide,
+  type List,
+  librarianQuestions,
+  librarianState,
+  offsetOf,
+  type Place,
+  planOf,
+  type Report,
+  type Stats,
+  type Understood,
+  understand,
+  understoodOf,
+} from "./librarian";
 import * as model from "./model";
 import { type Asker, foldQuestion, logQuestion, readyReference } from "./reference";
 
@@ -95,7 +118,43 @@ export type AskResult = {
   reused?: true;
   /** Answered by words alone: a key in the question, no credit left, or Libro unavailable. */
   fallback?: "words" | "no_credits" | "libro_unavailable";
+  /**
+   * What the reply is: Ask's `answer` (the fields above), or a librarian's
+   * report from the library's records (librarian.ts): a `list`, a `place`,
+   * `stats`, or `none` with a `hint`.
+   */
+  kind: "answer" | "list" | "place" | "stats" | "none";
+  /** What Libro understood the question to ask, and how sure: "Libro understood: changes by Maya, last week". */
+  understood: Understood;
+  list?: List;
+  place?: Place;
+  stats?: Stats;
+  hint?: string;
 };
+
+/** What Libro understood when it answered as Ask (`p`: how sure; 0 when Libro didn't read it). Pure. */
+export const asContent = (p = 0): Understood => ({
+  intent: "content",
+  probability: round(p),
+  line: "a question for the concepts",
+});
+
+/** A librarian's report as Ask's reply: the report's fields, and Ask's own left empty. Pure. */
+export function reportReply(
+  base: { question: string; results: Hit[] },
+  report: Report,
+  understood: Understood,
+): AskResult {
+  return {
+    ...base,
+    answer: null,
+    maybe: [],
+    runners_up: [],
+    gap: false,
+    ...report,
+    understood,
+  };
+}
 
 // ---- passages, cut by code -------------------------------------------------
 
@@ -337,6 +396,12 @@ export type AskJob = {
   spent: { kind: "credit" | "overage"; period: string };
   candidates: AskConcept[];
   results: Hit[];
+  /** What the librarian's questions offer (librarian.ts candidatesOf). */
+  librarian?: Candidates;
+  /** The asker's minutes east of UTC, for "today" and "last week". */
+  offset?: number;
+  /** The shelf the caller scoped the question to. */
+  shelf?: string;
 };
 
 export type Prepared = { done: AskResult } | { job: AskJob };
@@ -372,7 +437,7 @@ export async function prepareAsk(
   ctx: MutationCtx,
   ws: Doc<"workspaces">,
   asker: Asker,
-  args: { question: string; shelf?: string },
+  args: { question: string; shelf?: string; offset?: number },
 ): Promise<Prepared> {
   const question = args.question.trim().replace(/\s+/g, " ").slice(0, QUESTION_MAX);
   if (!question) throw new Error("ask a question: it is empty");
@@ -382,7 +447,14 @@ export async function prepareAsk(
     shelf: args.shelf,
     limit: ASK_CANDIDATES,
   });
-  const base = { question, maybe: [], runners_up: [], results: hits };
+  const base = {
+    question,
+    maybe: [],
+    runners_up: [],
+    results: hits,
+    kind: "answer" as const,
+    understood: asContent(),
+  };
   const byWords = (fallback: AskResult["fallback"]): AskResult => ({
     ...base,
     answer: null,
@@ -425,6 +497,7 @@ export async function prepareAsk(
         },
         gap: false,
         reused: true,
+        understood: asContent(p),
       },
     };
   }
@@ -445,11 +518,8 @@ export async function prepareAsk(
       docs.unshift(d);
     }
   }
-  if (docs.length === 0) {
-    // Nothing to read: a gap, at no cost.
-    await log();
-    return { done: { ...base, answer: null, gap: true } };
-  }
+  // Nothing to read is no longer a free gap: the question may be about the
+  // library itself, which only the request can tell.
   if (!hasAi("eval")) {
     await log();
     return { done: byWords("libro_unavailable") };
@@ -463,6 +533,11 @@ export async function prepareAsk(
   }
   const candidates: AskConcept[] = [];
   for (const d of docs) candidates.push(await candidateOf(ctx, ws._id, d, question));
+  const librarian = await candidatesOf(
+    ctx,
+    ws,
+    candidates.map(({ id, title, description }) => ({ id, title, description })),
+  );
   return {
     job: {
       workspaceId: ws._id,
@@ -472,6 +547,9 @@ export async function prepareAsk(
       spent: { kind: spent.kind, period: spent.period },
       candidates,
       results: hits,
+      librarian,
+      ...(args.offset !== undefined ? { offset: offsetOf(args.offset) } : {}),
+      ...(args.shelf ? { shelf: args.shelf } : {}),
     },
   };
 }
@@ -499,16 +577,29 @@ export const record = internalMutation({
   },
 });
 
+/** Every question of one ask: Ask's own, and the librarian's when the job carries its candidates. Pure. */
+export function askAll(job: Pick<AskJob, "question" | "candidates" | "librarian">) {
+  const { questions, index } = askQuestions(job.candidates);
+  const state = askState(job.question, job.candidates);
+  if (!job.librarian) return { state, questions, index };
+  return {
+    state: { ...state, ...librarianState(job.librarian) },
+    questions: { ...questions, ...librarianQuestions(job.librarian) },
+    index,
+  };
+}
+
 /**
  * Steps 2 and 3, in the caller's action (convex/mcp.ts ask, dashboard.ts
- * ask): one Jev request, then the record. Jev unreachable: the credit comes
- * back, and the words answer.
+ * ask): one Jev request, then the record, or the librarian's report from
+ * records (librarian.ts answer). Jev unreachable: the credit comes back,
+ * and the words answer.
  */
 export async function runAsk(ctx: ActionCtx, prepared: Prepared): Promise<AskResult> {
   if ("done" in prepared) return prepared.done;
   const { job } = prepared;
-  const { questions, index } = askQuestions(job.candidates);
-  const e = await evaluate(askState(job.question, job.candidates), questions, job.plan);
+  const { state, questions, index } = askAll(job);
+  const e = await evaluate(state, questions, job.plan);
   const base = { question: job.question, results: job.results };
   if (!e) {
     await ctx.runMutation(internal.ask.record, {
@@ -525,9 +616,36 @@ export async function runAsk(ctx: ActionCtx, prepared: Prepared): Promise<AskRes
       runners_up: [],
       gap: job.results.length === 0,
       fallback: "libro_unavailable",
+      kind: "answer",
+      understood: asContent(),
     };
   }
   const v = verdictOf(job.candidates, readAsk(e, job.candidates.length, index));
+  const u = job.librarian ? understand(e, job.librarian) : null;
+  const d = u ? decide(u, v.best, MAYBE) : null;
+  if (u && d) {
+    if (d.intent !== "content") {
+      const understood = understoodOf(u, d, job.shelf);
+      const plan = planOf(d.intent, u, {
+        offset: job.offset,
+        me: job.asker.userId,
+        scope: job.shelf,
+      });
+      // Not a question for the concepts: nothing goes in the ready-reference file.
+      const report: Report =
+        plan.reader === "none"
+          ? { kind: "none", hint: plan.hint }
+          : await ctx.runMutation(internal.librarian.answer, {
+              workspaceId: job.workspaceId,
+              plan,
+              question: job.question,
+              ...(job.asker.userId ? { userId: job.asker.userId } : {}),
+              hits: job.results.map((h) => h.id),
+              ...(job.offset !== undefined ? { offset: job.offset } : {}),
+            });
+      return reportReply(base, report, understood);
+    }
+  }
   await ctx.runMutation(internal.ask.record, {
     workspaceId: job.workspaceId,
     question: job.question,
@@ -537,11 +655,14 @@ export async function runAsk(ctx: ActionCtx, prepared: Prepared): Promise<AskRes
       ? { cid: v.answer.id, p: v.answer.probability, passage: v.answer.passage.slice(0, 2000) }
       : { p: round(v.best) },
   });
+  const understood = u && d ? understoodOf(u, d) : asContent(v.best);
   return {
     ...base,
     answer: v.answer,
     maybe: v.maybe,
     runners_up: v.runners_up,
     gap: v.answer === null,
+    kind: "answer",
+    understood,
   };
 }
