@@ -54,7 +54,7 @@ export default async function HistoryPage({ params, searchParams }: Props) {
               }
             : undefined
         }
-        facts={data && concept ? <ConceptFacts id={id} page={data} /> : undefined}
+        facts={data && concept ? <ConceptFacts id={id} page={data} tz={tz} /> : undefined}
         crumbs={[
           ...way.map((c) => ({ label: c.label, href: spanHref(c.span, tz) })),
           { label: concept?.title || id },
@@ -67,7 +67,7 @@ export default async function HistoryPage({ params, searchParams }: Props) {
         ) : (
           <>
             <FileHead title={concept.title || id} gist={concept.description || undefined} />
-            <ConceptView id={id} page={data} />
+            <ConceptView id={id} page={data} tz={tz} />
           </>
         )}
       </Pane>

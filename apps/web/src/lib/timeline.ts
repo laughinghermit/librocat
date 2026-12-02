@@ -54,3 +54,20 @@ export function plainStampOf(at: number, now = Date.now(), timeZone = "UTC"): st
 export function momentOf(at: number, now = Date.now(), timeZone = "UTC"): string {
   return `${dateOf(at, timeZone)}, ${stampOf(at, true, now, timeZone)}`;
 }
+
+/** A day's date where the viewer is, with its year ("Nov 28, 2026"): the one date of a document's facts. */
+export const dayOf = (at: number, timeZone = "UTC") => dateOf(at, timeZone);
+
+/**
+ * The zone a server paints its dates in: the address's `?tz=` (minutes
+ * behind UTC, as Date#getTimezoneOffset gives it) as a fixed offset
+ * ("-05:00"), else UTC. The browser puts the viewer's own zone in once
+ * it has the page. Pure.
+ */
+export function paintZone(tz = 0): string {
+  const east = -Math.round(tz);
+  if (!east || !Number.isFinite(east) || Math.abs(east) > 14 * 60) return "UTC";
+  const abs = Math.abs(east);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${east > 0 ? "+" : "-"}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
+}
