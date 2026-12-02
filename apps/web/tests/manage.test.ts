@@ -13,12 +13,15 @@ import {
   findMember,
   inviteEmail,
   inviteRefusal,
+  invitesWaitingIn,
   type Member,
   manageIn,
   onlyAdmin,
   previewOf,
   requestOf,
+  revokeInviteIn,
 } from "../convex/manage";
+import { timeLeft } from "../src/lib/utils";
 
 type Row = Record<string, unknown> & { _id: string };
 
@@ -137,6 +140,7 @@ describe("only an Admin manages the library", () => {
     { action: "rename", name: "Acme Docs" },
     { action: "set_approvals", on: true },
     { action: "invite", email: "maya@example.com" },
+    { action: "revoke_invite", email: "maya@example.com" },
     { action: "set_role", person: "di@example.com", role: "editor" },
   ] as const;
 
@@ -348,6 +352,88 @@ describe("an invite needs a free seat", () => {
     expect(inviteRefusal({ total: 3, used: 3, waiting: 0 }, "Mine")).toBe(
       "Mine has no free seat for an invite: 3 on its plan. An admin adds a seat on the Billing page.",
     );
+  });
+});
+
+describe("the invites waiting, and revoking one", () => {
+  const waiting = (tables: Record<string, Row[]>, email: string, expiresAt: number) =>
+    tables.invites?.push({
+      _id: `invites:${email}`,
+      workspaceId: "ws:1",
+      code: email,
+      createdBy: "bo",
+      role: "reader",
+      email,
+      expiresAt,
+    });
+
+  test("an Admin lists the emailed invites still waiting, with who sent each; not the share link or an expired one", async () => {
+    const { ctx, ws, tables } = library();
+    const later = Date.now() + 3 * 86_400_000;
+    tables.invites?.push({
+      _id: "invites:link",
+      workspaceId: ws._id,
+      code: "link",
+      createdBy: "ada",
+    });
+    waiting(tables, "maya@example.com", later);
+    waiting(tables, "late@example.com", Date.now() - 1);
+    expect(await invitesWaitingIn(ctx, ws, "ada")).toEqual([
+      { email: "maya@example.com", role: "reader", expiresAt: later, invitedBy: "Bo" },
+    ]);
+    // Not an Editor's or a Reader's to see.
+    for (const who of ["cy", "di"]) {
+      await expect(invitesWaitingIn(ctx, ws, who)).rejects.toThrow(/^Only an admin/);
+    }
+  });
+
+  test("revoke_invite previews, then deletes the row and its address on confirm", async () => {
+    const { ctx, ws, tables } = library();
+    waiting(tables, "maya@example.com", Date.now() + 86_400_000);
+    const call = requestOf({ action: "revoke_invite", email: " MAYA@example.com " });
+    expect(await manageIn(ctx, ws, "ada", call, false)).toMatchObject({
+      preview:
+        'Revoke the invite emailed to maya@example.com for "Acme": its link stops working, ' +
+        "its seat is free again, and librocat deletes the address. They aren't told.",
+    });
+    expect(tables.invites).toHaveLength(1);
+    expect(await manageIn(ctx, ws, "ada", call, true)).toEqual({
+      done: true,
+      revoked: "maya@example.com",
+    });
+    expect(tables.invites).toEqual([]);
+    // Nothing waiting for that address any more.
+    await expect(manageIn(ctx, ws, "ada", call, false)).rejects.toThrow(
+      "no invite is waiting for maya@example.com",
+    );
+    expect(() => requestOf({ action: "revoke_invite" })).toThrow("`revoke_invite` needs `email`");
+  });
+
+  test("the dashboard's revoke goes through the same rules: an Admin's, and only the emailed invite", async () => {
+    const { ctx, ws, tables } = library();
+    tables.invites?.push({
+      _id: "invites:link",
+      workspaceId: ws._id,
+      code: "link",
+      createdBy: "ada",
+    });
+    waiting(tables, "maya@example.com", Date.now() + 86_400_000);
+    await expect(revokeInviteIn(ctx, ws, "cy", "maya@example.com")).rejects.toThrow(
+      /^Only an admin of this library can revoke an invite\. Ask Ada or Bo\.$/,
+    );
+    expect(tables.invites).toHaveLength(2);
+    expect(await revokeInviteIn(ctx, ws, "bo", "maya@example.com")).toBe("maya@example.com");
+    expect(tables.invites?.map((r) => r._id)).toEqual(["invites:link"]);
+    await expect(revokeInviteIn(ctx, ws, "bo", "maya@example.com")).rejects.toThrow(
+      /no invite is waiting/,
+    );
+  });
+
+  test("the time an invite has left, as the row says it", () => {
+    const now = Date.UTC(2026, 11, 2);
+    expect(timeLeft(now + 7 * 86_400_000, now)).toBe("7 days left");
+    expect(timeLeft(now + 86_400_000 + 5, now)).toBe("1 day left");
+    expect(timeLeft(now + 3_600_000, now)).toBe("less than a day left");
   });
 });
 

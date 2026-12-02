@@ -1,4 +1,4 @@
-/** A Team library: invite links for Editors and Readers, roles, and a full Team's seats. */
+/** A Team library: invite links for Editors and Readers, emailed invites waiting, roles, and a full Team's seats. */
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
@@ -112,4 +112,18 @@ test("a full Team says so on its invite card, with one click to add a seat", asy
   await expect(screen.getByRole("link", "Add a seat in Billing")).toBeVisible();
   // The owner's row says Owner: why it has no role menu and no Remove.
   await expect(screen.getByText("Owner", { exact: true })).toBeVisible();
+});
+
+test("an admin sees an emailed invite waiting and revokes it", async ({ app, screen, browser }) => {
+  const owner = await signIn(browser, "invite-revoke", "team");
+  const email = `browser-maya-${Date.now()}@example.com`;
+  runDev("dev:addEmailInvite", { workspaceId: owner.workspaceId, userId: owner.userId, email });
+  await app.open("/dashboard/settings/team");
+  await expect(screen.getByRole("heading", "Invites waiting")).toBeVisible({ timeout: 15_000 });
+  await expect(screen.getByText(email)).toBeVisible();
+  await expect(screen.getByText(/^Editor, invited by .+, 6 days left\.$/)).toBeVisible();
+  await screen.getByRole("button", /^Revoke$/).tap();
+  await screen.getByRole("button", "Revoke the invite").tap();
+  await expect(screen.getByText("Invite revoked").first()).toBeVisible({ timeout: 15_000 });
+  await expect(screen.getByRole("heading", "Invites waiting")).toBeHidden();
 });

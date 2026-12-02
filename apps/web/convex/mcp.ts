@@ -524,14 +524,14 @@ async function seatsAndInvites(ctx: MutationCtx, ws: Doc<"workspaces">) {
 // ---- managing the library (convex/manage.ts) ------------------------------
 //
 // An Admin's agent renames the library, switches Approve changes, invites
-// someone by email, and changes a person's role, as its person, in the
+// someone by email or revokes that invite, and changes a person's role, as its person, in the
 // library it signed in to, under the same rules as the dashboard
 // (manage.ts). Without `confirm`, a call changes nothing and returns what it
 // would do, for the agent to show its person; `confirm: true` does it.
 
 /**
  * `manage_library`: rename the library, switch Approve changes, invite
- * someone by email, or change someone's role. An Admin's, refused for
+ * someone by email or revoke the invite, or change someone's role. An Admin's, refused for
  * anyone else with whom to ask; it counts a call, like a read.
  */
 export const manage = mutation({
@@ -541,6 +541,7 @@ export const manage = mutation({
       v.literal("rename"),
       v.literal("set_approvals"),
       v.literal("invite"),
+      v.literal("revoke_invite"),
       v.literal("set_role"),
     ),
     name: v.optional(v.string()),

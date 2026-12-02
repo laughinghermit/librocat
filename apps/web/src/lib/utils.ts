@@ -47,6 +47,13 @@ export function shortDate(at: number | string): string {
   });
 }
 
+/** How long something that ends works for still: "6 days left", "1 day left", "less than a day left". */
+export function timeLeft(until: number, now = Date.now()): string {
+  const days = Math.floor((until - now) / 86_400_000);
+  if (days < 1) return "less than a day left";
+  return `${days} day${days === 1 ? "" : "s"} left`;
+}
+
 /** "0 KB", "820 KB", "12 MB", "1.5 GB": decimal units, a decimal only below 10. */
 export function formatBytes(n: number): string {
   const units = [

@@ -8,6 +8,7 @@ import {
   createInvite,
   type InviteResult,
   removeMember,
+  revokeEmailInvite,
   revokeInvite,
   setRole,
   type TeamResult,
@@ -212,6 +213,22 @@ export function RemoveMember({ userId, email }: { userId: string; email: string 
       confirm="Remove"
       pending={pending}
       onConfirm={() => act(() => removeMember(userId))}
+    />
+  );
+}
+
+/** An invite emailed to one person, revoked after a question: its link stops working. */
+export function RevokeEmailInvite({ email }: { email: string }) {
+  const { pending, act } = useAction();
+  return (
+    <ConfirmButton
+      control="team.revoke-invite"
+      label="Revoke"
+      title={`Revoke the invite to ${email}?`}
+      description="Its link stops working and its seat is free again. librocat deletes the address and doesn't tell them."
+      confirm="Revoke the invite"
+      pending={pending}
+      onConfirm={() => act(() => revokeEmailInvite(email), "Invite revoked")}
     />
   );
 }

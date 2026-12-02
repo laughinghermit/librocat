@@ -86,7 +86,8 @@ An agent does the library's work without the dashboard: it writes, searches,
 reads, keeps sources, works Libro's review shelf with the person, and fills
 what `review_shelf` lists as `missing` (the questions no concept answered,
 the files no concept cites). An Admin's agent also renames the library,
-switches Approve changes, invites people by email, and changes roles, with
+switches Approve changes, invites people by email (and revokes those
+invites), and changes roles, with
 `manage_library` (`convex/manage.ts`, the dashboard's own rules), and only
 after it showed the person a preview and they said yes (docs/mcp-tools.md,
 "Managing the library"). What only the person does stays on the dashboard,
@@ -134,7 +135,12 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
   (`manage.expireInvite`). A waiting
   invite holds a seat; a library emails at most 20 a day
   (`limits.ts` limitInvites). The dashboard's share link is a separate row,
-  and making a new one leaves emailed invites alone.
+  and making a new one leaves emailed invites alone. Settings › Team lists
+  the emailed invites waiting (an Admin's: address, role, who sent it, the
+  days left) with Revoke, which deletes the row and its address at once
+  (`team.revokeEmailInvite`, `manage.ts` revokeInviteIn; the agent's
+  `revoke_invite` runs the same). The invite email is one of the service
+  emails Resend sends; the privacy page names both.
 - Roles, one per person in each library (`members.role`, `convex/membership.ts`
   canWrite): an **Admin** runs it (team, billing, deleting it; the owner is
   always one), an **Editor** (`member`) and their agents change it, and a
@@ -266,7 +272,8 @@ only a person makes (access, billing, approvals).
   per 100 changes (an indexed page of `revisions` by library), only when
   opened.
 - **Settings**: Library (name, Approve changes, export and import, the
-  way out), Team (invites, members with their roles and agents, every
+  way out), Team (invites, the emailed invites waiting with Revoke,
+  members with their roles and agents, every
   agent with Disconnect for yours), Billing, Account. `/dashboard/team`
   redirects to Settings › Team; `/dashboard/connect` is the connect panel
   as a page, where a new library lands.
@@ -323,7 +330,8 @@ without the person:
   Import, Export, the invite link and who it's for, a member's role, your
   name, Libro's review by email, pay-as-you-go; and deleting your account,
   deleting, emptying or leaving a library, removing a member,
-  disconnecting an agent, turning the invite link off, creating a
+  disconnecting an agent, turning the invite link off, revoking an
+  emailed invite, creating a
   library, plans, seats, checkout, the billing portal and its cap, and
   signing out. A control with a confirmation of its own (`ConfirmButton`'s
   dialog) keeps it: the agent's ask opens it, and the dialog is

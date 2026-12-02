@@ -46,7 +46,8 @@ snapshot says which, before you try.
   Export, the invite link and who it's for, a member's role, the user's
   name, Libro's review by email, pay-as-you-go; and deleting the account,
   deleting, emptying, or leaving a library, removing a member,
-  disconnecting an agent, turning the invite link off, plans, seats,
+  disconnecting an agent, turning the invite link off, revoking an
+  emailed invite, plans, seats,
   checkout, the billing portal, signing out, creating a library. Your
   step waits while the page asks the user, "Your agent wants to …", Allow
   or Don't allow. Only the user can answer; you can't see the question.

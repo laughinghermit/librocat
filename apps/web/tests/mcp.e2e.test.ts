@@ -937,6 +937,16 @@ run(
     expect(
       (await call(asAdmin, "manage_library", { action: "invite", email: `b-${email}` })).error,
     ).toMatch(/no free seat for an invite/);
+    // Revoking it: a preview first, then the row and its address go, and the seat is free.
+    const revoke = await call(asAdmin, "manage_library", { action: "revoke_invite", email });
+    expect(revoke.preview).toMatch(/^Revoke the invite emailed to maya-.+ deletes the address/);
+    expect((await call(asAdmin, "status", {})).invites).toHaveLength(1);
+    expect(
+      await call(asAdmin, "manage_library", { action: "revoke_invite", email, confirm: true }),
+    ).toEqual({ done: true, revoked: email });
+    const revoked = await call(asAdmin, "status", {});
+    expect(revoked.invites).toEqual([]);
+    expect(revoked.seats).toEqual({ total: 3, used: 2, waiting: 0 });
     // Approve changes: an agent turns it on, never off.
     expect(
       (await call(asAdmin, "manage_library", { action: "set_approvals", on: false, confirm: true }))

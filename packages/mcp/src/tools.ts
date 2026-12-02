@@ -113,11 +113,11 @@ export interface TermPatch {
 
 /**
  * A change to the library itself, for `manage_library`: its name, Approve
- * changes, an invite emailed to someone, or a person's role. Without
+ * changes, an invite emailed to someone (or revoking it), or a person's role. Without
  * `confirm`, the backend changes nothing and returns a `preview`.
  */
 export interface ManageCall {
-  action: "rename" | "set_approvals" | "invite" | "set_role";
+  action: "rename" | "set_approvals" | "invite" | "revoke_invite" | "set_role";
   name?: string;
   on?: boolean;
   email?: string;
@@ -757,7 +757,8 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "An admin's changes to this library, as the person: `rename` it (`name`), " +
         "`set_approvals` (`on: true`: agents' writes wait for an admin; turning it off is " +
         "an admin's, on the dashboard), `invite` someone by " +
-        "`email` (`role` editor or reader; librocat emails them a link), or `set_role` of a " +
+        "`email` (`role` editor or reader; librocat emails them a link), `revoke_invite` " +
+        "(the `email` of an invite waiting), or `set_role` of a " +
         "`person` in it (email or name; admin, editor, reader). Only when the person asks. " +
         "Call first without `confirm`: nothing changes, and `preview` says exactly what " +
         "will. Show the person that preview, word for word. Send `confirm: true`, with the " +
@@ -765,10 +766,14 @@ export function registerTools(server: McpServer, backend: Backend | BackendFacto
         "else is refused, with " +
         "whom to ask. Removing people, billing, and deleting stay on the dashboard.",
       inputSchema: z.object({
-        action: z.enum(["rename", "set_approvals", "invite", "set_role"]),
+        action: z.enum(["rename", "set_approvals", "invite", "revoke_invite", "set_role"]),
         name: z.string().max(200).optional().describe("rename: the new name"),
         on: z.boolean().optional().describe("set_approvals: true; off is the dashboard's"),
-        email: z.string().max(254).optional().describe("invite: their email address"),
+        email: z
+          .string()
+          .max(254)
+          .optional()
+          .describe("invite, revoke_invite: their email address"),
         person: z.string().max(254).optional().describe("set_role: their email or name"),
         role: z
           .enum(["admin", "editor", "reader"])

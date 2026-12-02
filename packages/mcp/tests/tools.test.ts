@@ -120,5 +120,8 @@ test("manage_library passes the action, its fields, and confirm only when given"
   expect(
     (await call("manage_library", { action: "set_approvals", on: true, confirm: true })).calls,
   ).toEqual([["manage", [{ action: "set_approvals", on: true, confirm: true }]]]);
+  expect(
+    (await call("manage_library", { action: "revoke_invite", email: "maya@example.com" })).calls,
+  ).toEqual([["manage", [{ action: "revoke_invite", email: "maya@example.com" }]]]);
   await client.close();
 });
