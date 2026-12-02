@@ -7,6 +7,12 @@ change a tool argument. A patch version never does.
 
 ## [Unreleased]
 
+- Search and Ask Libro share one way in: the header's field, or Ctrl/⌘ K,
+  opens a dialog with questions ready to ask and places to go. Typed
+  words get "Search for …" (free) and "Ask Libro …" (one credit); Enter
+  runs the first, which is Ask when the words read as a question.
+  Nothing is called while typing. Asked where something is, the
+  dashboard goes there and says so.
 - Settings and a change request fill the pane as the lists do, on the
   same left and right edges; descriptions and diffs keep a reading
   measure. Team's members, invites and agents and Billing's plan, seats

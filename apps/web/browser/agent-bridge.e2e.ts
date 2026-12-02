@@ -78,7 +78,7 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
     expect(labels, `the ${root} root`).toContain(root);
   }
   expect(labels).toContain("ops, folder, 1 concept");
-  expect(page.find((c) => c.label === "Search this library")).toMatchObject({ component: "input" });
+  expect(page.find((c) => c.label === "Search, or ask Libro")).toBeDefined();
   // Reading and moving around ask nothing; what changes something says so before the agent tries.
   expect(page.find((c) => c.label === "ops, folder, 1 concept")?.confirm).toBeUndefined();
 
@@ -93,14 +93,14 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   // A column's heading orders the list.
   expect(await act(browser, [{ ref: "Name", action: "press" }])).toMatchObject({ ok: true });
   await expect(browser).toHaveURL(/sort=name/, { timeout: 20_000 });
-  // A search's results carry "Ask Libro", which spends a credit: the person is asked first.
+  // A search's results carry "Ask Libro this", which spends a credit: the person is asked first.
   await app.open("/dashboard/search?q=deploy");
   await expect(screen.getByRole("link", "How we deploy")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Sessions last a week")).toBeHidden();
-  expect((await snapshot(browser)).find((c) => c.label === "Ask Libro")?.confirm).toBe(
+  expect((await snapshot(browser)).find((c) => c.label === "Ask Libro this")?.confirm).toBe(
     "Asks the person first: Ask Libro this question (one credit).",
   );
-  const asked = act(browser, [{ ref: "Ask Libro", action: "press" }]);
+  const asked = act(browser, [{ ref: "Ask Libro this", action: "press" }]);
   await expect(
     screen.getByText("Your agent wants to ask Libro this question (one credit)"),
   ).toBeVisible({

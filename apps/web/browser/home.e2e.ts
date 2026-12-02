@@ -61,7 +61,7 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   // Where the search and the tree's first root sit: the same in every place.
   const chrome = () =>
     browser.evaluate(() =>
-      ['input[aria-label="Search this library"]', 'a[href="/dashboard/needs"]']
+      ['button[aria-label="Search, or ask Libro"]', 'a[href="/dashboard/needs"]']
         .map((s) => {
           const r = document.querySelector(s)?.getBoundingClientRect();
           return r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}` : "none";
@@ -210,7 +210,7 @@ test("Settings takes the side bar: its sections where the tree was, and the way 
   // The header row is "Settings › Team" and nothing else: no search, Add or Connect.
   await expect(screen.getByRole("heading", "Team", { level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("heading", "Settings")).toBeHidden();
-  await expect(screen.getByLabel("Search this library")).toBeHidden();
+  await expect(screen.getByLabel("Search, or ask Libro")).toBeHidden();
   await expect(screen.getByRole("button", "Connect")).toBeHidden();
   // The side bar lists Settings' sections in place of the tree.
   await expect(screen.getByRole("tree", "Library")).toBeHidden();

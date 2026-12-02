@@ -34,9 +34,11 @@ import { AttachProvider } from "@/components/attach-files";
 import { ConnectButton } from "@/components/connect-panel";
 import { HeaderSearch } from "@/components/header-search";
 import { LibraryAdd } from "@/components/library-add";
+import { LibroToast } from "@/components/libro-toast";
 import { LinkPending } from "@/components/link-pending";
 import {
   Breadcrumb,
+  BreadcrumbEllipsis,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
@@ -234,6 +236,7 @@ export function ExplorerShell({
   return (
     <ExplorerContext value={value}>
       <AttachProvider>
+        <LibroToast />
         <ResizablePanelGroup
           data-explorer
           autoSaveId="librocat-explorer"
@@ -396,7 +399,7 @@ export function PaneBar({
   /** A file (or a page with its own title) is open: the breadcrumb's last word isn't the screen's heading. */
   file?: boolean;
 }) {
-  const { roots } = useExplorer();
+  const { roots, known } = useExplorer();
   return (
     <>
       <div className="relative flex h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 max-md:sticky max-md:top-0 max-md:z-10">
@@ -404,21 +407,42 @@ export function PaneBar({
         <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
         <Breadcrumb className="ml-1 flex-1">
           <BreadcrumbList>
-            {crumbs.map((c, i) => (
-              <Fragment key={`${c.label}:${c.href ?? ""}`}>
-                {i > 0 && <BreadcrumbSeparator />}
-                <BreadcrumbItem parent={i < crumbs.length - 1}>
-                  {c.href ? (
-                    <CrumbLink href={c.href}>{c.label}</CrumbLink>
-                  ) : i < crumbs.length - 1 ? (
-                    // A step that isn't a place of its own ("Settings"): words only.
-                    <span>{c.label}</span>
-                  ) : (
-                    <BreadcrumbPage heading={!file}>{c.label}</BreadcrumbPage>
-                  )}
-                </BreadcrumbItem>
-              </Fragment>
-            ))}
+            {crumbs.map((c, i) => {
+              // A long way down keeps its root, the folder the place is in, and the place:
+              // the steps between are three dots that go to the last of them.
+              const skipped = crumbs.length > 4 && i > 0 && i < crumbs.length - 2;
+              if (skipped && i > 1) return null;
+              if (skipped) {
+                const last = crumbs[crumbs.length - 3];
+                return (
+                  <Fragment key="skipped">
+                    <BreadcrumbSeparator />
+                    <BreadcrumbEllipsis
+                      href={last?.href}
+                      label={crumbs
+                        .slice(1, -2)
+                        .map((x) => x.label)
+                        .join(" / ")}
+                    />
+                  </Fragment>
+                );
+              }
+              return (
+                <Fragment key={`${c.label}:${c.href ?? ""}`}>
+                  {i > 0 && <BreadcrumbSeparator />}
+                  <BreadcrumbItem parent={i < crumbs.length - 1}>
+                    {c.href ? (
+                      <CrumbLink href={c.href}>{c.label}</CrumbLink>
+                    ) : i < crumbs.length - 1 ? (
+                      // A step that isn't a place of its own ("Settings"): words only.
+                      <span>{c.label}</span>
+                    ) : (
+                      <BreadcrumbPage heading={!file}>{c.label}</BreadcrumbPage>
+                    )}
+                  </BreadcrumbItem>
+                </Fragment>
+              );
+            })}
           </BreadcrumbList>
         </Breadcrumb>
         {actions && (
@@ -428,7 +452,7 @@ export function PaneBar({
         )}
         {!bare && (
           <>
-            <HeaderSearch />
+            <HeaderSearch known={known} />
             {!roots.reader && <LibraryAdd canSaveLinks={roots.canSaveLinks} />}
             <div className="flex max-md:hidden">
               <ConnectButton remote={roots.remote} quiet />

@@ -78,7 +78,7 @@ Anything else on the page is refused too. A refused step comes back with
 ## How to work
 
 1. `snapshot` once, then plan every step of the task in one `act`: steps
-   name controls by their label (`"Search this library"`, `"Files, 12
+   name controls by their label (`"Search, or ask Libro"`, `"Files, 12
    files"`), or by `ref` when two share words.
 2. The Library is a file explorer, as in a code editor. The side bar on
    the left holds the library's name, a tree and the user's account. The
@@ -97,10 +97,12 @@ Anything else on the page is refused too. A refused step comes back with
    Every place has an address you can read from the page
    (`/dashboard/folders/deploys/runbooks`,
    `/dashboard/concepts/<id>`).
-3. To find something, fill `"Search this library"` and submit it: the
-   pane lists the concepts whose words match, each with its folder. It
-   costs nothing. `"Ask Libro"` on the results spends a credit and asks
-   the user first, so ask Libro with librocat's `ask` tool instead. A
+3. To find something, press `"Search, or ask Libro"`, fill the dialog's
+   field, and press `"Search for <words>"`: the pane lists the concepts
+   whose words match, each with its folder. It costs nothing. The
+   dialog's `"Go to <place>"` rows open a root or a folder. Its
+   `"Ask Libro: <question>"` rows spend a credit and ask the user
+   first, so ask Libro with librocat's `ask` tool instead. A
    list is ordered by pressing `"Name"` or `"Changed"` at its head;
    there is no filter.
 4. Needs you lists what the user is asked to decide: its groups first

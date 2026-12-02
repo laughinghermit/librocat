@@ -184,13 +184,30 @@ test("the search is a word search; Libro answers only when asked, over the other
   ]);
   await app.open("/dashboard/folders/ops");
   await expect(screen.getByRole("link", "Signing key storage")).toBeVisible({ timeout: 20_000 });
-  // Ctrl+K puts the cursor in the bar; a question is still a word search: Libro isn't asked.
+  // Ctrl+K opens the dialog: with nothing typed, questions ready to ask and the places to go.
   await browser.keyboard.press("Control+k");
-  const search = screen.getByLabel("Search this library");
+  const search = browser.locator('[role="dialog"] input');
   await expect(search).toBeFocused();
+  await expect(screen.getByRole("option", "Ask Libro: What needs me?")).toBeVisible();
+  await expect(screen.getByRole("option", "Go to Concepts")).toBeVisible();
+  // Words to look for: Search is the first row, the one Enter runs, and Ask the second.
+  await search.fill("signing");
+  await expect(browser.locator('[role="dialog"] [role="option"]').first()).toHaveAttribute(
+    "aria-label",
+    "Search for signing",
+  );
+  // A folder whose name matches is a place to go, from the tree at hand.
+  await search.fill("op");
+  await expect(screen.getByRole("option", "Go to ops, in Concepts")).toBeVisible();
+  // A question puts Ask Libro first; the word search stays one arrow away, and free.
   await search.fill("How do we rotate the signing key?");
-  await search.press("Enter");
+  await expect(browser.locator('[role="dialog"] [role="option"]').first()).toHaveAttribute(
+    "aria-label",
+    "Ask Libro: How do we rotate the signing key?",
+  );
+  await screen.getByRole("option", "Search for How do we rotate the signing key?").tap();
   await expect(browser).toHaveURL(/\/dashboard\/search\?q=How/, { timeout: 20_000 });
+  await expect(browser.locator('[role="dialog"]')).toBeHidden();
   await expect(screen.getByRole("link", "Rotating keys (jev)")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Welcome")).toBeHidden();
   await expect(screen.getByRole("region", "Libro's answer")).toBeHidden();
@@ -199,7 +216,7 @@ test("the search is a word search; Libro answers only when asked, over the other
     browser.locator('[role="row"] a[href="/dashboard/folders/ops"]').first(),
   ).toBeVisible();
   // Asked, with one press: the concept that answers, its passage, and how sure Libro is.
-  await screen.getByRole("button", "Ask Libro").tap();
+  await screen.getByRole("button", "Ask Libro this").tap();
   await expect(browser).toHaveURL(/ask=1/, { timeout: 30_000 });
   const answer = screen.getByRole("region", "Libro's answer");
   await expect(answer).toBeVisible({ timeout: 30_000 });
@@ -211,14 +228,12 @@ test("the search is a word search; Libro answers only when asked, over the other
   await expect(
     browser.locator('[role="row"] a[href="/dashboard/concepts/ops/rotate"]'),
   ).toHaveCount(0);
-  // Escape in the bar goes back to where the person was.
-  await search.focus();
-  await browser.keyboard.press("Escape");
-  await expect(browser).toHaveURL(/\/dashboard\/folders\/ops$/, { timeout: 20_000 });
+  // An asked question is named where the screen says where it is.
+  await expect(screen.getByRole("link", "Ask Libro")).toBeVisible();
   // A search that finds nothing says so, and offers Libro.
   await app.open("/dashboard/search?q=zzzunknownword");
   await expect(screen.getByText(/^No concept has these words\./)).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("button", "Ask Libro")).toBeVisible();
+  await expect(screen.getByRole("button", "Ask Libro this")).toBeVisible();
   // An old search address lands on the search.
   await app.open("/dashboard/concepts?q=signing");
   await expect(browser).toHaveURL(/\/dashboard\/search\?q=signing$/, { timeout: 20_000 });

@@ -71,7 +71,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 580,
       alt: "librocat's Library, listed like a file explorer: the folders api, billing, decisions, deploys, oncall, and product, each with how many concepts it holds and when it last changed, then the concepts beside them.",
     },
-    body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved.",
+    body: "Your agent's built-in memory stays inside that one app. librocat keeps it outside, at one MCP address, so any agent you connect finds everything the last one saved. Ask it where something is, and it can show you the place in your open dashboard.",
   },
   {
     title: "Your whole team, in sync",
@@ -81,7 +81,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 287,
       alt: "librocat's Settings › Team: four teammates sharing one library, Maya its Owner, Priya an Admin, Gabriella an Editor, and Omar a Reader, each role a menu to change.",
     },
-    body: "On the Team plan, every teammate's agent reads and writes the same library, so nobody works from an old version. Roles decide who can change it, and Admins (Editors too, if you allow it) can approve each change first, like a pull request.",
+    body: "On the Team plan, every teammate's agent reads and writes the same library, so nobody works from an old version. Roles decide who can change it, and Admins (Editors too, if you allow it) can approve each change first, like a pull request. To change something yourself, type a sentence: your agent drafts it, and you approve it.",
   },
   {
     title: "Libro keeps it current",
@@ -91,7 +91,7 @@ const PROMISES: { title: string; body: string; mcp?: boolean; shot: Shot }[] = [
       height: 519,
       alt: "A change request in librocat: Gabriella's Codex agent asks to edit the concept on rolling back a bad release, the lines it removes and adds shown one by one, with Approve, Send back, and Reject.",
     },
-    body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one.",
+    body: "Notes go stale. On librocat.com, Libro, our AI librarian, flags duplicates and notes that are out of date, and you approve or dismiss each one. Ask Libro about the library itself (what waits, what changed, where something is): it points you to concepts, and never writes.",
   },
 ];
 
