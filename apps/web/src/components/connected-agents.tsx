@@ -59,7 +59,6 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
                     start(async () => {
                       try {
                         await revokeAgent(a.clientId);
-                        toast.success(`${a.app} is disconnected`);
                       } catch {
                         toast.error("Could not disconnect the agent");
                       }

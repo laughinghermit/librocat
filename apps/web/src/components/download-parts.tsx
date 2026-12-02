@@ -42,7 +42,7 @@ export function DownloadParts({
     }
   }
   return (
-    <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={save}>
+    <Button type="button" variant="outline" disabled={busy !== null} onClick={save}>
       {busy ? <Spinner /> : <Download />}{" "}
       {busy ?? `Download the file (${parts.length} parts, joined here)`}
     </Button>

@@ -46,31 +46,82 @@ test("a library attaches a PDF and sees its pages; a recording is refused, with 
   });
 });
 
-test("the type is in the Filter, and its chip clears it", {
+test("the kind is in the Filter: the button counts it, Clear unticks it, and an old link still filters", {
   session: "library",
 }, async ({ app, screen, browser }) => {
   await app.open("/dashboard/concepts");
   // No tag filter: search finds tags.
   await expect(screen.getByRole("button", "Tag")).toBeHidden();
   await screen.getByRole("button", "Filter").tap();
-  await screen.getByRole("menuitemradio", /^Decisions/).tap();
-  await expect(browser).toHaveURL(/type=Decision/);
+  await screen.getByRole("menuitemcheckbox", /^Decisions/).tap();
+  await expect(browser).toHaveURL(/kind=decision/);
   await expect(screen.getByText("We use pnpm", { visible: true })).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("button", /Token refresh/)).toBeHidden();
-  // The filter in use shows as a chip under the search: one click clears it.
-  await screen.getByRole("button", "Clear Decisions").tap();
-  await expect(browser).not.toHaveURL(/type=/);
+  // The filter in use is counted on the button; Clear, at the menu's foot, unticks it.
+  await browser.keyboard.press("Escape");
+  await screen.getByRole("button", "Filter 1").tap();
+  await screen.getByRole("menuitem", "Clear").tap();
+  await expect(browser).not.toHaveURL(/kind=/);
   await expect(screen.getByText("Token refresh", { visible: true })).toBeVisible({
     timeout: 20_000,
   });
   // A Runbook written by an agent is a Note.
   await screen.getByRole("button", "Filter").tap();
-  await screen.getByRole("menuitemradio", /^Notes/).tap();
-  await expect(browser).toHaveURL(/type=Note/);
+  await screen.getByRole("menuitemcheckbox", /^Notes/).tap();
+  await expect(browser).toHaveURL(/kind=note/);
   await expect(screen.getByText("Deploying the site", { visible: true })).toBeVisible({
     timeout: 20_000,
   });
   await expect(screen.getByText("We use pnpm", { visible: true })).toBeHidden();
+  // An older link's one type is a kind, ticked in the Filter.
+  await app.open("/dashboard/concepts?type=Decision");
+  await expect(screen.getByRole("button", "Filter 1")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByText("We use pnpm", { visible: true })).toBeVisible();
+  await expect(screen.getByRole("button", /Token refresh/)).toBeHidden();
+  await screen.getByRole("button", "Filter 1").tap();
+  await expect(screen.getByRole("menuitemcheckbox", /^Decisions/)).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+});
+
+test("Files' Filter: tick two kinds, the rows narrow, the button says Filter 2, and Clear", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  const who = await signIn(browser, "files-kinds", "individual");
+  // A text an agent added (a File), then a Markdown file and a PDF, attached.
+  await seedSources(who, ["Seeded by an agent"]);
+  await app.open("/dashboard?tab=files");
+  await expect(browser.locator('input[type="file"]')).toHaveCount(1);
+  await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/notes.md"]);
+  await expect(browser).toHaveURL(/\/dashboard\/sources\//, { timeout: 30_000 });
+  await app.open("/dashboard?tab=files");
+  await expect(browser.locator('input[type="file"]')).toHaveCount(1);
+  await browser.locator('input[type="file"]').setInputFiles(["browser/fixtures/one-page.pdf"]);
+  await expect(browser).toHaveURL(/\/dashboard\/sources\//, { timeout: 30_000 });
+  await app.open("/dashboard?tab=files");
+  await expect(screen.getByRole("link", /^Files 3/)).toHaveAttribute("aria-current", "page", {
+    timeout: 20_000,
+  });
+  await expect(screen.getByText("Seeded by an agent", { visible: true })).toBeVisible();
+  await expect(screen.getByText(/notes\.md/, { visible: true }).first()).toBeVisible();
+  // Two kinds, ticked in turn: the menu stays open, and the rows narrow at once.
+  await screen.getByRole("button", "Filter").tap();
+  await screen.getByRole("menuitemcheckbox", /^PDF$/).tap();
+  await screen.getByRole("menuitemcheckbox", /^File$/).tap();
+  await expect(browser).toHaveURL(/kind=pdf,file/);
+  await browser.keyboard.press("Escape");
+  await expect(screen.getByRole("button", "Filter 2")).toBeVisible();
+  await expect(screen.getByText("Seeded by an agent", { visible: true })).toBeVisible();
+  await expect(screen.getByText(/notes\.md/, { visible: true })).toBeHidden();
+  // Clear, at the menu's foot: every kind again.
+  await screen.getByRole("button", "Filter 2").tap();
+  await screen.getByRole("menuitem", "Clear").tap();
+  await expect(browser).not.toHaveURL(/kind=/);
+  await expect(screen.getByRole("button", "Filter")).toBeVisible();
+  await expect(screen.getByText(/notes\.md/, { visible: true }).first()).toBeVisible();
 });
 
 test("Files is a tab: its own search narrows the files, and one opens", {
@@ -126,6 +177,8 @@ test("Files flip to oldest first, and the address keeps it", async ({ app, scree
   await expect(screen.getByText("File 01", { visible: true })).toBeHidden();
   await screen.getByRole("button", "Filter").tap();
   await screen.getByRole("menuitemradio", "Oldest first").tap();
+  // The menu stays open while choosing; closed, its "File 21" (the kind and its count) is off the screen.
+  await browser.keyboard.press("Escape");
   await expect(browser).toHaveURL(/sort=oldest/);
   await expect(browser).toHaveURL(/tab=files/);
   await expect(screen.getByText("File 01", { visible: true })).toBeVisible({ timeout: 10_000 });

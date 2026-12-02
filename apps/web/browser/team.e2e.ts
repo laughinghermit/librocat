@@ -73,7 +73,7 @@ test("an invite link for Readers: who joins reads the library, with nothing to a
   await expect(screen.getByText(/You can read this library/)).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("button", "Add")).toBeHidden();
   // An empty Library with no agent yet: its one step is to connect one.
-  await expect(screen.getByText(/^Connect your first agent\./)).toBeVisible();
+  await expect(screen.getByText("Connect your first agent")).toBeVisible();
   await expect(screen.getByRole("navigation", "Library")).toBeHidden();
 });
 
@@ -88,7 +88,10 @@ test("an admin makes a teammate a Reader in two clicks, and the menu closes", as
   await app.open("/dashboard/settings/team");
   await screen.getByRole("button", /'s role$/).tap();
   await screen.getByRole("menuitemradio", /^Reader/).tap();
-  await expect(screen.getByText(/is now Reader/).first()).toBeVisible({ timeout: 15_000 });
+  // No toast: the row's own menu says the new role.
+  await expect(screen.getByRole("button", /'s role$/)).toContainText("Reader", {
+    timeout: 15_000,
+  });
   await expect(screen.getByRole("menuitemradio", /^Reader/)).toBeHidden();
 });
 

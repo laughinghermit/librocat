@@ -96,9 +96,12 @@ export default async function SourcePage(props: Props) {
   const kind = previewKind(src.kind);
   // A PDF or a picture over one link's 16 MB only downloads, in parts.
   const tooBig = (kind === "pdf" || kind === "image") && Boolean(src.download_parts);
+  // A PDF, a picture or a sheet is drawn at the page's width; formatted text reads at the reading width.
+  const drawn = kind === "pdf" || kind === "image" || kind === "sheet";
   const page = src.kind === "html" && src.location && isUrl(src.location) ? src.location : null;
   const text = (
-    <Card>
+    // Text is a document at the reading width, as a concept is: a short one is a short page, not a wide empty box.
+    <Card className="max-w-reading">
       {src.parts > 1 && (
         <CardHeader>
           <CardTitle>{`Part ${current} of ${src.parts}`}</CardTitle>
@@ -170,12 +173,12 @@ export default async function SourcePage(props: Props) {
   const actions = (
     <>
       {page && (
-        <ButtonLink href={page} variant="outline" size="sm" target="_blank" rel="noreferrer">
+        <ButtonLink href={page} variant="outline" target="_blank" rel="noreferrer">
           <ExternalLink /> Open the page
         </ButtonLink>
       )}
       {src.download_url && (
-        <ButtonLink href={src.download_url} variant="outline" size="sm" download>
+        <ButtonLink href={src.download_url} variant="outline" download>
           <Download /> Download
         </ButtonLink>
       )}
@@ -190,7 +193,7 @@ export default async function SourcePage(props: Props) {
     </>
   );
   const preview = (
-    <Card>
+    <Card className={drawn ? undefined : "max-w-reading"}>
       <CardContent>
         <SourcePreview src={src} />
       </CardContent>
@@ -254,7 +257,7 @@ export default async function SourcePage(props: Props) {
         )}
 
         {src.cited_by && (
-          <Sections>
+          <Sections ruled>
             <Section
               title="Concepts from this source"
               description={

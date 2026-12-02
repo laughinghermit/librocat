@@ -1,7 +1,14 @@
 import { CopyButton } from "@/components/copy-button";
 import { ReviewQueue } from "@/components/review-queue";
 import { approveAllOf, reviewEntries } from "@/components/review-shelf";
-import { EmptyLine } from "@/components/ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyLine,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import type { Library, Status } from "@/lib/librocat";
 
 /** What needs the person, as the Library reads it. */
@@ -19,9 +26,33 @@ const READER_PROMPT = "Search librocat for how we deploy.";
 /**
  * A new library's Library: one sentence, and what to tell an agent, to
  * copy. Gone once there is a concept. A Reader's agents search instead.
+ * `page`: it is the whole screen (no tabs yet), so it's the page's empty
+ * state (ui/empty.tsx); inside the Concepts tab it's a list's quiet lines.
  */
-export function FirstConcept({ reader = false }: { reader?: boolean }) {
+export function FirstConcept({
+  reader = false,
+  page = false,
+}: {
+  reader?: boolean;
+  page?: boolean;
+}) {
   const prompt = reader ? READER_PROMPT : FIRST_PROMPT;
+  if (page) {
+    return (
+      <Empty size="page">
+        <EmptyHeader>
+          <EmptyTitle>Nothing here yet</EmptyTitle>
+          <EmptyDescription>
+            {reader ? "Ask your agent something:" : "Tell your agent to save something:"}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <p>“{prompt}”</p>
+          <CopyButton value={prompt} text="Copy prompt" size="default" />
+        </EmptyContent>
+      </Empty>
+    );
+  }
   return (
     <div className="flex flex-col items-start gap-inner">
       <p className="text-sm text-muted-foreground">

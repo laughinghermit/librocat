@@ -52,7 +52,7 @@ function InputOTPSlot({
   return (
     <OTPInputSlotPrimitive
       className={cn(
-        "relative flex size-8 items-center justify-center border-y border-r border-input text-sm transition-all outline-none first:rounded-l-md first:border-l aria-invalid:border-destructive data-active:z-10 data-active:border-ring data-active:ring-3 data-active:ring-ring/50 data-active:aria-invalid:border-destructive data-active:aria-invalid:ring-destructive/20 last:rounded-r-md",
+        "relative flex size-8 items-center justify-center border-y border-r border-input text-sm transition-all outline-none first:rounded-l-lg first:border-l aria-invalid:border-destructive data-active:z-10 data-active:border-ring data-active:ring-3 data-active:ring-ring/50 data-active:aria-invalid:border-destructive data-active:aria-invalid:ring-destructive/20 last:rounded-r-lg",
         "after:pointer-events-none after:absolute after:hidden after:h-4 after:w-px after:animate-caret-blink after:bg-foreground after:duration-1000 data-fake-caret:after:block motion-reduce:after:animate-none",
         className
       )}

@@ -13,6 +13,7 @@ export function DeleteSource({ id }: { id: string }) {
       }
       title="Delete this file?"
       description="Its text goes too. Concepts that cite it keep a citation that stops working."
+      size="default"
       confirm="Delete the file"
       action={deleteSource}
       fields={{ id }}

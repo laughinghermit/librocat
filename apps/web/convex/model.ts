@@ -2158,11 +2158,32 @@ export async function libraryHistory(
   for (const r of page.page) {
     if (!ids.has(r.conceptId)) ids.set(r.conceptId, (await ctx.db.get(r.conceptId))?.cid ?? null);
   }
+  // A row's one line, from what this page already read (no read of its own),
+  // never repeating the row's kind: a new concept's description; else what
+  // changed ("the body and tags", "from a to b"), told from the version
+  // before when it is on the page too. Else null: the row says where the
+  // concept is, and tells the rest when it opens.
+  const onPage = new Map(page.page.map((r) => [`${r.conceptId}:${r.seq}`, r]));
+  const summaryOf = (r: Doc<"revisions">): string | null => {
+    if (r.kind === "create") {
+      const said = (r.frontmatter as { description?: unknown } | null)?.description;
+      return typeof said === "string" && said.trim() ? said.trim() : null;
+    }
+    const prev = onPage.get(`${r.conceptId}:${r.seq - 1}`);
+    if (!prev) return null;
+    // Only whether the body changed is asked: no line diff of two bodies.
+    const cur = { ...snapOf(r), body: prev.body === r.body ? "" : "x" };
+    const phrase = phraseOf(revisionChanges({ ...snapOf(prev), body: "" }, cur));
+    const what = phrase.replace(/^(updated|filled in|renamed it) /, "");
+    // "updated it", "cataloged it": nothing a person reads changed.
+    return what === phrase && !phrase.startsWith("checked") ? null : what;
+  };
   return {
     rows: page.page.map((r) => {
       const w = who(r);
       return {
         key: `${r.conceptId}:${r.seq}`,
+        summary: summaryOf(r),
         id: ids.get(r.conceptId) ?? null,
         cid: r.cid,
         revision: String(r.seq),

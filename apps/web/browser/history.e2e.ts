@@ -101,17 +101,17 @@ test("the Library's History tab: every change, newest first, a row's diff in pla
   await expect(screen.getByText("The first version: it created this concept.")).toBeVisible({
     timeout: 20_000,
   });
-  // Twenty a page: the earliest are on page 2.
-  await screen.getByRole("link", "2").tap();
+  // Ten a page: the earliest are on page 3.
+  await screen.getByRole("link", "3").tap();
   await expect(screen.getByRole("button", /^Note 2\s*Created/)).toBeVisible();
   await expect(screen.getByRole("button", /^Note 22\s*Created/)).toBeHidden();
   // Typing narrows the changes on the page.
-  await screen.getByLabel("Search history").fill("Note 1");
+  await screen.getByLabel("Search history").fill("n01");
   await expect(screen.getByRole("button", /^Note 1\s*Created/)).toBeVisible();
   // A version read in full from History has its way back to History.
   await screen.getByRole("button", /^Note 1\s*Created/).tap();
   await screen.getByRole("link", "Read this version in full").tap();
   await expect(browser).toHaveURL(/back=history/, { timeout: 20_000 });
   await screen.getByRole("link", "History").tap();
-  await expect(screen.getByLabel("Search history")).toHaveValue("Note 1", { timeout: 20_000 });
+  await expect(screen.getByLabel("Search history")).toHaveValue("n01", { timeout: 20_000 });
 });

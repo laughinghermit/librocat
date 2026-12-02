@@ -49,8 +49,8 @@ const itemVariants = cva(
         row: "min-h-11 cursor-pointer rounded-none border-transparent hover:bg-muted/40",
       },
       size: {
-        default: "gap-3 px-3 py-2.5",
-        sm: "gap-3 px-3 py-2.5",
+        default: "gap-2.5 px-3 py-2.5",
+        sm: "gap-2.5 px-3 py-2.5",
         xs: "gap-2 px-2.5 py-2 in-data-[slot=menu-content]:p-0",
       },
     },
@@ -221,11 +221,26 @@ function ItemGroupLabel({ className, ...props }: React.ComponentProps<"h2">) {
   )
 }
 
-function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * A row's buttons. `wrap`: on a phone they take their own line under the
+ * row's text (Needs you's decisions, a teammate's role and Remove), so the
+ * text keeps the row's width and every button stays in reach.
+ */
+function ItemActions({
+  className,
+  wrap = false,
+  ...props
+}: React.ComponentProps<"div"> & { wrap?: boolean }) {
   return (
     <div
       data-slot="item-actions"
-      className={cn("flex items-center gap-2", className)}
+      className={cn(
+        "flex items-center gap-2",
+        // Under the text, not under the row's avatar (size-8 and the row's gap).
+        wrap &&
+          "max-sm:basis-full max-sm:flex-wrap max-sm:group-has-data-[slot=item-media]/item:pl-10.5",
+        className
+      )}
       {...props}
     />
   )

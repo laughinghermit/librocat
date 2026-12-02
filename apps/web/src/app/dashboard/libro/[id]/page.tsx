@@ -11,20 +11,13 @@ import { ErrorAlert } from "@/components/error-alert";
 import { LocalDate } from "@/components/local-date";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { KIND } from "@/components/review-shelf";
-import { Notices, Section, Sections } from "@/components/section";
+import { Fact, Facts, Notices, Section, Sections } from "@/components/section";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel } from "@/components/ui/field";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Who } from "@/components/who";
 import { REVIEW } from "@/lib/hrefs";
 import { type ChangeView, getChange, whoWrote } from "@/lib/librocat";
 import { requireSession } from "@/lib/require-session";
@@ -84,7 +77,7 @@ export default async function ChangePage({ params, searchParams }: Props) {
         badges={<Badge variant="outline">{STANDING[c.status]}</Badge>}
         description={
           <>
-            {whoWrote(c.person, c.agent)} asked <LocalDate at={c.at} />.
+            <Who>{whoWrote(c.person, c.agent)}</Who> asked <LocalDate at={c.at} />.
           </>
         }
       />
@@ -108,12 +101,15 @@ export default async function ChangePage({ params, searchParams }: Props) {
 
         <Sections>
           <Section
-            title={
-              c.kind !== "add" && c.exists ? (
-                <ConceptLink id={c.subject}>{c.subject}</ConceptLink>
-              ) : (
-                <span className="font-mono">{c.subject}</span>
-              )
+            title="Request"
+            description={
+              <span className="font-mono break-all">
+                {c.kind !== "add" && c.exists ? (
+                  <ConceptLink id={c.subject}>{c.subject}</ConceptLink>
+                ) : (
+                  c.subject
+                )}
+              </span>
             }
             note={
               <>
@@ -122,7 +118,12 @@ export default async function ChangePage({ params, searchParams }: Props) {
                   <>
                     {" "}
                     {STANDING[c.status]}
-                    {c.decidedBy && c.status !== "withdrawn" ? ` by ${c.decidedBy}` : ""}{" "}
+                    {c.decidedBy && c.status !== "withdrawn" && (
+                      <>
+                        {" "}
+                        by <Who>{c.decidedBy}</Who>
+                      </>
+                    )}{" "}
                     <LocalDate at={c.decidedAt} />.
                   </>
                 )}
@@ -130,69 +131,58 @@ export default async function ChangePage({ params, searchParams }: Props) {
               </>
             }
           >
+            {/* One decision: the reason a rejection carries, then the buttons side by side. */}
             {!decided && (
-              <div className="flex max-w-reading flex-col gap-inner">
+              <form className="flex max-w-reading flex-col gap-inner">
                 {c.canDecide ? (
-                  <>
-                    {!c.conflict && (
-                      <form action={approveChange.bind(null, c.id)}>
-                        <SubmitButton size="sm">Approve</SubmitButton>
-                      </form>
-                    )}
-                    <form action={rejectChange.bind(null, c.id)} className="flex flex-col gap-2">
-                      <Field>
-                        <FieldLabel htmlFor="note">
-                          Reason (optional, the agent reads it)
-                        </FieldLabel>
-                        <Textarea id="note" name="note" maxLength={1000} rows={2} />
-                      </Field>
-                      <div>
-                        <SubmitButton size="sm" variant="outline">
-                          Reject
-                        </SubmitButton>
-                      </div>
-                    </form>
-                  </>
+                  <Field>
+                    <FieldLabel htmlFor="note">
+                      Reason, if you reject (optional, the agent reads it)
+                    </FieldLabel>
+                    <Textarea id="note" name="note" maxLength={1000} rows={2} />
+                  </Field>
                 ) : (
                   <p className="text-sm text-muted-foreground">Waiting for an admin.</p>
                 )}
-                {c.canWithdraw && (
-                  <form action={withdrawChange.bind(null, c.id)}>
-                    <SubmitButton size="sm" variant="outline">
-                      Withdraw
-                    </SubmitButton>
-                  </form>
+                {(c.canDecide || c.canWithdraw) && (
+                  <div className="flex flex-wrap gap-2">
+                    {c.canDecide && !c.conflict && (
+                      <SubmitButton formAction={approveChange.bind(null, c.id)}>
+                        Approve
+                      </SubmitButton>
+                    )}
+                    {c.canDecide && (
+                      <SubmitButton variant="outline" formAction={rejectChange.bind(null, c.id)}>
+                        Reject
+                      </SubmitButton>
+                    )}
+                    {c.canWithdraw && (
+                      <SubmitButton variant="outline" formAction={withdrawChange.bind(null, c.id)}>
+                        Withdraw
+                      </SubmitButton>
+                    )}
+                  </div>
                 )}
-              </div>
+              </form>
             )}
           </Section>
 
+          {/* Each changed field, now → after, as a version's changes read in History. */}
           {c.fields.length > 0 && (
-            <Section title="Fields">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Field</TableHead>
-                    {!decided && <TableHead>Now</TableHead>}
-                    <TableHead>{decided ? "Asked for" : "After"}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {c.fields.map((f) => (
-                    <TableRow key={f.field}>
-                      <TableCell className="align-top font-medium">{f.field}</TableCell>
-                      {!decided && (
-                        <TableCell className="align-top whitespace-normal text-muted-foreground">
-                          {f.before || "None"}
-                        </TableCell>
-                      )}
-                      <TableCell className="align-top whitespace-normal">
-                        {f.after || "None"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <Section title="Fields" description={decided ? "What it asked for." : undefined}>
+              <Facts>
+                {c.fields.map((f) => (
+                  <Fact key={f.field} name={f.field}>
+                    {!decided && (
+                      <>
+                        <span className="text-muted-foreground">{f.before || "None"}</span>
+                        {" → "}
+                      </>
+                    )}
+                    {f.after || "None"}
+                  </Fact>
+                ))}
+              </Facts>
             </Section>
           )}
 

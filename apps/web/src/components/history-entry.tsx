@@ -6,6 +6,7 @@ import { useLazyView } from "@/components/lazy-view";
 import { PendingBar } from "@/components/link-pending";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Item } from "@/components/ui/item";
+import { Who } from "@/components/who";
 import { momentOf } from "@/lib/timeline";
 import { formatDate } from "@/lib/utils";
 
@@ -93,8 +94,7 @@ export function HistoryEntry({ entry, zone, now }: { entry: Entry; zone: string;
       <RevisionRow id={entry.id} revision={entry.revision}>
         <div className="flex w-full min-w-0 flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
           <span className="min-w-0 flex-1 break-words">
-            {entry.sentence}
-            {afterwords(entry)}
+            <Who>{`${entry.sentence}${afterwords(entry)}`}</Who>
           </span>
           <time
             dateTime={new Date(entry.at).toISOString()}

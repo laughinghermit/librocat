@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
-import { approveAll, decideProposal, dismissGap } from "@/app/dashboard/libro/actions";
-import { ButtonLink } from "@/components/button-link";
+import {
+  approveAll,
+  approveChange,
+  decideProposal,
+  dismissGap,
+  rejectChange,
+} from "@/app/dashboard/libro/actions";
 import { ConceptBody } from "@/components/concept-body";
 import { ConceptLink } from "@/components/concept-link";
 import { CopyButton } from "@/components/copy-button";
@@ -170,7 +175,7 @@ function proposalRow(
   rows: Rows = "flush",
 ) {
   // A change request opens its page, where its proposer may withdraw it.
-  if (isChange(p)) return changeRow(p, rows);
+  if (isChange(p)) return changeRow(p, rows, !readOnly && !waiting);
   const head = (
     <RowText
       title={<Subjects proposal={p} titles={titles} self={self} />}
@@ -198,9 +203,7 @@ function proposalRow(
     return (
       <Item variant={rows} size="sm">
         <ItemContent className="min-w-0">{head}</ItemContent>
-        {actions && (
-          <ItemActions className="basis-full flex-wrap sm:basis-auto">{actions}</ItemActions>
-        )}
+        {actions && <ItemActions wrap>{actions}</ItemActions>}
       </Item>
     );
   }
@@ -212,10 +215,14 @@ function proposalRow(
 }
 
 /**
- * A change request's row: what it does and who asked, and a link to its
- * page, where it's read in full and decided.
+ * A change request's row: what it does and who asked. Its title is the one
+ * way to its page, where its lines are read (and a rejection can say why);
+ * the decision itself is on the row, as every Needs you row's is, for who
+ * may make it (an Admin, while the library approves changes). A decision
+ * that can't go through (the concept changed since) lands on the page,
+ * which says why.
  */
-function changeRow(p: Proposal, rows: Rows) {
+function changeRow(p: Proposal, rows: Rows, decides: boolean) {
   return (
     <Item variant={rows} size="sm">
       <ItemContent className="min-w-0">
@@ -230,11 +237,20 @@ function changeRow(p: Proposal, rows: Rows) {
           line={`${p.reason}${p.client ? ` From ${p.client}.` : ""}`}
         />
       </ItemContent>
-      <ItemActions className="basis-full flex-wrap sm:basis-auto">
-        <ButtonLink href={changeHref(p.id)} size="sm" variant="outline" prefetch={false}>
-          Review
-        </ButtonLink>
-      </ItemActions>
+      {decides && (
+        <ItemActions wrap>
+          <form action={approveChange.bind(null, p.id)}>
+            <Button type="submit" size="sm" variant="outline">
+              Approve
+            </Button>
+          </form>
+          <form action={rejectChange.bind(null, p.id)}>
+            <Button type="submit" size="sm" variant="ghost">
+              Reject
+            </Button>
+          </form>
+        </ItemActions>
+      )}
     </Item>
   );
 }
@@ -312,10 +328,10 @@ function ForAgent({
         />
       </ItemContent>
       {!readOnly && (
-        <ItemActions className="basis-full flex-wrap sm:basis-auto">
+        <ItemActions wrap>
           <CopyButton value={prompt} text="Copy prompt" />
           <form action={dismiss}>
-            <Button type="submit" size="sm" variant="outline">
+            <Button type="submit" size="sm" variant="ghost">
               Dismiss
             </Button>
           </form>
@@ -351,7 +367,11 @@ function Subjects({
       </span>
     );
   }
-  const both = p.target && p.kind !== "stale" && p.kind !== "date" && p.kind !== "gap";
+  // In Needs you a row is one title: the concept to decide on. Its other
+  // concept (what it merges into, what replaces it) is in its line and where
+  // it opens. On a concept's own view both are named, the other as a link.
+  const both =
+    self !== undefined && p.target && p.kind !== "stale" && p.kind !== "date" && p.kind !== "gap";
   return (
     <span>
       {named(p.subject)}
@@ -398,7 +418,7 @@ function Decide({ proposal: p, back }: { proposal: Proposal; back: string }) {
             required
             min={tomorrow()}
             defaultValue={p.target}
-            className="w-36"
+            className="h-7 w-36"
           />
           <Button type="submit" size="sm" variant="outline">
             Set

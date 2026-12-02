@@ -11,6 +11,7 @@ import { HistoryToggle } from "@/components/history-toggle";
 import { LocalMoment } from "@/components/local-date";
 import { ReviewShelf } from "@/components/review-shelf";
 import { RevisionChanges } from "@/components/revision-changes";
+import { Fact, Facts, Section, Sections } from "@/components/section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Item,
@@ -21,6 +22,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { Who } from "@/components/who";
 import {
   conceptHref,
   getConceptPage,
@@ -35,20 +37,26 @@ import { formatDate, link } from "@/lib/utils";
 export const conceptPage = cache((id: string, rev?: string) => getConceptPage(id, rev));
 
 /**
- * A concept in one view: its text, what it is as named facts (its versions
- * open under them), its links, and its kept files. Opened in the Library's
- * list under its row, and on its own page (concepts/[...id]) under the
- * page's header.
+ * A concept in one view, the same pieces wherever it opens: its text at
+ * the reading width, then, under a hairline, the sections Settings uses
+ * (section.tsx): Details (its shelf, tags, review date and links, as named
+ * facts), History (its versions, opening in place) and Files (what it
+ * keeps). Opened in the Library's list under its row, and on its own page
+ * (concepts/[...id]) under the page's header, which says who wrote it and
+ * when (ConceptMeta) as the row does.
  */
 export async function ConceptView({
   id,
   rev,
   libro,
   brief = false,
+  page: ownPage = false,
 }: {
   id: string;
   rev?: string;
   libro?: string;
+  /** On its own page: Details also has its description (a row shows it as its line). */
+  page?: boolean;
   /** Opened inside a Needs you row: its text, its line, and its links; the decision is the row's. */
   brief?: boolean;
 }) {
@@ -76,10 +84,12 @@ export async function ConceptView({
   const revisions = history?.revisions ?? [];
   const downloads = page?.downloads ?? {};
 
-  // What it is, as named facts, not a run of dots: each only when it has one.
+  // What it is, as named facts, each only when it has one. Who wrote it and
+  // when are its page's meta line and its row's right side, not said again.
   const facts: [string, React.ReactNode][] = [
-    ["Written by", writtenBy(concept.authors)],
-    ["Updated", dateOf(concept.updated_at ?? concept.created_at)],
+    ...(ownPage && concept.description
+      ? [["Description", concept.description] as [string, string]]
+      : []),
     ...(shelfOf(concept.id) ? [["Shelf", shelfOf(concept.id)] as [string, string]] : []),
     ...(concept.tags.length ? [["Tags", concept.tags.join(", ")] as [string, string]] : []),
     ...(concept.stale_after
@@ -113,8 +123,9 @@ export async function ConceptView({
         ]
       : []),
   ];
-  const content = (
-    <div className="flex flex-col gap-4">
+  const files = brief ? [] : concept.stored_sources;
+  return (
+    <div className="flex flex-col gap-section">
       {libro && (
         <Alert variant="destructive">
           <AlertTriangle />
@@ -159,55 +170,61 @@ export async function ConceptView({
       ) : (
         <p className="text-sm text-muted-foreground">This concept is empty.</p>
       )}
-      <div className="flex flex-col gap-1">
-        <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-          {facts.map(([name, value]) => (
-            <Fragment key={name}>
-              <dt className="text-muted-foreground">{name}</dt>
-              <dd className="min-w-0">{value}</dd>
-            </Fragment>
-          ))}
-        </dl>
-        {!brief && revisions.length > 0 && (
-          <HistoryToggle
-            entries={revisions.map((r) => entryOf(id, r))}
-            total={Number(revisions[0]?.revision ?? revisions.length)}
-          />
+      {/* What it is, its versions and its files: sections under a hairline, as Settings'. */}
+      <Sections ruled>
+        {facts.length > 0 && (
+          <Section title="Details">
+            <Facts>
+              {facts.map(([name, value]) => (
+                <Fact key={name} name={name}>
+                  {value}
+                </Fact>
+              ))}
+            </Facts>
+          </Section>
         )}
-      </div>
-      {!brief && concept.stored_sources.length > 0 && (
-        <ItemGroup>
-          {concept.stored_sources.map((s) => (
-            <Item key={s.id} variant="flush" size="sm">
-              <ItemMedia variant="icon">
-                <Paperclip />
-              </ItemMedia>
-              <ItemContent className="min-w-0">
-                <ItemTitle className="max-w-full">
-                  <Link
-                    href={`${sourceHref(s.id)}?back=concepts`}
-                    className={`truncate ${link}`}
-                    prefetch={false}
-                  >
-                    {s.title}
-                  </Link>
-                </ItemTitle>
-              </ItemContent>
-              {downloads[s.id] && (
-                <ItemActions>
-                  <ButtonLink href={downloads[s.id] ?? ""} variant="outline" size="sm" download>
-                    <Download /> Download
-                  </ButtonLink>
-                </ItemActions>
-              )}
-            </Item>
-          ))}
-        </ItemGroup>
-      )}
+        {!brief && revisions.length > 0 && (
+          <Section title="History">
+            <HistoryToggle
+              entries={revisions.map((r) => entryOf(id, r))}
+              total={Number(revisions[0]?.revision ?? revisions.length)}
+            />
+          </Section>
+        )}
+        {files.length > 0 && (
+          <Section title="Files">
+            <ItemGroup>
+              {files.map((s) => (
+                <Item key={s.id} variant="flush" size="sm">
+                  <ItemMedia variant="icon">
+                    <Paperclip />
+                  </ItemMedia>
+                  <ItemContent className="min-w-0">
+                    <ItemTitle className="max-w-full">
+                      <Link
+                        href={`${sourceHref(s.id)}?back=concepts`}
+                        className={`truncate ${link}`}
+                        prefetch={false}
+                      >
+                        {s.title}
+                      </Link>
+                    </ItemTitle>
+                  </ItemContent>
+                  {downloads[s.id] && (
+                    <ItemActions>
+                      <ButtonLink href={downloads[s.id] ?? ""} variant="outline" size="sm" download>
+                        <Download /> Download
+                      </ButtonLink>
+                    </ItemActions>
+                  )}
+                </Item>
+              ))}
+            </ItemGroup>
+          </Section>
+        )}
+      </Sections>
     </div>
   );
-
-  return content;
 }
 
 type Revision = HistoryOf["revisions"][number];
@@ -228,14 +245,39 @@ function entryOf(id: string, r: Revision): Entry {
 /** Only a status worth a glance gets a badge: a stable concept needs none. */
 export const STATUS_LABEL: Record<string, string> = { draft: "Draft", deprecated: "Retired" };
 
-const dateOf = (ms?: number | null) => (ms ? formatDate(ms) : "—");
+/**
+ * A concept's meta line, under its page's title: "Updated Dec 1, 2026 by
+ * maya with Claude Code." (a person with no name by the part of their
+ * email before the @; the whole of it in the title).
+ */
+export function ConceptMeta({
+  concept,
+}: {
+  concept: { authors?: string[]; updated_at?: number | null; created_at?: number | null };
+}) {
+  const at = concept.updated_at ?? concept.created_at;
+  const by = writtenBy(concept.authors);
+  if (!at && !by) return null;
+  return (
+    <>
+      {at ? `Updated ${formatDate(at)}` : "Written"}
+      {by && (
+        <>
+          {" "}
+          by <Who>{by}</Who>
+        </>
+      )}
+      .
+    </>
+  );
+}
 
 /**
- * Author entry: the people (by email) and the agents that wrote the
- * concept, said as History says each revision's ("maya@acme.test with
- * Claude Code"). Libro's own work reads as Libro.
+ * The people (by email) and the agents that wrote the concept, said as
+ * History says each revision's ("maya@acme.test with Claude Code").
+ * Libro's own work reads as Libro. Null when nothing says.
  */
-function writtenBy(authors: string[] | undefined): string {
+function writtenBy(authors: string[] | undefined): string | null {
   const people: string[] = [];
   const agents: string[] = [];
   for (const a of authors ?? []) {
@@ -244,7 +286,7 @@ function writtenBy(authors: string[] | undefined): string {
     else if (a !== "agent") agents.push(a);
   }
   const uniq = (xs: string[]) => [...new Set(xs)].join(", ") || null;
-  return people.length || agents.length ? whoWrote(uniq(people), uniq(agents)) : "—";
+  return people.length || agents.length ? whoWrote(uniq(people), uniq(agents)) : null;
 }
 
 /** Concepts named in a line, comma-separated, each opening beside the page. */

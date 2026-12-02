@@ -170,8 +170,7 @@ export function RoleMenu({ userId, name, role }: { userId: string; name: string;
           value={role}
           onValueChange={(next: string) => {
             if (next === role) return;
-            const r = ROLES.find((x) => x.value === next);
-            act(() => setRole(userId, next as Role), `${name} is now ${r?.label ?? next}`);
+            act(() => setRole(userId, next as Role));
           }}
         >
           {ROLES.map((r) => (
@@ -198,7 +197,7 @@ export function RemoveMember({ userId, email }: { userId: string; email: string 
       description="They lose access at once, with their agents. What they wrote stays."
       confirm="Remove"
       pending={pending}
-      onConfirm={() => act(() => removeMember(userId), `${email} removed`)}
+      onConfirm={() => act(() => removeMember(userId))}
     />
   );
 }

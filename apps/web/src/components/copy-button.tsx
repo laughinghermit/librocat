@@ -63,9 +63,12 @@ export function CopyButton({
   label,
   tip = "Copy",
   text,
+  size = "sm",
   className,
   counted,
 }: {
+  /** With `text`: `sm` in a row (the default), `default` in a page's header. */
+  size?: "sm" | "default";
   value: string;
   label?: string;
   /** What the button copies, in its tooltip and to a screen reader. */
@@ -79,7 +82,7 @@ export function CopyButton({
   const { copied, copy } = useCopy(value, label, counted);
   if (text) {
     return (
-      <Button type="button" variant="outline" size="sm" onClick={copy}>
+      <Button type="button" variant="outline" size={size} onClick={copy}>
         {copied ? <Check /> : <Copy />}
         {copied ? "Copied" : text}
       </Button>

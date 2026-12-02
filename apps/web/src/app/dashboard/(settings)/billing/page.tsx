@@ -97,10 +97,19 @@ export default async function BillingPage({
       ? "your teammate is"
       : `your ${mates} teammates are`
     : "everyone but its owner is";
-  // Said once, to whoever can cancel or renew it: the library's admins.
-  const endNote = admin
-    ? ` ${cancelAt ? "When it ends" : "If it ends"}, ${mates > 0 ? `${who} paused until it's on Team again, and ` : ""}Free's limits apply: libraries past its one pause 30 days later, and what's still over them after 12 months is deleted.`
-    : "";
+  // Said to whoever can renew it, the library's admins, once it's cancelled:
+  // one short line. The whole of it (libraries past Free's one pause 30 days
+  // later; what's still over the limits is deleted after 12 months) is the
+  // FAQ's "What happens if I cancel?" and the Terms, behind `endLink`.
+  const endNote =
+    admin && cancelAt
+      ? ` When it ends, ${mates > 0 ? `${who} paused and ` : ""}Free's limits apply.`
+      : "";
+  const endLink = admin ? (
+    <a href="/#faq" className={link}>
+      If a plan ends
+    </a>
+  ) : undefined;
   // A plan picked on the landing page, carried through sign-up (plan-cards.tsx):
   // offered here, one click from Checkout, to whoever can buy it.
   const wanted = picked.plan === "individual" || picked.plan === "team" ? picked.plan : null;
@@ -204,17 +213,17 @@ export default async function BillingPage({
         {ws.billedWith && (
           <Section
             title="Subscription"
+            description={endLink}
             note={
               <>
-                Team, billed with {ws.billedWith}: one plan covers your libraries.
+                Team, billed with {ws.billedWith}: change it in that library's Billing.
                 {cancelAt && (
                   <>
                     {" "}
                     It's cancelled, and ends on <LocalDate at={cancelAt} />.
                   </>
-                )}{" "}
-                To change the plan or its seats, open {ws.billedWith} from the library menu, then
-                its Billing.{endNote}
+                )}
+                {endNote}
               </>
             }
           />
@@ -223,6 +232,7 @@ export default async function BillingPage({
         {plan !== "free" && !ws.billedWith && (
           <Section
             title="Subscription"
+            description={endLink}
             note={
               <>
                 {cancelAt ? (
@@ -231,7 +241,7 @@ export default async function BillingPage({
                     {admin ? "To keep it, renew in Stripe." : "Your library's admins can renew it."}
                   </>
                 ) : admin ? (
-                  `${PLAN_NAME[plan]}. Get invoices, cancel, or change the card it charges (the pencil next to your plan's card), in Stripe.`
+                  `${PLAN_NAME[plan]}. Invoices, the card, and cancelling are in Stripe.`
                 ) : (
                   `${PLAN_NAME[plan]}. Your library's admins manage the subscription.`
                 )}
@@ -293,11 +303,12 @@ export default async function BillingPage({
           >
             {team.admin && (
               <form action={changeSeats} className="flex items-end gap-2">
+                {/* The section's name is its label: not said twice. */}
                 <Field className="w-28">
-                  <FieldLabel htmlFor="seats">Seats</FieldLabel>
                   <Input
                     id="seats"
                     name="seats"
+                    aria-label="Seats"
                     type="number"
                     min={Math.max(MIN_TEAM_SEATS, team.seatsUsed)}
                     max={MAX_TEAM_SEATS}
@@ -318,7 +329,7 @@ export default async function BillingPage({
               <>
                 {credits.pay_as_you_go
                   ? `On: when the month's ${credits.included.toLocaleString("en-US")} credits run out, Libro keeps going at ${indexOveragePrice}, up to the monthly cap.`
-                  : `Off: when the month's ${credits.included.toLocaleString("en-US")} credits run out, Libro's cataloging and file reading wait until next month. Your agents' writes are never held.`}
+                  : `Off: when the month's ${credits.included.toLocaleString("en-US")} credits run out, Libro's cataloging and file reading wait until next month.`}
                 {ws.billedWith
                   ? ` It's your Team's: change it in ${ws.billedWith}'s Billing.`
                   : admin
