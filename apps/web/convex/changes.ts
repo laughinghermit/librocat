@@ -158,6 +158,9 @@ export const REVERT = {
     "This concept changed after the request was approved, so it isn't reverted: restore an " +
     "older version from its history instead.",
   lost: "The version before this change is no longer kept, so it can't be restored.",
+  untracked:
+    "This change was approved before librocat recorded each revision's request, so it isn't " +
+    "reverted here: restore an older version from its history instead.",
   open: "Only an approved change is reverted.",
 } as const;
 
@@ -1079,6 +1082,7 @@ export async function revertPlan(
     .withIndex("by_concept", (q) => q.eq("conceptId", row._id))
     .order("desc")
     .take(20);
+  if (!revs.some((r) => r.request === p._id)) return { refused: REVERT.untracked };
   let i = 0;
   while (revs[i]?.kind === "index") i++;
   if (revs[i]?.request !== p._id) return { refused: REVERT.changed };
