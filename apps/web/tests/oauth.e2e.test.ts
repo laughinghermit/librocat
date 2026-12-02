@@ -10,11 +10,11 @@
  *   LIBROCAT_MCP_URL=http://localhost:3000/mcp LIBROCAT_E2E_CLI_CWD=. pnpm test
  */
 
-import { spawnSync } from "node:child_process";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { ConvexHttpClient } from "convex/browser";
 import { expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
+import { runDev } from "./e2e-dev";
 import { oauthSignIn, refresh } from "./oauth-flow";
 
 const mcpUrl = process.env.LIBROCAT_MCP_URL;
@@ -26,7 +26,7 @@ const runPicked = mcpUrl && cliCwd && convexUrl ? test : test.skip;
 run(
   "an agent signs in with OAuth, calls a tool, and refreshes its token",
   async () => {
-    const s = await oauthSignIn(mcpUrl as string, cliCwd as string, "oauth");
+    const s = await oauthSignIn(mcpUrl as string, "oauth");
     const claims = JSON.parse(
       Buffer.from(s.tokens.access_token.split(".")[1] as string, "base64url").toString(),
     );
@@ -64,7 +64,7 @@ run(
   async () => {
     // ChatGPT registers its own redirect, sends `resource` on authorize and
     // token, and checks the `iss` it gets back (RFC 9207).
-    const s = await oauthSignIn(mcpUrl as string, cliCwd as string, "chatgpt", {
+    const s = await oauthSignIn(mcpUrl as string, "chatgpt", {
       redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
     });
     expect(s.callbackIss).toBe(s.issuer);
@@ -106,7 +106,7 @@ run(
   async () => {
     // Some clients send the whole server URL as the resource; the library is
     // not part of the resource, so the token is for /mcp itself.
-    const s = await oauthSignIn(mcpUrl as string, cliCwd as string, "oauth-lib", {
+    const s = await oauthSignIn(mcpUrl as string, "oauth-lib", {
       resourceQuery: "?library=any-library",
     });
     const claims = JSON.parse(
@@ -141,20 +141,10 @@ runPicked(
   async () => {
     let session = new ConvexHttpClient(convexUrl as string);
     let picked = "";
-    const s = await oauthSignIn(mcpUrl as string, cliCwd as string, "picked", {
+    const s = await oauthSignIn(mcpUrl as string, "picked", {
       // The consent page, with two libraries: the person picks the second.
       beforeConsent: async ({ token, clientId, userId }) => {
-        const made = spawnSync(
-          "node_modules/.bin/convex",
-          ["run", "dev:addLibrary", JSON.stringify({ userId, name: "E2E picked" })],
-          {
-            cwd: cliCwd as string,
-            env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-            encoding: "utf8",
-          },
-        );
-        expect(made.status, made.stderr).toBe(0);
-        picked = JSON.parse(made.stdout) as string;
+        picked = runDev("dev:addLibrary", { userId, name: "E2E picked" }) as string;
         session = new ConvexHttpClient(convexUrl as string);
         session.setAuth(token);
         await expect(

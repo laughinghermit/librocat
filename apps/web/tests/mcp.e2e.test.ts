@@ -15,7 +15,6 @@
  * can pick nothing.
  */
 
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -23,6 +22,7 @@ import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import sharp from "sharp";
 import { expect, test } from "vitest";
+import { runDev, runDevAsync } from "./e2e-dev";
 
 const url = process.env.LIBROCAT_MCP_URL;
 const token = process.env.LIBROCAT_MCP_TOKEN;
@@ -504,18 +504,9 @@ runLibraries("a library keeps source text up to its plan's cap", async () => {
   const sub = JSON.parse(
     Buffer.from((token as string).split(".")[1] as string, "base64url").toString(),
   ).sub as string;
-  const setBytes = (bytes: number) =>
-    spawnSync(
-      "node_modules/.bin/convex",
-      ["run", "dev:setSourceBytes", JSON.stringify({ userId: sub, bytes })],
-      {
-        cwd: cliCwd,
-        env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-        encoding: "utf8",
-      },
-    ).status;
+  const setBytes = (bytes: number) => runDev("dev:setSourceBytes", { userId: sub, bytes });
   // Individual keeps 5 GB of sources, files and text together.
-  expect(setBytes(5_000_000_000 - 10)).toBe(0);
+  setBytes(5_000_000_000 - 10);
   try {
     const client = await connect(token as string);
     const full = await call(client, "add_source", {
@@ -569,12 +560,7 @@ runLibraries(
       });
       // The page changes; source watch fetches it again and flags the concept.
       page = page.replace("$15", "$18");
-      const watched = spawnSync(
-        "node_modules/.bin/convex",
-        ["run", "dev:watchSources", JSON.stringify({ userId: sub })],
-        { cwd: cliCwd, env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" }, encoding: "utf8" },
-      );
-      expect(watched.status, watched.stderr).toBe(0);
+      await runDevAsync("dev:watchSources", { userId: sub });
       let stale = false;
       for (let i = 0; i < 40 && !stale; i++) {
         await sleep(250);
@@ -597,13 +583,7 @@ runLibraries(
     const sub = JSON.parse(
       Buffer.from((token as string).split(".")[1] as string, "base64url").toString(),
     ).sub as string;
-    const made = spawnSync(
-      "node_modules/.bin/convex",
-      ["run", "dev:addLibrary", JSON.stringify({ userId: sub, name: "E2E second" })],
-      { cwd: cliCwd, env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" }, encoding: "utf8" },
-    );
-    expect(made.status).toBe(0);
-    const slug = JSON.parse(made.stdout) as string;
+    const slug = runDev("dev:addLibrary", { userId: sub, name: "E2E second" }) as string;
     expect(slug).toMatch(/^e2e-second-[a-z0-9]{6}$/);
 
     const plain = await connect(token as string);

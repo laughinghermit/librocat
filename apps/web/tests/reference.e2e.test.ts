@@ -5,26 +5,14 @@
  *   LIBROCAT_E2E_CONVEX_URL=http://127.0.0.1:3210 pnpm test
  */
 
-import { spawnSync } from "node:child_process";
 import { ConvexHttpClient } from "convex/browser";
 import { expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
+import { runDev } from "./e2e-dev";
 
 const url = process.env.LIBROCAT_E2E_CONVEX_URL;
 const run = url ? test : test.skip;
-const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD || new URL("..", import.meta.url).pathname;
 const site = process.env.LIBROCAT_E2E_SITE_URL ?? "http://localhost:3000";
-
-// biome-ignore lint/suspicious/noExplicitAny: fixture JSON from the CLI
-function runDev(fn: string, args: Record<string, unknown>): any {
-  const r = spawnSync("node_modules/.bin/convex", ["run", fn, JSON.stringify(args)], {
-    cwd: cliCwd,
-    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-    encoding: "utf8",
-  });
-  expect(r.status).toBe(0);
-  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
-}
 
 run(
   "questions are filed, grouped by their words, answered, and reported; the report email unsubscribes in one click",

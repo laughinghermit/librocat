@@ -20,42 +20,15 @@
  *   LIBROCAT_E2E_CONVEX_URL=http://127.0.0.1:3210 LIBROCAT_FAKE_GATEWAY=1 pnpm test
  */
 
-import { execFile, spawnSync } from "node:child_process";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import { ConvexHttpClient } from "convex/browser";
 import { expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
+import { runDev, runDevAsync } from "./e2e-dev";
 
 const url = process.env.LIBROCAT_E2E_CONVEX_URL;
 const run = url && process.env.LIBROCAT_FAKE_GATEWAY === "1" ? test : test.skip;
-const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD || new URL("..", import.meta.url).pathname;
-
-// biome-ignore lint/suspicious/noExplicitAny: fixture JSON from the CLI
-function runDev(fn: string, args: Record<string, unknown>): any {
-  const r = spawnSync("node_modules/.bin/convex", ["run", fn, JSON.stringify(args)], {
-    cwd: cliCwd,
-    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-    encoding: "utf8",
-  });
-  expect(r.status).toBe(0);
-  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
-}
-
-/**
- * runDev without blocking this process: the source watch fetches a page this
- * test serves, which can't answer while spawnSync holds the event loop.
- */
-function runDevAsync(fn: string, args: Record<string, unknown>): Promise<any> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      "node_modules/.bin/convex",
-      ["run", fn, JSON.stringify(args)],
-      { cwd: cliCwd, env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" }, encoding: "utf8" },
-      (err, stdout) => (err ? reject(err) : resolve(stdout.trim() ? JSON.parse(stdout) : null)),
-    );
-  });
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

@@ -11,27 +11,15 @@
  *   LIBROCAT_E2E_CONVEX_URL=<the deployment's URL> pnpm test approvals
  */
 
-import { spawnSync } from "node:child_process";
 import { ConvexHttpClient } from "convex/browser";
 import { expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { ADMINS_DECIDE, CONFLICT, DECIDE_ON_DASHBOARD, SET_TERM_HELD } from "../convex/changes";
+import { runDev } from "./e2e-dev";
 
 const url = process.env.LIBROCAT_E2E_CONVEX_URL;
 const run = url ? test : test.skip;
-const cliCwd = process.env.LIBROCAT_E2E_CLI_CWD || new URL("..", import.meta.url).pathname;
-
-// biome-ignore lint/suspicious/noExplicitAny: fixture JSON from the CLI
-function runDev(fn: string, args: Record<string, unknown>): any {
-  const r = spawnSync("node_modules/.bin/convex", ["run", fn, JSON.stringify(args)], {
-    cwd: cliCwd,
-    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
-    encoding: "utf8",
-  });
-  expect(r.status).toBe(0);
-  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
-}
 
 /** A fixture user: their agent's client, and their own (the dashboard's, `person`). */
 function signIn(label: string) {

@@ -6,10 +6,10 @@
  * Shared by the OAuth and account-deletion e2e suites.
  */
 
-import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import * as http from "node:http";
 import { expect } from "vitest";
+import { runDev } from "./e2e-dev";
 
 const b64url = (b: Buffer) => b.toString("base64url");
 export const REDIRECT_URI = "http://127.0.0.1:33418/callback";
@@ -71,12 +71,11 @@ export interface OAuthSignIn {
 
 /**
  * A new person signs in through an agent's OAuth flow and approves it. The
- * CLI in `cliCwd` must admin the same deployment (LIBROCAT_E2E=1 on it, for
- * dev:createPasswordUser).
+ * deployment in LIBROCAT_E2E_CLI_CWD must be the same one (LIBROCAT_E2E=1 on
+ * it, for dev:createPasswordUser; e2e-dev.ts).
  */
 export async function oauthSignIn(
   mcpUrl: string,
-  cliCwd: string,
   label: string,
   opts: {
     resourceQuery?: string;
@@ -120,13 +119,7 @@ export async function oauthSignIn(
   // A person with an account.
   const email = `${label}-e2e-${Date.now()}@example.com`;
   const password = `fixture-${Date.now()}-pw`;
-  const created = spawnSync(
-    "node_modules/.bin/convex",
-    ["run", "dev:createPasswordUser", JSON.stringify({ email, password })],
-    { cwd: cliCwd, env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" }, encoding: "utf8" },
-  );
-  expect(created.status).toBe(0);
-  const userId = JSON.parse(created.stdout) as string;
+  const userId = runDev("dev:createPasswordUser", { email, password }) as string;
 
   // Authorize: a browser navigation lands on the login page.
   const verifier = b64url(randomBytes(32));
