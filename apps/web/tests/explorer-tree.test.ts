@@ -178,7 +178,7 @@ describe("the tree's folders and files", () => {
       href: "/dashboard/history?day=2026-12-02",
       kind: "file",
       icon: "day",
-      label: "Dec 2, 3 changes",
+      label: "Dec 2, 2026, 3 changes",
     });
     expect(kids.history?.nodes[0]?.name).toMatch(/^Dec 2/);
     expect(kids.history?.nodes[0]?.name).not.toMatch(/Today|Yesterday/);

@@ -249,9 +249,8 @@ person makes (access, billing, approvals).
   decide; opened, its items in one list, a request of several a folder
   of its changed files), **Concepts** (its folders to any depth, then
   the concepts), **Files** (its kinds, then the files) and **History**
-  (the days of the timeline's first page, "Dec 2" with its count of
-  changes, at most 14, then "Older"; a day narrows the timeline to it,
-  `?day=`). The tree starts closed, four rows with their counts; a
+  (the days of the timeline's first page, "Dec 2, 2026", at most 14, then "Older"; a day narrows the timeline to it,
+  `?day=`). The tree starts closed, four rows, no counts; a
   folder opens and closes on a click, one level at a time (its chevron
   opens it in the tree alone), and landing on a deep address opens just the folders
   above it. What's open is kept in the browser tab (`sessionStorage`,
