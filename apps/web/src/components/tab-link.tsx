@@ -1,7 +1,7 @@
 "use client";
 
-import { LinkPending, PendingBar } from "@/components/link-pending";
 import { NavLink } from "@/components/ui/nav-link";
+import { useReportPending } from "@/components/ui/nav-progress";
 import { tabVariants } from "@/components/ui/tabs";
 import { agentMark, type ControlId } from "@/lib/agent-policy";
 import { cn, quietFocus } from "@/lib/utils";
@@ -41,6 +41,8 @@ export function TabLink({
   control?: ControlId;
   children: React.ReactNode;
 }) {
+  // What it opens in place is on its way: the pane's progress line says so.
+  useReportPending(Boolean(pending));
   return (
     <NavLink
       href={href}
@@ -53,7 +55,6 @@ export function TabLink({
       {...(control ? agentMark(control) : {})}
     >
       {children}
-      {pending ? <PendingBar pending /> : <LinkPending />}
     </NavLink>
   );
 }

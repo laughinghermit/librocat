@@ -27,7 +27,7 @@ const Toaster = () => {
           <InfoIcon className={`${ICON} group-data-[type=info]/toast:block`} aria-hidden="true" />
           <TriangleAlertIcon className={`${ICON} group-data-[type=warning]/toast:block`} aria-hidden="true" />
           <OctagonXIcon className={`${ICON} group-data-[type=error]/toast:block`} aria-hidden="true" />
-          <Loader2Icon className={`${ICON} animate-spin group-data-[type=loading]/toast:block`} aria-hidden="true" />
+          <Loader2Icon className={`${ICON} animate-spin motion-reduce:animate-none group-data-[type=loading]/toast:block`} aria-hidden="true" />
           <div className="flex flex-col gap-0.5">
             <ToastTitle className="font-medium" />
             <ToastDescription className="text-muted-foreground" />

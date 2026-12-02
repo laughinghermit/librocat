@@ -57,6 +57,8 @@ const ASK = [
   "library.add",
   "data.import",
   "data.export",
+  "library.import",
+  "library.export",
   "team.invite-role",
   "team.invite",
   "team.role",

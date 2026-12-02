@@ -112,6 +112,20 @@
  * right edge is theirs. Up to 72rem; narrower, it fills the pane inside
  * the pane's 16px padding.
  */
+/* The pane's progress line (ui/nav-progress.tsx): a third of the line runs across, over and over. */
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@utility animate-progress-slide {
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+
 @utility pane-block {
   margin-inline: auto;
   width: 100%;
@@ -145,8 +159,8 @@
   font-family: var(--font-serif);
   font-weight: 500;
   letter-spacing: -0.025em;
-  font-size: 1.875rem;
-  line-height: 1.2;
+  font-size: var(--type-title-size, 1.875rem);
+  line-height: var(--type-title-leading, 1.2);
   text-wrap: balance;
 }
 
@@ -230,6 +244,7 @@
   --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
+  --color-selected: var(--selected);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -299,6 +314,10 @@
   /* Darker than shadcn's 0.556: 4.6:1 on the muted surface (a hovered row), 5.1:1 on white. */
   --muted-foreground: oklch(0.54 0 0);
   --accent: oklch(0.97 0 0);
+  /* The selected row (the tree's, Settings' nav's, a list row brought out): a pale green
+     (#d5f0e0), clearly darker than a hovered row's muted surface; ink on it reads 16.3:1,
+     the green bar 4.7:1. Muted ink would read 4.2:1, so a selected row's text is all ink. */
+  --selected: oklch(0.93 0.035 160);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --warning: oklch(0.769 0.188 70.08);
@@ -331,6 +350,22 @@
        frame never shifts sideways between screens (or when a dialog
        locks the scroll, which keeps the same gutter). */
     scrollbar-gutter: stable;
+  }
+  /* The dashboard's type, one step over the site's (docs/design.md, "The scale"):
+     interface text 15px, muted and meta text 13px, a document's body 17px at a
+     ~42rem measure, its title 32px. Set here, on the dashboard's page alone (its
+     menus and dialogs too), so the landing, sign-in and legal pages keep the
+     site's sizes; the root stays 16px, so every size is a whole pixel. */
+  html:has([data-explorer]) {
+    --text-xs: 0.8125rem;
+    --text-xs--line-height: 1.125rem;
+    --text-sm: 0.9375rem;
+    --text-sm--line-height: 1.375rem;
+    --text-base: 1.0625rem;
+    --text-base--line-height: 1.75rem;
+    --container-reading: 42rem;
+    --type-title-size: 2rem;
+    --type-title-leading: 2.5rem;
   }
   /* The dashboard's window never scrolls from `md` up (its pane does, with its own
      quiet bar): no room is kept at the window's edge, so both edges are the same. */

@@ -1,16 +1,18 @@
 "use client";
 
-import { Link as LinkIcon, Paperclip, Plus } from "lucide-react";
+import { Link as LinkIcon, Paperclip, Plus, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { saveLink } from "@/app/dashboard/sources/actions";
 import { AttachInput, useAttach } from "@/components/attach-files";
+import { IMPORT_LIBRARY, useImport } from "@/components/data-controls";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useFilePicker } from "@/components/ui/file-input";
@@ -26,12 +28,23 @@ import { agentMark } from "@/lib/agent-policy";
 /**
  * The main screen's quiet Add: attach files (the picker opens at once), or
  * save a web page to read later, typed right where Add was (Individual and
- * Team; on Free it leads to Billing).
+ * Team; on Free it leads to Billing); then, apart, "Import a library…"
+ * (Settings › Library's Import, data-controls.tsx useImport: moving
+ * between `npx librocat` and librocat.com) for who may import
+ * (`canImport`; for the others it isn't there).
  */
-export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
+export function LibraryAdd({
+  canSaveLinks,
+  canImport = false,
+}: {
+  canSaveLinks: boolean;
+  canImport?: boolean;
+}) {
   const router = useRouter();
   const picker = useFilePicker();
-  const { busy, attach } = useAttach();
+  const { busy: uploading, attach } = useAttach();
+  const importing = useImport();
+  const busy = uploading ?? importing.busy;
   const [linking, setLinking] = useState(false);
 
   if (linking) {
@@ -71,6 +84,7 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
   return (
     <>
       <AttachInput picker={picker} attach={attach} />
+      {canImport && importing.input}
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -83,7 +97,7 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
           }
         >
           {busy ? <Spinner /> : <Plus />}
-          {busy ? `Uploading ${busy}` : "Add"}
+          {uploading ? `Uploading ${uploading}` : (importing.busy ?? "Add")}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
           <DropdownMenuItem {...agentMark("library.add")} onClick={() => picker.open()}>
@@ -96,6 +110,15 @@ export function LibraryAdd({ canSaveLinks }: { canSaveLinks: boolean }) {
             <LinkIcon />
             {canSaveLinks ? "Save a link" : "Save links: upgrade"}
           </DropdownMenuItem>
+          {canImport && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem {...agentMark("library.import")} onClick={importing.open}>
+                <Upload />
+                {IMPORT_LIBRARY}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </>

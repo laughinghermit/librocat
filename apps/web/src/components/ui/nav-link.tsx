@@ -3,13 +3,16 @@
 import type * as React from "react";
 import Link from "next/link";
 import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
+import { LinkReport } from "@/components/ui/nav-progress";
 
 /**
  * A Next.js link that UI SDK knows: UI SDK's Button rendered as the link
  * (`render`), unstyled, so it stays an `<a>` for people, search and the
  * keyboard, and the agent bridge (lib/agent-bridge.ts) lists it with its
  * words and can press it. Every dashboard link goes through it, marked
- * `nav.link` (lib/agent-policy.ts) unless it says otherwise.
+ * `nav.link` (lib/agent-policy.ts) unless it says otherwise. While the
+ * page it opens is on its way, it tells the pane's progress line
+ * (ui/nav-progress.tsx) and marks itself (`data-slot="link-pending"`).
  */
 function NavLink({
   href,
@@ -48,6 +51,7 @@ function NavLink({
       }
     >
       {children}
+      <LinkReport />
     </ButtonPrimitive>
   );
 }

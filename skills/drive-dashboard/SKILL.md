@@ -66,8 +66,9 @@ snapshot says which, before you try.
   reject, replace, dismiss, each on its row), a change
   request's Approve, Send back, Reject, Withdraw and Revert, "Ask Libro"
   (it spends one of the library's credits), the library's name, Approve
-  changes, Editors can approve too, Add, Import,
-  Export, the invite link and who it's for, a member's role, the user's
+  changes, Editors can approve too, Add, Import (Settings › Library, or
+  "Import a library…" in the Add menu), Export (Settings › Library, or
+  "Export this library" in the library's menu, top left), the invite link and who it's for, a member's role, the user's
   name, Libro's review by email, pay-as-you-go; and deleting the account,
   deleting, emptying, or leaving a library, removing a member,
   disconnecting an agent, turning the invite link off, revoking an

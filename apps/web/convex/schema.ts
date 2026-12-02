@@ -822,5 +822,8 @@ export default defineSchema({
     body: v.string(),
   })
     .index("by_concept", ["conceptId", "seq"])
-    .index("by_workspace", ["workspaceId"]),
+    .index("by_workspace", ["workspaceId"])
+    // History by the change's own time (`recordedAt`, written on every revision since
+    // 2026-12-02 and backfilled by migrations:backfillRecordedAt): its periods and spans.
+    .index("by_workspace_recorded", ["workspaceId", "recordedAt"]),
 });

@@ -10,6 +10,7 @@ import {
   Paperclip,
 } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { cameFromRow, useCameFrom } from "@/components/came-from";
 import { useLibraryDialogs } from "@/components/library-dialogs";
 import { Paged } from "@/components/paged";
 import {
@@ -71,6 +72,8 @@ export type ListColumn = {
   phone?: boolean;
   /** Below this width the column gives way, before the phone's own cut. */
   narrow?: GridNarrow;
+  /** Shown even when no row of this page fills it (Needs you, while something on another page waits). */
+  keep?: boolean;
   sort?: { href: string; direction: "ascending" | "descending" | null };
 };
 
@@ -108,21 +111,26 @@ export function ExplorerList({
   foot?: ReactNode;
   under?: ReactNode;
 }) {
+  // The row asked for by the address (`?item=`), else the one the person came back from.
+  const cameFrom = useCameFrom();
+  const marked = focus ?? cameFromRow(rows, cameFrom);
   const tall = rows.filter((r) => r.line !== undefined).length;
+  const headings = new Set(rows.flatMap((r, i) => (r.heading ? [i] : [])));
   return (
     <Paged
       total={rows.length}
       tall={tall}
+      headings={headings.size > 0 ? headings : undefined}
       base={base}
       more={more}
       offset={offset}
       first={first}
       moreFrom={moreFrom}
       foot={foot}
-      focus={focus ? rows.findIndex((r) => r.key === focus) : undefined}
+      focus={marked ? rows.findIndex((r) => r.key === marked) : undefined}
       render={(from, to) => (
         <>
-          <ListRows key="rows" head={head} rows={rows} from={from} to={to} focus={focus} />
+          <ListRows key="rows" head={head} rows={rows} from={from} to={to} focus={marked} />
           {/* Alone in a keyed fragment: what the server made may still be on its way when this
               renders, and React then asks a keyless child of a list for its key. */}
           {to >= rows.length && <Fragment key="under">{under}</Fragment>}
@@ -133,22 +141,21 @@ export function ExplorerList({
 }
 
 /**
- * A short list in a section of a page (Settings › Team's members, agents
- * and invites): the explorer's rows under their headings, `perPage` at a
- * time, the page's number in the address as `param`.
+ * A table in a section of a page (Settings › Team's members, agents and
+ * invites): the explorer's rows under their headings, a screen of them at
+ * a time (the table and its section's heading fit the pane once scrolled
+ * to), the page's number in the address as `param`.
  */
 export function ShortList({
   head,
   rows,
   base,
-  perPage,
   param,
   start,
 }: {
   head: ListColumn[];
   rows: ListRow[];
   base: string;
-  perPage: number;
   param?: string;
   start?: number;
 }) {
@@ -156,7 +163,7 @@ export function ShortList({
     <Paged
       total={rows.length}
       base={base}
-      perPage={perPage}
+      screen
       param={param}
       start={start}
       render={(from, to) => <ListRows head={head} rows={rows} from={from} to={to} />}
@@ -182,10 +189,13 @@ export function ListRows({
   const shown = head
     .slice(1)
     .map((c, i) => ({ ...c, i }))
-    .filter((c) =>
-      rows.some(
-        (r) => ((c.kind === "actions" || c.kind === "decide") && r.actions) || !blank(r.cells[c.i]),
-      ),
+    .filter(
+      (c) =>
+        c.keep ||
+        rows.some(
+          (r) =>
+            ((c.kind === "actions" || c.kind === "decide") && r.actions) || !blank(r.cells[c.i]),
+        ),
     );
   const dialogs = useLibraryDialogs();
   return (

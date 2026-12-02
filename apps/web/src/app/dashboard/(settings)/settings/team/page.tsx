@@ -138,7 +138,6 @@ export default async function TeamPage({
                 <ShortList
                   base="/dashboard/settings/team"
                   param="invites"
-                  perPage={10}
                   head={[
                     { label: "Email" },
                     { label: "Role", kind: "size" },
@@ -181,7 +180,6 @@ export default async function TeamPage({
             <ShortList
               base="/dashboard/settings/team"
               param="members"
-              perPage={10}
               head={[
                 { label: "Name" },
                 { label: "Agents", kind: "wide" },

@@ -57,9 +57,9 @@ it or quieten it.
 3. **A screen is read at a glance.** One place open at a time: a folder's
    list or one file, alone in the pane with its facts beside it;
    nothing opens in place under a row or over a list.
-   A list shows one screen: an explorer list fits the window (see "The
-   list fits the window"), a concept's latest 5 versions then "Show all",
-   10 members then "Show all", 5 agents a page. No list renders an
+   A list shows one screen: every list pages to the window (see "Every
+   list pages to the window"), a concept's latest 5 versions then "Show
+   all". No list renders an
    unbounded number of rows, and a library that grows gets more folders
    and pages, never a longer screen.
 4. **Two row heights, everywhere.** A folder's row is two lines (its name,
@@ -93,8 +93,8 @@ it or quieten it.
 10. **Still and instant.** Moving in the tree, paging, sorting, opening
     and going back keep the side bar and the pane's header row where
     they are (one layout holds the side bar). No `loading.tsx`, no skeletons or grey
-    placeholders: what's on its way shows the thin green line
-    (`LinkPending`, `PendingBar`) and the screen stays until it's here.
+    placeholders: what's on its way shows as "Waiting" says below, and
+    the screen stays until it's here.
 11. **Requests cost** (AGENTS.md): no prefetch on dashboard links, one
     counted call for the place a navigation opens, and the tree's roots
     once for the layout. A folder's children load the first time its
@@ -129,15 +129,15 @@ it or quieten it.
     buttons, a row's menu, a list's heading); Connect shows in the row only until an
     agent has connected. A dialog several triggers open is one dialog
     with UI SDK's dialog controller (`library-dialogs.tsx`), not one
-    copy a trigger. The green dot belongs to the tree; panes say what
-    waits in words.
+    copy a trigger. The green dot is on the same rows on both sides:
+    the tree's, and the list's Needs you cell before its words.
 
 ## Tokens (`apps/web/src/app/globals.css`)
 
 | What | Class or token | Use |
 | --- | --- | --- |
 | Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | The public header, footer and sections, Connect's page. The explorer takes the window's whole width instead |
-| Pane container | `pane-block` (`--container-pane`, 80rem, centred, at least 2rem from the pane’s edges from `md`) | The dashboard pane's one container: the header row's content, every list, every document, Settings and New library (Connect's page keeps `frame`). The breadcrumb's left edge is the list's and the document's; Add's right edge is theirs; the search is centred in it. Below 72rem + padding it fills the pane inside its 16px padding. Only the header row's hairline spans the pane |
+| Pane container | `pane-block` (`--container-pane`, 80rem, centred, at least 2rem from the pane’s edges from `md`) | The dashboard pane's one container: the header row's content, every list, every document, Settings and New library (Connect's page keeps `frame`). The breadcrumb's left edge is the list's and the document's; Add's right edge is theirs; the search is centred in it. Below 80rem + 2rem it fills the pane inside its 16px padding. Only the header row's hairline spans the pane |
 | Reading width | `max-w-reading` (40rem) | Prose: an opened concept's text, legal pages, a section's note |
 | Form width | `max-w-form` (22rem) | The auth column, a single-field form (`SaveField`) |
 | Between sections | `gap-section`, `py-section`, `pt-section` (2rem) | Under a header, between sections, between a body and its sections |
@@ -160,43 +160,54 @@ Type, one class per level, never `text-2xl` and the like on a page:
 | Level | Class | Where |
 | --- | --- | --- |
 | Display | `type-display` | The landing page's headline only |
-| Title | `type-title` (Literata 30px) | A page's name (`PageHeader`, `AuthPanel`, public pages) |
+| Title | `type-title` (Literata 30px; 32px in the dashboard) | A page's name (`PageHeader`, `AuthPanel`, public pages) |
 | Subtitle | `type-subtitle` (Literata 20px) | A dialog's title, a page-size empty state, a landing promise |
 | Heading | `type-heading` (Plex Sans 16px medium) | A section's name |
 | Entry | `type-entry` (Literata 16px) | A title inside a block (Libro's answer, `ItemEntryTitle`); an explorer row's name is `text-sm` |
 | Lede | `type-lede` (18px, muted) | Under a public page's title |
-| Body, secondary | `text-sm`, `text-xs text-muted-foreground` | Rows, forms, notes; a row's gist, table heads, fact labels |
+| Body, secondary | `text-sm`, `text-xs text-muted-foreground` (14px and 12px on the site, 15px and 13px in the dashboard) | Rows, forms, notes; a row's gist, table heads, fact labels |
 | Mono | `font-mono` | Only what a person copies: a command, a path, an id, code in a diff |
 
 **The scale**, one for the dashboard, on a 4px baseline, from the
 wrappers (a page never sets these). Every size is a whole pixel (the
-root is 16px; no rem yields a fraction), and only the serif titles have
-letter-spacing.
+root stays 16px), and only the serif titles have letter-spacing. The
+dashboard's type is one step over the site's: `globals.css` sets
+`--text-xs` 13px, `--text-sm` 15px, `--text-base` 17px and the title's
+32px on the dashboard's page alone (`html:has([data-explorer])`, its
+menus and dialogs too), so `text-sm` means 15px there and 14px on the
+landing, sign-in and legal pages, which don't change. Nothing in the
+dashboard is under 13px.
 
 | Element | Height | Size / line height | Weight | Colour |
 | --- | --- | --- | --- | --- |
 | Header row | 56px (`h-14`), its hairline the pane's width | | | |
-| Header controls: search field, Ask Libro, Add (and Connect) | 36px (`h-9`, `default`) | 14px / 20px | 500 (field text 400) | ink; Ask Libro on is green |
-| Breadcrumb | | 14px / 20px | 400; the last crumb ink | muted, last ink |
+| Header controls: search field, Ask Libro, Add (and Connect) | 36px (`h-9`, `default`) | 15px / 22px | 500 (field text 400) | ink; Ask Libro on is green |
+| Breadcrumb | | 15px / 22px | 400; the last crumb ink | muted, last ink |
 | Pane top padding | 16px over the content (`pt-4`) | | | |
-| Tree row, Settings nav row | 32px (`h-8`; 44px to touch), 4px apart, 16px more indent each depth | 14px / 20px | 400; the open place 500 on `bg-muted` | ink |
-| List column heads | 36px | 12px / 16px | 500 | muted |
-| List row | 40px; a folder's two lines 56px; 44px on a phone | 14px / 20px | name 500, cells 400 | ink; cells muted |
-| A row's gist, a folder's line, a count | | 12px / 16px (the line 12/20) | 400 | muted |
-| Row buttons | 32px (`sm`) | 14px | first answer `outline` 500; second `subtle` 400 | ink; second muted, ink on hover |
-| Chips (`Badge`) | 20px | 12px / 16px | 400 | ink |
-| Meta: who and when, under a title | | 12px / 16px (the scale has no 13) | 400 | muted |
-| Fact label / value | | 14px / 20px | 400 | muted / ink |
+| Tree row, Settings nav row | 36px (`h-9`; 44px to touch), 4px apart, 16px more indent each depth; the chevron's press area 24px | 15px / 22px | 400; the selected row 500 on `bg-selected` with a 2px green bar at its left edge | ink |
+| List column heads | 40px (`h-10`) | 13px / 18px | 500 | muted |
+| List row, a History date heading | 44px (`h-11`); 48px on a phone | 15px / 22px | name 500, cells 400; a heading 13px 500 | ink; cells and headings muted |
+| A folder's row (name and its line) | 60px (`h-15`) | 15px / 22px over 13px / 18px | 500 / 400 | ink / muted |
+| A row's gist, a count | | 13px / 18px | 400 | muted |
+| Row buttons | 32px (`sm`) | 15px | first answer `outline` 500; second `subtle` 400 | ink; second muted, ink on hover |
+| Decide slots | first 96px (`w-24`), second 80px (`w-20`) | | | hold "Still true", "Set date", "Withdraw" / "Dismiss" at 15px |
+| Chips (`Badge`) | 20px | 13px / 18px | 400 | ink |
+| Meta: who and when, under a title | | 13px / 18px | 400 | muted |
+| Fact label / value | | 15px / 22px | 400 | muted / ink |
+| Menu item | 34px (6px over and under) | 15px / 22px | 400 | ink |
 | Section heading, a Settings legend | | `type-heading`: Plex Sans 16px / 24px | 500 | ink |
-| Document and page title | | `type-title`: Literata 30px / 36px, -0.025em | 500 | ink |
+| Document and page title | | `type-title`: Literata 32px / 40px, -0.025em | 500 | ink |
 | Dialog title | | `type-subtitle`: Literata 20px / 27px | 500 | ink |
-| Reading body, in a document | | 16px / 26px (`text-base leading-relaxed`); code in it 14px | 400 (its headings 500) | ink |
+| Reading body, in a document | | 17px / 28px (`text-base`), at most 42rem (`max-w-reading`, about 72 characters); code in it 15px | 400 (its headings 500) | ink |
 | Links, what waits | | as the text | as the text | green (`text-primary`) |
-| Button `default` / `sm` / `xs`; input | 36 / 32 / 24px; input 36px | 14px (xs 12) | 500 | |
+| Button `default` / `sm` / `xs`; input | 36 / 32 / 24px; input 36px | 15px (xs 13) | 500 | |
+| Pager row | 56px (`h-14`), at the pane's foot | 15px | | |
 | Icon; icon to its text | 16px; 8px (`gap-2`) in the tree, lists, buttons, facts and menus | | | |
 | Gap between a pane's parts | 24px (`part`) | | | |
 
-Before 2026-12-02: tree rows 36px with a 14px indent step and `/80`
+Round A's scale (2026-12-02) had 14px interface text, 12px meta, a 16px
+body at 40rem, a 30px title, 32px tree rows, 36px column heads and
+40px list rows (56px a folder's). Before it: tree rows 36px with a 14px indent step and `/80`
 ink, header controls 32px, a list's names 400, chips 12px/500, the meta
 line 14px, an icon 14px from a row's name, a menu's 6px, a 61rem block
 for documents and Settings beside a 72rem one for lists, and the header
@@ -233,8 +244,8 @@ Buttons in one row are one size.
   height at a fixed width that steps with the window (16rem; 18rem from 1280; 21rem from 1536: `w-64 xl:w-72 2xl:w-84`), always there (no collapse
   button, no shortcut, no resize handle), beside the pane. Side bar header:
   `LibrarySwitcher` (the cat mark, the library's name, its plan and your
-  role; its menu lists every library, then Connect an agent and New
-  library). Content: the tree. Footer: `AccountMenu` (avatar, name, email;
+  role; its menu lists every library, then Connect an agent, Export this
+  library (its parts beside it) and New library). Content: the tree. Footer: `AccountMenu` (avatar, name, email;
   its menu opens beside it: Settings, Team, Billing, Account, Connect an
   agent, then Sign out). Below `lg` the pane is the screen and the side
   bar is a `Drawer`, opened by the menu button ("Side bar") at the left
@@ -301,10 +312,27 @@ Buttons in one row are one size.
   month and week and marks its day; History itself is the whole
   timeline. Each level's periods are one read when it first opens (a
   month's weeks and days together), or come with that screen's own
-  read. A click anywhere on a folder's row toggles it:
-  closed, it opens and shows in the pane; open, it closes and the pane
-  stays. Its chevron alone opens it in place, the pane unchanged (the
-  tree reads what's inside, once). A folder's children are read once,
+  read. **The tree and the pane never disagree**, a file explorer's
+  contract (`lib/tree-press.ts`, one press for every row, roots and
+  every depth): a row's name or icon always shows it in the pane (a
+  closed folder also opens one level), even when the folder is open;
+  its chevron (a 24px press area round a 16px glyph) opens or closes it
+  in the tree alone, the pane and the mark unchanged; the name of the
+  row the pane already shows opens or closes it, the only press on a
+  name that folds. A modified press (Ctrl, ⌘, Shift, middle) is the
+  browser's. The keys are the SDK Tree's: Up and Down move, Right opens
+  then enters, Left closes then goes to the parent, Enter shows the row
+  in the pane. The pane drives the tree back: wherever the person
+  arrives (the list, the breadcrumb, a link, search, back and forward),
+  exactly one row is marked, the one the pane shows (a document's own
+  row, its folder open), only its folders open, and it scrolls into
+  view. **The selected row** is unmistakable: `bg-selected` (a pale
+  green, clearly darker than a hovered row), the name in ink at 500,
+  and a 2px green bar at its left edge, the same in Settings' side nav;
+  a folder folded over it wears the same look, so the mark isn't lost.
+  The pane mirrors it: a row brought out (`?item=`), or the row the
+  person came back from (Back, or the breadcrumb up), has the same
+  background, its text all ink. A folder's children are read once,
   the first time it opens, the first 20 files with a "Show all N" row.
   **The tree starts closed.** With nothing remembered every folder is
   closed, the four roots too: four rows. **The tree shows no counts**, as
@@ -331,17 +359,24 @@ Buttons in one row are one size.
   Reader, have none. What waits for an agent never does: it has its own
   kind, with no dot. The dot, the root's count ("Needs you, 2 items"), a
   folder's "N waiting", and `/dashboard` opening on Needs you all follow
-  this one rule. **The dot
-  belongs to the tree; panes say what waits in words.** In the tree a
-  file carries it at its row's end, and so does every folder above it.
-  It reads "Needs you", or on a folder "Needs you: 3 waiting inside",
-  and goes when the item is decided. In a list, the **Needs you** column
-  (between Name and Items) says it in green words, no chip, no icon: a
-  folder's "3 waiting", a concept's "Move" (its What in Needs you, from
-  the one table, `NEED_WORDS` in `lib/need-words.ts`), a link to the
-  folder or to the item in Needs you. A column no row on the page fills is left
-  out, and it gives way after By as the pane narrows. A concept's open
-  page says "Needs you: …" in the same words, with a link to the item.
+  this one rule. **One dot, the same on both sides** (`lib/needs-dots.ts`,
+  from the tree's own read): a file carries it, and so does every
+  folder above it, in the tree at its row's end and in the list at the
+  start of its Needs you cell (between Name and Items), before green
+  words: a folder's "● 3 waiting", a concept's "● Move" (its What in
+  Needs you, from the one table, `NEED_WORDS` in `lib/need-words.ts`), a
+  link to the folder or to the item. One can follow the dots from the
+  root down to the file on either side. A concept that exists only as
+  a waiting request carries its letter (A) in the same places. The tree
+  still has no counts: they're in its rows' names for a screen reader
+  and in the list's words. In a folder, what waits comes first, folders
+  among folders and files among files, then the chosen order inside
+  each (the server brings a folder's waiting concepts on its first page,
+  `folder` `waiting`); nothing says "waiting first". The Needs you
+  column shows on every page while anything in the folder waits, on
+  whichever page; it gives way after By as the pane narrows. A
+  concept's open page leads its notice with the same dot ("● A change
+  is waiting · Review").
 - `Pane`: `PaneBar`, then the place. `FileHead`: an opened file's title
   (`type-title`), one badge, one meta line.
 - `Grid` (`ui/grid.tsx`): the one list, flex rows of fixed-width cells
@@ -366,10 +401,11 @@ Buttons in one row are one size.
   hover runs 8px into the padding. Right-click a row: Open, Copy link,
   Copy id, and on a folder Request a change.
 - `ShortList`: the same rows in a Settings section (Members with their
-  pictures, Invites waiting, Agents), ten a page.
+  pictures, Invites waiting, Agents), a screen of them a page (below).
 - `ExplorerList`: a `Grid` from rows, folders first, in `Paged`.
-- `Paged`: numbered pages under a list, fitted to the window (below). A
-  new order starts on page 1.
+- `Paged`: a list a window's worth at a time, its page numbers centred
+  on their own row at the pane's foot (below). A new order starts on
+  page 1.
 - `Details` (`ui/collapsible.tsx`): a file's one quiet disclosure, closed
   until asked for.
 - `Capped`: a short list that isn't paged; "Show all N" brings the rest.
@@ -764,8 +800,8 @@ each change opens the concept at that version. A year, a month, a week
 or a day chosen in the tree narrows it to that span (`?from=&to=`), its
 breadcrumb the way down, each step a link ("History › 2026 › December ›
 Dec 1 – 6 › Dec 2, 2026"). A change is filed under the day it was
-written into the library (an imported change's own date stays on its
-version).
+made (an imported change under its own date), on one clock for the
+headings, the Time column, the tree and the span.
 
 **Dates, one rule everywhere**: a date is always written with its year
 ("Nov 20, 2026"): in lists, facts, versions, meta lines, requests, the
@@ -774,13 +810,69 @@ for today in a list's date column, and under a History heading that
 says the day. Never "Today" or "Yesterday". A column too narrow for a
 date is widened (`CELL.date`); the year is never dropped.
 
-**The list fits the window.** An explorer list shows as many rows as fit
-between its top and the window's foot (`Paged`, `src/lib/fit.ts`: a
-folder's row counts 56px, a file's 44px), with its page numbers on the
-window's last line whichever page shows, so nothing moves between pages.
-Never fewer than 5 rows, never more than 50; measured before the list
-paints and again when the window changes size, keeping the row that led
-the page. The server renders 10.
+**Waiting**: one small system, three cases, one of each part. No
+`loading.tsx`, no skeleton, no full-pane spinner, no overlay; a click
+keeps the screen until the next is ready, and no action shows two
+indicators at once.
+
+- **Navigation (the pane changes):** the pressed row (the tree's, a
+  list's, a page number) takes its selected look at once, and one thin
+  green progress line runs along the header row's foot, the same place
+  on every screen (`NavProgress`, UI SDK's Progress, indeterminate).
+  Every link reports to it (`NavLink`, the pager's links), and so does a
+  word search; nothing else shows for a move.
+- **In-place work on a control:** the control shows it. The pressed
+  button is disabled and its spinner takes its icon's place (or stands
+  before its words); a tree chevron's slot spins while its folders are
+  read; the rest of the row stays put.
+- **Longer work** (a file being read, an import, Libro answering): an
+  inline status where the result will come ("Reading…", "Importing 3 of
+  10", the search field's spinner while Libro thinks) with the same
+  spinner; a toast only for completion or failure. A file being read is
+  the one thing that polls (`refresh-while.tsx`), backing off and
+  stopping. Coming back to the tab re-reads the screen silently.
+
+One spinner (`ui/spinner.tsx`: 16px, muted, a button's own colour
+inside one, one turn a second), one line (`ui/nav-progress.tsx`), one
+delay rule (`lib/pending.ts`): nothing for the first 150ms, so a quick
+wait shows nothing, and once shown at least 300ms, so nothing flickers;
+the spinner keeps its room from the start, so nothing moves. Under
+reduced motion neither turns nor slides. The line says `aria-busy`, the
+spinner "Loading" (or what it waits for).
+
+**Every list pages to the window; nothing scrolls.** Needs you (all and
+by kind), a folder (Unfiled too), Files, History at every span, search
+results and Settings' tables show as many rows as fit, and the person
+goes to the next page rather than scrolling (`Paged`, `src/lib/fit.ts`):
+
+- Rows a page come from the room between the first row's top and the
+  pane's foot, less the pager's own row (56px) and the pane's 16px
+  under it, by the rows' measured heights (before they're drawn: 44px a
+  row, 48px on a phone, 60px a folder's two lines). Measured before the
+  list paints and again when the pane's size changes (a ResizeObserver,
+  settled for 100ms), keeping the row that led the page on screen. The
+  server renders 10.
+- A History date heading is a row, and never a page's last line: the
+  page breaks before it, so it leads the next page over its changes.
+- Never fewer than 3 rows (a window too short for three scrolls rather
+  than break), never more than 50.
+- The pager (`ui/pagination.tsx`, over UI SDK's Pagination): Previous ·
+  1 2 3 … · Next, centred on a 56px row pinned to the pane's foot, in the
+  same place on every list screen; gone when there is one page. A
+  folder's "Connected to" sits at that row's start. While focus is in
+  the list, Left or PageUp turns back a page, Right or PageDown on (the
+  SDK's Pagination ships no keys; `Paged` adds them). Server pages are
+  read as they're reached, one read a page, with the cursor the list
+  already has: nothing is read ahead, nothing polls.
+- A Settings table (Members, Invites waiting, Agents) holds a screen:
+  the table and its section's heading fit the pane once scrolled to.
+  The Settings page around it is a form and scrolls.
+- Not paged: **the tree** (an explorer scrolls, with the quiet bar),
+  **a document's text** (a concept longer than the window scrolls in the
+  pane), a change request's page (a work page: its changes are diffs, not
+  rows), and Libro's answer over search results (the results under it
+  page in what's left, three rows at least).
+- A phone pages the same way, with its taller rows, the pager centred.
 
 **A new library** is one calm screen in the pane: the mark, one title,
 one sentence, and the one step (connect an agent, or what the connected
@@ -850,7 +942,7 @@ versions at `d70906d`, or `pnpm dlx shadcn@latest view <name>`).
 | A row that is a link plus an "Open" button | One of them |
 | A Filter, chips, or a dropdown to order a list | A column heading that sorts |
 | A decision somewhere new on each row | `GridActions`, the last column: one other answer a ghost button in its fixed slot, `⋯` only for two or more |
-| A fixed number of rows a page in the explorer | `Paged` |
+| A fixed number of rows a page, or a list that scrolls | `Paged`: the rows that fit the window |
 | A root with its own way to group, open or go back | Folder rows, one flat list, and the breadcrumb |
 | "Copy prompt" on a row an agent will pick up, or a second button in an empty state | The one "waiting for your agent" line; an empty state's one action |
 | Asking Libro without showing it will (a hidden guess, a call while typing) | Ask Libro pressed by the person: the green field, its "1 credit", then back to Search |

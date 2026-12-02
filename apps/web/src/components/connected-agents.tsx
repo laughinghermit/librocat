@@ -20,14 +20,11 @@ export type ConnectedAgent = {
   usedAt: number | null;
 };
 
-/** Agents on one page of the list. */
-const PER_PAGE = 5;
-
 /**
  * Every agent in your libraries, yours first, then your teammates', in the
  * order given (last used first, or oldest first): the app, whose it is, its
  * library, when it was last used, and since when it's connected, as the
- * explorer's list rows under their headings, PER_PAGE at a time, starting on `page`. Only your own can be disconnected.
+ * explorer's list rows under their headings, a screen of them at a time, starting on `page`. Only your own can be disconnected.
  */
 export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; page: number }) {
   const [pending, start] = useTransition();
@@ -35,7 +32,6 @@ export function ConnectedAgents({ agents, page }: { agents: ConnectedAgent[]; pa
     <ShortList
       base="/dashboard/settings/team"
       start={page}
-      perPage={PER_PAGE}
       head={[
         { label: "Agent" },
         { label: "Library", kind: "where" },

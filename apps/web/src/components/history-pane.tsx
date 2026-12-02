@@ -25,8 +25,8 @@ const whoOf = (r: Row) =>
 
 /**
  * History, one timeline as an IDE shows a file's: every change to a
- * concept, newest first, under the date it was written into the library
- * (a date, never "Today"), each row the concept and what was done to it,
+ * concept, newest first, under the date it was made (an imported change
+ * its own date; a date, never "Today"), each row the concept and what was done to it,
  * when, and by whom, opening the concept at that version. `span`: the
  * timeline narrowed to a year, a month, a week or a day (`?from=&to=`), as
  * the tree files it (history-periods.ts); its breadcrumb is the way down
@@ -67,11 +67,11 @@ export async function HistoryPane({
     );
   }
   const base = spanHref(span, tz);
-  // Each date once, over its changes: the day each was written into the library.
+  // Each date once, over its changes: the day each was made.
   const rows: ListRow[] = [];
   let over = "";
   for (const r of data.rows) {
-    const on = dayAt(r.placedAt, tz);
+    const on = dayAt(r.at, tz);
     if (on !== over) {
       over = on;
       rows.push({
@@ -93,7 +93,7 @@ export async function HistoryPane({
       badge: (
         <Badge variant="outline">{r.id ? (KIND_WORD[r.kind] ?? "Updated") : "Deleted since"}</Badge>
       ),
-      cells: [<LocalTime key="at" at={r.placedAt} />, whoOf(r)],
+      cells: [<LocalTime key="at" at={r.at} />, whoOf(r)],
     });
   }
   const parent = steps.length > 1 ? steps[steps.length - 2] : undefined;

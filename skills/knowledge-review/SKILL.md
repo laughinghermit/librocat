@@ -233,5 +233,9 @@ told you to.
 Turning Approve changes off is an Admin's, in the dashboard (Settings ›
 Library): the tool refuses it. Removing a person, leaving, deleting,
 billing, seats and plans, and
-disconnecting agents stay on the dashboard: give the user the link the
-server's instructions name.
+disconnecting agents stay on the dashboard: give the user the page's link,
+on the site the server's instructions name. Removing people and
+disconnecting agents are at `/dashboard/settings/team`, billing, seats and
+plans at `/dashboard/billing` (librocat.com only), deleting or leaving the
+library at `/dashboard/settings`, their account at `/dashboard/account`,
+and approving changes under Needs you, `/dashboard/needs`.

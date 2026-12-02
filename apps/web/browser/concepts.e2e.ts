@@ -50,7 +50,7 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
       (r) => `${r.getAttribute("data-fit-row")}:${Math.round(r.getBoundingClientRect().height)}`,
     ),
   );
-  expect(heights).toEqual(["tall:56", "tall:56", "tall:56"]);
+  expect(heights).toEqual(["tall:60", "tall:60", "tall:60"]);
   // Unfiled opens like any folder, at its own address; a concept in it is under it.
   await screen.getByRole("link", "Unfiled, folder, 1 concept").tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\?unfiled=1$/, { timeout: 20_000 });
@@ -172,7 +172,8 @@ test("a folder's list fits the window at two heights, pages in place, sorts from
   // Newest first, as many rows as the window holds, the page numbers on its last line.
   await expect(screen.getByRole("link", pad(25))).toBeVisible({ timeout: 20_000 });
   const short = await browser.evaluate(fitted);
-  expect(short.rows).toBeGreaterThanOrEqual(5);
+  expect(short.rows).toBeGreaterThanOrEqual(3);
+  expect(short.off).toBeLessThanOrEqual(2);
   expect(short.rows).toBeLessThan(25);
   expect(short.over).toBe(0);
   expect(short.foot).toBeGreaterThanOrEqual(0);
@@ -210,6 +211,49 @@ test("a folder's list fits the window at two heights, pages in place, sorts from
   // An old link's filter keys are dropped, not applied.
   await app.open("/dashboard/folders/notes?kind=decision&who=me");
   await expect(screen.getByRole("link", pad(25))).toBeVisible({ timeout: 20_000 });
+});
+
+test("Needs you, History and Settings › Team fit the pane at two heights; a date never ends a page; keys turn pages", {
+  session: "library",
+}, async ({ app, screen, browser }) => {
+  for (const height of [1080, 600]) {
+    await browser.setViewport({ width: 1280, height });
+    for (const path of ["/dashboard/needs", "/dashboard/history"]) {
+      await app.open(path);
+      const fit = await browser.evaluate(fitted, false);
+      expect(fit.over).toBe(0);
+      expect(fit.rows).toBeGreaterThanOrEqual(1);
+      expect(fit.off).toBeLessThanOrEqual(2);
+    }
+    // History's last line on a page is a change, never a date's heading.
+    const lastIsHeading = await browser.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll<HTMLElement>("main [data-fit-row]"));
+      return rows.at(-1)?.getAttribute("data-slot") === "grid-group";
+    });
+    expect(lastIsHeading).toBe(false);
+    // Settings › Team: each table and its section's heading fit a screen of the pane.
+    await app.open("/dashboard/settings/team");
+    await expect(screen.getByRole("navigation", "Breadcrumb")).toBeVisible({ timeout: 20_000 });
+    await browser.evaluate(fitted, false);
+    const tables = await browser.evaluate(() => {
+      const pane = document.querySelector("main") as HTMLElement;
+      return Array.from(
+        document.querySelectorAll<HTMLElement>("main [data-fit][data-measured]"),
+      ).map((t) => {
+        const top = (t.closest("section") ?? t).getBoundingClientRect().top;
+        return Math.round(t.getBoundingClientRect().bottom - top - pane.clientHeight);
+      });
+    });
+    for (const over of tables) expect(over).toBeLessThanOrEqual(0);
+  }
+  // At 600px History pages; Right with focus on a row turns to page 2, Left back.
+  await app.open("/dashboard/history");
+  await browser.evaluate(fitted);
+  await browser.locator('main [data-slot="grid-row"] a').first().focus();
+  await browser.keyboard.press("ArrowRight");
+  await expect(browser).toHaveURL(/[?&]page=2/, { timeout: 10_000 });
+  await browser.keyboard.press("PageUp");
+  await expect(browser).not.toHaveURL(/[?&]page=2/, { timeout: 10_000 });
 });
 
 test("a row's menu, a folder's Request a change in it; the map's old address is the list", {

@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils"
 import { toast } from "@/lib/toast"
 
 import { NavLink } from "@/components/ui/nav-link"
-import { LinkPending } from "@/components/link-pending"
 
 /**
  * The explorer's one list (docs/design.md, "The explorer"): rows under
@@ -152,7 +151,7 @@ function GridHead({ className, ...props }: React.ComponentProps<"div">) {
     <div
       role="row"
       data-slot="grid-head"
-      className={cn(ROW, "h-9 border-b text-xs font-medium text-muted-foreground", className)}
+      className={cn(ROW, "h-10 border-b text-xs font-medium text-muted-foreground", className)}
       {...props}
     />
   )
@@ -170,7 +169,7 @@ function GridGroup({ className, children, ...props }: React.ComponentProps<"div"
       data-fit-row="row"
       className={cn(
         ROW,
-        "h-10 items-end border-b pb-1.5 text-xs font-medium text-muted-foreground max-md:h-11",
+        "h-11 items-end border-b pb-2 text-xs font-medium text-muted-foreground max-md:h-12",
         className
       )}
       {...props}
@@ -284,8 +283,8 @@ function GridRow({
       className={cn(
         ROW,
         // The highlight alone runs past the content's edges, behind the row.
-        "relative isolate border-b outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 hover:before:bg-muted/40 has-[a:focus-visible]:before:bg-muted/40 data-focused:before:bg-accent",
-        tall ? "h-14" : "h-10 max-md:h-11",
+        "relative isolate border-b outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 hover:before:bg-muted/40 has-[a:focus-visible]:before:bg-muted/40 data-focused:before:bg-selected data-focused:[&_.text-muted-foreground]:text-foreground has-[[data-slot=link-pending]]:before:bg-selected",
+        tall ? "h-15" : "h-11 max-md:h-12",
         decides && "max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-2",
         className
       )}
@@ -348,7 +347,6 @@ function GridName({
               className="truncate font-medium outline-none after:absolute after:inset-0"
             >
               {children}
-              <LinkPending />
             </NavLink>
           ) : (
             <span className="truncate font-medium">{children}</span>
@@ -377,7 +375,8 @@ function GridName({
 /**
  * The small green dot: something here needs the person. It says so to a
  * pointer (its tooltip) and to a screen reader (its name): "Needs you: 2
- * items". The tree's mark alone: a list says it in words (GridWaits).
+ * items". The same dot on the same rows on both sides (lib/needs-dots.ts):
+ * the tree's row, and the list's Needs you cell before its words.
  */
 function NeedsDot({ label, className }: { label: string; className?: string }) {
   return (
@@ -462,7 +461,7 @@ function GridWaits({ className, ...props }: React.ComponentProps<typeof NavLink>
       prefetch={false}
       data-slot="grid-waits"
       className={cn(
-        "relative z-10 rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50",
+        "relative z-10 inline-flex items-center gap-1.5 rounded-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50",
         className
       )}
       {...props}

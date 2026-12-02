@@ -11,6 +11,7 @@
  *   pnpm exec convex run migrations:backfillShelves      (and --prod)
  *   pnpm exec convex run migrations:countSourceKinds     (and --prod)
  *   pnpm exec convex run migrations:backfillFolders      (and --prod)
+ *   pnpm exec convex run migrations:backfillRecordedAt   (and --prod)
  *
  * ./librocat runs them after every deploy (packages/cli/src/start.ts).
  */
@@ -423,5 +424,35 @@ export const backfillFolders = internalMutation({
     }
     console.log(JSON.stringify({ backfillFolders: { scheduled, more: !page.isDone } }));
     return { scheduled, more: !page.isDone };
+  },
+});
+
+/**
+ * Every revision's own time (`recordedAt`) for those written before every
+ * revision carried it (2026-12-02): its `_creationTime`, when it was
+ * written. History finds its years, months, weeks and days, and narrows to
+ * a span, on that one clock (schema by_workspace_recorded); until this has
+ * run, a revision without it is missing from History. 500 a run, each run
+ * scheduling the next.
+ */
+export const backfillRecordedAt = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db
+      .query("revisions")
+      .paginate({ cursor: cursor ?? null, numItems: 500 });
+    let filled = 0;
+    for (const r of page.page) {
+      if (r.recordedAt !== undefined) continue;
+      await ctx.db.patch(r._id, { recordedAt: r._creationTime });
+      filled += 1;
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.backfillRecordedAt, {
+        cursor: page.continueCursor,
+      });
+    }
+    console.log(JSON.stringify({ backfillRecordedAt: { filled, more: !page.isDone } }));
+    return { filled, more: !page.isDone };
   },
 });
