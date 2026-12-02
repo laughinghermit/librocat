@@ -24,24 +24,6 @@ function dayNumber(at: number, timeZone: string): number {
 const yearOf = (at: number, timeZone: string) =>
   Number(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric" }).format(at));
 
-/** Which heading a row goes under, and whether it shows its time (else its date). */
-export function groupOf(
-  at: number,
-  now = Date.now(),
-  timeZone = "UTC",
-): { label: string; recent: boolean } {
-  const days = dayNumber(now, timeZone) - dayNumber(at, timeZone);
-  if (days <= 0) return { label: "Today", recent: true };
-  if (days === 1) return { label: "Yesterday", recent: true };
-  if (days < 7) return { label: "Earlier this week", recent: false };
-  const month = new Intl.DateTimeFormat("en-US", { timeZone, month: "long" }).format(at);
-  const year = yearOf(at, timeZone);
-  return {
-    label: year === yearOf(now, timeZone) ? month : `${month} ${year}`,
-    recent: false,
-  };
-}
-
 /** A row's quiet stamp: "2:14 pm" today and yesterday, "Nov 28" (or "Oct 22, 2025") before. */
 export function stampOf(at: number, recent: boolean, now = Date.now(), timeZone = "UTC"): string {
   if (recent) {
@@ -66,44 +48,6 @@ export function plainStampOf(at: number, now = Date.now(), timeZone = "UTC"): st
   const days = dayNumber(now, timeZone) - dayNumber(at, timeZone);
   if (days === 1) return "Yesterday";
   return stampOf(at, days <= 0, now, timeZone);
-}
-
-/**
- * A row's own day, History's group: its key (the day's number in the zone)
- * and its name, "Today", "Yesterday", then "Nov 28" ("Oct 22, 2025" before
- * this year).
- */
-export function dayOf(
-  at: number,
-  now = Date.now(),
-  timeZone = "UTC",
-): { key: string; label: string } {
-  const day = dayNumber(at, timeZone);
-  const days = dayNumber(now, timeZone) - day;
-  const label = days <= 0 ? "Today" : days === 1 ? "Yesterday" : stampOf(at, false, now, timeZone);
-  return { key: String(day), label };
-}
-
-/**
- * Rows in their order, cut into runs under their heading; a row with no
- * date (a search's) goes in a run with none. Pure.
- */
-export function byDay<T>(
-  rows: T[],
-  at: (row: T) => number | undefined,
-  now = Date.now(),
-  timeZone = "UTC",
-): { day: string | null; recent: boolean; rows: T[] }[] {
-  const out: { day: string | null; recent: boolean; rows: T[] }[] = [];
-  for (const row of rows) {
-    const when = at(row);
-    const group = when === undefined ? null : groupOf(when, now, timeZone);
-    const day = group?.label ?? null;
-    const last = out.at(-1);
-    if (last && last.day === day) last.rows.push(row);
-    else out.push({ day, recent: group?.recent ?? false, rows: [row] });
-  }
-  return out;
 }
 
 /** A moment with its day and time, for History: "Nov 30, 2:14 pm" ("Oct 22, 2025, 2:14 pm" before this year). */

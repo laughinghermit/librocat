@@ -5,12 +5,12 @@ import { link } from "@/lib/utils";
 
 /**
  * A concept named anywhere (in a concept's text, its links, a file's
- * page): a link, green like every link, that opens it in the Library's
- * list, as its row does. Back returns.
+ * page): a link, green like every link, that opens it alone in the
+ * explorer's pane. Back returns.
  */
 export function ConceptLink({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <NavLink href={`${conceptHref(id)}?tab=concepts`} className={link} prefetch={false}>
+    <NavLink href={conceptHref(id)} className={link} prefetch={false}>
       {children}
     </NavLink>
   );

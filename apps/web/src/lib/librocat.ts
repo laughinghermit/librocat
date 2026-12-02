@@ -8,12 +8,10 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { api } from "../../convex/_generated/api";
 import { getToken } from "./auth-server";
-import { dateRange, parseDate, type Range } from "./dates";
-import { conceptKinds, conceptType } from "./filters";
 import { configuredOrigin } from "./oauth";
 import { failure } from "./skew";
 
-export { conceptHref, sourceHref } from "./hrefs";
+export { conceptHref } from "./hrefs";
 
 const CONVEX_URL = process.env.NEXT_PUBLIC_CONVEX_URL;
 
@@ -122,71 +120,48 @@ export async function ensureWorkspace(): Promise<boolean> {
   }
 }
 
-/** The Library's filters, as its URL carries them. */
-export type LibraryFilters = {
-  q?: string;
-  /** Concepts' kinds, `note,decision` (lib/filters.ts): the server's one `type` when just one. */
-  kind?: string;
-  /** An older link's one type (`Decision`): read as a kind. */
-  type?: string;
-  tag?: string;
-  shelf?: string;
-  after?: string;
-  /** The page number `after`'s rows start at (the Library numbers its pages across reads). */
-  from?: string;
-  /** `oldest`: the list oldest first; none, newest first. */
-  sort?: string;
-  /** Who wrote it (Concepts' Who): an agent's name or a `people` entry's `author`. */
-  who?: string;
-  /** `recent`: the list, not the shelves. */
-  view?: string;
-  /** The Date filter (lib/dates.ts). */
-  when?: string;
-  since?: string;
-  until?: string;
-  tz?: string;
-};
-
 /**
- * The Library in one counted call: its shelves (`shelves`: the Shelves
- * view, which reads no concepts) or a page of concepts through its filters,
- * what each filter offers, the files, and (`review`) what needs the person.
+ * The explorer's four roots with their counts, and what the screen around
+ * them needs (convex/explorer.ts tree): one counted call, shared by the
+ * explorer's layout and the page under it in one request.
  */
-export const getLibrary = (
-  // `from` only numbers the pages, `view` picks the list: not the call's.
-  {
-    q,
-    after,
-    sort,
-    from: _from,
-    view: _view,
-    kind,
-    type,
-    who,
-    when,
-    since,
-    until,
-    tz,
-    ...filters
-  }: LibraryFilters,
-  { review = false, shelves = false }: { review?: boolean; shelves?: boolean } = {},
-) =>
-  mutate(api.dashboard.library, {
-    query: q?.trim() || undefined,
-    ...filters,
-    // Two types: one picked is the server's filter, both (or none) are all.
-    type: conceptType(conceptKinds({ kind, type })),
-    ...(who ? { author: who } : {}),
-    ...dateRange(parseDate((key) => ({ when, since, until, tz })[key])),
-    cursor: after ?? null,
-    review,
-    // Needs you with every kind (see also, shelf moves), who works each, and each shelf's count.
-    ...(review ? { kinds: "all" as const } : {}),
-    ...(shelves ? { shelves: true } : {}),
-    // Who writes here, for the Filter's Who.
-    people: true,
-    order: sort === "oldest" ? "oldest" : "newest",
+export const getTree = cache(() => mutate(api.explorer.tree, {}));
+export type Tree = FunctionReturnType<typeof api.explorer.tree>;
+
+/** One folder: its folders, a page of its concepts, what it's connected to. One counted call. */
+export const getFolder = (path: string, order: "newest" | "oldest" | "name", cursor?: string) =>
+  mutate(api.explorer.folder, { path, order, cursor: cursor ?? null, limit: 100 });
+export type Folder = FunctionReturnType<typeof api.explorer.folder>;
+
+/** The folders inside one, for opening a branch of the tree. One counted call. */
+export const getChildren = (path: string) => mutate(api.explorer.children, { path });
+
+/** The kept files, one kind or all, newest first. One counted call. */
+export const getFiles = (kind?: string, cursor?: string) =>
+  mutate(api.explorer.files, { ...(kind ? { kind } : {}), cursor: cursor ?? null, limit: 100 });
+export type Files = FunctionReturnType<typeof api.explorer.files>;
+
+/** Needs you: its groups, what waits for an agent, and the items (one group's, when named). One counted call. */
+export const getNeeds = (group?: "approve_change" | "check_merge" | "confirm" | "retire") =>
+  mutate(api.explorer.needs, group ? { group } : {});
+export type Needs = FunctionReturnType<typeof api.explorer.needs>;
+export type Need = Needs["items"][number];
+
+/** History: a page of the library's changes with its days, or one day's. One counted call. */
+export const getHistory = (opts: { day?: string; cursor?: string; offset: number }) =>
+  mutate(api.explorer.history, {
+    ...(opts.day ? { day: opts.day } : {}),
+    ...(opts.cursor ? { cursor: opts.cursor } : {}),
+    offset: opts.offset,
   });
+export type HistoryRows = FunctionReturnType<typeof api.explorer.history>;
+
+/** The library's map: its top folders and the links between them. One counted call. */
+export const getMap = () => mutate(api.explorer.map, {});
+
+/** A word search over the library's concepts (convex/dashboard.ts library): one counted call, no credit. */
+export const searchLibrary = (query: string) =>
+  mutate(api.dashboard.library, { query: query.trim(), cursor: null });
 
 export type Library = FunctionReturnType<typeof api.dashboard.library>;
 
@@ -201,14 +176,10 @@ export type Asked = Pick<
  * counted call and, when Libro reads, one credit; it brings the word
  * matches too, so the screen makes no second call. Null when it failed.
  */
-export async function askLibro(question: string, shelf?: string): Promise<Asked | null> {
+export async function askLibro(question: string): Promise<Asked | null> {
   if (!CONVEX_URL) return null;
   try {
-    const r = await fetchAction(
-      api.dashboard.ask,
-      { question, ...(shelf ? { shelf } : {}) },
-      { token: await getToken() },
-    );
+    const r = await fetchAction(api.dashboard.ask, { question }, { token: await getToken() });
     return {
       question: r.question,
       answer: r.answer,
@@ -244,17 +215,9 @@ export const getConceptPage = (id: string, revision?: string) =>
 export const getRevision = (id: string, revision: string) =>
   mutate(api.dashboard.revision, { id, revision });
 
-/** The library's changes, newest first, a page at a time (the Library's History tab). */
-export const getLibraryHistory = (
-  cursor: string | null,
-  order: "newest" | "oldest" = "newest",
-  range: Range = {},
-) => mutate(api.dashboard.history, { cursor, order, ...range });
-export type LibraryHistory = FunctionReturnType<typeof api.dashboard.history>;
-
-/** One change request, for its page (convex/changes.ts view); null when there's no such request. */
-export const getChange = (id: string) => call(api.changes.view, { id });
-export type ChangeView = NonNullable<FunctionReturnType<typeof api.changes.view>>;
+/** One change request in full (convex/changes.ts request): who asked, how it stands, each change's fields and diff, and what the viewer may do. */
+export const getRequest = (id: string) => call(api.changes.request, { id });
+export type ChangeRequest = NonNullable<FunctionReturnType<typeof api.changes.request>>;
 
 /** One kept source: its catalog record, who cites it, and one part of its text. */
 export const readSource = (id: string, part?: number) => mutate(api.sources.read, { id, part });

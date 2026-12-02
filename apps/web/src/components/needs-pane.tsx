@@ -1,0 +1,519 @@
+import { AlertTriangle } from "lucide-react";
+import {
+  approveAll,
+  decideChange,
+  decideProposal,
+  dismissGap,
+} from "@/app/dashboard/libro/actions";
+import { ConceptBody } from "@/components/concept-body";
+import { ConceptLink } from "@/components/concept-link";
+import { CopyButton } from "@/components/copy-button";
+import { ErrorAlert } from "@/components/error-alert";
+import { ExplorerList, type ListRow } from "@/components/explorer-list";
+import { type Crumb, FileHead, Pane, PaneLine } from "@/components/explorer-pane";
+import { Stamp } from "@/components/local-date";
+import { type NeedAction, NeedActions } from "@/components/need-actions";
+import { RequestView } from "@/components/request-view";
+import { SubmitButton } from "@/components/submit-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { GridLink } from "@/components/ui/grid";
+import { Input } from "@/components/ui/input";
+import { agentMark } from "@/lib/agent-policy";
+import {
+  AGENT_GROUP,
+  counted,
+  fileHref,
+  folderHref,
+  folderLabel,
+  NEED_GROUPS,
+  NEEDS,
+  needGroup,
+  needSlug,
+  needsHref,
+  searchHref,
+} from "@/lib/explorer";
+import { ago } from "@/lib/groups";
+import { getNeeds, getTree, type Need } from "@/lib/librocat";
+import { SURE_NOUNS, sureGroups, workedBy } from "@/lib/review-groups";
+import { formatDate } from "@/lib/utils";
+
+/** Each kind of item in a person's words. */
+const KIND: Record<Need["kind"], string> = {
+  date: "Needs a review date",
+  stale: "Past its review date",
+  synonym: "Two names for one tag",
+  merge: "Possible duplicate",
+  supersede: "Replaced by a newer concept",
+  deprecate: "Ready to retire",
+  gap: "Couldn't answer a question",
+  add: "New concept",
+  edit: "Edit",
+  delete: "Deletion",
+  related: "See also",
+  shelve: "Move to a folder",
+};
+
+/** Approve, named for what it does, so a glance says what a press changes. */
+const APPROVE: Partial<Record<Need["kind"], string>> = {
+  merge: "Merge",
+  supersede: "Replace",
+  deprecate: "Retire",
+  gap: "Mark stale",
+  related: "Link",
+  shelve: "Move",
+};
+
+const isChange = (p: Need) => p.kind === "add" || p.kind === "edit" || p.kind === "delete";
+
+/** What to tell an agent about what waits for one, while none is connected. */
+const WAITING_PROMPT = "Check librocat's review shelf and do what's waiting for an agent.";
+
+/** What a decision failed on, from `?libro=` (dashboard/libro/actions.ts). */
+const FAILED: Record<string, string> = {
+  decision: "That decision couldn't be saved. Please try again.",
+  date: "Pick a review date after today.",
+};
+
+/** An item's address: a change request's by its request, the rest by their own id. */
+const itemHref = (p: Need) =>
+  needsHref(needSlug(p.group), isChange(p) && "request" in p && p.request ? p.request : p.id);
+
+/** What an item is called in a list: a request's title, else its kind and its concept. */
+function nameOf(p: Need, titles: Record<string, string>): string {
+  if (p.kind === "synonym") return `${KIND.synonym}: ${p.subject} → ${p.target}`;
+  if (isChange(p) && "title" in p && p.title && "changes" in p && (p.changes ?? 1) > 1) {
+    return `${p.title} (${counted(p.changes ?? 1, "change")})`;
+  }
+  return `${KIND[p.kind]}: ${titles[p.subject] ?? p.subject}`;
+}
+
+/**
+ * An item's decisions: the one it suggests, and the rest. `back`: the page
+ * a failure is said on; `next`: where to go once decided (an item's own
+ * page; a list stays). None for who doesn't decide.
+ */
+function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...NeedAction[]] {
+  const decide = (d: "approve" | "dismiss" | "verify") =>
+    decideProposal.bind(null, p.id, d, back, next);
+  const dismiss: NeedAction = {
+    label: "Dismiss",
+    run: decide("dismiss"),
+    control: "needs.dismiss",
+  };
+  if (isChange(p)) {
+    const id = "request" in p && p.request ? p.request : p.id;
+    return [
+      {
+        label: "Approve",
+        run: decideChange.bind(null, id, "approve", false),
+        control: "change.approve",
+      },
+      {
+        label: "Reject",
+        run: decideChange.bind(null, id, "reject", false),
+        control: "change.reject",
+      },
+    ];
+  }
+  if (p.kind === "stale") {
+    return [
+      { label: "Still true", run: decide("verify"), control: "needs.decide" },
+      { label: "Retire", run: decide("approve"), control: "needs.decide" },
+    ];
+  }
+  if (p.kind === "date" && p.target) {
+    return [
+      {
+        label: `Set ${formatDate(p.target)}`,
+        run: decide("approve"),
+        control: "needs.decide",
+        fields: { date: p.target },
+      },
+      dismiss,
+    ];
+  }
+  return [
+    { label: APPROVE[p.kind] ?? "Approve", run: decide("approve"), control: "needs.decide" },
+    dismiss,
+  ];
+}
+
+/**
+ * Needs you, a folder like any other (docs/design.md, "Needs you"): its
+ * groups first (what the person is asked to do, and what waits for an
+ * agent), then the items, each with its decision in the last column and
+ * the rest behind "⋯". A group narrows to its own items; an item opens
+ * alone, to read before deciding. One counted call (convex/explorer.ts
+ * needs); a change request's page is a query of its own.
+ */
+export async function NeedsPane({
+  slug,
+  item,
+  libro,
+  landing = false,
+}: {
+  slug?: string;
+  item?: string;
+  libro?: string;
+  /** Shown at `/dashboard`: the tree is told where this is. */
+  landing?: boolean;
+}) {
+  const top: Crumb = { label: "Needs you", href: slug ? NEEDS : undefined };
+  const group = needGroup(slug);
+  const named = slug === AGENT_GROUP.slug ? AGENT_GROUP : NEED_GROUPS.find((g) => g.slug === slug);
+  if (item && slug === "approve") {
+    return (
+      <RequestView
+        id={item}
+        libro={libro}
+        crumbs={[top, { label: "Approve changes", href: needsHref("approve") }]}
+      />
+    );
+  }
+  const [{ data, error }, { data: tree }] = await Promise.all([getNeeds(group), getTree()]);
+  const crumbs: Crumb[] = named
+    ? [top, { label: named.label, href: item ? needsHref(named.slug) : undefined }]
+    : [top];
+  if (!data) {
+    return (
+      <Pane crumbs={crumbs}>
+        <div className="pt-4">
+          <ErrorAlert>{error ?? "Needs you couldn't be read."}</ErrorAlert>
+        </div>
+      </Pane>
+    );
+  }
+  const reader = tree?.role === "reader";
+  const decides = data.decides && !reader;
+  const failed = libro && FAILED[libro] && (
+    <Alert variant="destructive" className="mt-2">
+      <AlertTriangle />
+      <AlertDescription>{FAILED[libro]}</AlertDescription>
+    </Alert>
+  );
+
+  if (item) {
+    const p = data.items.find((x) => x.id === item);
+    const back = needsHref(slug);
+    return (
+      <Pane file={!!p} crumbs={[...crumbs, { label: p ? nameOf(p, data.titles) : "Decided" }]}>
+        {failed}
+        {p ? (
+          <NeedItem p={p} titles={data.titles} decides={decides} reader={reader} back={back} />
+        ) : (
+          <PaneLine>This one is decided: nothing more to do here.</PaneLine>
+        )}
+      </Pane>
+    );
+  }
+
+  const here = needsHref(slug);
+  const who = reader ? "" : "An Admin approves this";
+  const itemRow = (p: Need): ListRow => {
+    const [primary, ...more] = actionsOf(p, here, null);
+    const worked = workedBy(p);
+    return {
+      key: p.id,
+      href: itemHref(p),
+      id: p.id,
+      icon: isChange(p) ? "change" : "concept",
+      name: nameOf(p, data.titles),
+      badge:
+        p.sure && SURE_NOUNS[p.kind] ? (
+          <Badge variant="outline">Libro is sure</Badge>
+        ) : worked ? (
+          <Badge variant="outline">
+            {worked.at === undefined ? worked.text : `${worked.text} ${ago(worked.at)}`}
+          </Badge>
+        ) : undefined,
+      cells: [
+        p.dir ? (
+          <GridLink key="dir" href={folderHref(p.dir)}>
+            {p.dir}
+          </GridLink>
+        ) : (
+          ""
+        ),
+        <Stamp key="at" at={p.created_at} />,
+        who,
+      ],
+      actions:
+        decides && p.route === "person" ? <NeedActions primary={primary} more={more} /> : undefined,
+    };
+  };
+
+  const person = data.items.filter((p) => p.route === "person");
+  const waiting = data.waiting_for_agent;
+  let rows: ListRow[];
+  if (slug === AGENT_GROUP.slug) {
+    const dismissRow = (kind: "question" | "source", key: string) =>
+      reader ? undefined : (
+        <NeedActions
+          primary={{
+            label: "Dismiss",
+            run: dismissGap.bind(null, kind, key),
+            control: "needs.dismiss",
+          }}
+        />
+      );
+    rows = [
+      ...waiting.questions.map(
+        (g): ListRow => ({
+          key: `gap:${g.key}`,
+          href: searchHref(g.text),
+          id: g.text,
+          icon: "question",
+          name: g.text,
+          badge: (
+            <Badge variant="outline">
+              {g.count > 1 ? `Asked ${g.count} times` : "No answer yet"}
+            </Badge>
+          ),
+          cells: ["", <Stamp key="at" at={g.at} />, ""],
+          actions: dismissRow("question", g.key),
+        }),
+      ),
+      ...waiting.files.map(
+        (w): ListRow => ({
+          key: `file:${w.id}`,
+          href: fileHref(w.id),
+          id: w.id,
+          icon: "file",
+          name: w.title,
+          badge: <Badge variant="outline">No concept cites it yet</Badge>,
+          cells: ["", <Stamp key="at" at={w.at} />, ""],
+          actions: dismissRow("source", w.id),
+        }),
+      ),
+      ...data.items.filter((p) => p.route === "agent").map(itemRow),
+    ];
+  } else if (group) {
+    rows = person.map(itemRow);
+  } else {
+    const groups: ListRow[] = data.groups
+      .filter((g) => g.count > 0)
+      .map((g) => {
+        const words = NEED_GROUPS.find((x) => x.group === g.group);
+        return {
+          key: `group:${g.group}`,
+          href: needsHref(words?.slug),
+          id: g.group,
+          icon: "group",
+          name: g.label,
+          label: folderLabel(g.label, g.count, "item"),
+          count: counted(g.count, "item"),
+          line: words?.line ?? "",
+          cells: ["", "", ""],
+        };
+      });
+    if (waiting.count > 0) {
+      groups.push({
+        key: "group:agent",
+        href: needsHref(AGENT_GROUP.slug),
+        id: AGENT_GROUP.slug,
+        icon: "group",
+        name: AGENT_GROUP.label,
+        label: folderLabel(AGENT_GROUP.label, waiting.count, "item"),
+        count: counted(waiting.count, "item"),
+        line: tree?.agentConnected ? AGENT_GROUP.line : "No agent is connected yet",
+        cells: ["", "", ""],
+      });
+    }
+    rows = [...groups, ...person.map(itemRow)];
+  }
+
+  // "Approve all", in a group: each kind Libro is sure of two or more of, and an Admin's new concepts.
+  const inGroup = group ? person : [];
+  const adds =
+    tree?.role === "admin"
+      ? inGroup.filter((p) => p.kind === "add" && !("changes" in p && (p.changes ?? 1) > 1))
+      : [];
+  const bulk = decides && group && (
+    <>
+      {adds.length > 1 && (
+        <form
+          action={approveAll.bind(
+            null,
+            adds.map((p) => p.id),
+            false,
+          )}
+        >
+          <SubmitButton size="sm" variant="outline" {...agentMark("needs.bulk")}>
+            Approve {adds.length} new concepts
+          </SubmitButton>
+        </form>
+      )}
+      {sureGroups(inGroup).map((g) => (
+        <form key={g.kind} action={approveAll.bind(null, g.ids, true)}>
+          <SubmitButton size="sm" variant="outline" {...agentMark("needs.bulk")}>
+            Approve {g.ids.length} sure {g.noun}
+          </SubmitButton>
+        </form>
+      ))}
+    </>
+  );
+  const prompt = slug === AGENT_GROUP.slug && !tree?.agentConnected && !reader && (
+    <CopyButton value={WAITING_PROMPT} text="Copy prompt" />
+  );
+  return (
+    <Pane
+      crumbs={crumbs}
+      actions={bulk || prompt || undefined}
+      here={landing ? { value: "needs" } : undefined}
+    >
+      {failed}
+      {rows.length === 0 ? (
+        <PaneLine>
+          {slug
+            ? "Nothing waits here."
+            : "Nothing needs you. Agents and Libro prepare; you decide what they bring here."}
+        </PaneLine>
+      ) : (
+        <ExplorerList
+          columns="needs"
+          head={[
+            { label: "Name" },
+            { label: "Where" },
+            { label: "Since" },
+            { label: decides ? "Decide" : "" },
+          ]}
+          rows={rows}
+          base={here}
+        />
+      )}
+    </Pane>
+  );
+}
+
+/** Tomorrow as YYYY-MM-DD (UTC): the earliest review date a person can pick. */
+const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * One item alone: what it is, why it's here, what approving would write (a
+ * merge's draft, checked against its two sources), the concepts it names,
+ * and its decisions.
+ */
+function NeedItem({
+  p,
+  titles,
+  decides,
+  reader,
+  back,
+}: {
+  p: Need;
+  titles: Record<string, string>;
+  decides: boolean;
+  reader: boolean;
+  back: string;
+}) {
+  const here = needsHref(needSlug(p.group), p.id);
+  const [primary, ...more] = actionsOf(p, here, back);
+  const worked = workedBy(p);
+  const named =
+    p.kind === "synonym"
+      ? []
+      : [
+          p.subject,
+          ...(p.target && !["date", "stale", "gap", "shelve"].includes(p.kind) ? [p.target] : []),
+        ];
+  return (
+    <>
+      <FileHead
+        title={nameOf(p, titles)}
+        badges={
+          p.sure && SURE_NOUNS[p.kind] ? <Badge variant="outline">Libro is sure</Badge> : undefined
+        }
+        meta={
+          <>
+            {p.reason}
+            {worked && ` ${worked.text}${worked.at === undefined ? "" : ` ${ago(worked.at)}`}.`}
+          </>
+        }
+      />
+      <div className="flex max-w-reading flex-col gap-6 pb-6">
+        {named.length > 0 && (
+          <p className="text-sm">
+            {named.map((id, i) => (
+              <span key={id}>
+                {i > 0 && " → "}
+                <ConceptLink id={id}>{titles[id] ?? id}</ConceptLink>
+              </span>
+            ))}
+          </p>
+        )}
+        {p.kind === "merge" && (
+          <section className="flex flex-col gap-2">
+            <h2 className="type-heading">The merged text</h2>
+            <p className="text-sm text-muted-foreground">
+              <DraftCheck support={p.support} />
+            </p>
+            {p.draft ? (
+              <>
+                {p.draft.title && <p className="text-sm font-medium">{p.draft.title}</p>}
+                {p.draft.description && (
+                  <p className="text-sm text-muted-foreground">{p.draft.description}</p>
+                )}
+                {p.draft.body && <ConceptBody id={p.target ?? p.subject} body={p.draft.body} />}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">No draft to show.</p>
+            )}
+          </section>
+        )}
+        {decides && p.route === "person" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {p.kind === "date" && p.target ? (
+              <form action={primary.run} className="flex items-center gap-2">
+                <Input
+                  name="date"
+                  type="date"
+                  aria-label="Review date"
+                  required
+                  min={tomorrow()}
+                  defaultValue={p.target}
+                  className="w-40"
+                  {...agentMark("form.field")}
+                />
+                <SubmitButton {...agentMark(primary.control)}>Set review date</SubmitButton>
+              </form>
+            ) : (
+              <form action={primary.run}>
+                <SubmitButton {...agentMark(primary.control)}>{primary.label}</SubmitButton>
+              </form>
+            )}
+            {more.map((a) => (
+              <form key={a.label} action={a.run}>
+                <SubmitButton variant="outline" {...agentMark(a.control)}>
+                  {a.label}
+                </SubmitButton>
+              </form>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {p.route === "agent"
+              ? "An agent works this first; it comes to you once it's ready."
+              : reader
+                ? "Admins and Editors decide what waits here."
+                : "An Admin approves this."}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+// A merge draft is agent-written, so Libro checks it against its two
+// sources (convex/libro.ts checkDraft). Below 80 % it says something neither says.
+function DraftCheck({ support }: { support: number | null }) {
+  if (support === null) return <span>Not checked against its sources yet.</span>;
+  const pct = Math.round(support * 100);
+  return support >= 0.8 ? (
+    <span>The draft matches its sources ({pct}%).</span>
+  ) : (
+    <span className="text-destructive">
+      The draft says things its sources don't ({pct}%). Read both first.
+    </span>
+  );
+}

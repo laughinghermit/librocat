@@ -24,7 +24,7 @@ import { requireSession } from "@/lib/require-session";
 export const metadata = { title: "Library settings | librocat" };
 
 /**
- * Settings › Library: its name, Approve changes, export and import, and the
+ * Settings › Library: its name, Approve changes (and who approves), export and import, and the
  * way out (empty, leave, delete), as sections under thin rules. Team,
  * Billing, and your account are the other tabs under the title.
  */
@@ -91,7 +91,21 @@ export default async function LibrarySettingsPage({
                 title="Approve changes"
                 note="Agents' changes wait for an Admin to approve them before anyone can search them."
                 action={<ApprovalsSwitch enabled={approvals} />}
-              />
+              >
+                {approvals && (
+                  <ItemGroup>
+                    <Item variant="flush" size="sm">
+                      <ItemContent>
+                        <ItemTitle>Editors can approve too</ItemTitle>
+                        <ItemDescription>Off, only Admins approve changes.</ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <ApprovalsSwitch which="editors" enabled={ws.editorApprovals} />
+                      </ItemActions>
+                    </Item>
+                  </ItemGroup>
+                )}
+              </Section>
             )}
 
             <Section title="Your data">

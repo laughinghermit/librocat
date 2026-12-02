@@ -1,22 +1,17 @@
-import { LibraryScreen } from "@/components/library-screen";
-import { requireSession } from "@/lib/require-session";
+import { redirect } from "next/navigation";
+import { legacyHref } from "@/lib/explorer";
+import { LIBRARY } from "@/lib/hrefs";
 
-export const metadata = { title: "Needs you | librocat" };
+type Props = {
+  params: Promise<{ id?: string[] }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+};
 
 /**
- * Needs you, the Library's first tab: what waits for a person, in one
- * list. Agents' change requests (each opens its own page, with its diff,
- * to approve or reject), Libro's review shelf (possible duplicates,
- * concepts past their review date, ones ready to retire), and what agents
- * couldn't find this week. The Library's one counted call, which brings
- * its other tabs too (library-screen.tsx).
+ * An address from before the explorer (emails and old links still carry
+ * it): it goes to the same thing's place now (lib/explorer.ts legacyHref).
  */
-export default async function NeedsYouPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ libro?: string; sort?: string }>;
-}) {
-  await requireSession();
-  const { libro, sort } = await searchParams;
-  return <LibraryScreen filters={{ sort }} tab="needs" decision={libro} />;
+export default async function OldAddress({ params, searchParams }: Props) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  redirect(legacyHref(`/dashboard/review${id?.length ? `/${id.join("/")}` : ""}`, sp) ?? LIBRARY);
 }
