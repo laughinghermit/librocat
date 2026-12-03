@@ -42,8 +42,8 @@ Every control is in one of two groups. A control's `confirm` in the
 snapshot says which, before you try.
 
 - **Yours to do:** read the page; the Library's tree (Needs you and its
-  items, Concepts and its folders, Files and its kinds, History and its
-  days, and the files under each), the narrow window's `"Side bar"` button, the account's
+  kinds, Concepts and its folders, Files and its kinds, History and its
+  years, months, weeks and days, and the files under each), the narrow window's `"Side bar"` button, the account's
   menu and Settings' tabs
   (Library, Team, Billing, Account, listed in the side bar while in
   Settings, under `"Back to library"`); open a folder, a concept, a file, a
@@ -96,9 +96,8 @@ Anything else on the page is refused too. A refused step comes back with
    root with its chevron or its row; under Concepts are folders
    (`"deploys, folder, 21 concepts"`; the last, `"Unfiled"`, holds the
    concepts in no folder), under Files kinds (`"PDFs, folder,
-   4 files"`), under Needs you its items directly (`"Edit: Rolling back,
-   edited"`, `"… , item"`, `"… , question"`; a request of several is a
-   folder of its changed files), under History its years (`"2026"`),
+   4 files"`), under Needs you its kinds (`"Change requests, 3 items"`;
+   the items are rows of its list, step 4), under History its years (`"2026"`),
    then months (`"December 2026"`), weeks (`"Week of Dec 1 – 6, 2026"`)
    and days (`"Dec 2, 2026"`); each narrows the timeline to it.
    Pressing a closed folder opens it, one level, in the tree and the
