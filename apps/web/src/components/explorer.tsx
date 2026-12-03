@@ -84,7 +84,7 @@ import { LIBRARY } from "@/lib/hrefs";
 import { dotsFrom, waitingAt } from "@/lib/needs-dots";
 import { readReturn } from "@/lib/return-to";
 import { settingsNav } from "@/lib/site";
-import { closeFolder, openCookieLine, openFolder, revealWay, settleOpen } from "@/lib/tree-open";
+import { closeFolder, openFolder, revealWay, settleOpen } from "@/lib/tree-open";
 import { pressOf, type RowKind } from "@/lib/tree-press";
 
 /** What the tree's roots show (convex/explorer.ts tree), as the layout read it. */
@@ -113,11 +113,9 @@ export type TreeRoots = {
   remote: string;
   /** Whether any agent has ever connected to this library: until one has, the header row offers Connect. */
   agentConnected: boolean;
-  /** The library's id: what's open in its tree is remembered by it. */
-  library: string;
   /**
-   * What the server painted open (lib/tree-open.ts paintPlan): the remembered opens and the
-   * way down to the address, their insides in `kids`.
+   * What the server painted open (lib/tree-open.ts paintPlan): the way down to the address,
+   * its insides in `kids`.
    */
   open?: string[];
 };
@@ -136,7 +134,7 @@ type Explorer = {
   drawer: boolean;
   setDrawer: (open: boolean) => void;
   account: ReactNode;
-  /** The folders open in the tree (their values), kept as the person moves and across a reload. */
+  /** The folders open in the tree (their values), kept as the person moves (in memory only). */
   expanded: string[] | null;
   setExpanded: (next: (was: string[]) => string[]) => void;
 };
@@ -192,25 +190,14 @@ export function ExplorerShell({
   // A phone's drawer closes once it has taken the person somewhere.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new address only
   useEffect(() => setDrawer(false), [pathname]);
-  // What's open in the tree is the person's: kept in a cookie per library (lib/tree-open.ts),
-  // so a folder they closed stays closed as they move, and across a reload. The server reads it
-  // and paints the tree open as it was left, with the way down to the address (`roots.open`):
-  // nothing opens after the first paint. One level opens at a time: a folder closed forgets
-  // what was open under it. With nothing remembered every folder is closed, the roots too.
+  // What's open in the tree is the person's while they move around, in memory alone: the server
+  // paints the way down to the address open (`roots.open`), so a reload shows that path open and
+  // everything else closed, and nothing opens after the first paint. One level opens at a time:
+  // a folder closed forgets what was open under it (lib/tree-open.ts).
   const [expanded, setOpen] = useState<string[] | null>(() => roots.open ?? []);
-  const library = roots.library;
   const setExpanded = useCallback(
-    (next: (was: string[]) => string[]) => {
-      setOpen((was) => {
-        const now = next(was ?? []);
-        // Written here, no request of its own; the next page load sends it. Built by
-        // lib/tree-open.ts (each value encoded, tested), synchronous so a reload right after sees it.
-        // biome-ignore lint/suspicious/noDocumentCookie: one small line, built and tested in one place
-        if (library) document.cookie = openCookieLine(library, now);
-        return now;
-      });
-    },
-    [library],
+    (next: (was: string[]) => string[]) => setOpen((was) => next(was ?? [])),
+    [],
   );
   const value = useMemo(
     () => ({

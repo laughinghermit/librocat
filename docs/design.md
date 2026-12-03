@@ -347,13 +347,14 @@ Buttons in one row are one size.
   a file, a request, a folder) opens just the folders above it. One
   level opens at a time (`lib/tree-open.ts`): a folder shows what's
   directly in it with its own folders closed, and closing a folder
-  forgets everything open under it. What the person opened is kept in a
-  cookie per library (`librocat-open3.<library>`, lib/tree-open.ts), so
-  the server paints the tree as it was left, with the way down to the
-  address and its row marked: nothing opens or moves after the first
-  paint. A folder past the server's 12, a kept file kind, or History away
-  from its own pages shows closed until pressed, since what's under it
-  is read when it opens. Choosing a root or a file
+  forgets everything open under it. **The tree opens along the path to
+  what the pane shows, and stays as you leave it while you move around;
+  a reload shows that path open and everything else closed.** Nothing is
+  stored: the server paints the way down to the address open with its
+  row marked, so nothing opens or moves after the first paint. A folder
+  past the server's 12, a kept file kind, or History away from its own
+  pages shows closed until pressed, since what's under it is read when
+  it opens. Choosing a root or a file
   closes a phone's drawer.
 - **The green dot** is the one mark, with one meaning, as an editor marks
   an uncommitted file: something here needs the person. **What needs the

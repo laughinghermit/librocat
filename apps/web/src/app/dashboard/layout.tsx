@@ -100,7 +100,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
           canImport: tree.role !== "reader" && (tree.role === "admin" || !tree.approvals),
           remote,
           agentConnected: tree.agentConnected,
-          library: (libraries ?? []).find((l) => l.current)?.id ?? "",
         }}
       >
         {children}
