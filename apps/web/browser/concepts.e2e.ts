@@ -238,8 +238,10 @@ test("the search is a word search; Libro answers only when asked, over the other
   // Pressed with the field empty, Ask Libro offers them at once (docs/design.md, the header's search).
   await app.open("/dashboard/concepts");
   await ask.tap();
-  await expect(screen.getByRole("option", "What changed this week?")).toBeVisible();
-  await screen.getByRole("option", "What changed this week?").tap();
+  // An option's name carries its "1 credit" hint.
+  const ready = screen.getByRole("option", /^What changed this week\?/);
+  await expect(ready).toBeVisible();
+  await ready.tap();
   await expect(browser).toHaveURL(/ask=1/, { timeout: 30_000 });
   await expect(screen.getByRole("heading", "Libro's answer", { level: 1 })).toBeVisible({
     timeout: 30_000,
