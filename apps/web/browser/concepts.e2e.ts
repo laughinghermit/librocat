@@ -211,7 +211,7 @@ test("the search is a word search; Libro answers only when asked, over the other
     browser.locator('[role="row"] a[href="/dashboard/folders/ops"]').first(),
   ).toBeVisible();
   // Ask Libro, beside the field: pressed, the field asks (one credit) and offers ready questions.
-  // (By its control: "Ask Libro this" on the results is another button.)
+  // (By its control: "Get Libro's answer" on the results is another button.)
   const ask = browser.locator('[data-slot="pane-bar"] [data-control="library.mode"]');
   await ask.tap();
   await expect(ask).toHaveAttribute("aria-pressed", "true");
@@ -247,5 +247,5 @@ test("the search is a word search; Libro answers only when asked, over the other
   // A search that finds nothing says so, and offers Libro.
   await app.open("/dashboard/search?q=zzzunknownword");
   await expect(screen.getByText(/^No concept has these words\./)).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole("button", "Ask Libro this")).toBeVisible();
+  await expect(screen.getByRole("button", "Get Libro's answer")).toBeVisible();
 });

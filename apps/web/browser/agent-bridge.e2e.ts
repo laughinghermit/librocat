@@ -106,7 +106,7 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   ).toMatchObject({ ok: true });
   await expect(browser).toHaveURL(/\/dashboard\/search\?q=deploy$/, { timeout: 20_000 });
   // In Libro's mode the same submit spends a credit: filling is free, the submit asks.
-  // By its ref: the results' "Ask Libro this" shares the words, and a shared name is refused.
+  // By its ref: the results' "Get Libro's answer" shares the words, and a shared name is refused.
   const mode = (await snapshot(browser)).find((c) => c.label === "Ask Libro");
   expect(mode, "the header's Ask Libro").toBeDefined();
   expect(
@@ -125,14 +125,14 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   await screen.getByRole("button", "Don't allow").tap();
   expect((await question).ok).toBe(false);
   await expect(browser).not.toHaveURL(/ask=1/);
-  // A search's results carry "Ask Libro this", which spends a credit: the person is asked first.
+  // A search's results carry "Get Libro's answer", which spends a credit: the person is asked first.
   await app.open("/dashboard/search?q=deploy");
   await expect(screen.getByRole("link", "How we deploy")).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("link", "Sessions last a week")).toBeHidden();
-  expect((await snapshot(browser)).find((c) => c.label === "Ask Libro this")?.confirm).toBe(
+  expect((await snapshot(browser)).find((c) => c.label === "Get Libro's answer")?.confirm).toBe(
     "Asks the person first: Ask Libro this question (one credit).",
   );
-  const asked = act(browser, [{ ref: "Ask Libro this", action: "press" }]);
+  const asked = act(browser, [{ ref: "Get Libro's answer", action: "press" }]);
   await expect(
     screen.getByText("Your agent wants to ask Libro this question (one credit)"),
   ).toBeVisible({
