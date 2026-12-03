@@ -20,8 +20,11 @@ import { fileKindWords } from "../src/lib/groups";
 import {
   dayStartAt,
   lastDay,
+  nearestPeriod,
   periodAt,
+  periodChildren,
   periodStartAt,
+  spanKind,
   spanOf,
   type Unit,
   unitUnder,
@@ -748,17 +751,110 @@ export async function periodsBetween(
   lo?: number,
   hi?: number,
 ): Promise<string[]> {
-  const out: string[] = [];
+  return (await periodsFound(ctx, ws, unit, tz, lo, hi)).map((p) => p.key);
+}
+
+/** periodsBetween's periods, each with when its newest change was made (the seek's own row). */
+async function periodsFound(
+  ctx: QueryCtx,
+  ws: Id<"workspaces">,
+  unit: Unit,
+  tz: number,
+  lo?: number,
+  hi?: number,
+): Promise<{ key: string; at: number }[]> {
+  const out: { key: string; at: number }[] = [];
   let bound = hi;
   while (out.length < PERIODS_MAX) {
     const r = await byRecorded(ctx, ws, lo, bound).order("desc").first();
     if (!r) break;
-    const key = periodAt(model.revisionAt(r), unit, tz);
-    out.push(key);
+    const at = model.revisionAt(r);
+    const key = periodAt(at, unit, tz);
+    out.push({ key, at });
     bound = periodStartAt(key, tz);
   }
   return out;
 }
+
+/** The most changes a week's or a day's row counts; past it, its row says "100+". */
+export const PERIOD_COUNT_CAP = 100;
+
+/**
+ * One period of History as a folder (the pane's list of what's under it,
+ * docs/design.md "History"): History's years, a year's months, a month's
+ * weeks, or a week's days, each with when its last change was made and, for
+ * a week or a day, how many changes it holds (up to PERIOD_COUNT_CAP,
+ * `more` past it). `from`/`to`: the period (none: History; a run of days
+ * that is no period shows the smallest that holds it); a day lists its
+ * changes through `history`. The keys found (`periods`) are what the tree
+ * lists under it too (history-periods.ts periodChildren, one list for
+ * both). One counted call: one index seek a period found (periodsBetween),
+ * and for a week's or a day's row one read of at most 101 index entries.
+ * Added 2026-12-03. `offset`: the person's minutes east of UTC.
+ */
+export const historyFolder = mutation({
+  args: {
+    from: v.optional(v.string()),
+    to: v.optional(v.string()),
+    offset: v.optional(v.number()),
+  },
+  handler: async (ctx, { from, to, offset }) => {
+    const ws = await requireWorkspace(ctx);
+    const east = Math.max(-14 * 60, Math.min(14 * 60, Math.round(offset ?? 0)));
+    const behind = -east;
+    const asked = spanOf(from, to);
+    if ((from !== undefined || to !== undefined) && !asked) {
+      throw new ConvexError("from and to are days, YYYY-MM-DD, from first");
+    }
+    const period = nearestPeriod(asked);
+    const kind = period ? spanKind(period) : "history";
+    return await metered(ctx, ws, (c) =>
+      surfaced(async () => {
+        if (kind === "day" || kind === "days")
+          return { period: period ?? null, periods: null, facts: {} };
+        const unit: Unit = kind === "history" ? "year" : kind === "year" ? "month" : "day";
+        const found = await periodsFound(
+          c,
+          ws._id,
+          unit,
+          behind,
+          period ? dayStartAt(period.from, behind) : undefined,
+          period ? dayStartAt(period.to, behind) + DAY : undefined,
+        );
+        const keys = found.map((p) => p.key);
+        const facts: Record<string, { at: number; count: number | null; more: boolean }> = {};
+        for (const child of periodChildren(period, keys)) {
+          // Its last change: the newest the seeks found inside it (a week's, its days').
+          const at = Math.max(
+            0,
+            ...found
+              .filter((p) => {
+                const day = periodAt(p.at, "day", behind);
+                return day >= child.span.from && day <= child.span.to;
+              })
+              .map((p) => p.at),
+          );
+          let count: number | null = null;
+          let more = false;
+          // A week's or a day's changes are counted, up to the cap; a month's or a year's
+          // would mean reading every change in it, so their rows leave the count out.
+          if (kind === "month" || kind === "week") {
+            const read = await byRecorded(
+              c,
+              ws._id,
+              dayStartAt(child.span.from, behind),
+              dayStartAt(child.span.to, behind) + DAY,
+            ).take(PERIOD_COUNT_CAP + 1);
+            count = Math.min(read.length, PERIOD_COUNT_CAP);
+            more = read.length > PERIOD_COUNT_CAP;
+          }
+          facts[child.value] = { at, count, more };
+        }
+        return { period: period ?? null, periods: { unit, keys }, facts };
+      }),
+    );
+  },
+});
 
 /** A unit's periods inside a span of days (`from`..`to`, inclusive), or all years. */
 const periodsIn = (
@@ -788,6 +884,11 @@ const periodsIn = (
  * (`periods`: History's years, a year's months, a month's days; none
  * under a week or a day). `offset`: the person's minutes east of UTC, for
  * where days begin.
+ *
+ * Since 2026-12-03 the dashboard reads a year, a month or a week as a
+ * folder (`historyFolder`) and a day's changes here; History's whole
+ * timeline, and a longer span flat, are kept for tabs opened before
+ * 2026-12-03 (and the agent's `changed` reads its own way).
  *
  * `day`: kept for tabs opened before 2026-12-02 (History by year, month,
  * week and day; a day is `from` = `to` now): that day's changes by when

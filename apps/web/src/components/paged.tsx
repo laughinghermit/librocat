@@ -142,8 +142,7 @@ function withPage(href: string, param: string, p: number): string {
  * page 1's address, `moreFrom` the key the next read's first page goes in).
  *
  * `render` (every list): a page is as many rows as fit the pane
- * (`useRoom`), the first `tall` of them folders, `headings` (History's
- * dates) rows too but never a page's last; the page numbers sit centred
+ * (`useRoom`), the first `tall` of them folders; the page numbers sit centred
  * on their own row at the pane's foot whichever page shows, `foot` at
  * its start, so nothing moves between pages, and they're gone when there
  * is one page. `screen` (a table in a Settings section): a screen of
@@ -166,13 +165,10 @@ export function Paged({
   offset = 0,
   first,
   focus,
-  headings,
   screen = false,
 }: {
   /** A row to bring out (its index): the page that holds it shows. */
   focus?: number;
-  /** Which rows are headings (History's dates): a heading never ends a page. */
-  headings?: ReadonlySet<number>;
   /** A screen of rows, once scrolled to: a table in a Settings section, among others. */
   screen?: boolean;
   /** The rows; or `total` and `render`. */
@@ -197,14 +193,14 @@ export function Paged({
 }) {
   const params = useSearchParams();
   const router = useRouter();
-  // Rows under headings fit the pane, unless the list has its own size of page.
+  // Rows fit the pane, unless the list has its own size of page.
   const fitting = Boolean(render) && perPage === undefined;
   const size = perPage ?? DEFAULT_ROWS;
   const { el: top, fit } = useRoom(fitting ? (screen ? "screen" : "window") : null, base);
   const room = fit?.room ?? null;
   const length = items?.length ?? total ?? 0;
   const starts = fitting
-    ? pageStarts(room, length, tall, { headings, heights: fit?.heights })
+    ? pageStarts(room, length, tall, { heights: fit?.heights })
     : Array.from({ length: Math.max(1, Math.ceil(length / size)) }, (_, i) => i * size);
   const count = starts.length;
   const named = () => {

@@ -179,6 +179,14 @@ export const getHistory = (opts: { from?: string; to?: string; cursor?: string; 
   });
 export type HistoryRows = FunctionReturnType<typeof api.explorer.history>;
 
+/** A period of History as a folder: what's under it, each with its last change and count. One counted call. */
+export const getHistoryFolder = (opts: { from?: string; to?: string; offset: number }) =>
+  mutate(api.explorer.historyFolder, {
+    ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}),
+    offset: opts.offset,
+  });
+export type HistoryFolder = FunctionReturnType<typeof api.explorer.historyFolder>;
+
 /** Which of History's years, a year's months, or a month's days hold changes (the tree's branches): one counted call. */
 export const getHistoryPeriods = (
   unit: "year" | "month" | "day",

@@ -105,5 +105,18 @@ test("a kind of Needs you and History's periods each mark their own row", async 
     await expect(
       browser.locator(`${tree} [aria-current="page"]`).getByRole("link", name).first(),
     ).toBeVisible();
+    // The pane lists what the tree lists under it: the next step's row is there too.
+    const next = steps[steps.indexOf(name) + 1];
+    if (next) await expect(browser.locator("main").getByRole("link", next).first()).toBeVisible();
+  }
+
+  // From the pane: a period's row opens it, and the tree reveals and marks it.
+  await app.open("/dashboard/history");
+  for (const name of steps) {
+    await browser.locator("main").getByRole("link", name).first().tap();
+    await expect(browser).toHaveURL(/\/dashboard\/history\?from=/, { timeout: 20_000 });
+    await expect(
+      browser.locator(`${tree} [aria-current="page"]`).getByRole("link", name).first(),
+    ).toBeVisible({ timeout: 20_000 });
   }
 });

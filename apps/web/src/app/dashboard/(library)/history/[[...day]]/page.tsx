@@ -4,7 +4,7 @@ import { ErrorAlert } from "@/components/error-alert";
 import { FileHead, Pane } from "@/components/explorer-pane";
 import { HistoryPane } from "@/components/history-pane";
 import { tzOf } from "@/lib/explorer";
-import { isDay, spanCrumbs, spanOf, weekOf } from "@/lib/history-periods";
+import { isDay, nearestPeriod, spanCrumbs, spanOf, weekOf } from "@/lib/history-periods";
 import { spanHref } from "@/lib/tree-nodes";
 
 export const metadata = { title: "History | librocat" };
@@ -22,9 +22,11 @@ type Props = {
 };
 
 /**
- * History (`/dashboard/history`), one timeline, narrowed to a year, a
- * month, a week or a day (`?from=2026-12-01&to=2026-12-06`; the old
- * `?day=2026-12-01` and `/2026-12-01` go to that day's span), or one
+ * History (`/dashboard/history`), its periods as folders: History's years,
+ * a year's months, a month's weeks, a week's days, and a day's changes
+ * (`?from=2026-12-01&to=2026-12-06`; the old `?day=2026-12-01` and
+ * `/2026-12-01` go to that day, and a run of days that is no period to the
+ * smallest that holds it), or one
  * change (`/2026-12-01/<revision>/<concept id>`): the concept's document
  * as that version left it, under History's way down to its day, with that
  * version's facts and the way to the current one in the side bar. `?tz=` is
@@ -76,5 +78,9 @@ export default async function HistoryPage({ params, searchParams }: Props) {
   // A day was a folder once, and `?day=` its filter: both are that day's span now.
   const old = named ?? (isDay(sp.day) ? sp.day : undefined);
   if (old) redirect(spanHref({ from: old, to: old }, tz));
-  return <HistoryPane span={spanOf(sp.from, sp.to)} tz={tz} params={sp} />;
+  // A run of days that is no period shows the smallest period that holds it, at its address.
+  const asked = spanOf(sp.from, sp.to);
+  const period = nearestPeriod(asked);
+  if (asked && period !== asked) redirect(spanHref(period, tz));
+  return <HistoryPane span={period} tz={tz} params={sp} />;
 }

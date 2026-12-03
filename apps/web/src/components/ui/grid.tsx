@@ -196,31 +196,6 @@ function GridHead({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
- * A heading among the rows (History's dates): one quiet line the height of
- * a file's row, so a page of rows still fits the window.
- */
-function GridGroup({ className, children, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      role="row"
-      data-slot="grid-group"
-      data-fit-row="row"
-      className={cn(
-        ROW,
-        "h-11 items-end border-b pb-2 text-xs font-medium text-muted-foreground max-md:h-12",
-        className
-      )}
-      {...props}
-    >
-      {/* The rows under it are its group: a row header spanning the row, not a column's header. */}
-      <div role="rowheader" aria-colspan={99}>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-/**
  * A column's name, as wide as its cells (`kind`; none: the name's, which
  * starts over the names, past the icons). `sort`: pressing it orders the
  * list by this column (the address keeps it), with one quiet arrow on the
@@ -540,5 +515,5 @@ function ChangeLetter({ mark, className }: { mark: "M" | "A" | "D"; className?: 
 }
 
 export {
-  ChangeLetter, Grid, GridActions, GridGroup, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, GridWaits, NeedsDot }
+  ChangeLetter, Grid, GridActions, GridCell, GridColumn, GridHead, GridLink, GridName, GridRow, GridWaits, NeedsDot }
 export type { GridCellKind, RowTarget }

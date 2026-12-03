@@ -2,6 +2,7 @@
 
 import {
   Bot,
+  CalendarDays,
   CircleHelp,
   FileText,
   Folder,
@@ -19,7 +20,6 @@ import {
   GridCell,
   type GridCellKind,
   GridColumn,
-  GridGroup,
   GridHead,
   GridName,
   GridRow,
@@ -33,6 +33,8 @@ const ICONS = {
   question: <CircleHelp />,
   revision: <History />,
   agent: <Bot />,
+  /** A day of History: the leaf period that holds changes, as the tree draws it. */
+  day: <CalendarDays />,
 } as const;
 
 /** A row of the explorer's list: a folder (`line` set, two lines) or a file. */
@@ -59,8 +61,6 @@ export type ListRow = {
   cells: ReactNode[];
   /** In the `actions` column: the row's buttons (a row with none shows its cell there). */
   actions?: ReactNode;
-  /** Not a row of its own: a heading over the rows after it (History's dates), its `name` the words. */
-  heading?: boolean;
 };
 
 /** A column: its name, what its cells hold (none: the name's own), and what pressing it orders the list by. */
@@ -112,12 +112,10 @@ export function ExplorerList({
   const cameFrom = useCameFrom();
   const marked = focus ?? cameFromRow(rows, cameFrom);
   const tall = rows.filter((r) => r.line !== undefined).length;
-  const headings = new Set(rows.flatMap((r, i) => (r.heading ? [i] : [])));
   return (
     <Paged
       total={rows.length}
       tall={tall}
-      headings={headings.size > 0 ? headings : undefined}
       base={base}
       more={more}
       offset={offset}
@@ -212,46 +210,42 @@ export function ListRows({
           </GridColumn>
         ))}
       </GridHead>
-      {rows.slice(from, to).map((r) =>
-        r.heading ? (
-          <GridGroup key={r.key}>{r.name}</GridGroup>
-        ) : (
-          <GridRow
-            key={r.key}
-            data-row-key={r.key}
-            tall={r.line !== undefined}
-            menu={
-              r.href
-                ? { href: r.href, id: r.id, ...(r.request ? { request: r.request } : {}) }
-                : undefined
-            }
-            focused={focus === r.key}
-            decides={Boolean(r.actions)}
+      {rows.slice(from, to).map((r) => (
+        <GridRow
+          key={r.key}
+          data-row-key={r.key}
+          tall={r.line !== undefined}
+          menu={
+            r.href
+              ? { href: r.href, id: r.id, ...(r.request ? { request: r.request } : {}) }
+              : undefined
+          }
+          focused={focus === r.key}
+          decides={Boolean(r.actions)}
+        >
+          <GridName
+            href={r.href || undefined}
+            icon={r.media ?? ICONS[r.icon]}
+            label={r.label}
+            line={r.line}
+            gist={r.gist}
+            badge={r.badge}
           >
-            <GridName
-              href={r.href || undefined}
-              icon={r.media ?? ICONS[r.icon]}
-              label={r.label}
-              line={r.line}
-              gist={r.gist}
-              badge={r.badge}
-            >
-              {r.name}
-            </GridName>
-            {shown.map((c) =>
-              (c.kind === "actions" || c.kind === "decide") && r.actions ? (
-                <GridActions key={c.label} kind={c.kind}>
-                  {r.actions}
-                </GridActions>
-              ) : (
-                <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
-                  {r.cells[c.i]}
-                </GridCell>
-              ),
-            )}
-          </GridRow>
-        ),
-      )}
+            {r.name}
+          </GridName>
+          {shown.map((c) =>
+            (c.kind === "actions" || c.kind === "decide") && r.actions ? (
+              <GridActions key={c.label} kind={c.kind}>
+                {r.actions}
+              </GridActions>
+            ) : (
+              <GridCell key={c.label} kind={c.kind ?? "who"} phone={c.phone ?? c.kind === "date"}>
+                {r.cells[c.i]}
+              </GridCell>
+            ),
+          )}
+        </GridRow>
+      ))}
     </Grid>
   );
 }

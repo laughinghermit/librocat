@@ -69,23 +69,6 @@ describe("the rows that fit", () => {
     expect(pageKeeping(99, tall, short)).toBe(pageOfRow(30, short)); // past the end: the last page's first row
   });
 
-  test("a date heading counts as a row, and never ends a page", () => {
-    // Headings at 0 and 4: rows 1-3 and 5-9 under them. Four a page would end page 1
-    // on the heading at 4 (rows 0-3, then 4); it moves to lead page 2.
-    const headings = new Set([0, 4]);
-    expect(pageStarts(ROW * 4, 10, 0, { headings })).toEqual([0, 4, 8]);
-    expect(pageStarts(ROW * 5, 10, 0, { headings })).toEqual([0, 4, 9]);
-    // A heading that would be a page's last line leads the next page instead.
-    expect(pageStarts(ROW * 5, 12, 0, { headings: new Set([0, 5]) })).toEqual([0, 5, 10]);
-    const starts = pageStarts(ROW * 5, 30, 0, { headings: new Set([0, 4, 9, 13, 20]) });
-    for (let p = 1; p < starts.length; p++) {
-      const last = (starts[p] as number) - 1;
-      expect([0, 4, 9, 13, 20].includes(last)).toBe(false);
-    }
-    // The same before the pane is measured.
-    expect(pageStarts(null, 20, 0, { headings: new Set([0, 9]) })).toEqual([0, 9, 19]);
-  });
-
   test("a phone's taller rows: fewer a page", () => {
     const room = PHONE_ROW * 11; // 528px: 11 phone rows, 12 of 44px
     expect(pageStarts(room, 24, 0, { heights: { row: PHONE_ROW, tall: TALL } })).toEqual([

@@ -1,7 +1,7 @@
 /**
  * The audit trail: a concept's versions (who changed what, a version read
- * in full over what it changed) and History's one timeline. Its periods in
- * the tree are tree.e2e.ts's; what a revision records is
+ * in full over what it changed) and History's periods as folders, down to a
+ * day's changes. Its periods in the tree are tree.e2e.ts's; what a revision records is
  * tests/history.e2e.test.ts's.
  */
 
@@ -64,7 +64,7 @@ test("a concept's versions: who changed what, and an old version read in full ov
   await expect(screen.getByText(/^Version \d+, from/)).toBeHidden();
 });
 
-test("History is one timeline: changes under their date, newest first, and one opens that version", async ({
+test("History's periods are folders, as in the tree: year, month, week, day, then the day's changes", async ({
   app,
   screen,
   browser,
@@ -75,16 +75,36 @@ test("History is one timeline: changes under their date, newest first, and one o
     { type: "Note", id: "notes/n02", title: "Note 02", body: "Two." },
   ]);
   await app.open("/dashboard/history");
-  // One day so far: one heading, a date with its year (never "Today").
-  const heads = browser.locator('[data-slot="grid-group"]');
-  await expect(heads).toHaveCount(1, { timeout: 20_000 });
-  await expect(heads.first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
-  // Newest first; each row the concept and the kind of change.
+  const main = screen.getByRole("main");
   const rows = browser.locator('main [data-slot="grid-row"]');
-  await expect(rows.first()).toContainText("Note 02");
+  // History lists its years, and nothing else: one so far, its last change today (a time).
+  await expect(rows).toHaveCount(1, { timeout: 20_000 });
+  await expect(screen.getByRole("columnheader", "Last change")).toBeVisible();
+  await main.getByRole("link", /^\d{4}$/).tap();
+  await expect(browser).toHaveURL(/from=\d{4}-01-01&to=\d{4}-12-31/, { timeout: 20_000 });
+  // A year's months, a month's weeks: each a folder row.
+  await main.getByRole("link", /^[A-Z][a-z]+ \d{4}$/).tap();
+  await expect(browser).toHaveURL(/from=\d{4}-\d{2}-01&to=/, { timeout: 20_000 });
+  await main.getByRole("link", /^Week of /).tap();
+  // A week's days, each with how many changes it holds.
+  const day = main.getByRole("link", /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  await expect(day).toBeVisible({ timeout: 20_000 });
+  await expect(rows.first()).toContainText("2");
+  // The breadcrumb is the way down; the week is its last step.
+  const crumbs = screen.getByRole("navigation", "Breadcrumb");
+  await expect(crumbs.getByRole("link", "History")).toBeVisible();
+  await day.tap();
+  await expect(browser).toHaveURL(/\?from=(\d{4}-\d{2}-\d{2})&to=\1/, { timeout: 20_000 });
+  // The day lists its changes, newest first, no date heading: each the concept and its kind.
+  await expect(rows.first()).toContainText("Note 02", { timeout: 20_000 });
   await expect(rows.first()).toContainText("Created");
+  await expect(browser.locator('[data-slot="grid-group"]')).toHaveCount(0);
+  // The day is marked in the tree.
+  await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText(
+    /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+  );
   // A change opens the concept at that version; its address names its day and version.
-  await screen.getByRole("link", "Note 02").first().tap();
+  await main.getByRole("link", "Note 02").first().tap();
   await expect(browser).toHaveURL(/\/dashboard\/history\/\d{4}-\d{2}-\d{2}\/\d+\/notes\/n02/, {
     timeout: 20_000,
   });

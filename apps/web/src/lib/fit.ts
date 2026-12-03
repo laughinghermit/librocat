@@ -39,9 +39,7 @@ export const roomFor = (bottom: number, top: number) =>
 /**
  * Where each page starts: a list of `total` rows whose first `tall` are
  * folders (two lines) and the rest one line each, cut into pages that fit
- * `room`. `headings` (History's dates) are rows too, but a heading never
- * ends a page: the page breaks before it, so it leads the next one over
- * its rows. A page never holds fewer than MIN_ROWS (a short pane scrolls
+ * `room`. A page never holds fewer than MIN_ROWS (a short pane scrolls
  * a little) nor more than MAX_ROWS; before the pane is measured (`room`
  * null) a page is DEFAULT_ROWS. Always at least one page, starting at 0.
  */
@@ -49,10 +47,7 @@ export function pageStarts(
   room: number | null,
   total: number,
   tall = 0,
-  {
-    headings,
-    heights = { row: ROW, tall: TALL },
-  }: { headings?: ReadonlySet<number>; heights?: Heights } = {},
+  { heights = { row: ROW, tall: TALL } }: { heights?: Heights } = {},
 ): number[] {
   const measured = room !== null && Number.isFinite(room);
   const space = measured ? room : Number.POSITIVE_INFINITY;
@@ -60,22 +55,14 @@ export function pageStarts(
   const least = measured ? MIN_ROWS : DEFAULT_ROWS;
   const height = (i: number) => (i < tall ? heights.tall : heights.row);
   const starts = [0];
-  let start = 0;
   let used = 0;
   let rows = 0;
   for (let i = 0; i < total; i++) {
     const h = height(i);
     if (rows >= most || (rows >= least && used + h > space)) {
-      // A heading never ends a page: it moves to the next, over its rows.
-      const cut = headings?.has(i - 1) && i - 1 > start ? i - 1 : i;
-      starts.push(cut);
-      start = cut;
+      starts.push(i);
       used = 0;
       rows = 0;
-      for (let j = cut; j < i; j++) {
-        used += height(j);
-        rows += 1;
-      }
     }
     used += h;
     rows += 1;

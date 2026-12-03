@@ -89,8 +89,13 @@ test("moving around is one screen: no grey placeholders, the side bar and the tr
   expect(await chrome()).toBe(still);
   await screen.getByRole("link", "History").tap();
   await expect(browser).toHaveURL(/\/dashboard\/history/, { timeout: 20_000 });
-  // One timeline under its dates, each a date and never "Today".
-  await expect(browser.locator('[data-slot="grid-group"]').first()).toBeVisible({
+  // History lists its years, each a folder to open.
+  await expect(
+    browser
+      .locator("main")
+      .getByRole("link", /^\d{4}$/)
+      .first(),
+  ).toBeVisible({
     timeout: 20_000,
   });
   expect(await chrome()).toBe(still);

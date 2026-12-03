@@ -23,6 +23,7 @@ import {
   UNFILED_HREF,
   wayTo,
 } from "../src/lib/explorer";
+import { nearestPeriod, periodChildren, type Span, valueOfSpan } from "../src/lib/history-periods";
 import { locationHref } from "../src/lib/location-url";
 import {
   ADMIN_DECIDES,
@@ -40,7 +41,6 @@ import { codingAgents, connectChoices } from "../src/lib/site";
 import {
   fileKids,
   folderKids,
-  historyKids,
   kindNodes,
   needKids,
   needKinds,
@@ -274,19 +274,51 @@ describe("the tree's folders and files", () => {
     expect(days["month:2026-12"]?.nodes.every((n) => n.needs === undefined)).toBe(true);
   });
 
-  test("a History screen's first read teaches the tree what lies under it", () => {
-    const data = {
-      days: [],
-      rows: [],
-      cursor: null,
-      periods: { unit: "month", keys: ["2026-12"] },
-    };
-    expect(historyKids(data as never, { from: "2026-01-01", to: "2026-12-31" }, 0)).toEqual(
-      periodKids("month", "2026", ["2026-12"], 0),
-    );
-    expect(
-      historyKids({ days: [], rows: [], cursor: null } as never, undefined, 0),
-    ).toBeUndefined();
+  test("History's tree children are the pane's rows, at every level, newest first", () => {
+    const days = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-07", "2026-12-08"];
+    const levels: [Span | undefined, Parameters<typeof periodKids>[0], string | null, string[]][] =
+      [
+        [undefined, "year", null, ["2025", "2026"]],
+        [{ from: "2026-01-01", to: "2026-12-31" }, "month", "2026", ["2026-11", "2026-12"]],
+        [{ from: "2026-12-01", to: "2026-12-31" }, "day", "2026-12", days.slice(1)],
+        [{ from: "2026-12-07", to: "2026-12-13" }, "day", "2026-12", days.slice(1)],
+      ];
+    for (const [span, unit, of, keys] of levels) {
+      const kids = periodKids(unit, of, keys, 0);
+      const parent = span ? (valueOfSpan(span) as string) : "history";
+      const pane = periodChildren(span, keys).map((p) => p.value);
+      expect(
+        kids[parent]?.nodes.map((n) => n.value),
+        parent,
+      ).toEqual(pane);
+      // Newest first.
+      expect(pane).toEqual([...pane].sort().reverse());
+    }
+    // A week's rows are its days, the leaves.
+    expect(periodChildren({ from: "2026-12-07", to: "2026-12-13" }, days)).toMatchObject([
+      { value: "day:2026-12-08", name: "Dec 8, 2026", day: true },
+      { value: "day:2026-12-07", name: "Dec 7, 2026", day: true },
+    ]);
+  });
+
+  test("an address that is no period shows the smallest that holds it", () => {
+    expect(nearestPeriod({ from: "2026-12-02", to: "2026-12-04" })).toEqual({
+      from: "2026-12-01",
+      to: "2026-12-06",
+    });
+    expect(nearestPeriod({ from: "2026-12-02", to: "2026-12-20" })).toEqual({
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+    expect(nearestPeriod({ from: "2026-02-02", to: "2026-12-20" })).toEqual({
+      from: "2026-01-01",
+      to: "2026-12-31",
+    });
+    expect(nearestPeriod({ from: "2025-12-02", to: "2026-01-20" })).toBeUndefined();
+    expect(nearestPeriod({ from: "2026-12-02", to: "2026-12-02" })).toEqual({
+      from: "2026-12-02",
+      to: "2026-12-02",
+    });
   });
 
   test("Files' folders are its kinds; a kind lists its files", () => {
