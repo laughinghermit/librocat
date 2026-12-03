@@ -106,12 +106,10 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   ).toMatchObject({ ok: true });
   await expect(browser).toHaveURL(/\/dashboard\/search\?q=deploy$/, { timeout: 20_000 });
   // In Libro's mode the same submit spends a credit: filling is free, the submit asks.
-  // By its ref: the results' "Get Libro's answer" shares the words, and a shared name is refused.
-  const mode = (await snapshot(browser)).find((c) => c.label === "Ask Libro");
-  expect(mode, "the header's Ask Libro").toBeDefined();
+  // Ask Libro is a toggle (UI SDK's Toggle): the agent sets it pressed.
   expect(
     await act(browser, [
-      { ref: mode?.ref ?? "", action: "press" },
+      { ref: "Ask Libro", action: "setPressed", args: [true] },
       { ref: "Search", action: "setValue", args: ["how do we deploy"] },
     ]),
   ).toMatchObject({ ok: true });
