@@ -29,7 +29,7 @@ export function CodingTabs({ className }: { className?: string }) {
   return (
     <Tabs defaultValue={agents[0]?.agent} className={className}>
       {/* One row: on a phone it scrolls sideways rather than wrap a tab alone. */}
-      <TabsList scroll>
+      <TabsList scroll aria-label="Coding agent">
         {agents.map((c) => (
           <TabsTrigger key={c.agent} value={c.agent}>
             {c.agent}
@@ -52,7 +52,7 @@ export function CodingAgentsCard({ remote, where = "connect" }: Props) {
   return (
     <Section title={connectPage.coding.title} description={connectPage.coding.description}>
       <Tabs defaultValue={agents[0]?.agent}>
-        <TabsList>
+        <TabsList aria-label="Coding agent">
           {agents.map((c) => (
             <TabsTrigger key={c.agent} value={c.agent}>
               {c.agent}
@@ -118,7 +118,7 @@ export function EveryAgentCard({ remote, where = "connect" }: Props) {
   return (
     <Section title={text.title} description={text.description}>
       <Tabs defaultValue={tabs[0]?.pm}>
-        <TabsList>
+        <TabsList aria-label="Package manager">
           {tabs.map((t) => (
             <TabsTrigger key={t.pm} value={t.pm}>
               {t.pm}
@@ -151,7 +151,7 @@ export function DesktopAgentsCard({ remote, where = "connect" }: Props) {
   return (
     <Section title={connectPage.desktop.title} description={connectPage.desktop.description}>
       <Tabs defaultValue={desktopAgents[0].agent}>
-        <TabsList>
+        <TabsList aria-label="Desktop agent">
           {desktopAgents.map((d) => (
             <TabsTrigger key={d.agent} value={d.agent}>
               {d.agent}
