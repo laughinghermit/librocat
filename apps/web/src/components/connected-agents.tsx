@@ -21,8 +21,8 @@ export type ConnectedAgent = {
 };
 
 /**
- * Every agent in your libraries, yours first, then your teammates', in the
- * order given (last used first, or oldest first): the app, whose it is, its
+ * Every agent in your libraries, in the order given (A to Z by app, then
+ * whose: Settings › Team): the app, whose it is, its
  * library, when it was last used, and since when it's connected, as the
  * explorer's list rows under their headings, a screen of them at a time, starting on `page`. Only your own can be disconnected.
  */

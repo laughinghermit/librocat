@@ -7,13 +7,23 @@ import { signIn } from "./support.ts";
 test("Connect shows the MCP address and the commands", async ({ app, screen, browser }) => {
   await signIn(browser, "connect", "free");
   await app.open("/dashboard/connect");
-  await expect(screen.getByRole("heading", "Connect an agent")).toBeVisible();
+  // A page of Settings' kind: its name the heading, then three numbered steps.
+  await expect(screen.getByRole("heading", "Connect", { level: 1 })).toBeVisible();
+  await expect(screen.getByRole("heading", "Add librocat to your agent")).toBeVisible();
+  await expect(screen.getByRole("heading", "Sign in")).toBeVisible();
+  await expect(screen.getByRole("heading", "Try it")).toBeVisible();
+  await expect(
+    screen.getByText(
+      "Save to librocat how we deploy: the steps, who approves, and how to roll back.",
+    ),
+  ).toBeVisible();
+  await expect(screen.getByRole("link", "Settings › Team")).toBeVisible();
   // The four coding agents, each its own way in, at this site's address:
   // librocat.com when hosted, the local site here.
   await expect(
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
-  // One block to copy for the agent chosen; nothing else under it.
+  // One block to copy for the agent chosen.
   await screen.getByRole("tab", "Grok Build").tap();
   await expect(screen.getByText(/^grok mcp add --transport http librocat \S+\/mcp$/)).toBeVisible();
   await screen.getByRole("tab", "GitHub Copilot").tap();
@@ -21,16 +31,19 @@ test("Connect shows the MCP address and the commands", async ({ app, screen, bro
   await expect(
     screen.getByText(/^\{"mcpServers":\{"librocat":\{"type":"http","url":"\S+\/mcp"\}\}\}$/),
   ).toBeVisible();
-  // Any other agent that uses MCP: the server's address, and the config most take.
+  // The desktop agents, as the public Connect lists them: the address as a connector.
+  await screen.getByRole("tab", "Desktop agents").tap();
+  await screen.getByRole("tab", "ChatGPT Desktop").tap();
+  await expect(
+    screen.getByText(
+      "In the ChatGPT desktop app: Settings › MCP servers › Add server, then this address:",
+    ),
+  ).toBeVisible();
+  // Any other agent: the one address, then every agent at once with a package manager.
   await screen.getByRole("tab", "Any other agent").tap();
-  await expect(
-    screen.getByText(/^Any agent that uses MCP: add the server at \S+\/mcp\./),
-  ).toBeVisible();
-  await expect(
-    screen.getByText(/^\{"mcpServers":\{"librocat":\{"type":"http","url":"\S+\/mcp"\}\}\}$/),
-  ).toBeVisible();
-  // No desktop apps' steps, and nothing remembered.
-  await expect(screen.getByRole("tab", "Desktop")).toBeHidden();
+  await expect(screen.getByText("Add this address as an MCP server in any agent.")).toBeVisible();
+  await screen.getByRole("tab", "pnpm").tap();
+  await expect(screen.getByText(/^pnpm dlx add-mcp \S+\/mcp --name librocat -g$/)).toBeVisible();
 });
 
 test("a person creates a second library and switches between them", async ({
@@ -46,14 +59,14 @@ test("a person creates a second library and switches between them", async ({
   // A second library opens on Connect with every way in; the agent's
   // sign-in asks for its library, this one picked first (below).
   await expect(browser).toHaveURL(/\/dashboard\/connect/, { timeout: 20_000 });
-  await expect(screen.getByRole("heading", "Connect an agent")).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("heading", "Connect", { level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(
     screen.getByText(/^claude mcp add --transport http --scope user librocat \S+\/mcp$/),
   ).toBeVisible();
   await screen.getByRole("tab", "Any other agent").tap();
-  await expect(
-    screen.getByText(/^Any agent that uses MCP: add the server at \S+\/mcp\./),
-  ).toBeVisible();
+  await expect(screen.getByText("Add this address as an MCP server in any agent.")).toBeVisible();
   await expect(screen.getByText(/library=/)).toBeHidden();
   // The sign-in's consent page asks which library, the open one checked.
   await app.open("/consent?client_id=e2e-no-such-client&scope=openid");

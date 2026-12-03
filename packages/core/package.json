@@ -11,7 +11,8 @@
     "./sources": "./src/sources.ts",
     "./history": "./src/history.ts",
     "./history-file": "./src/history-file.ts",
-    "./line-diff": "./src/line-diff.ts"
+    "./line-diff": "./src/line-diff.ts",
+    "./order": "./src/order.ts"
   },
   "scripts": {
     "test": "vitest run",

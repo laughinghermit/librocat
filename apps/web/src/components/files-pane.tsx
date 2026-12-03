@@ -38,8 +38,8 @@ const STANDING: Record<string, string> = { processing: "Reading…", failed: "Co
 const DONE = { deleted: "File deleted" };
 
 /**
- * Files, a folder: its kinds first (PDFs, Pictures, …, when it has more
- * than one), then the files, newest first; a kind narrows to its own. One
+ * Files, a folder: its kinds first, A to Z (PDFs, Pictures, …, when it has more
+ * than one), then the files, A to Z as the tree lists them; a kind narrows to its own. One
  * counted call (convex/explorer.ts files).
  */
 /** A kept file's origin in a few words: a web address's site, else the name as given. */

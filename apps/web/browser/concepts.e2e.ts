@@ -104,8 +104,10 @@ test("a folder's list fits the window at two heights, pages in place, sorts from
   );
   const pad = (n: number) => `Note ${String(n).padStart(2, "0")}`;
   await app.open("/dashboard/folders/notes");
-  // Newest first, as many rows as the window holds, the page numbers on its last line.
-  await expect(screen.getByRole("link", pad(25))).toBeVisible({ timeout: 20_000 });
+  // A to Z, as the tree lists them, as many rows as the window holds, the page numbers on its
+  // last line.
+  await expect(screen.getByRole("link", pad(1))).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole("columnheader", "Name")).toHaveAttribute("aria-sort", "ascending");
   const short = await browser.evaluate(fitted);
   expect(short.rows).toBeGreaterThanOrEqual(3);
   expect(short.off).toBeLessThanOrEqual(2);
@@ -114,34 +116,34 @@ test("a folder's list fits the window at two heights, pages in place, sorts from
   expect(short.foot).toBeGreaterThanOrEqual(0);
   // A taller window holds more, and still doesn't scroll.
   await browser.setViewport({ width: 1280, height: 1080 });
-  await expect(screen.getByRole("link", pad(25 - short.rows))).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByRole("link", pad(short.rows + 1))).toBeVisible({ timeout: 10_000 });
   const tall = await browser.evaluate(fitted);
   expect(tall.rows).toBeGreaterThan(short.rows);
   expect(tall.over).toBe(0);
   await browser.setViewport({ width: 1280, height: 800 });
-  await expect(screen.getByRole("link", pad(25 - short.rows))).toBeHidden({ timeout: 10_000 });
+  await expect(screen.getByRole("link", pad(short.rows + 1))).toBeHidden({ timeout: 10_000 });
   const last = String(Math.ceil(25 / short.rows));
   await screen.getByRole("link", last).tap();
   await expect(browser).toHaveURL(new RegExp(`page=${last}`));
-  await expect(screen.getByRole("link", pad(1))).toBeVisible();
-  await expect(screen.getByRole("link", pad(25))).toBeHidden();
+  await expect(screen.getByRole("link", pad(25))).toBeVisible();
+  await expect(screen.getByRole("link", pad(1))).toBeHidden();
   // A concept opens alone; the breadcrumb's folder returns to the list on its last page.
-  await screen.getByRole("link", pad(1)).tap();
-  await expect(browser).toHaveURL(/\/dashboard\/concepts\/notes\/n01$/, { timeout: 30_000 });
-  await expect(screen.getByRole("heading", pad(1), { level: 1 })).toBeVisible();
+  await screen.getByRole("link", pad(25)).tap();
+  await expect(browser).toHaveURL(/\/dashboard\/concepts\/notes\/n25$/, { timeout: 30_000 });
+  await expect(screen.getByRole("heading", pad(25), { level: 1 })).toBeVisible();
   await crumb(screen, "notes");
   await expect(browser).toHaveURL(new RegExp(`/dashboard/folders/notes\\?page=${last}$`), {
     timeout: 20_000,
   });
-  await expect(screen.getByRole("link", pad(1))).toBeVisible();
-  // The order is the column headings': Changed turns round, Name sorts A to Z. No Filter.
+  await expect(screen.getByRole("link", pad(25))).toBeVisible();
+  // The order is the column headings': Changed sorts newest first, Name back to A to Z. No Filter.
   await expect(screen.getByRole("button", "Filter")).toBeHidden();
   await screen.getByRole("link", "Changed").tap();
-  await expect(browser).toHaveURL(/sort=oldest/, { timeout: 20_000 });
-  await expect(screen.getByRole("link", pad(1))).toBeVisible();
-  await expect(screen.getByRole("link", pad(25))).toBeHidden();
+  await expect(browser).toHaveURL(/sort=newest/, { timeout: 20_000 });
+  await expect(screen.getByRole("link", pad(25))).toBeVisible();
+  await expect(screen.getByRole("link", pad(1))).toBeHidden();
   await screen.getByRole("link", "Name").tap();
-  await expect(browser).toHaveURL(/sort=name/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/notes$/, { timeout: 20_000 });
   await expect(screen.getByRole("columnheader", "Name")).toHaveAttribute("aria-sort", "ascending");
 });
 

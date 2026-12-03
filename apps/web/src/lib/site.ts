@@ -393,6 +393,11 @@ export const connectPage = {
     skills:
       "Then the Agent Skills as files, for agents that don't load them from the server (Claude, Claude Code, and VS Code do):",
   },
+  // The one address every agent takes (the public Connect's first section; the dashboard's
+  // Any other agent).
+  oneLine: "Add this address as an MCP server in any agent.",
+  // Connect's step 2: what happens the first time (the same words as `description`).
+  signIn: "The first time your agent uses it, your browser opens to sign in and pick its library.",
   // The dashboard's connect panel (connect-panel.tsx): one line under its title.
   panel:
     "Install it in your agent like this. The first time it uses librocat, your browser opens to sign in.",

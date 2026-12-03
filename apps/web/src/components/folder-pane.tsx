@@ -24,7 +24,7 @@ import {
 } from "@/lib/explorer";
 import { conceptHref, getFolder, getTree } from "@/lib/librocat";
 import { itemHref, waitsWord } from "@/lib/need-words";
-import { conceptDot, dotsFrom, folderDot, waitingAt, waitingFirst } from "@/lib/needs-dots";
+import { conceptDot, dotsFrom, folderDot, waitingAt } from "@/lib/needs-dots";
 import { folderKids } from "@/lib/tree-nodes";
 
 /** What a folder's address carries. */
@@ -47,14 +47,14 @@ export const STATUS_LABEL: Record<string, string> = { draft: "Draft", deprecated
 export const byOf = (r: { by: { name: string | null }; client: string | null }) =>
   [r.by.name, r.client].filter(Boolean).join(", ");
 
-/** What to tell an agent first, while none is connected. */
-const FIRST_PROMPT =
+/** What to tell an agent first, while none is connected (and Connect's "Try it"). */
+export const FIRST_PROMPT =
   "Save to librocat how we deploy: the steps, who approves, and how to roll back.";
-const READER_PROMPT = "Search librocat for how we deploy.";
+export const READER_PROMPT = "Search librocat for how we deploy.";
 
 /**
  * A folder of Concepts, the root too: its folders first (two lines each:
- * the name, and what the folder is for), then its concepts, newest first
+ * the name, and what the folder is for), then its concepts, A to Z as the tree lists them
  * or as a column's name orders them; what it is connected to on the last
  * line. A folder is its list: a concept is read on its own page. What
  * waits for the person is said in words in the Needs you column. A
@@ -68,7 +68,7 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
   if (params.view === "read") redirect(base);
   const top: Crumb = { label: "Concepts", href: path || unfiled ? CONCEPTS : undefined };
   const order = orderOf(params.sort);
-  const { data, error } = await getFolder(path, order, params.after, true);
+  const { data, error } = await getFolder(path, order, params.after);
   if (!data) {
     return (
       <Pane crumbs={[top]}>
@@ -97,9 +97,10 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
   // The dots, from what the tree itself read (lib/needs-dots.ts): the same rows carry one on both sides.
   const dots = dotsFrom(decides && tree ? tree.needs.marks : { concepts: [], folders: [] });
   const waitsHere = (value: string) => waitingAt(dots, value);
-  // The tree lists a folder's newest files: this call read them when it's in that order, from the top.
+  // The tree lists a folder's first files A to Z: this call read them when it's in that order
+  // (the default), from the top.
   const kids =
-    order === "newest" && !params.after
+    order === "title" && !params.after
       ? folderKids(path, data.folders, data.files, data.count)
       : undefined;
   const here = unfiled ? { value: UNFILED, kids } : kids ? { kids } : undefined;
@@ -210,20 +211,10 @@ export async function FolderPane({ path, params }: { path: string; params: Folde
             ],
           }))
       : [];
-  // What waits comes first, folders among folders and files among files (the server sends
-  // waiting concepts first, convex/explorer.ts folder `waiting`); the chosen order inside each.
-  const rowWaits = (r: ListRow) =>
-    r.key.startsWith("added:")
-      ? 1
-      : r.key === "folder:unfiled"
-        ? waiting
-        : r.key.startsWith("folder:")
-          ? waitsHere(folderDot(r.id))
-          : waitsHere(conceptDot(r.id));
-  const rows =
-    path || unfiled
-      ? [...waitingFirst(folders, rowWaits), ...adds, ...files]
-      : waitingFirst([...folders, ...unfiledRow], rowWaits);
+  // One order, the tree's: folders, then files, each as the order says (A to Z unless a column
+  // asks otherwise); what waits keeps its place, its dot lined up with the tree's. A concept
+  // that exists only as a waiting request comes after the files, as in the tree.
+  const rows = path || unfiled ? [...folders, ...files, ...adds] : [...folders, ...unfiledRow];
   // The Needs you column shows on every page while anything here waits, on whichever page it is.
   const anyWaiting = adds.length > 0 || (unfiled ? waiting > 0 : waitsHere(folderDot(path)) > 0);
   if (rows.length === 0) {

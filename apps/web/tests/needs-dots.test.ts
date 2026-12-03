@@ -12,7 +12,7 @@ import { inOrder, waitingIn } from "../convex/explorer";
 import { dirOf, needsByFolder } from "../convex/folders";
 import { routeOf } from "../convex/routing";
 import { UNFILED } from "../src/lib/explorer";
-import { conceptDot, dotsFrom, folderDot, waitingAt, waitingFirst } from "../src/lib/needs-dots";
+import { conceptDot, dotsFrom, folderDot, waitingAt } from "../src/lib/needs-dots";
 import { folderKids } from "../src/lib/tree-nodes";
 
 // The demo's open shelf as the tree's call reads it: the proposals, and the request's edits.
@@ -90,15 +90,6 @@ describe("the green dot, the same on both sides", () => {
     }
   });
 
-  test("waiting rows first, each group in its own order", () => {
-    expect(waitingFirst(["a", "b", "c", "d"], (r) => (r === "c" || r === "a" ? 1 : 0))).toEqual([
-      "a",
-      "c",
-      "b",
-      "d",
-    ]);
-  });
-
   test("the server's waiting-first page: the folder's own waiting concepts, in the list's order", () => {
     const folder = dirOf([...needs.concepts][0] as string);
     expect(waitingIn(folder, needs.concepts).every((id) => dirOf(id) === folder)).toBe(true);
@@ -110,5 +101,23 @@ describe("the green dot, the same on both sides", () => {
     expect(inOrder(docs, "newest").map((d) => d.cid)).toEqual(["a", "b", "c"]);
     expect(inOrder(docs, "oldest").map((d) => d.cid)).toEqual(["c", "b", "a"]);
     expect(inOrder(docs, "name").map((d) => d.cid)).toEqual(["a", "b", "c"]);
+    const named = [
+      { cid: "x/n10", title: "Note 10", _creationTime: 0 },
+      { cid: "x/n2", title: "note 2", _creationTime: 0 },
+      { cid: "x/e", title: "Éclair", _creationTime: 0 },
+      { cid: "x/untitled", _creationTime: 0 },
+    ];
+    expect(inOrder(named, "title").map((d) => d.cid)).toEqual([
+      "x/e",
+      "x/n2",
+      "x/n10",
+      "x/untitled",
+    ]);
+    expect(inOrder(named, "title-desc").map((d) => d.cid)).toEqual([
+      "x/untitled",
+      "x/n10",
+      "x/n2",
+      "x/e",
+    ]);
   });
 });

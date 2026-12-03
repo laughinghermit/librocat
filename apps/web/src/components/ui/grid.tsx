@@ -64,13 +64,18 @@ const CELL = {
    * where the first slot does.
    */
   decide: "w-46 max-md:w-auto",
-  /** What waits for the person on a row, in words ("3 waiting", "A move"). */
-  needs: "w-24",
+  /**
+   * What waits for the person on a row, in words, whole: as wide as its longest
+   * (the dot and "Waiting for approval", "Possible duplicate", "Missed a question",
+   * lib/need-words.ts); the name gives up the room.
+   */
+  needs: "w-44",
   /**
    * What a Needs you item asks: its chip, whole, then a few words ("[Out of date] Edit",
-   * "[Libro is sure] See also"), the words cut past the cap. A phone keeps it, narrower.
+   * "[Libro is sure] Possible duplicate"), wide enough for both whole; only a detail
+   * after them ("Move to …") is cut. A phone keeps the words alone (no chip), whole.
    */
-  what: "w-60 max-md:w-28",
+  what: "w-64 max-md:w-36",
   /** What a History change did: its chip alone ("Updated", "Deleted since"), whole. */
   change: "w-28",
 } as const

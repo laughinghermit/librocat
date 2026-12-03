@@ -21,7 +21,12 @@ type Where = "landing" | "connect";
  * (every library of it: the agent's person picks one when it signs in) or a
  * self-hosted librocat's own.
  */
-type Props = { remote: string; where?: Where };
+type Props = {
+  remote: string;
+  where?: Where;
+  /** Under a tab that already names it (the dashboard's Connect): its line, without its heading. */
+  bare?: boolean;
+};
 
 /** The hero's install: the four coding agents, each its own way. */
 export function CodingTabs({ className }: { className?: string }) {
@@ -47,10 +52,14 @@ export function CodingTabs({ className }: { className?: string }) {
 }
 
 /** The four coding agents, each adding the MCP server at `remote` its own way. */
-export function CodingAgentsCard({ remote, where = "connect" }: Props) {
+export function CodingAgentsCard({ remote, where = "connect", bare }: Props) {
   const agents = codingAgents(remote);
   return (
-    <Section title={connectPage.coding.title} description={connectPage.coding.description}>
+    <Section
+      title={connectPage.coding.title}
+      description={connectPage.coding.description}
+      bare={bare}
+    >
       <Tabs defaultValue={agents[0]?.agent}>
         <TabsList aria-label="Coding agent">
           {agents.map((c) => (
@@ -112,11 +121,11 @@ function AgentSteps({
  * manager, the MCP server into every agent add-mcp finds, then the skills as files for
  * the agents that don't load them from the server.
  */
-export function EveryAgentCard({ remote, where = "connect" }: Props) {
+export function EveryAgentCard({ remote, where = "connect", bare }: Props) {
   const tabs = everyAgentCommands(remote);
   const text = connectPage.everyAgent;
   return (
-    <Section title={text.title} description={text.description}>
+    <Section title={text.title} description={text.description} bare={bare}>
       <Tabs defaultValue={tabs[0]?.pm}>
         <TabsList aria-label="Package manager">
           {tabs.map((t) => (
@@ -147,9 +156,13 @@ export function EveryAgentCard({ remote, where = "connect" }: Props) {
  * Desktop, Grok Bot, each taking the MCP address as a connector, with a line
  * on how it gets the skills.
  */
-export function DesktopAgentsCard({ remote, where = "connect" }: Props) {
+export function DesktopAgentsCard({ remote, where = "connect", bare }: Props) {
   return (
-    <Section title={connectPage.desktop.title} description={connectPage.desktop.description}>
+    <Section
+      title={connectPage.desktop.title}
+      description={connectPage.desktop.description}
+      bare={bare}
+    >
       <Tabs defaultValue={desktopAgents[0].agent}>
         <TabsList aria-label="Desktop agent">
           {desktopAgents.map((d) => (
@@ -174,20 +187,57 @@ export function DesktopAgentsCard({ remote, where = "connect" }: Props) {
 function Section({
   title,
   description,
+  bare = false,
   children,
 }: {
   title: string;
   description: string;
+  bare?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-inner">
       <div className="flex flex-col gap-1">
-        <h3 className="type-heading">{title}</h3>
+        {!bare && <h3 className="type-heading">{title}</h3>}
         <Note>{description}</Note>
       </div>
       {children}
     </div>
+  );
+}
+
+/**
+ * Every way in, as the public Connect page lists them, in one place for the
+ * dashboard's Connect (shadcn's Installation: tabs over the block to copy):
+ * the kind of agent on line tabs (Coding agents, Desktop agents, Any other
+ * agent), then that kind's own agents and steps. Any other agent leads
+ * with the one address every agent takes, as the public page does.
+ */
+export function ConnectWays({ remote }: { remote: string }) {
+  return (
+    <Tabs defaultValue="coding">
+      <TabsList variant="line" aria-label="Kind of agent">
+        <TabsTrigger value="coding">{connectPage.coding.title}</TabsTrigger>
+        <TabsTrigger value="desktop">{connectPage.desktop.title}</TabsTrigger>
+        <TabsTrigger value="other">{connectPage.everyAgent.title}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="coding">
+        <CodingAgentsCard remote={remote} bare />
+      </TabsContent>
+      <TabsContent value="desktop">
+        <DesktopAgentsCard remote={remote} bare />
+      </TabsContent>
+      <TabsContent value="other">
+        <div className="flex flex-col gap-section">
+          <Steps>
+            <Step label={connectPage.oneLine}>
+              <CopyField value={remote} counted={{ method: "mcp", where: "connect" }} />
+            </Step>
+          </Steps>
+          <EveryAgentCard remote={remote} bare />
+        </div>
+      </TabsContent>
+    </Tabs>
   );
 }
 

@@ -14,5 +14,6 @@ test("every row of tabs on Connect has a name", () => {
     "Coding agent",
     "Package manager",
     "Desktop agent",
+    "Kind of agent",
   ]);
 });

@@ -14,6 +14,7 @@
  */
 
 import { THESAURUS_ID } from "@librocat/core/library";
+import { sortByName } from "@librocat/core/order";
 import { ConvexError, v } from "convex/values";
 import { fileKindWords } from "../src/lib/groups";
 import {
@@ -41,9 +42,11 @@ import {
   type FileOrder,
   type Folder,
   filesIn,
+  filesInOrder,
   folderFromIds,
   folderName,
   folderOf,
+  foldersInOrder,
   linksAround,
   MAP_SCAN,
   mapOf,
@@ -71,7 +74,17 @@ function pathArg(path: string | undefined): string {
   return p;
 }
 
-const orderV = v.optional(v.union(v.literal("newest"), v.literal("oldest"), v.literal("name")));
+// "title" and "title-desc" (A to Z, Z to A) added 2026-12-03, "title" the site's default; "name"
+// (by id) kept for tabs opened before 2026-12-03.
+const orderV = v.optional(
+  v.union(
+    v.literal("title"),
+    v.literal("title-desc"),
+    v.literal("newest"),
+    v.literal("oldest"),
+    v.literal("name"),
+  ),
+);
 
 /** Who the signed-in person is here: their role, and whether they decide what waits. */
 async function viewer(ctx: QueryCtx, ws: Doc<"workspaces">) {
@@ -161,10 +174,11 @@ const folderRowOf = (f: Folder, needs: Needs) => ({
 async function topFromShelves(ctx: QueryCtx, ws: Id<"workspaces">) {
   const { shelves, more } = await shelvesOf(ctx, ws);
   return {
-    folders: shelves
-      .filter((s) => s.shelf !== "")
-      .map((s) => ({ path: s.shelf, count: 0, total: s.count, updatedAt: s.updatedAt }))
-      .sort((a, b) => (a.path < b.path ? -1 : 1)),
+    folders: foldersInOrder(
+      shelves
+        .filter((s) => s.shelf !== "")
+        .map((s) => ({ path: s.shelf, count: 0, total: s.count, updatedAt: s.updatedAt })),
+    ),
     capped: more,
   };
 }
@@ -172,9 +186,13 @@ async function topFromShelves(ctx: QueryCtx, ws: Id<"workspaces">) {
 /** The most files the tree lists under one folder; the rest are a "Show all" away, in the pane. */
 export const TREE_FILES = 20;
 
-/** The newest concepts directly in a folder, as the tree lists them under it: at most TREE_FILES. */
+/**
+ * The first concepts directly in a folder A to Z, as the tree lists them
+ * under it (at most TREE_FILES): the pane's default order, so both sides
+ * agree.
+ */
 async function treeFiles(ctx: QueryCtx, ws: Id<"workspaces">, path: string, needs: Needs) {
-  const { docs } = await filesIn(ctx, ws, path, { order: "newest", limit: TREE_FILES });
+  const { docs } = await filesIn(ctx, ws, path, { order: "title", limit: TREE_FILES });
   return docs
     .filter((d) => d.cid !== THESAURUS_ID)
     .map((d) => ({ id: d.cid, title: d.title ?? d.cid, needs: needs.concepts.has(d.cid) }));
@@ -288,11 +306,12 @@ export const tree = mutation({
   },
 });
 
-/** The kinds of files with their names and counts, the most first. Pure. */
+/** The kinds of files with their names and counts, A to Z by name (the one order of names). Pure. */
 export const kindsOf = (counts: Record<string, number>) =>
-  Object.entries(counts)
-    .map(([kind, count]) => ({ kind, label: fileKindWords(kind), count }))
-    .sort((a, b) => b.count - a.count || (a.kind < b.kind ? -1 : 1));
+  sortByName(
+    Object.entries(counts).map(([kind, count]) => ({ kind, label: fileKindWords(kind), count })),
+    (k) => k.label,
+  );
 
 /**
  * One folder ("" for Concepts' root): the way down to it, its folders
@@ -315,24 +334,8 @@ export const waitingIn = (path: string, waiting: Iterable<string>) =>
     .sort()
     .slice(0, WAITING_FIRST);
 
-/** Concepts in a folder's order: newest or oldest change first, or by id. Pure. */
-export function inOrder<T extends { cid: string; updatedAt?: number; _creationTime: number }>(
-  docs: T[],
-  order: FileOrder,
-): T[] {
-  const at = (d: T) => d.updatedAt ?? d._creationTime;
-  return [...docs].sort((a, b) =>
-    order === "name"
-      ? a.cid < b.cid
-        ? -1
-        : a.cid > b.cid
-          ? 1
-          : 0
-      : order === "oldest"
-        ? at(a) - at(b)
-        : at(b) - at(a),
-  );
-}
+/** Concepts in a folder's order (folders.ts filesInOrder). Pure. */
+export const inOrder = filesInOrder;
 
 export const folder = mutation({
   args: {
@@ -351,14 +354,17 @@ export const folder = mutation({
      * The concepts something waits on for the person, first (in `order`),
      * then the rest in `order`: the first page brings them, read by id
      * from the open shelf already read (at most WAITING_FIRST), and no
-     * page repeats them. Added 2026-12-02 (the dashboard's Needs you
-     * column); without it, as before.
+     * page repeats them. Added 2026-12-02; the site stopped sending it
+     * 2026-12-03 (one order, A to Z, as the tree's). Kept for tabs opened
+     * before 2026-12-03; remove it in a later release.
      */
     waiting: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
     const path = pathArg(args.path);
+    // Newest first when none is asked: kept for tabs opened before 2026-12-03, which send none
+    // for that order. The site sends "title" (A to Z) as its default since.
     const order: FileOrder = args.order ?? "newest";
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
@@ -520,33 +526,54 @@ async function branchOf(
 }
 
 /**
- * The kept files, newest first, one kind or all (`limit`, at most 100 a
- * page): each with who added it and how many concepts cite it (up to 100
- * counted), and every kind with its count.
+ * The kept files, one kind or all (`limit`, at most 100 a page), A to Z by
+ * title (`order: "title"`, the site's since 2026-12-03, by `titleKey`; a
+ * file from before without one comes first until migrations.ts
+ * backfillTitleKeys has run) or newest first: each with who added it and
+ * how many concepts cite it (up to 100 counted), and every kind with its
+ * count.
  */
 export const files = mutation({
   args: {
     kind: v.optional(v.string()),
     cursor: v.optional(v.union(v.string(), v.null())),
     limit: v.optional(v.number()),
+    // Added 2026-12-03. Without it, newest first: kept for tabs opened before 2026-12-03.
+    order: v.optional(v.union(v.literal("title"), v.literal("newest"))),
   },
   handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const kind = args.kind?.trim();
-        const q = kind
-          ? c.db
-              .query("sources")
-              .withIndex("by_workspace_kind_updated", (q) =>
-                q.eq("workspaceId", ws._id).eq("kind", kind),
-              )
-          : c.db
-              .query("sources")
-              .withIndex("by_workspace_updated", (q) => q.eq("workspaceId", ws._id));
-        const page = await q
-          .order("desc")
-          .paginate({ cursor: args.cursor ?? null, numItems: pageSize(args.limit) });
+        const az = args.order === "title";
+        const q = az
+          ? kind
+            ? c.db
+                .query("sources")
+                .withIndex("by_workspace_kind_titleKey", (q) =>
+                  q.eq("workspaceId", ws._id).eq("kind", kind),
+                )
+                .order("asc")
+            : c.db
+                .query("sources")
+                .withIndex("by_workspace_titleKey", (q) => q.eq("workspaceId", ws._id))
+                .order("asc")
+          : kind
+            ? c.db
+                .query("sources")
+                .withIndex("by_workspace_kind_updated", (q) =>
+                  q.eq("workspaceId", ws._id).eq("kind", kind),
+                )
+                .order("desc")
+            : c.db
+                .query("sources")
+                .withIndex("by_workspace_updated", (q) => q.eq("workspaceId", ws._id))
+                .order("desc");
+        const page = await q.paginate({
+          cursor: args.cursor ?? null,
+          numItems: pageSize(args.limit),
+        });
         const addedBy = (s: Doc<"sources">) => [
           ...(s.userId ? [`human:${s.userId}`] : []),
           ...(s.client ? [s.client] : []),

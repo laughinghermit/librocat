@@ -94,9 +94,9 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
     ok: true,
   });
   await expect(browser).toHaveURL(/\/dashboard\/concepts$/, { timeout: 20_000 });
-  // A column's heading orders the list.
+  // A column's heading orders the list: A to Z by default, so Name turns it to Z to A.
   expect(await act(browser, [{ ref: "Name", action: "press" }])).toMatchObject({ ok: true });
-  await expect(browser).toHaveURL(/sort=name/, { timeout: 20_000 });
+  await expect(browser).toHaveURL(/sort=name-desc/, { timeout: 20_000 });
   // The search: the agent fills the field and submits it, the Enter it can't press. Free.
   expect(
     await act(browser, [

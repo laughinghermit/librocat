@@ -50,8 +50,3 @@ export function waitingAt(dots: Dots, value: string): number {
 export const folderDot = (path: string) => (path ? `concepts/${path}` : "concepts");
 /** The tree value of a concept. */
 export const conceptDot = (id: string) => `concept:${id}`;
-
-/** Rows with something waiting first, each group in the order it came. Pure. */
-export function waitingFirst<T>(rows: readonly T[], waits: (r: T) => number): T[] {
-  return [...rows.filter((r) => waits(r) > 0), ...rows.filter((r) => waits(r) <= 0)];
-}

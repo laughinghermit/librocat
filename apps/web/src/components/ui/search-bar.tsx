@@ -102,6 +102,8 @@ function SearchField({
   inputRef?: React.Ref<HTMLInputElement>
   inputProps?: React.ComponentProps<typeof AutocompleteInputPrimitive>
 }) {
+  // The field, the ready questions' anchor: they open from its left edge, at least its width.
+  const [field, setField] = React.useState<HTMLDivElement | null>(null)
   return (
     <AutocompletePrimitive
       value={value}
@@ -119,6 +121,7 @@ function SearchField({
       filter={false}
     >
       <div
+        ref={setField}
         data-slot="search-field"
         data-libro={libro ? "" : undefined}
         className="flex h-9 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2.5 text-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 data-libro:border-primary data-libro:ring-3 data-libro:ring-primary/25 max-md:flex-1 md:w-56 lg:w-72 2xl:w-96"
@@ -142,7 +145,11 @@ function SearchField({
         <AutocompleteContentPrimitive
           sideOffset={4}
           align="start"
-          className="scroll-quiet z-50 max-h-(--available-height) w-(--anchor-width) min-w-64 origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none"
+          anchor={field}
+          collisionPadding={8}
+          // As wide as its longest question and its "1 credit", whole on one line: at least the
+          // field's width, at most 28rem, inside the window.
+          className="scroll-quiet z-50 max-h-(--available-height) w-max max-w-[min(28rem,var(--available-width))] min-w-(--anchor-width) origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none"
         >
           <AutocompleteListPrimitive>
             <AutocompleteGroupPrimitive>
@@ -157,7 +164,7 @@ function SearchField({
                   className="relative flex min-h-8 cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground pointer-coarse:min-h-11"
                 >
                   <SparklesIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{s.label}</span>
+                  <span className="min-w-0 truncate whitespace-nowrap">{s.label}</span>
                   {s.hint && (
                     <span className="ml-auto shrink-0 pl-3 text-xs text-muted-foreground">{s.hint}</span>
                   )}
