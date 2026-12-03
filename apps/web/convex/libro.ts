@@ -471,8 +471,8 @@ export const SAME = 0.85;
 //
 // Libro acts on nothing alone: everything it finds waits for a person. An
 // item whose judgment clears the bar Libro would have needed to act alone is
-// marked `sure`, and the dashboard puts those under one Approve all
-// (approveAll with `sure`). The bars are TypeSafe's advice for acting
+// marked `sure` (each is still decided on its own row; approveAll's `sure`
+// is kept only for older tabs). The bars are TypeSafe's advice for acting
 // without a person (well above the 0.7 starting point), checked by
 // probe:judge's cases (judgeCases.ts).
 
