@@ -35,7 +35,6 @@ export const hrefOf = locationHref;
 export const CONCEPTS = "/dashboard/concepts";
 export const NEEDS = "/dashboard/needs";
 export const FILES = "/dashboard/files";
-export const HISTORY = "/dashboard/history";
 export const SEARCH = "/dashboard/search";
 
 /** A folder's address; "" is Concepts' root. */
@@ -68,9 +67,6 @@ export function conceptCrumbs(id: string, title: string): { label: string; href?
     : [{ label: UNFILED_NAME, href: UNFILED_HREF }];
   return [{ label: "Concepts", href: CONCEPTS }, ...way, { label: title }];
 }
-
-/** A concept's folder's address: its own, else Unfiled's. Pure. */
-export const folderOrUnfiledHref = (dir: string) => (dir ? folderHref(dir) : UNFILED_HREF);
 
 /** The folder an id sits in: its part before the last `/`, "" for none (convex/folders.ts dirOf). */
 export function dirOf(id: string): string {

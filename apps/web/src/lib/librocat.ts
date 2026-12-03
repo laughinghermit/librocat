@@ -23,8 +23,6 @@ export type Status = Overview["status"];
 export type Me = NonNullable<FunctionReturnType<typeof api.workspaces.me>>;
 export type IndexCredits = NonNullable<Me["workspace"]>["indexCredits"];
 export type Proposal = Overview["shelf"][number];
-/** A question this week's searches found no answer for (Home). */
-export type Gap = Overview["questions"]["gaps"][number];
 /** A source no concept cites yet (Home). */
 export type Waiting = Overview["waiting"][number];
 export type History = NonNullable<FunctionReturnType<typeof api.dashboard.concept>["history"]>;
@@ -67,9 +65,6 @@ async function mutate<M extends FunctionReference<"mutation">>(
     return { data: null, error: await failure(exc) };
   }
 }
-
-/** Needs you in one counted call: the counts, the review shelf, and this week's questions. */
-export const getOverview = () => mutate(api.dashboard.overview, {});
 
 /** Who is signed in, with their library: once a request, though the layout and the page both ask. */
 export const getMe = cache(() => call(api.workspaces.me, {}));
@@ -207,7 +202,6 @@ export const getHistoryPeriods = (
   of: string | undefined,
   offset: number,
 ) => mutate(api.explorer.historyPeriods, { unit, ...(of ? { of } : {}), offset });
-export type HistoryPeriods = FunctionReturnType<typeof api.explorer.historyPeriods>;
 
 /** A word search over the library's concepts (convex/dashboard.ts library): one counted call, no credit. */
 export const searchLibrary = (query: string) =>
@@ -274,10 +268,6 @@ export function whoWrote(person: string | null, agent: string | null): string {
  */
 export const getConceptPage = (id: string, revision?: string) =>
   mutate(api.dashboard.concept, { id, ...(revision ? { revision } : {}) });
-
-/** One revision of a concept and what it changed from the one before (History, an entry opened). */
-export const getRevision = (id: string, revision: string) =>
-  mutate(api.dashboard.revision, { id, revision });
 
 /** One change request in full (convex/changes.ts request): who asked, how it stands, each change's fields and diff, and what the viewer may do. */
 export const getRequest = (id: string) => call(api.changes.request, { id });
