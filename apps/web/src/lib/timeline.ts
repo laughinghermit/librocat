@@ -5,7 +5,7 @@
  * then one heading a month ("November", "October 2025" with the year only
  * outside the current one). Days are counted in `timeZone`: the page
  * renders in UTC on the server and in the viewer's own zone once loaded
- * (concept-list.tsx useViewerZone), and the rows' times and dates follow
+ * (local-date.tsx useViewerZone), and the rows' times and dates follow
  * the same zone, so a heading and the time under it always agree.
  */
 

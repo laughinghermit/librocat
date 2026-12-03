@@ -105,7 +105,7 @@ it or quieten it.
     people see (its text, or `aria-label` for an icon), with an id from
     `src/lib/agent-policy.ts` spread as `agentMark("…")` (a menu's on its
     trigger). A dashboard link is a `NavLink` (`ui/nav-link.tsx`;
-    `ButtonLink` from `nav-button-link.tsx`, `TabLink`, `Paged`, the tree, a
+    `ButtonLink` from `nav-button-link.tsx`, `Paged`, the tree, a
     grid's rows use it);
     collapsibles and tabs are marked in their wrappers, `SaveField` and
     `ConfirmButton` take a `control`. A new control takes an id from the

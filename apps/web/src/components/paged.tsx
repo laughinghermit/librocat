@@ -239,7 +239,7 @@ export function Paged({
   const from = starts[page - 1] ?? 0;
   const to = starts[page] ?? length;
   const here = withPage(base, param, page + offset);
-  // The way back to this list comes back to this page (back-crumb.tsx).
+  // The way back to this list comes back to this page (explorer.tsx CrumbLink).
   useEffect(() => {
     if (fitting) saveReturn(base, here);
   }, [fitting, base, here]);

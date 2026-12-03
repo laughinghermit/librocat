@@ -1,6 +1,6 @@
 /**
  * Where each list was last (its page), for the breadcrumb back to it
- * (explorer-crumbs.tsx): kept in this tab's sessionStorage only, so nothing
+ * (explorer.tsx CrumbLink): kept in this tab's sessionStorage only, so nothing
  * is asked of the server; a browser that keeps none goes to the list's
  * first page.
  */
