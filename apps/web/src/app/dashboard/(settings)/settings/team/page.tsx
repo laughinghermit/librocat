@@ -1,3 +1,4 @@
+import { sortByName } from "@librocat/core/order";
 import { ConnectedAgents } from "@/components/connected-agents";
 import { ErrorAlert } from "@/components/error-alert";
 import { ShortList } from "@/components/explorer-list";
@@ -5,7 +6,6 @@ import { ConnectTrigger } from "@/components/library-dialogs";
 import { ButtonLink } from "@/components/nav-button-link";
 import { CheckoutButton } from "@/components/plan-cards";
 import { SectionNote, Sections, SettingsSection } from "@/components/section";
-import { SortOrder } from "@/components/sort-order";
 import {
   AddSeat,
   InviteLink,
@@ -43,12 +43,15 @@ const ROLE_LABEL = { admin: "Admin", editor: "Editor", reader: "Reader" } as con
 export default async function TeamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; sort?: string }>;
+  searchParams: Promise<{ page?: string }>;
 }) {
   await requireSession();
-  const [{ data: team, error }, { data: me }, { data: agents }, { page, sort }] = await Promise.all(
-    [getTeam(), getMe(), getAgents(), searchParams],
-  );
+  const [{ data: team, error }, { data: me }, { data: agents }, { page }] = await Promise.all([
+    getTeam(),
+    getMe(),
+    getAgents(),
+    searchParams,
+  ]);
   const plan = me?.workspace?.plan ?? "free";
   const origin = await siteOrigin();
   const shareable = (team?.seats ?? 0) > 1;
@@ -59,13 +62,10 @@ export default async function TeamPage({
   const seatPrice = full && !billedWith ? await getSeatPrice() : null;
   // Its Team ended: they stay listed, and come back with Team (convex/membership.ts pausedIn).
   const paused = team?.members.filter((m) => m.paused).length ?? 0;
-  // Yours first, then your teammates', each last used first (agents.list);
-  // oldest first reverses each, so yours still lead.
+  // Every list of names A to Z (the one order of names): agents by their app, then whose;
+  // members by name; invites by email.
   const all = agents ?? [];
-  const listed =
-    sort === "oldest"
-      ? [...all.filter((a) => a.you).reverse(), ...all.filter((a) => !a.you).reverse()]
-      : all;
+  const listed = sortByName(all, (a) => `${a.app}\u0000${a.person}`);
 
   return (
     <>
@@ -145,7 +145,7 @@ export default async function TeamPage({
                     { label: "Expires", kind: "where" },
                     { label: "", kind: "actions" },
                   ]}
-                  rows={team.invites.map((i) => ({
+                  rows={sortByName(team.invites, (i) => i.email).map((i) => ({
                     key: i.email,
                     href: "",
                     id: i.email,
@@ -185,7 +185,7 @@ export default async function TeamPage({
                 { label: "Agents", kind: "wide" },
                 { label: "Role", kind: "actions", phone: true },
               ]}
-              rows={team.members.map((m) => {
+              rows={sortByName(team.members, (m) => m.name ?? shortWho(m.email)).map((m) => {
                 // A person with no name goes by the part of their email before the @;
                 // the email itself is the row's second line, whole.
                 const called = m.name ?? shortWho(m.email);
@@ -236,19 +236,11 @@ export default async function TeamPage({
             note={all.length === 0 ? "No agent is connected to this library yet." : undefined}
             action={
               <>
-                {all.length > 1 && <SortOrder />}
                 <ConnectTrigger place="section" />
               </>
             }
           >
-            {all.length > 0 && (
-              // A new order starts from its first page: the pager keeps its place otherwise.
-              <ConnectedAgents
-                key={sort === "oldest" ? "oldest" : "newest"}
-                agents={listed}
-                page={Number(page) || 1}
-              />
-            )}
+            {all.length > 0 && <ConnectedAgents agents={listed} page={Number(page) || 1} />}
           </SettingsSection>
         </Sections>
       )}

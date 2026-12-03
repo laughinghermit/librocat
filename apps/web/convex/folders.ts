@@ -22,6 +22,7 @@
  */
 
 import { THESAURUS_ID } from "@librocat/core/library";
+import { sortByName } from "@librocat/core/order";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -184,7 +185,11 @@ export async function aboutOf(ctx: QueryCtx, ws: Id<"workspaces">, f: Folder): P
 /** The most folders one folder lists (the rest: `capped`). */
 export const FOLDERS_MAX = 200;
 
-/** The folders directly inside `parent` ("" for the top), by name: at most `max`, and whether there are more. */
+/**
+ * The folders directly inside `parent` ("" for the top), A to Z
+ * (@librocat/core/order, the one order of names: the tree's, the pane's):
+ * at most `max`, and whether there are more. Read by path, sorted here.
+ */
 export async function childFolders(
   ctx: QueryCtx,
   ws: Id<"workspaces">,
@@ -196,16 +201,22 @@ export async function childFolders(
     .withIndex("by_workspace_parent_path", (q) => q.eq("workspaceId", ws).eq("parent", parent))
     .take(max + 1);
   return {
-    folders: rows.slice(0, max).map(({ path, count, total, updatedAt, about }) => ({
-      path,
-      count,
-      total,
-      updatedAt,
-      ...(about ? { about } : {}),
-    })),
+    folders: foldersInOrder(
+      rows.slice(0, max).map(({ path, count, total, updatedAt, about }) => ({
+        path,
+        count,
+        total,
+        updatedAt,
+        ...(about ? { about } : {}),
+      })),
+    ),
     capped: rows.length > max,
   };
 }
+
+/** Folders A to Z by their own names (the last part of the path), the one order of names. Pure. */
+export const foldersInOrder = <F extends { path: string }>(folders: readonly F[]): F[] =>
+  sortByName(folders, (f) => f.path.slice(f.path.lastIndexOf("/") + 1));
 
 /** One folder's row, or null when nothing is beneath it. */
 export async function folderOf(ctx: QueryCtx, ws: Id<"workspaces">, path: string) {
@@ -223,8 +234,12 @@ export async function folderOf(ctx: QueryCtx, ws: Id<"workspaces">, path: string
 
 // ---- a folder's own concepts ------------------------------------------------
 
-/** The explorer's order of a folder's files: when each last changed, or by id. */
-export type FileOrder = "newest" | "oldest" | "name";
+/**
+ * The explorer's order of a folder's files: A to Z by name ("title", the
+ * site's default since 2026-12-03, and the tree's) or Z to A, when each
+ * last changed, or by id ("name": kept for tabs opened before 2026-12-03).
+ */
+export type FileOrder = "title" | "title-desc" | "newest" | "oldest" | "name";
 
 /** The most files one page holds, and the page when none is asked. */
 export const FILES_MAX = 100;
@@ -236,8 +251,10 @@ export const pageSize = (n: number | undefined) =>
 
 /**
  * One page of the concepts directly in `dir` ("" for the root), by its own
- * index: newest or oldest first, or by id. Convex's cursor (null first).
- * The thesaurus has no `dir`, so it's never here.
+ * index: A to Z or Z to A by name (`titleKey`), newest or oldest first, or
+ * by id. Convex's cursor (null first). The thesaurus has no `dir`, so it's
+ * never here. A concept without a key (written before 2026-12-03, until
+ * migrations.ts backfillTitleKeys has run) comes first A to Z.
  */
 export async function filesIn(
   ctx: QueryCtx,
@@ -247,14 +264,19 @@ export async function filesIn(
 ) {
   const order = opts.order ?? "newest";
   const q =
-    order === "name"
+    order === "title" || order === "title-desc"
       ? ctx.db
           .query("concepts")
-          .withIndex("by_workspace_dir_cid", (q) => q.eq("workspaceId", ws).eq("dir", dir))
-      : ctx.db
-          .query("concepts")
-          .withIndex("by_workspace_dir_updated", (q) => q.eq("workspaceId", ws).eq("dir", dir))
-          .order(order === "newest" ? "desc" : "asc");
+          .withIndex("by_workspace_dir_titleKey", (q) => q.eq("workspaceId", ws).eq("dir", dir))
+          .order(order === "title" ? "asc" : "desc")
+      : order === "name"
+        ? ctx.db
+            .query("concepts")
+            .withIndex("by_workspace_dir_cid", (q) => q.eq("workspaceId", ws).eq("dir", dir))
+        : ctx.db
+            .query("concepts")
+            .withIndex("by_workspace_dir_updated", (q) => q.eq("workspaceId", ws).eq("dir", dir))
+            .order(order === "newest" ? "desc" : "asc");
   const page = await q.paginate({ cursor: opts.cursor ?? null, numItems: pageSize(opts.limit) });
   return { docs: page.page, cursor: page.isDone ? null : page.continueCursor };
 }
@@ -268,11 +290,9 @@ export const UNBUILT_SCAN = 1_000;
  * folders directly inside it with their totals, and its own concepts, in
  * the order asked. Pure, over the docs read.
  */
-export function folderFromIds<D extends { cid: string; updatedAt?: number; _creationTime: number }>(
-  path: string,
-  docs: D[],
-  order: FileOrder = "newest",
-) {
+export function folderFromIds<
+  D extends { cid: string; title?: string; updatedAt?: number; _creationTime: number },
+>(path: string, docs: D[], order: FileOrder = "newest") {
   const kids = new Map<string, Folder>();
   const own: D[] = [];
   for (const d of docs) {
@@ -293,8 +313,23 @@ export function folderFromIds<D extends { cid: string; updatedAt?: number; _crea
     f.updatedAt = Math.max(f.updatedAt, at);
     kids.set(child, f);
   }
+  return { folders: foldersInOrder([...kids.values()]), files: filesInOrder(own, order) };
+}
+
+/**
+ * Concepts in a folder's order, in memory (a library not yet built, the
+ * waiting ones read by id): A to Z or Z to A by name (its title, else its
+ * id, the one order of names), newest or oldest change first, or by id. Pure.
+ */
+export function filesInOrder<
+  D extends { cid: string; title?: string; updatedAt?: number; _creationTime: number },
+>(docs: readonly D[], order: FileOrder): D[] {
+  if (order === "title" || order === "title-desc") {
+    const az = sortByName(docs, (d) => d.title ?? d.cid);
+    return order === "title" ? az : az.reverse();
+  }
   const when = (d: D) => d.updatedAt ?? d._creationTime;
-  own.sort((a, b) =>
+  return [...docs].sort((a, b) =>
     order === "name"
       ? a.cid < b.cid
         ? -1
@@ -303,8 +338,6 @@ export function folderFromIds<D extends { cid: string; updatedAt?: number; _crea
           : 0
       : (when(a) - when(b)) * (order === "newest" ? -1 : 1),
   );
-  const folders = [...kids.values()].sort((a, b) => (a.path < b.path ? -1 : 1));
-  return { folders, files: own };
 }
 
 // ---- folders as graph nodes -------------------------------------------------
@@ -398,7 +431,7 @@ export const CONNECTED_MAX = 20;
 /**
  * The folders an open one is connected to, both ways, from the pairs with
  * one end beneath it and the other outside: each other end as it shows from
- * there (shownFrom), counts summed, the most first. The root has none (nothing
+ * there (shownFrom), counts summed: the most connected, A to Z by name. The root has none (nothing
  * is outside it). Pure.
  */
 export function connectedOf(open: string, rows: FolderLink[], max = CONNECTED_MAX) {
@@ -414,10 +447,12 @@ export function connectedOf(open: string, rows: FolderLink[], max = CONNECTED_MA
     const other = shownFrom(open, end);
     by.set(other, (by.get(other) ?? 0) + r.count);
   }
-  return [...by.entries()]
+  // The most connected `max`, shown A to Z by name (the one order of names), each its count.
+  const most = [...by.entries()]
     .map(([path, count]) => ({ path, name: folderName(path), count }))
     .sort((a, b) => b.count - a.count || (a.path < b.path ? -1 : 1))
     .slice(0, max);
+  return sortByName(most, (f) => f.name);
 }
 
 /** The most pair rows one read of a folder's links takes, each way. */

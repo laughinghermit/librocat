@@ -1,5 +1,7 @@
 "use client";
 
+import { sortByName } from "@librocat/core/order";
+
 import { ChevronsUpDown, Library, Plug, Plus, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -127,7 +129,8 @@ export function LibrarySwitcher({
           }}
         >
           <DropdownMenuLabel>Libraries</DropdownMenuLabel>
-          {libraries.map((l) => (
+          {/* A to Z by name, the one order of names. */}
+          {sortByName(libraries, (l) => l.name).map((l) => (
             <DropdownMenuRadioItem key={l.id} value={l.id} closeOnSelect>
               <Library />
               <span className="min-w-0 flex-1">{l.name}</span>

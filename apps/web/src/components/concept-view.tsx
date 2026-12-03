@@ -1,5 +1,6 @@
 import { sentenceOf } from "@librocat/core/history";
 import { CONCEPT_SOFT_LIMIT } from "@librocat/core/library";
+import { sortByName } from "@librocat/core/order";
 import { FileText, Paperclip } from "lucide-react";
 import { cache } from "react";
 import { ConceptBody } from "@/components/concept-body";
@@ -105,16 +106,18 @@ export function ConceptFacts({ id, page, tz }: { id: string; page: Page; tz?: nu
   const graph = page.graph;
   const titleOf = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.title || nid;
   const exists = (nid: string) => graph?.nodes.find((n) => n.id === nid)?.exists ?? true;
-  // One list of the concepts it is tied to, whichever way the link runs, each named once:
-  // what it links to first, then what links to it.
-  const related = [
-    ...new Set(
-      (graph?.edges ?? [])
-        .filter((e) => e.src === id || e.dst === id)
-        .sort((a, b) => Number(b.src === id) - Number(a.src === id))
-        .map((e) => (e.src === id ? e.dst : e.src)),
-    ),
-  ].filter((nid) => nid !== id);
+  // One list of the concepts it is tied to, whichever way the link runs, each named once,
+  // A to Z by title (the one order of names).
+  const related = sortByName(
+    [
+      ...new Set(
+        (graph?.edges ?? [])
+          .filter((e) => e.src === id || e.dst === id)
+          .map((e) => (e.src === id ? e.dst : e.src)),
+      ),
+    ].filter((nid) => nid !== id),
+    titleOf,
+  );
   const revisions = page.history?.revisions ?? [];
   const read = page.revision ?? null;
   // The version shown: the one read, else the newest.
@@ -186,13 +189,14 @@ export function ConceptFacts({ id, page, tz }: { id: string; page: Page; tz?: nu
       </Facts>
     );
   }
-  // In one order everywhere: tags, sources, related, versions. A part with nothing is left out.
+  // In one order everywhere: tags, sources, related, versions; inside each, names A to Z and
+  // versions newest first. A part with nothing is left out.
   return (
     <Facts stacked>
       {concept.tags.length > 0 && (
         <Fact name="Tags">
           <span className="flex flex-wrap gap-1.5">
-            {concept.tags.map((tag) => (
+            {sortByName(concept.tags, (t) => t).map((tag) => (
               <Badge key={tag} variant="outline">
                 {tag}
               </Badge>
@@ -209,7 +213,7 @@ export function ConceptFacts({ id, page, tz }: { id: string; page: Page; tz?: nu
       {concept.stored_sources.length > 0 && (
         <Fact name="Sources">
           <FactList>
-            {concept.stored_sources.map((s) => (
+            {sortByName(concept.stored_sources, (s) => s.title).map((s) => (
               <FactRow key={s.id} href={fileHref(s.id)} title={s.title} icon={<Paperclip />} />
             ))}
           </FactList>

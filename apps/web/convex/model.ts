@@ -69,6 +69,7 @@ import {
   thesaurusFrom,
   withTerm,
 } from "@librocat/core/library";
+import { titleKey } from "@librocat/core/order";
 import { normalizeCite, parseSourceRef, sourceCite } from "@librocat/core/sources";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -1880,8 +1881,9 @@ async function writeRow(
     // client).
     updatedAt: Date.now(),
     catalogStem: catalogStemOf({ title: args.title, description: args.description, tags }),
-    // Its folder, for the explorer's listing by folder (folders.ts).
+    // Its folder, for the explorer's listing by folder (folders.ts), A to Z by its name.
     dir: dirField(cid),
+    titleKey: titleKey(args.title ?? cid),
   };
   // Automatic indexation: catalog what the writer left blank. One job per
   // concept at a time — a second write while a job is in flight must not
@@ -2779,7 +2781,14 @@ export async function rename(
   const pin = new Map(row.links.map((l) => [l, l === oldId ? newId : l] as const));
   const body = retargetLinks(own?.body ?? "", oldId, pin).body;
   const links = extractLinks(body, newId);
-  await ctx.db.patch(row._id, { cid: newId, links, updatedAt: Date.now(), dir: dirField(newId) });
+  await ctx.db.patch(row._id, {
+    cid: newId,
+    links,
+    updatedAt: Date.now(),
+    dir: dirField(newId),
+    // Named by its id when it has no title: its place A to Z moves with it.
+    ...(row.title ? {} : { titleKey: titleKey(newId) }),
+  });
   if (own) {
     await ctx.db.patch(own._id, { cid: newId, body, ...searchFieldsOf({ ...row, body }) });
   }

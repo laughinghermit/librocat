@@ -66,6 +66,17 @@ run("the calls of sites deployed before 2026-12-03 still succeed", async () => {
   });
   expect(read.files.map((f) => f.id)).toContain("notes/compat");
 
+  // A folder with what waits first (`waiting`, no longer sent since 2026-12-03, A to Z) and no
+  // order (newest, the default kept for those tabs); the files without one (the same).
+  const waiting = await client.mutation(api.explorer.folder, {
+    path: "notes",
+    cursor: null,
+    waiting: true,
+  });
+  expect(waiting.files.map((f) => f.id)).toContain("notes/compat");
+  const files = await client.mutation(api.explorer.files, { cursor: null, limit: 5 });
+  expect(Array.isArray(files.files)).toBe(true);
+
   // History's day read as one day (by year, month, week and day since 2026-12-02): `day` is still
   // taken, and the new read by span finds the same change, with its years for the tree.
   const today = new Date().toISOString().slice(0, 10);

@@ -248,19 +248,19 @@ export function ExplorerShell({
                       // Settings: where this is, and nothing else. The section's name is the screen's heading.
                       <PaneBar crumbs={[{ label: "Settings" }, { label: settings.label }]} bare />
                     ) : (
-                      <PaneBar crumbs={[{ label: pageName(pathname) }]} file />
+                      // Connect, like Settings: its name is the screen's heading. New library
+                      // has its own.
+                      <PaneBar
+                        crumbs={[{ label: pageName(pathname) }]}
+                        file={!pathname.startsWith("/dashboard/connect")}
+                      />
                     )}
                     <main className="scroll-quiet min-h-0 flex-1 md:overflow-y-auto">
-                      {settings || pathname === "/dashboard/library/new" ? (
-                        // Settings and New library sit in the pane's one container, as lists and
-                        // documents do: the same edges as the header row's content.
-                        <div className="px-4 pb-16 md:pr-2">
-                          <div className="pane-block">{children}</div>
-                        </div>
-                      ) : (
-                        // Connect's page keeps its own frame (left as it is until asked).
-                        <div className="frame pb-16">{children}</div>
-                      )}
+                      {/* Settings, Connect and New library sit in the pane's one container, as
+                      lists and documents do: the same edges as the header row's content. */}
+                      <div className="px-4 pb-16 md:pr-2">
+                        <div className="pane-block">{children}</div>
+                      </div>
                     </main>
                   </>
                 )}

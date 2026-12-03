@@ -130,8 +130,8 @@ function actionsOf(p: Need, back: string, next: string | null): [NeedAction, ...
 
 /**
  * Needs you, one flat list as an IDE's source control shows its changes
- * (docs/design.md, "Needs you"): what the person decides, change requests
- * first, then merges, what to confirm, what to retire. Each row says each
+ * (docs/design.md, "Needs you"): what the person decides, its kinds A to
+ * Z (change requests, what to confirm, merges, what to retire). Each row says each
  * thing once: its concept (Name), the ask (What), its folder, since when,
  * and its decision. `slug` (`?kind=`) narrows it to one kind, the tree's
  * row for it: a person's kind lists all of it, with who decides where one
@@ -218,10 +218,16 @@ export async function NeedsPane({
   const agentList = named === AGENT_GROUP;
   const viewer = { decides, reader, agentList };
   // The ask in a few words, and why in its tooltip: Libro's reason, or the note it answers.
-  // A chip ("Out of date", "Libro is sure") leads it, whole; the words after it are cut.
+  // A chip ("Out of date", "Libro is sure") leads it; chip and words are whole (a phone drops the chip).
   const what = (text: string, why?: string | null, chip?: string | null) => (
+    // The chip and the kind's words are whole or absent: a phone leaves the chip out. Only a
+    // detail past the words ("Move to deploys/…") is ever cut.
     <span key="what" title={why || undefined} className="flex min-w-0 items-center gap-2">
-      {chip && <Badge variant="outline">{chip}</Badge>}
+      {chip && (
+        <span className="flex shrink-0 max-md:hidden">
+          <Badge variant="outline">{chip}</Badge>
+        </span>
+      )}
       <span className="truncate">{text}</span>
     </span>
   );
@@ -289,7 +295,7 @@ export async function NeedsPane({
     };
   };
 
-  // The list's order: change requests, merges, what to confirm, what to retire.
+  // The list's order: its kinds A to Z, as the tree lists them (lib/explorer.ts NEED_GROUPS).
   const person = NEED_GROUPS.flatMap((g) =>
     data.items.filter((p) => p.route === "person" && p.group === g.group),
   );

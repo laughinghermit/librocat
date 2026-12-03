@@ -124,9 +124,9 @@ const kindNode = (slug: string, name: string, count: number, dot: boolean): Tree
 
 /**
  * Needs you's kinds, as the tree lists them: the tree shows groups, the
- * pane shows items. Each kind with something in it, in the list's order
- * (change requests, merges, what to confirm, what to retire), then what
- * waits for an agent; a green dot on a kind the person decides (`decides`),
+ * pane shows items. Each kind with something in it, A to Z as the list
+ * shows them (Change requests, Confirm, Merges, Retire, then Waiting for
+ * your agent); a green dot on a kind the person decides (`decides`),
  * never on an agent's. From counts a call already read (convex/explorer.ts
  * tree, needs): `groups`, each kind's; `agent`, what waits for an agent.
  */
@@ -159,7 +159,7 @@ export const kindNodes = (kinds: { kind: string; label: string; count: number }[
     branch: k.count > 0,
   }));
 
-/** One kind's first files, newest first. */
+/** One kind's first files, A to Z (convex/explorer.ts files, `order: "title"`). */
 export function fileKids(kind: string, data: Files): Kids {
   const total = data.kinds.find((k) => k.kind === kind)?.count ?? data.files.length;
   const files = data.files.map(

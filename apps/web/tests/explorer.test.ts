@@ -206,25 +206,32 @@ describe("links from before the explorer", () => {
 });
 
 describe("a column's order", () => {
-  test("newest first unless the address says", () => {
-    expect(orderOf(undefined)).toBe("newest");
-    expect(orderOf("name")).toBe("name");
-    expect(orderOf("sideways")).toBe("newest");
+  test("A to Z unless the address says", () => {
+    expect(orderOf(undefined)).toBe("title");
+    expect(orderOf("name")).toBe("title");
+    expect(orderOf("name-desc")).toBe("title-desc");
+    expect(orderOf("newest")).toBe("newest");
+    expect(orderOf("oldest")).toBe("oldest");
+    expect(orderOf("sideways")).toBe("title");
   });
 
-  test("Name sorts A to Z and back; Changed flips", () => {
-    expect(sortOf("name", "newest")).toEqual({ next: "name", direction: null });
-    expect(sortOf("name", "name")).toEqual({ next: "newest", direction: "ascending" });
+  test("Name flips A to Z and Z to A; Changed flips newest and oldest", () => {
+    expect(sortOf("name", "title")).toEqual({ next: "title-desc", direction: "ascending" });
+    expect(sortOf("name", "title-desc")).toEqual({ next: "title", direction: "descending" });
+    expect(sortOf("name", "newest")).toEqual({ next: "title", direction: null });
+    expect(sortOf("changed", "title")).toEqual({ next: "newest", direction: null });
     expect(sortOf("changed", "newest")).toEqual({ next: "oldest", direction: "descending" });
     expect(sortOf("changed", "oldest")).toEqual({ next: "newest", direction: "ascending" });
-    expect(sortOf("changed", "name")).toEqual({ next: "newest", direction: null });
   });
 
   test("a new order starts from the first page", () => {
-    expect(withOrder("/dashboard/folders/a?page=3&after=x&from=4", "name")).toBe(
-      "/dashboard/folders/a?sort=name",
+    expect(withOrder("/dashboard/folders/a?page=3&after=x&from=4", "newest")).toBe(
+      "/dashboard/folders/a?sort=newest",
     );
-    expect(withOrder("/dashboard/folders/a?sort=name", "newest")).toBe("/dashboard/folders/a");
+    expect(withOrder("/dashboard/folders/a", "title-desc")).toBe(
+      "/dashboard/folders/a?sort=name-desc",
+    );
+    expect(withOrder("/dashboard/folders/a?sort=newest", "title")).toBe("/dashboard/folders/a");
   });
 });
 

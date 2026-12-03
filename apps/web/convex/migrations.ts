@@ -12,11 +12,13 @@
  *   pnpm exec convex run migrations:countSourceKinds     (and --prod)
  *   pnpm exec convex run migrations:backfillFolders      (and --prod)
  *   pnpm exec convex run migrations:backfillRecordedAt   (and --prod)
+ *   pnpm exec convex run migrations:backfillTitleKeys    (and --prod)
  *
  * ./librocat runs them after every deploy (packages/cli/src/start.ts).
  */
 
 import { normalType } from "@librocat/core/library";
+import { titleKey } from "@librocat/core/order";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
@@ -454,5 +456,60 @@ export const backfillRecordedAt = internalMutation({
     }
     console.log(JSON.stringify({ backfillRecordedAt: { filled, more: !page.isDone } }));
     return { filled, more: !page.isDone };
+  },
+});
+
+/**
+ * Each concept's and kept file's name sort key (@librocat/core/order
+ * titleKey), for rows written before 2026-12-03: until this has run, a
+ * row without one sorts first in its folder or kind. Concepts first, then
+ * sources, 500 a run, each run scheduling the next.
+ */
+export const backfillTitleKeys = internalMutation({
+  args: {
+    table: v.optional(v.union(v.literal("concepts"), v.literal("sources"))),
+    cursor: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, { table = "concepts", cursor }) => {
+    let filled = 0;
+    let isDone: boolean;
+    let next: string;
+    if (table === "concepts") {
+      const page = await ctx.db
+        .query("concepts")
+        .paginate({ cursor: cursor ?? null, numItems: 500 });
+      for (const c of page.page) {
+        const key = titleKey(c.title ?? c.cid);
+        if (c.titleKey === key) continue;
+        await ctx.db.patch(c._id, { titleKey: key });
+        filled += 1;
+      }
+      ({ isDone, continueCursor: next } = page);
+    } else {
+      const page = await ctx.db
+        .query("sources")
+        .paginate({ cursor: cursor ?? null, numItems: 500 });
+      for (const s of page.page) {
+        const key = titleKey(s.title);
+        if (s.titleKey === key) continue;
+        await ctx.db.patch(s._id, { titleKey: key });
+        filled += 1;
+      }
+      ({ isDone, continueCursor: next } = page);
+    }
+    const more = !isDone || table === "concepts";
+    if (!isDone) {
+      await ctx.scheduler.runAfter(0, internal.migrations.backfillTitleKeys, {
+        table,
+        cursor: next,
+      });
+    } else if (table === "concepts") {
+      await ctx.scheduler.runAfter(0, internal.migrations.backfillTitleKeys, {
+        table: "sources",
+        cursor: null,
+      });
+    }
+    console.log(JSON.stringify({ backfillTitleKeys: { table, filled, more } }));
+    return { table, filled, more };
   },
 });

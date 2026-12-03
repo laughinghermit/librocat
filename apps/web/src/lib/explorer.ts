@@ -78,7 +78,9 @@ export function dirOf(id: string): string {
 export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /**
- * Needs you's kinds, in the order its one list shows them: the server's
+ * Needs you's kinds, A to Z by their words (the one order of names, as
+ * the tree and the list show them; "Waiting for your agent", AGENT_GROUP,
+ * after them, also A to Z): the server's
  * name, the address's (`?kind=`), the kind's word in the list's Kind
  * column, and the words of a list narrowed to it.
  */
@@ -90,16 +92,16 @@ export const NEED_GROUPS = [
     line: "Changes waiting for someone who can approve them",
   },
   {
-    group: "check_merge",
-    slug: "merges",
-    label: "Merges",
-    line: "Two concepts that say the same thing, with one text drafted from both",
-  },
-  {
     group: "confirm",
     slug: "confirm",
     label: "Confirm",
     line: "What Libro found: review dates, see-also links, tags, where a concept belongs",
+  },
+  {
+    group: "check_merge",
+    slug: "merges",
+    label: "Merges",
+    line: "Two concepts that say the same thing, with one text drafted from both",
   },
   {
     group: "retire",
@@ -371,21 +373,32 @@ export function legacyHref(pathname: string, q: Query = {}): string | null {
 
 // ---- lists ------------------------------------------------------------------
 
-/** A list's order, as `?sort=` names it: newest first when it names none. */
-export type Order = "newest" | "oldest" | "name";
+/**
+ * A list's order, as `?sort=` names it: A to Z by name when it names none
+ * (the tree's order, the one order of names: @librocat/core/order), Z to A
+ * (`name-desc`), newest or oldest change first. `?sort=name`, from before
+ * 2026-12-03, is A to Z.
+ */
+export type Order = "title" | "title-desc" | "newest" | "oldest";
 export const orderOf = (sort: string | undefined): Order =>
-  sort === "oldest" || sort === "name" ? sort : "newest";
+  sort === "oldest" || sort === "newest" ? sort : sort === "name-desc" ? "title-desc" : "title";
 
 /**
- * What pressing a column's name does to the order: Name sorts A to Z, and
- * pressed again goes back to newest; Changed flips newest and oldest. The
- * column in force says which way its arrow points. Pure.
+ * What pressing a column's name does to the order: Name flips A to Z and
+ * Z to A (A to Z from any other order); Changed flips newest and oldest
+ * (newest first from any other). The column in force says which way its
+ * arrow points. Pure.
  */
 export function sortOf(column: "name" | "changed", order: Order) {
   if (column === "name") {
     return {
-      next: order === "name" ? ("newest" as Order) : ("name" as Order),
-      direction: order === "name" ? ("ascending" as const) : null,
+      next: order === "title" ? ("title-desc" as Order) : ("title" as Order),
+      direction:
+        order === "title"
+          ? ("ascending" as const)
+          : order === "title-desc"
+            ? ("descending" as const)
+            : null,
     };
   }
   return {
@@ -399,11 +412,11 @@ export function sortOf(column: "name" | "changed", order: Order) {
   };
 }
 
-/** `href` in `order`, from its first page. Pure. */
+/** `href` in `order`, from its first page: no `?sort=` for A to Z. Pure. */
 export function withOrder(href: string, order: Order): string {
   const url = new URL(href, "http://x");
   for (const k of ["sort", "page", "after", "from"]) url.searchParams.delete(k);
-  if (order !== "newest") url.searchParams.set("sort", order);
+  if (order !== "title") url.searchParams.set("sort", order === "title-desc" ? "name-desc" : order);
   return `${url.pathname}${url.search}`;
 }
 

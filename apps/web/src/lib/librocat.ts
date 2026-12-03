@@ -8,7 +8,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { api } from "../../convex/_generated/api";
 import { getToken } from "./auth-server";
-import { placeOf, tzOf, wayAbove } from "./explorer";
+import { type Order, placeOf, tzOf, wayAbove } from "./explorer";
 import { configuredOrigin } from "./oauth";
 import { failure } from "./skew";
 
@@ -146,29 +146,22 @@ async function paintArgs() {
 export type Tree = FunctionReturnType<typeof api.explorer.tree>;
 
 /** One folder: its folders, a page of its concepts, what it's connected to. One counted call. */
-export const getFolder = (
-  path: string,
-  order: "newest" | "oldest" | "name",
-  cursor?: string,
-  /** What waits for the person first (convex/explorer.ts folder `waiting`). */
-  waiting = false,
-) =>
-  mutate(api.explorer.folder, {
-    path,
-    order,
-    cursor: cursor ?? null,
-    limit: 100,
-    ...(waiting ? { waiting: true } : {}),
-  });
+export const getFolder = (path: string, order: Order, cursor?: string) =>
+  mutate(api.explorer.folder, { path, order, cursor: cursor ?? null, limit: 100 });
 export type Folder = FunctionReturnType<typeof api.explorer.folder>;
 
 /** The folders inside one, for opening a branch of the tree. One counted call. */
 export const getChildren = (path: string, files = false) =>
   mutate(api.explorer.children, { path, ...(files ? { files: true } : {}) });
 
-/** The kept files, one kind or all, newest first. One counted call. */
+/** The kept files, one kind or all, A to Z by title (as the tree lists them). One counted call. */
 export const getFiles = (kind?: string, cursor?: string, limit = 100) =>
-  mutate(api.explorer.files, { ...(kind ? { kind } : {}), cursor: cursor ?? null, limit });
+  mutate(api.explorer.files, {
+    ...(kind ? { kind } : {}),
+    cursor: cursor ?? null,
+    limit,
+    order: "title",
+  });
 export type Files = FunctionReturnType<typeof api.explorer.files>;
 
 /** Needs you: its groups, what waits for an agent, and the items (one group's, when named). One counted call. */

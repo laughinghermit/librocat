@@ -24,10 +24,7 @@ export default function PublicConnectPage() {
   return (
     <SitePage wide title="Connect an agent" lede={connectPage.description}>
       <Sections>
-        <Section
-          title="One line, every agent"
-          description="Add this address as an MCP server in any agent."
-        >
+        <Section title="One line, every agent" description={connectPage.oneLine}>
           <CopyField value={MCP_URL} counted={{ method: "mcp", where: "landing" }} />
         </Section>
         <Section title="Step by step" description="Each agent's own way to add it.">

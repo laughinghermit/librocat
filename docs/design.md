@@ -136,8 +136,8 @@ it or quieten it.
 
 | What | Class or token | Use |
 | --- | --- | --- |
-| Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | The public header, footer and sections, Connect's page. The explorer takes the window's whole width instead |
-| Pane container | `pane-block` (`--container-pane`, 80rem, centred, at least 2rem from the pane’s edges from `md`) | The dashboard pane's one container: the header row's content, every list, every document, Settings and New library (Connect's page keeps `frame`). The breadcrumb's left edge is the list's and the document's; Add's right edge is theirs; the search is centred in it. Below 80rem + 2rem it fills the pane inside its 16px padding. Only the header row's hairline spans the pane |
+| Page width | `frame` (75rem, 16px gutter, 24px from `sm`) | The public header, footer and sections, the public Connect page. The explorer takes the window's whole width instead |
+| Pane container | `pane-block` (`--container-pane`, 80rem, centred, at least 2rem from the pane’s edges from `md`) | The dashboard pane's one container: the header row's content, every list, every document, Settings, Connect and New library. The breadcrumb's left edge is the list's and the document's; Add's right edge is theirs; the search is centred in it. Below 80rem + 2rem it fills the pane inside its 16px padding. Only the header row's hairline spans the pane |
 | Reading width | `max-w-reading` (40rem) | Prose: an opened concept's text, legal pages, a section's note |
 | Form width | `max-w-form` (22rem) | The auth column, a single-field form (`SaveField`) |
 | Between sections | `gap-section`, `py-section`, `pt-section` (2rem) | Under a header, between sections, between a body and its sections |
@@ -374,10 +374,8 @@ Buttons in one row are one size.
   root down to the file on either side. A concept that exists only as
   a waiting request carries its letter (A) in the same places. The tree
   still has no counts: they're in its rows' names for a screen reader
-  and in the list's words. In a folder, what waits comes first, folders
-  among folders and files among files, then the chosen order inside
-  each (the server brings a folder's waiting concepts on its first page,
-  `folder` `waiting`); nothing says "waiting first". The Needs you
+  and in the list's words. What waits keeps its place in the one order
+  (below), so the dots line up row for row on both sides. The Needs you
   column shows on every page while anything in the folder waits, on
   whichever page. A
   concept's open page leads its notice with the same dot ("● A change
@@ -389,14 +387,18 @@ Buttons in one row are one size.
   `who`, `actions`), so a heading sits over its cells in every list. The
   name is the one flexible column, taking all the width the others
   leave; every other column is as wide as its widest content, capped (a
-  date 6rem, What 15rem, a change's chip 7rem, Where 9rem, By 10rem), so
-  a wide pane gives the name the room (about 22rem in Needs you at
+  date 6rem, What 16rem, a change's chip 7rem, Where 9rem, By 10rem), so
+  a wide pane gives the name the room (about 21rem in Needs you at
   1280). As the list narrows (a container query on the list, not the
   window), a folder's path (Needs you's Where) goes first (under 72rem),
   then By (56rem), then the other Where columns (48rem), then the date
-  (42rem). A chip is whole or absent, never cut: Needs you's one chip
-  ("Out of date", "Libro is sure") leads its What cell before the short
-  ask, History's ("Updated", "Created", "Deleted since") is its What
+  (42rem). A chip or status label is whole or absent, never cut: Needs
+  you's one chip ("Out of date", "Libro is sure") leads its What cell
+  before the short ask, both whole (What is 16rem; a phone keeps the
+  words, 9rem, and leaves the chip out; only a detail after them, "Move
+  to …", may be cut); a folder's Needs you column (11rem) holds its
+  longest words whole ("● Waiting for approval", "● Possible
+  duplicate"); History's ("Updated", "Created", "Deleted since") is its What
   cell alone, and a status chip beside a name goes when the list is
   under 42rem. A cut name says all of itself in its tooltip. A column no row fills is
   left out. `GridColumn` is a heading, and a link when the list sorts by
@@ -442,8 +444,8 @@ Buttons in one row are one size.
 
 - `Section`: two columns from `md`: the name and at most one short line
   (or one link) on the left; on the right a one-line `note`, an `action`
-  beside it, then the controls. One column on a phone. Connect's page
-  and the public pages use it.
+  beside it, then the controls. One column on a phone. The public pages
+  use it.
 - **Settings follows shadcn's Field anatomy** (`section.tsx` on
   `ui/field.tsx`). `SettingsSection` is a `FieldSet`: its legend is the
   section's heading (`type-heading`), then at most one muted line (the
@@ -509,8 +511,24 @@ icon column: library, users, credit card, user; the same selected look),
 header row is the breadcrumb alone ("Settings › Team", no search, Add or
 Connect), and the page has no title or tabs of its own: it starts with
 the section's parts, each a legend over its fields (`SettingsSection`,
-`SettingRow`). Connect's page and New library sit in the pane under a
-header row that names them.
+`SettingRow`). New library sits in the pane under a header row that
+names it.
+
+**Connect** (`/dashboard/connect`) is a page of Settings' kind, in the
+same container: the header row's "Connect" is its heading (no title of
+its own, no serif), then three numbered steps (shadcn's Steps: each
+`SettingsSection` with `step`, its number in a small circle before its
+legend) and one more part. 1, Add librocat to your agent: the kind of
+agent on line tabs (Coding agents, Desktop agents, Any other agent),
+then that kind's agents on pill tabs over the block to copy (shadcn's
+Installation: tabs over a code block with its copy button), the same
+cards and the same commands as the public `/connect` (`connect-cards.tsx`
+on `site.ts`, one source; Any other agent leads with the one address).
+2, Sign in: one line, what happens the first time. 3, Try it: one
+prompt to copy (first-run's). Then Connected agents: whether one has
+connected, and Settings › Team, where they're listed. The Connect dialog
+keeps its one row of agents (`connect-panel.tsx`). On a phone the steps
+stack and a block to copy scrolls inside itself.
 
 **One container.** Everything in the pane sits in one centred container
 (`pane-block`, 80rem): the header row's content, lists (Needs you, a
@@ -558,7 +576,25 @@ Links from before the explorer (`?tab=`, `?shelf=`, `/dashboard/review`,
 `/dashboard/libro/<id>`, `/dashboard/sources/<id>`) redirect to these
 (`legacyHref`); the old filter keys are ignored.
 
-**A folder** lists its folders first, then its files, newest first. Its
+**One order of names.** Everything that is a list of names is A to Z,
+the same in the tree and the pane: case ignored, accents folded, numbers
+by value ("api2" before "api10"; `@librocat/core/order`, one function,
+stored as `titleKey` where an index pages it). A folder lists its
+folders, then its files, each A to Z, Unfiled last at the root; a
+concept that exists only as a waiting request comes after the files, on
+both sides. Name's heading shows the order (ascending) and flips it to Z
+to A, Changed sorts newest and oldest, for that visit; the tree stays A
+to Z. Files' kinds and the files in each, Needs you's kinds (Change
+requests, Confirm, Merges, Retire, Waiting for your agent), a concept's
+tags, sources and related concepts, a folder's "Connected to", the
+libraries, Settings › Team's members, agents (by app, then whose) and
+invites are A to Z too. Not A to Z, on purpose: the four roots (fixed),
+History and its periods and a concept's versions (newest first), Needs
+you's items within a kind, search results (by match), roles (Admin,
+Editor, Reader: a rank), pagers, the agent tabs and the ready questions
+(authored order).
+
+**A folder** lists its folders first, then its files, A to Z. Its
 columns are its root's:
 
 | Root | Columns |
@@ -729,7 +765,10 @@ toggle (a sparkle and its words): pressed, it fills green, the field's
 ring turns green, its placeholder is "Ask Libro about this library",
 "1 credit" replaces the keys, and Enter asks Libro. The empty field
 then offers four ready questions in a small list under it ("Where is…"
-only starts the sentence); choosing one asks it. The mode is never
+only starts the sentence), as wide as its longest question and "1
+credit", each whole on one line (at least the field's width, at most
+28rem, from the field's left edge, inside the window); choosing one asks
+it. The mode is never
 guessed from the words, and goes back to Search after asking and on any
 move, so nobody spends a credit by accident. Pressing Ask Libro again,
 or Escape in the empty field, goes back to Search. Escape clears the

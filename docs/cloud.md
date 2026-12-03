@@ -253,11 +253,12 @@ person makes (access, billing, approvals).
   library's button; the header row shows it, green, only until an agent
   has connected (`explorer.tree`'s `agentConnected`). The tree has four
   roots: **Needs you** (its count is what the person decides; opened,
-  its kinds, Change requests, Merges, Confirm, Retire and Waiting for
-  your agent, only those with something in them, from `explorer.tree`'s
+  its kinds A to Z, Change requests, Confirm, Merges, Retire and Waiting
+  for your agent, only those with something in them, from `explorer.tree`'s
   `needs.groups` and `needs.agent`: the tree shows groups, the pane
   shows items), **Concepts** (its folders to any depth, then
-  the concepts), **Files** (its kinds, then the files) and **History**
+  the concepts, each A to Z), **Files** (its kinds, then the files, each
+  A to Z) and **History**
   (by year, month, week and day: "2026", "December", "Dec 1 – 6", "Dec 2, 2026"; weeks start
   Monday and are clipped to their month; any level narrows the timeline to it, `?from=&to=`). The tree starts closed, four rows, no counts; a
   folder opens and closes on a click, one level at a time (its chevron
@@ -305,9 +306,10 @@ person makes (access, billing, approvals).
   `legacyHref`); the old filter keys are dropped.
 - **A folder** is one list: its folders first (a row of two lines: the
   name with how many concepts, then its scope note, or the first titles
-  in it), then its concepts (a row of one line), newest first. Name and
-  Changed sort from their headings (`?sort=name`, `oldest`); there is no
-  filter. The list fits the window: as many rows a page as it holds
+  in it), then its concepts (a row of one line), each A to Z, the
+  tree's order (`@librocat/core/order`). Name flips A to Z and Z to A
+  (`?sort=name-desc`) and Changed newest and oldest (`?sort=newest`,
+  `oldest`) for that visit; the tree stays A to Z. There is no filter. The list fits the window: as many rows a page as it holds
   (never fewer than 5; `src/lib/fit.ts`, `paged.tsx`), its page numbers on
   the window's last line. Under it, "Connected to decisions, oncall"
   links the folders its concepts point to most. A row's right-click menu
@@ -422,10 +424,13 @@ person makes (access, billing, approvals).
 - **Settings**: Library (name, Approve changes and "Editors can approve
   too", export and import, the
   way out), Team (invites, the emailed invites waiting with Revoke,
-  members with their roles and agents, every
-  agent with Disconnect for yours), Billing, Account. `/dashboard/team`
-  redirects to Settings › Team; `/dashboard/connect` is the connect panel
-  as a page, where a new library lands.
+  members by name with their roles and agents, every
+  agent, A to Z by app, with Disconnect for yours), Billing, Account.
+  `/dashboard/team` redirects to Settings › Team; `/dashboard/connect`,
+  where a new library lands, is three numbered steps (add librocat to
+  your agent, with every way the public `/connect` lists; sign in; a
+  prompt to try) and whether an agent has connected, with a link to
+  Settings › Team.
 - **Your picture** (Settings › Account, Picture): Upload and Remove. The
   browser takes a PNG, JPEG, or WebP of 1 MB at most, crops its centred
   square, and scales it to 256×256 as WebP (JPEG where it can't), ~20–40
@@ -527,8 +532,7 @@ Pagination, so `query` lists a branch's items and `act` looks through
 the other pages for a row; the rows' one right-click menu is named
 "Row menu" (its content stays in the page, hidden, while closed); the
 search pair is a primitive of ours (`ui/search-bar.tsx`, agent key
-`submit`). Settings › Team's Newest/Oldest shows the choice at once while
-the page follows the address, so a `setValue` takes. WebMCP's tool hints
+`submit`). WebMCP's tool hints
 come from UI SDK (`snapshot` read-only, all three untrusted content,
 `act` consequential). Not used: `stageChanges` (an agent's browser
 reaches only `snapshot`, `query` and `act`, so trying a suggestion would
@@ -1048,16 +1052,23 @@ allowed:
   `unfiled`, the top folders, `files.kinds`), with the person's role and
   `decides`, Approve changes, `agentConnected`, `status`, `room`,
   `maxFileBytes`, `canSaveLinks`.
-- `folder({ path, cursor?, order?, limit?, waiting? })`: with `waiting`
-  (added 2026-12-02), the concepts something waits on for the person
-  come first on the first page (read by id from the open shelf already
-  read, at most 100) and on no page after; the crumbs, its folders (all,
-  up to 200, by name), a page of its own concepts (newest, oldest, or by
-  id; at most 100), the folders it's `connected` to, and `needs` on each
+- `folder({ path, cursor?, order?, limit?, waiting? })`: the crumbs, its
+  folders (all, up to 200, A to Z), a page of its own concepts (`order`:
+  `title` A to Z by the stored `titleKey`, the site's default, or
+  `title-desc`, `newest`, `oldest`, or by id; newest when absent, for
+  tabs from before 2026-12-03; at most 100), the folders it's `connected` to, and `needs` on each
   folder (the person's items beneath it) and file. `children({ path })`:
-  just the folders, for opening a branch of the tree.
-- `files({ kind?, cursor?, limit? })`: kept files newest first, one kind or
+  just the folders, for opening a branch of the tree. `waiting` (kept
+  for tabs from before 2026-12-03, no longer sent) puts the concepts
+  something waits on first.
+- `files({ kind?, cursor?, limit?, order? })`: kept files A to Z
+  (`order: "title"`, by the stored `titleKey`) or newest first, one kind or
   all, each with who added it and how many concepts cite it.
+  `titleKey` (concepts' index `by_workspace_dir_titleKey`, sources'
+  `by_workspace_titleKey` and `by_workspace_kind_titleKey`) is written on
+  every write and rename; `migrations:backfillTitleKeys` gives rows from
+  before 2026-12-03 theirs, and until it has run a row without one sorts
+  first.
 - `needs({ group? })`: the groups with counts, what waits for an agent, and
   the open shelf's items (libro.ts `openShelf`, every kind) with their
   route, group, folder, and a change request's title, changes and state.

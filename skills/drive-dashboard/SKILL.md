@@ -136,11 +136,12 @@ Anything else on the page is refused too. A refused step comes back with
    user first. To ask Libro for yourself, librocat's `ask` tool is
    simpler. There is
    no command palette: the tree opens places, a row's menu copies a link
-   and, on a folder, requests a change. A list is ordered by pressing
-   `"Name"` or `"Changed"` at its head; there is no filter.
+   and, on a folder, requests a change. A list of names is A to Z, as
+   the tree is; pressing `"Name"` at its head turns it Z to A, and
+   `"Changed"` sorts by date; there is no filter.
 4. Needs you is one list of what the user decides: change requests,
-   merges, Confirm, Retire. In the tree it opens to its kinds
-   (`"Change requests"`, `"Merges"`, `"Confirm"`, `"Retire"`, `"Waiting
+   Confirm, merges, Retire. In the tree it opens to its kinds
+   (`"Change requests"`, `"Confirm"`, `"Merges"`, `"Retire"`, `"Waiting
    for your agent"`, only those with something in them); a kind narrows
    the list (`?kind=approve`, `merges`, `confirm`, `retire` or `agent`).
    Each row says its concept's title (Name), the ask in a few words

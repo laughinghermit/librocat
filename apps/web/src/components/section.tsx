@@ -72,6 +72,8 @@ export function Section({
  * a sentence or two; `action`, the part's own button, at that line's
  * right), then its fields, a hairline above each part but the first. Its
  * settings are SettingRows; a list or a form follows as `children`.
+ * `step`: a part of a few to follow in order (Connect's), its number in a
+ * small circle before its name (shadcn's Steps).
  */
 export function SettingsSection({
   title,
@@ -80,7 +82,9 @@ export function SettingsSection({
   action,
   children,
   id,
+  step,
 }: {
+  step?: number;
   title: React.ReactNode;
   description?: React.ReactNode;
   note?: React.ReactNode;
@@ -94,7 +98,17 @@ export function SettingsSection({
       <FieldSet className="min-w-0">
         {/* A heading inside the legend: a screen reader's list of headings still names the section. */}
         <FieldLegend className="mb-2">
-          <h2>{title}</h2>
+          <h2 className="flex items-center gap-2">
+            {step !== undefined && (
+              <span
+                aria-hidden="true"
+                className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums"
+              >
+                {step}
+              </span>
+            )}
+            {title}
+          </h2>
         </FieldLegend>
         {(description || note || action) && (
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">

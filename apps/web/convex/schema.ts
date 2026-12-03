@@ -247,11 +247,17 @@ export default defineSchema({
     // id with none; folders.ts dirOf). Set by every write and rename, and by
     // folders.ts rebuildFolders on a concept from before; the thesaurus has none.
     dir: v.optional(v.string()),
+    // Its name's sort key (@librocat/core/order titleKey, of its title, else its id): a
+    // folder lists its concepts A to Z by it. Set by every write and rename, and by
+    // migrations.ts backfillTitleKeys on a concept from before (one without sorts first).
+    titleKey: v.optional(v.string()),
   })
     .index("by_workspace_cid", ["workspaceId", "cid"])
     // A folder's own concepts, newest or oldest first, or by id (the explorer, folders.ts).
     .index("by_workspace_dir_updated", ["workspaceId", "dir", "updatedAt"])
     .index("by_workspace_dir_cid", ["workspaceId", "dir", "cid"])
+    // A folder's own concepts A to Z, the explorer's order (folders.ts filesIn).
+    .index("by_workspace_dir_titleKey", ["workspaceId", "dir", "titleKey"])
     // What changed lately (duplicate screening, the capped review passes).
     .index("by_workspace_updated", ["workspaceId", "updatedAt"])
     // What waits for Libro, library by library (indexation.ts resumeWaiting).
@@ -327,6 +333,9 @@ export default defineSchema({
     // a picture or a scan with no text is found too. Unset on a source from
     // before it, until migrations:indexSourceTitles. Its tags join it.
     titleStem: v.optional(v.string()),
+    // Its title's sort key (@librocat/core/order titleKey): Files lists A to Z by it.
+    // Set when it's kept, and by migrations.ts backfillTitleKeys on one from before.
+    titleKey: v.optional(v.string()),
     // What Jev picked when it read a person's file (convex/fileCatalog.ts):
     // one of its own sentences as its description, and tags from the
     // library's vocabulary; `cataloged` says so, and by which model.
@@ -352,6 +361,9 @@ export default defineSchema({
     .index("by_workspace_updated", ["workspaceId", "updatedAt"])
     // One kind's, newest first (the explorer's Files, folders.ts filesOf).
     .index("by_workspace_kind_updated", ["workspaceId", "kind", "updatedAt"])
+    // A to Z, all kinds or one (the explorer's Files, explorer.ts files).
+    .index("by_workspace_titleKey", ["workspaceId", "titleKey"])
+    .index("by_workspace_kind_titleKey", ["workspaceId", "kind", "titleKey"])
     .searchIndex("search_title", {
       searchField: "titleStem",
       filterFields: ["workspaceId"],

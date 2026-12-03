@@ -403,16 +403,18 @@ describe("folders as graph nodes", () => {
       { from: "api/webhooks", to: "billing", count: 1 },
       { from: "billing", to: "api/auth", count: 1 },
     ];
+    // The most connected, shown A to Z, each with its count.
     expect(connectedOf("api/auth", rows)).toEqual([
       { path: "billing", name: "billing", count: 3 },
-      { path: "oncall", name: "oncall", count: 3 },
       { path: "deploys", name: "deploys", count: 1 },
+      { path: "oncall", name: "oncall", count: 3 },
     ]);
     expect(connectedOf("api", rows).map((c) => [c.path, c.count])).toEqual([
       ["billing", 4],
-      ["oncall", 3],
       ["deploys", 1],
+      ["oncall", 3],
     ]);
+    expect(connectedOf("api", rows, 2).map((c) => c.path)).toEqual(["billing", "oncall"]);
     expect(connectedOf("", rows)).toEqual([]);
     // Read from the index: the pairs with one end beneath it, both ways.
     const { ctx } = fakeDb();
@@ -539,10 +541,10 @@ describe("the explorer's pure parts", () => {
     ]);
   });
 
-  test("kinds of files with their names, the most first", () => {
+  test("kinds of files with their names, A to Z", () => {
     expect(kindsOf({ md: 2, pdf: 5, transcript: 2 })).toEqual([
-      { kind: "pdf", label: "PDFs", count: 5 },
       { kind: "md", label: "Markdown", count: 2 },
+      { kind: "pdf", label: "PDFs", count: 5 },
       { kind: "transcript", label: "Transcripts", count: 2 },
     ]);
   });

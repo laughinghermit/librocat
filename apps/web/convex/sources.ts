@@ -21,6 +21,7 @@
  */
 
 import { markSources, stemQuery } from "@librocat/core/format";
+import { titleKey } from "@librocat/core/order";
 import {
   accepted,
   checkSourceId,
@@ -241,6 +242,7 @@ export async function addSource(
   const fields = {
     title,
     titleStem: model.titleStemOf(title),
+    titleKey: titleKey(title),
     kind: target?.storageId ? target.kind : kindOf(input.kind, location),
     bytes,
     parts: parts.length + fileParts.length,
@@ -1183,6 +1185,7 @@ export async function attachFile(
     sid: await freeSid(ctx, ws._id, wanted ?? deriveSourceId(title, hash)),
     title,
     titleStem: model.titleStemOf(title),
+    titleKey: titleKey(title),
     ...(location ? { location } : {}),
     kind: kindForFile(fileKind(mime), mime),
     bytes: keptText ? textBytes : 0,
