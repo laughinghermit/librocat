@@ -17,7 +17,10 @@ request, in a job of its own. `E2E_JOBS` workers (3) share the tests, those
 of one file too (`fullyParallel`), so every test makes its own person or
 only reads a saved session.
 
-Locally, one file at a time, with one worker:
+They run on GitHub's runners, not on a laptop (a stack and its browsers
+have taken laptops down): read a failure's trace in the run's
+`e2e-logs-browser` artifact. Optional, on a machine with memory to spare
+(8 GB free), one file at a time with one worker:
 
 ```bash
 E2E_JOBS=1 pnpm run e2e -- tree       # browser/tree.e2e.ts alone

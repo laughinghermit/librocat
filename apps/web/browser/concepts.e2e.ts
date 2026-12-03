@@ -6,9 +6,9 @@
 
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { crumb, fitted, openRoot, seedConcepts, signIn } from "./support.ts";
+import { crumb, fitted, seedConcepts, signIn } from "./support.ts";
 
-test("folders at any depth: the tree opens a branch, a folder lists folders then files, and a concept opens alone", async ({
+test("folders at any depth: a folder lists folders then files, Unfiled is a folder, and a concept opens alone", async ({
   app,
   screen,
   browser,
@@ -36,7 +36,9 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
         (a) => a.getAttribute("aria-label") ?? a.textContent?.trim() ?? "",
       ),
     );
-  await expect(screen.getByRole("link", "Unfiled, folder, 1 concept")).toBeVisible({
+  // The pane's list (the tree, open along the way here, names the same folders).
+  const pane = screen.getByRole("main");
+  await expect(pane.getByRole("link", "Unfiled, folder, 1 concept")).toBeVisible({
     timeout: 20_000,
   });
   expect(await rows()).toEqual([
@@ -45,7 +47,7 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
     "Unfiled, folder, 1 concept",
   ]);
   // Unfiled opens like any folder, at its own address; a concept in it is under it.
-  await screen.getByRole("link", "Unfiled, folder, 1 concept").tap();
+  await pane.getByRole("link", "Unfiled, folder, 1 concept").tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\?unfiled=1$/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "Unfiled", { level: 1 })).toBeVisible();
   await screen.getByRole("link", "Welcome").first().tap();
@@ -54,25 +56,15 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await expect(browser.locator('[role="tree"] [aria-current="page"]').first()).toContainText(
     "Welcome",
   );
+  // Folders at any depth, from the pane: deploys holds runbooks, which holds the concept.
   await app.open("/dashboard/concepts");
-  await expect(screen.getByRole("link", "Unfiled, folder, 1 concept")).toBeVisible({
-    timeout: 20_000,
-  });
-  // The tree starts closed, its four roots alone; Concepts opens by its chevron, in place.
-  await expect(browser.locator('[role="tree"] a')).toHaveCount(4);
-  await openRoot(browser, "concepts");
-  // The tree opens a branch without leaving the place: its folders load then.
-  await expect(screen.getByRole("link", "runbooks, folder, 1 concept")).toBeHidden();
-  await browser.locator('[role="tree"] a[href="/dashboard/folders/deploys"] > :first-child').tap();
-  await expect(screen.getByRole("link", "runbooks, folder, 1 concept")).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(browser).toHaveURL(/\/dashboard\/concepts$/);
-  await screen.getByRole("link", "runbooks, folder, 1 concept").tap();
+  await pane.getByRole("link", "deploys, folder, 2 concepts").tap();
+  await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys$/, { timeout: 20_000 });
+  await pane.getByRole("link", "runbooks, folder, 1 concept").tap();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\/runbooks$/, { timeout: 20_000 });
   await expect(screen.getByRole("heading", "runbooks", { level: 1 })).toBeVisible();
   // A row opens the concept alone in the pane, at its own address: its text, and its facts beside it.
-  await screen.getByRole("link", "Rolling back").first().tap();
+  await pane.getByRole("link", "Rolling back").tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/deploys\/runbooks\/rollback$/, {
     timeout: 20_000,
   });
@@ -89,8 +81,8 @@ test("folders at any depth: the tree opens a branch, a folder lists folders then
   await browser.back();
   await expect(browser).toHaveURL(/\/dashboard\/folders\/deploys\/runbooks$/, { timeout: 20_000 });
   // A link in its text opens that concept the same way.
-  await screen.getByRole("link", "Rolling back").first().tap();
-  await screen.getByRole("link", "release").tap();
+  await pane.getByRole("link", "Rolling back").tap();
+  await pane.getByRole("link", "release").tap();
   await expect(browser).toHaveURL(/\/dashboard\/concepts\/deploys\/release$/, {
     timeout: 20_000,
   });
@@ -243,10 +235,9 @@ test("the search is a word search; Libro answers only when asked, over the other
   // Asked, the mode is Search again: no second credit by accident.
   await expect(ask).toHaveAttribute("aria-pressed", "false");
   // A ready question, from the empty field in Libro's mode.
+  // Pressed with the field empty, Ask Libro offers them at once (docs/design.md, the header's search).
   await app.open("/dashboard/concepts");
   await ask.tap();
-  await search.fill("");
-  await search.focus();
   await expect(screen.getByRole("option", "What changed this week?")).toBeVisible();
   await screen.getByRole("option", "What changed this week?").tap();
   await expect(browser).toHaveURL(/ask=1/, { timeout: 30_000 });

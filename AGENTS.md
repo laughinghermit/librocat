@@ -12,8 +12,11 @@ this file keeps what an agent tends to forget.
   session, so every suite runs once. Read the `e2e` run (CONTRIBUTING.md);
   after a fix, retest only what failed, by suite or browser file:
   `gh workflow run e2e --ref <branch> -f suites="limits dashboard tree"`.
-  Don't run the full `pnpm run e2e` locally as a matter of course; to debug
-  a failure, run one suite or one browser file with one worker
+  The e2e runs on GitHub's runners, not on a laptop: no local stack, build
+  or browser (they have taken the laptop down). Read a failure in the run's
+  log and its `e2e-logs-*` artifact (each browser test's trace.md), fix,
+  and have it retested on GitHub. Only on a machine with memory to spare,
+  and only if asked: one suite or one browser file with one worker
   (`E2E_JOBS=1 pnpm run e2e -- mcp`, `E2E_JOBS=1 pnpm run e2e -- tree`).
 - One e2e run per machine at a time: `e2e.sh` takes a machine-wide lock and
   checks free memory. If it says another run holds the lock, wait for it;

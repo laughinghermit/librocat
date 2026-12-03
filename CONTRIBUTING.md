@@ -29,14 +29,15 @@ Agent Skills, and the hosted service's code all live in this repository.
    traces are its `e2e-logs-*` artifacts. After a fix, retest only what
    failed, by suite or by browser file:
    `gh workflow run e2e --ref <branch> -f suites="limits dashboard tree"`.
-   You needn't run them yourself. To debug a failure locally, run one
-   suite: `pnpm run e2e mcp` (the names are the files in `apps/web/tests`,
-   without `.e2e.test.ts`), or one browser file: `pnpm run e2e tree` (a
-   file in `apps/web/browser`, without `.e2e.ts`); `pnpm run e2e browser`
-   is every browser file, and `pnpm run e2e api` every API suite. Locally,
-   prefer `E2E_JOBS=1`. One run per machine: a second stops at once, and a
-   run refuses to start without enough free memory (`E2E_JOBS`, in
-   `apps/web/scripts/e2e.sh`).
+   The e2e suites run on GitHub's runners, not on a laptop: a stack (a
+   Convex backend, the built site, browsers) has taken laptops down. Read
+   the failing test's trace in the artifact and fix from that. Optional,
+   on a machine with memory to spare (8 GB free): one suite,
+   `E2E_JOBS=1 pnpm run e2e mcp` (the names are the files in
+   `apps/web/tests`, without `.e2e.test.ts`), or one browser file,
+   `E2E_JOBS=1 pnpm run e2e tree` (a file in `apps/web/browser`, without
+   `.e2e.ts`). One run per machine: a second stops at once, and a run
+   refuses to start without enough free memory (`apps/web/scripts/e2e.sh`).
 4. Open a pull request that says what changed and why. User-facing changes
    get a line in [CHANGELOG.md](./CHANGELOG.md) under Unreleased.
 

@@ -83,11 +83,18 @@ export async function signIn(
  * `foot` px from the page numbers to the window's last line.
  */
 /**
- * Opens one of the tree's roots in place, by its chevron (the row itself
- * would also go there): the tree starts with every folder closed.
+ * Opens one of the tree's roots in place, by its chevron, unless it is open
+ * already (the tree opens along the path to what the pane shows).
  */
 export async function openRoot(browser: Browser, root: "needs" | "concepts" | "files") {
-  await browser.locator(`[role="tree"] a[href="/dashboard/${root}"] > :first-child`).tap();
+  const link = `[role="tree"] a[href="/dashboard/${root}"]`;
+  const open = await browser.evaluate(
+    (q: string) =>
+      document.querySelector(q)?.closest('[role="treeitem"]')?.getAttribute("aria-expanded") ===
+      "true",
+    link,
+  );
+  if (!open) await browser.locator(`${link} [data-slot="tree-indicator"]`).tap();
 }
 
 /**

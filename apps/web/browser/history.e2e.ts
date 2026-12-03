@@ -41,6 +41,8 @@ test("a concept's versions: who changed what, and an old version read in full ov
   });
   // Its versions are a list in the facts side bar, newest first: when and who on each row,
   // the whole sentence of who did what as the row's tooltip.
+  // Folded under how many there are; a press opens them.
+  await screen.getByRole("button", /^3 versions/).tap();
   const version = (said: string) =>
     browser.locator(`[data-slot="facts-side"] li[title*="${said}"] a`);
   await expect(version(", with librocat, updated the body and tags.")).toBeVisible();
