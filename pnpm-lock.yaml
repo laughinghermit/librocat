@@ -173,6 +173,7 @@ overrides:
   vite@<8.2.4: ^8.2.4
   zod@<4.6.6: ^4.6.6
   systeminformation: ^5.33.16
+  ws@<8.23.0: ^8.23.0
 
 patchedDependencies:
   '@convex-dev/better-auth@0.12.6': 4db05666855928e5e0d42b58b52ef03ab4c6adc71981f100032ac0e39b1d446f
@@ -3754,8 +3755,8 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -5236,7 +5237,7 @@ snapshots:
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.6
-      ws: 8.21.0
+      ws: 8.23.1
     optionalDependencies:
       react: 19.3.1
     transitivePeerDependencies:
@@ -6590,7 +6591,7 @@ snapshots:
 
   why-is-node-running@3.2.1: {}
 
-  ws@8.21.0: {}
+  ws@8.23.1: {}
 
   xmlbuilder@10.1.1: {}
 
