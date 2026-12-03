@@ -25,7 +25,7 @@ import {
   type Unit,
   unitUnder,
 } from "../src/lib/history-periods";
-import { PAINT_FOLDERS, paintPlan } from "../src/lib/tree-open";
+import { paintPlan } from "../src/lib/tree-open";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { appLabel } from "./apps";
@@ -189,10 +189,11 @@ async function treeFiles(ctx: QueryCtx, ws: Id<"workspaces">, path: string, need
 export const tree = mutation({
   // All optional: tabs opened before 2026-12-02 send `{}` and get the roots alone.
   args: {
-    // What each library's tree has open (its cookie, lib/tree-open.ts), by library id: this
-    // one's is painted open, its folders read here (at most PAINT_FOLDERS).
+    // What each library's tree had open (a cookie, by library id): no longer read; the tree
+    // paints only the way below. Kept for tabs opened before 2026-12-03, whose server sends it.
     open: v.optional(v.record(v.string(), v.array(v.string()))),
-    // The way down to the address (lib/explorer.ts wayAbove): opened and read first.
+    // The way down to the address (lib/explorer.ts wayAbove): painted open, its folders read
+    // here (at most PAINT_FOLDERS).
     way: v.optional(v.array(v.string())),
     // The viewer's minutes behind UTC, where the address says it (History's `?tz=`): History's
     // branches on the way are read in it. Without it they paint closed and read when opened.
@@ -201,10 +202,7 @@ export const tree = mutation({
   handler: async (ctx, args) => {
     const ws = await requireWorkspace(ctx);
     const who = await viewer(ctx, ws);
-    const plan = paintPlan(
-      (args.open?.[ws._id] ?? []).slice(0, 2 * PAINT_FOLDERS * 4),
-      (args.way ?? []).slice(0, 24),
-    );
+    const plan = paintPlan((args.way ?? []).slice(0, 24));
     return await metered(ctx, ws, (c) =>
       surfaced(async () => {
         const { shelf, needs } = await needsHere(c, ws);

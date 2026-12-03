@@ -4,14 +4,13 @@
 
 import { fetchAction, fetchMutation, fetchQuery } from "convex/nextjs";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { cache } from "react";
 import { api } from "../../convex/_generated/api";
 import { getToken } from "./auth-server";
 import { placeOf, tzOf, wayAbove } from "./explorer";
 import { configuredOrigin } from "./oauth";
 import { failure } from "./skew";
-import { decodeOpen, OPEN_COOKIE } from "./tree-open";
 
 export { conceptHref } from "./hrefs";
 
@@ -128,27 +127,18 @@ export const getTree = cache(async () => mutate(api.explorer.tree, await paintAr
 export const PATH_HEADER = "x-librocat-path";
 
 /**
- * What the tree's first paint opens (lib/tree-open.ts paintPlan): each
- * library's remembered opens (their cookies), the way down to the address,
- * and the viewer's zone where the address says it (History's `?tz=`).
+ * What the tree's first paint opens (lib/tree-open.ts paintPlan): the way
+ * down to the address, and the viewer's zone where the address says it
+ * (History's `?tz=`).
  */
 async function paintArgs() {
-  const [jar, head] = await Promise.all([cookies(), headers()]);
-  const open: Record<string, string[]> = {};
-  for (const c of jar.getAll().slice(0, 50)) {
-    if (!c.name.startsWith(`${OPEN_COOKIE}.`)) continue;
-    const library = c.name.slice(OPEN_COOKIE.length + 1);
-    // A Convex id: letters and digits.
-    if (/^[a-z0-9]{1,64}$/i.test(library)) open[library] = decodeOpen(c.value);
-    if (Object.keys(open).length >= 20) break;
-  }
+  const head = await headers();
   const at = URL.parse(head.get(PATH_HEADER) ?? "", "http://x");
   const place = at ? placeOf(at.pathname, at.searchParams) : null;
   // History's address carries the viewer's zone (`?tz=`, left out at 0), as its pages read it:
   // any History address, so a span or a change paints its way open and its row marked.
   const zoned = place?.root === "history";
   return {
-    ...(Object.keys(open).length > 0 ? { open } : {}),
     ...(place ? { way: wayAbove(place) } : {}),
     ...(zoned ? { tz: tzOf(at?.searchParams.get("tz") ?? undefined) } : {}),
   };
