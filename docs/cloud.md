@@ -1373,7 +1373,7 @@ come to at most about $0.06 of model time a month.
 
 Settings › Library has three controls (the control plane, not the editor).
 Import and Export are also where people look when moving a library
-between `npx librocat` and librocat.com: **Import a library…** at the
+between `./librocat` and librocat.com: **Import a library…** at the
 foot of the header row's Add menu, and **Export this library** in the
 library's own menu (its name, top left), its parts beside it. Each is
 the Settings control itself (`data-controls.tsx`: `useImport`,

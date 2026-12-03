@@ -607,7 +607,9 @@ async function isAdmin(ctx: QueryCtx, ws: Doc<"workspaces">) {
 /**
  * One revision of a concept, opened in its History or the Library's: who
  * and when, and what it changed from the one before (two snapshots read).
- * Null when either is gone.
+ * Null when either is gone. The site no longer calls it (a change in History
+ * opens the concept as that version left it, dashboard.concept `revision`):
+ * kept for tabs opened before 2026-12-03; remove it in a later release.
  */
 export const revision = mutation({
   args: { id: v.string(), revision: v.string() },

@@ -148,7 +148,7 @@ export const needsHref = (slug?: string, id?: string) =>
 export const filesHref = (kind?: string) => hrefOf({ root: "files", kind });
 
 /**
- * A kept file's address: its kind's list with its panel open (a file has no page);
+ * A kept file's address (it opens alone in the pane, under its kind in the tree);
  * `/files/all/<id>` when its kind isn't known, which reads it and goes there.
  */
 export const fileHref = (id: string, kind = "all") => hrefOf({ root: "files", kind, file: id });

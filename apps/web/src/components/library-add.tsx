@@ -30,7 +30,7 @@ import { agentMark } from "@/lib/agent-policy";
  * save a web page to read later, typed right where Add was (Individual and
  * Team; on Free it leads to Billing); then, apart, "Import a library…"
  * (Settings › Library's Import, data-controls.tsx useImport: moving
- * between `npx librocat` and librocat.com) for who may import
+ * between `./librocat` and librocat.com) for who may import
  * (`canImport`; for the others it isn't there).
  */
 export function LibraryAdd({
