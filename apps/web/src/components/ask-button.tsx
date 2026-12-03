@@ -29,7 +29,7 @@ export function AskLibro({ q }: { q: string }) {
           router.push(askHref(q, new Date().getTimezoneOffset())),
         )
       }
-      {...agentMark("library.ask")}
+      {...agentMark("library.answer")}
     >
       {pending && <Spinner />}
       <Sparkles />

@@ -73,6 +73,9 @@ export const CONTROLS = {
   "change.ask": { tier: "ask", does: "Leave this note for your agents to change it" },
   // The search pair's submit in Libro's mode (ui/search-bar.tsx SearchBar): typing stays free.
   "library.ask": { tier: "ask", does: "Ask Libro this question (one credit)", asksOn: ["submit"] },
+  // "Get Libro's answer" over a search's results (ask-button.tsx): a button, so its press asks.
+  // The same sentence as the pair's: one question to the person, whichever way it is asked.
+  "library.answer": { tier: "ask", does: "Ask Libro this question (one credit)" },
   "library.editor-approvals": {
     tier: "ask",
     does: "Let Editors approve changes, or only Admins",
@@ -147,13 +150,28 @@ export function agentMark(id: ControlId): {
   return confirm ? { "data-control": id, "data-agent-confirm": confirm } : { "data-control": id };
 }
 
-/** Each mark's sentence back to its id: a step's `confirm` names the controls it touches. */
-const BY_SENTENCE = new Map(
-  (Object.keys(CONTROLS) as ControlId[]).flatMap((id) => {
-    const s = confirmOf(id);
-    return s ? [[s, id] as const] : [];
-  }),
-);
+/**
+ * Each mark's sentence back to its ids: a step's `confirm` names the controls it
+ * touches. Two controls may say the same thing (asking Libro from the pair, or from
+ * the results' button), so a sentence can name more than one.
+ */
+const BY_SENTENCE = new Map<string, ControlId[]>();
+for (const id of Object.keys(CONTROLS) as ControlId[]) {
+  const s = confirmOf(id);
+  if (s) BY_SENTENCE.set(s, [...(BY_SENTENCE.get(s) ?? []), id]);
+}
+
+/**
+ * Which control a sentence means on this step. The step's own control, when the
+ * sentence is its own. Else the mark came from a box around it (the search pair,
+ * around its field): a box is an id with `asksOn`, and only its own actions ask.
+ */
+function meant(ids: readonly ControlId[], own: string | null | undefined): ControlId[] {
+  const mine = ids.filter((id) => id === own);
+  if (mine.length) return mine;
+  const boxes = ids.filter((id) => (CONTROLS[id] as Control).asksOn);
+  return boxes.length ? boxes : [...ids];
+}
 
 /** A step, as the bridge's `allow` gets it, and the control id found on its element. */
 export type Step = { action: string; confirm?: string; control?: string | null };
@@ -171,11 +189,11 @@ export type Decision =
  */
 export function decide(step: Step): Decision {
   if (step.confirm) {
-    const ids = step.confirm.split("; ").map((s) => BY_SENTENCE.get(s.trim()));
-    if (ids.some((id) => id === undefined)) {
+    const named = step.confirm.split("; ").map((s) => BY_SENTENCE.get(s.trim()));
+    if (named.some((ids) => ids === undefined)) {
       return { run: false, reason: "Not something the agent can do here; ask the person." };
     }
-    const known = ids as ControlId[];
+    const known = (named as ControlId[][]).flatMap((ids) => meant(ids, step.control));
     const asks = known.filter((id) => {
       const c: Control = CONTROLS[id];
       return c.tier === "ask" && (!c.asksOn || c.asksOn.includes(step.action));
@@ -183,12 +201,12 @@ export function decide(step: Step): Decision {
     if (asks.length)
       return { ask: asks.map((id) => (CONTROLS[id] as Control).does).join("; "), control: asks[0] };
   }
-  const tier = tierOf(step.control);
-  if (tier === "free") return { run: true };
-  if (tier === null)
-    return { run: false, reason: "Not something the agent can do here; ask the person." };
-  // An ask control reached without its mark (a bug): refused.
-  return { run: false, reason: "This needs the person." };
+  const own = control(step.control);
+  if (!own) return { run: false, reason: "Not something the agent can do here; ask the person." };
+  if (own.tier === "free") return { run: true };
+  // An ask control that nothing above asked for: reached without its mark, or by an action
+  // its `asksOn` doesn't list. The person is asked, never skipped and never refused unasked.
+  return { ask: own.does ?? "Do this", control: step.control as ControlId };
 }
 
 /** Whether a confirmed change on this control can be put back from the toast. */
