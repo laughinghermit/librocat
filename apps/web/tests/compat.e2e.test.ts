@@ -2,8 +2,9 @@
  * Tabs opened before a deploy: a browser tab stays on the site deployment it
  * loaded, and that site's server keeps calling the one shared backend with
  * the arguments it knew (AGENTS.md, "Before you change anything"). These are
- * the calls the sites deployed before 2026-12-01 still make, each expected to
- * succeed against the current backend; remove a case with its shim.
+ * the calls the sites deployed before 2026-12-01 and 2026-12-03 still make,
+ * each expected to succeed against the current backend; remove a case with
+ * its shim.
  *
  * Opt-in, like dashboard.e2e.test.ts (`pnpm run e2e` runs it):
  *   LIBROCAT_E2E_CONVEX_URL=http://127.0.0.1:3210 pnpm test
@@ -23,7 +24,7 @@ function agentToken(label: string): string {
     .token;
 }
 
-run("the calls of sites deployed before 2026-12-01 still succeed", async () => {
+run("the calls of sites deployed before 2026-12-03 still succeed", async () => {
   const client = new ConvexHttpClient(url as string);
   client.setAuth(agentToken("compat"));
   await client.mutation(api.workspaces.ensure, {});
@@ -80,4 +81,14 @@ run("the calls of sites deployed before 2026-12-01 still succeed", async () => {
     offset: 0,
   });
   expect(days.keys).toEqual([today]);
+
+  // Kept for tabs opened before 2026-12-03: a version read on its own, and the tree with what
+  // each library had open (a cookie, no longer read).
+  const version = await client.mutation(api.dashboard.revision, {
+    id: "notes/compat",
+    revision: "1",
+  });
+  expect(version?.snapshot).toMatchObject({ revision: "1", cid: "notes/compat" });
+  const tree = await client.mutation(api.explorer.tree, { open: { any: ["concepts"] } });
+  expect(tree).toBeTruthy();
 });

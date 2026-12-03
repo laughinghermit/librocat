@@ -6,10 +6,11 @@
 # apps/web/.env.local alone. Everything stops and the worktree goes when the
 # run ends; the logs stay unless every suite passes. docs/cloud.md §Local
 # development has the same steps by hand.
-# It runs on GitHub for every pull request (.github/workflows/e2e.yml: the
-# browser suite and the API suites in two jobs); run it here to debug a
-# failure, one suite or browser file if you can, with E2E_JOBS=1. One run
-# per machine: a second stops at once.
+# It runs on GitHub's runners for every pull request (.github/workflows/
+# e2e.yml: the browser suite and the API suites in two jobs), not on a
+# laptop: a stack has taken laptops down. Only on a machine with memory to
+# spare, one suite or browser file at a time, with E2E_JOBS=1. One run per
+# machine: a second stops at once.
 #   pnpm run e2e                  # HEAD: a worktree sees commits only
 #   pnpm run e2e origin/<branch>  # a pull request's branch, after git fetch
 #   pnpm run e2e mcp limits       # only these suites (names below), of HEAD

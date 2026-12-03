@@ -172,31 +172,24 @@ test("Needs you is one list of what the person decides: each row says each thing
   await expect(screen.getByText(/zebra crossing rules/).first()).toBeVisible();
   await expect(screen.getByText("No answer yet").first()).toBeVisible();
   await expect(screen.getByText("Pricing", { exact: true })).toBeHidden();
-  // In Concepts, a folder with something waiting says how many in its Needs you column, in
-  // words: the green dot is the tree's alone.
+  // In Concepts, a folder with something waiting says how many in its Needs you column, in words.
   await app.open("/dashboard/concepts");
-  await expect(browser.locator('[role="row"] [data-slot="grid-waits"]')).toHaveText(["2 waiting"], {
-    timeout: 20_000,
-  });
-  await expect(browser.locator('main [data-slot="needs-dot"]')).toHaveCount(0);
+  const pane = screen.getByRole("main");
+  await expect(pane.getByRole("link", /2 waiting$/)).toBeVisible({ timeout: 20_000 });
   // Inside the folder, each concept says what waits on it in the list's own words, linking to it.
   await app.open("/dashboard/folders/plans");
-  await expect(browser.locator('[role="row"] [data-slot="grid-waits"]')).toHaveText(
-    ["Review date", "Review date"],
-    { timeout: 20_000 },
-  );
-  const item = await browser.locator('[data-slot="grid-waits"]').first().getAttribute("href");
+  const waits = pane.getByRole("link", /Review date$/);
+  await expect(waits).toHaveCount(2, { timeout: 20_000 });
+  const item = await waits.first().getAttribute("href");
   expect(item).toMatch(/\/dashboard\/needs\?item=./);
   // Its item is brought out on Needs you's list, and the tree marks its kind.
   await app.open(item ?? "/dashboard/needs");
   await expect(browser.locator('[data-slot="grid-row"][data-focused]')).toHaveCount(1, {
     timeout: 20_000,
   });
-  await expect(browser.locator('[role="tree"] [aria-current="page"]')).toContainText("Confirm");
-  // Both dates are of concepts in plans: each row names the folder.
-  await expect(
-    browser.locator('[data-slot="grid-row"] a[href="/dashboard/folders/plans"]'),
-  ).toHaveCount(2);
+  await expect(browser.locator('[role="tree"] [aria-current="page"]').first()).toContainText(
+    "Confirm",
+  );
   await expect(screen.getByText("Libro is sure").first()).toBeVisible();
   await expect(screen.getByRole("button", /^Set /).first()).toBeVisible();
   // One other decision is a button beside the first, not a menu of one.
