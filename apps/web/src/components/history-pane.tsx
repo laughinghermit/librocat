@@ -5,7 +5,14 @@ import { type Crumb, Pane, PaneLine } from "@/components/explorer-pane";
 import { LocalTime, Stamp } from "@/components/local-date";
 import { Badge } from "@/components/ui/badge";
 import { changeHref } from "@/lib/explorer";
-import { dayAt, periodChildren, type Span, spanCrumbs, spanKind } from "@/lib/history-periods";
+import {
+  dayAt,
+  dayName,
+  periodChildren,
+  type Span,
+  spanCrumbs,
+  spanKind,
+} from "@/lib/history-periods";
 import { getHistory, getHistoryFolder, type HistoryRows } from "@/lib/librocat";
 import { periodKids, spanHref } from "@/lib/tree-nodes";
 
@@ -37,7 +44,9 @@ const whoOf = (r: Row) =>
  * December › Dec 1 – 6), each step a link. Dates are the viewer's own
  * (`tz`, minutes behind UTC, in the address). One counted call
  * (convex/explorer.ts historyFolder, or history for a day), which also
- * says what the tree lists under it.
+ * says what the tree lists under it. History's own list starts with one
+ * row that is no period, "Latest changes": a link to the newest day that
+ * has changes (the pane's alone; the tree stays its folders).
  */
 export async function HistoryPane({
   span,
@@ -90,6 +99,21 @@ export async function HistoryPane({
       ],
     };
   });
+  // History's one shortcut, on its root alone and never in the tree: the newest day that has
+  // changes, a link to that day's own page. The day is the newest change's (this read's own
+  // newest year says when), on the viewer's clock as the day pages file it: no other read.
+  const newest = span ? 0 : Math.max(0, ...rows.map((r) => facts[r.key]?.at ?? 0));
+  if (newest > 0) {
+    const day = dayAt(newest, tz);
+    rows.unshift({
+      key: "latest",
+      href: spanHref({ from: day, to: day }, tz),
+      id: dayName(day),
+      icon: "revision",
+      name: "Latest changes",
+      cells: ["", <Stamp key="at" at={newest} tz={tz} />],
+    });
+  }
   const base = spanHref(span, tz);
   return (
     <Pane crumbs={crumbs} here={{ value: here?.value || "history", kids }}>

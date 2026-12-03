@@ -123,7 +123,8 @@ Anything else on the page is refused too. A refused step comes back with
    its years, a year's months, a month's weeks, a week's days, each row
    with its last change, and a day lists its changes, newest first
    (`/dashboard/history?from=2026-12-01&to=2026-12-06` is one week: its
-   days). A folder is its list; each concept is read on its own
+   days). History's first row, `"Latest changes"`, opens the newest day
+   that has changes. A folder is its list; each concept is read on its own
    page. Every place has an address you can read
    from the page (`/dashboard/folders/deploys/runbooks`; a concept's
    address is `/dashboard/concepts/<id>`).

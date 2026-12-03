@@ -77,9 +77,14 @@ test("History's periods are folders, as in the tree: year, month, week, day, the
   await app.open("/dashboard/history");
   const main = screen.getByRole("main");
   const rows = browser.locator('main [data-slot="grid-row"]');
-  // History lists its years, and nothing else: one so far, its last change today (a time).
-  await expect(rows).toHaveCount(1, { timeout: 20_000 });
+  // History lists its years under one shortcut: one year so far, its last change today (a time).
+  await expect(rows).toHaveCount(2, { timeout: 20_000 });
   await expect(screen.getByRole("columnheader", "Last change")).toBeVisible();
+  // "Latest changes" opens the newest day that has changes: that day's own page.
+  await main.getByRole("link", "Latest changes").tap();
+  await expect(browser).toHaveURL(/\?from=(\d{4}-\d{2}-\d{2})&to=\1/, { timeout: 20_000 });
+  await expect(rows.first()).toContainText("Note 02", { timeout: 20_000 });
+  await app.open("/dashboard/history");
   await main.getByRole("link", /^\d{4}$/).tap();
   await expect(browser).toHaveURL(/from=\d{4}-01-01&to=\d{4}-12-31/, { timeout: 20_000 });
   // A year's months, a month's weeks: each a folder row.

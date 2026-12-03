@@ -870,7 +870,10 @@ column heading.
 **History** is a file explorer's folders, as the tree files it: the pane
 lists what's under the period chosen, newest first, in the tree's own
 order (the timeline's: the documented exception to A to Z). History
-lists its years and nothing else, a year its months, a month its weeks
+lists its years under one shortcut ("Latest changes", a clock icon, its
+Last change filled and no count: a link to the newest day that has
+changes, that day's own page; the pane's alone, never a tree row, so the
+pane's period rows are the tree's children), a year its months, a month its weeks
 ("Dec 1 – 6"), a week its days ("Dec 2, 2026", a calendar icon): folder
 rows of Name, Changes and Last change (its date, or the time today).
 Changes counts a week's and a day's, up to 100 ("100+" past it); a
