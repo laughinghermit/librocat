@@ -186,7 +186,7 @@ dashboard is under 13px.
 | Pane top padding | 16px over the content (`pt-4`) | | | |
 | Tree row, Settings nav row | 36px (`h-9`; 44px to touch), 4px apart, 16px more indent each depth; the chevron's press area 24px | 15px / 22px | 400; the selected row 500 on `bg-selected` with a 2px green bar at its left edge | ink |
 | List column heads | 40px (`h-10`) | 13px / 18px | 500 | muted |
-| List row, a History date heading | 44px (`h-11`); 48px on a phone | 15px / 22px | name 500, cells 400; a heading 13px 500 | ink; cells and headings muted |
+| List row | 44px (`h-11`); 48px on a phone | 15px / 22px | name 500, cells 400 | ink; cells muted |
 | A folder's row (name and its line) | 60px (`h-15`) | 15px / 22px over 13px / 18px | 500 / 400 | ink / muted |
 | A row's gist, a count | | 13px / 18px | 400 | muted |
 | Row buttons | 32px (`sm`) | 15px | first answer `outline` 500; second `subtle` 400 | ink; second muted, ink on hover |
@@ -304,14 +304,14 @@ Buttons in one row are one size.
   filed by year ("2026"), month ("December"), week ("Dec 1 – 6") and
   day ("Dec 2, 2026", the leaf, a calendar icon); year, month and week
   are folders, only periods with changes exist, newest first, no counts
-  (`history-periods.ts`). Weeks start on Monday for everyone and are
+  (`history-periods.ts` `periodChildren`, the one list the tree's
+  children and the pane's rows both come from). Weeks start on Monday for everyone and are
   clipped to their month, so a day is under one month: Mon Nov 30 2026
   is the week "Nov 30" under November (a week of one day is named by that
   day), Dec 1 to 6 the week "Dec 1 – 6" under December. Days are the
-  viewer's own (`?tz=`). Any level opens the timeline narrowed to it
+  viewer's own (`?tz=`). Any level opens in the pane what's under it
   (`?from=&to=`) and is marked; a version's address reveals its year,
-  month and week and marks its day; History itself is the whole
-  timeline. Each level's periods are one read when it first opens (a
+  month and week and marks its day. Each level's periods are one read when it first opens (a
   month's weeks and days together), or come with that screen's own
   read. **The tree and the pane never disagree**, a file explorer's
   contract (`lib/tree-press.ts`, one press for every row, roots and
@@ -602,7 +602,8 @@ columns are its root's:
 | Concepts | Name · Changed · By |
 | Files | Name · Size · Added · By |
 | Needs you | Name · Kind · Where · Since · Decide |
-| History | Change · What · Time · By |
+| History (a year, a month, a week) | Name · Changes · Last change |
+| History, a day | Change · What · Time · By |
 | Search | Name · Where |
 
 Name and Changed sort (a press on the heading; again to turn it round).
@@ -866,20 +867,28 @@ column heading.
 - Who may approve is Settings' to say: "Approve changes", and under it
   "Editors can approve too".
 
-**History** is one timeline, newest first, under date headings, paged;
-its columns are Change (the title and a kind badge), Time and By, and
-each change opens the concept at that version. A year, a month, a week
-or a day chosen in the tree narrows it to that span (`?from=&to=`), its
-breadcrumb the way down, each step a link ("History › 2026 › December ›
-Dec 1 – 6 › Dec 2, 2026"). A change is filed under the day it was
+**History** is a file explorer's folders, as the tree files it: the pane
+lists what's under the period chosen, newest first, in the tree's own
+order (the timeline's: the documented exception to A to Z). History
+lists its years and nothing else, a year its months, a month its weeks
+("Dec 1 – 6"), a week its days ("Dec 2, 2026", a calendar icon): folder
+rows of Name, Changes and Last change (its date, or the time today).
+Changes counts a week's and a day's, up to 100 ("100+" past it); a
+year's and a month's leave it empty (counting would read every change in
+them). A day lists its changes, newest first, paged: Change (the title
+and a kind badge), Time and By, each opening the concept at that version;
+the day is the page, so there's no date heading. The breadcrumb is the
+way down, each step a link ("History › 2026 › December › Dec 1 – 6");
+an address that is no period (`?from=&to=` any run of days) shows the
+smallest period that holds it. A change is filed under the day it was
 made (an imported change under its own date), on one clock for the
-headings, the Time column, the tree and the span.
+tree, the pane and the Time column.
 
 **Dates, one rule everywhere**: a date is always written with its year
 ("Nov 20, 2026"): in lists, facts, versions, meta lines, requests, the
-tree's days and History's headings. A time alone ("2:14 pm") stands only
-for today in a list's date column, and under a History heading that
-says the day. Never "Today" or "Yesterday". A column too narrow for a
+tree's days and History's days. A time alone ("2:14 pm") stands only
+for today in a list's date column, and in a History day's Time column
+(the day is the page). Never "Today" or "Yesterday". A column too narrow for a
 date is widened (`CELL.date`); the year is never dropped.
 
 **Waiting**: one small system, three cases, one of each part. No
@@ -924,8 +933,6 @@ goes to the next page rather than scrolling (`Paged`, `src/lib/fit.ts`):
   list paints and again when the pane's size changes (a ResizeObserver,
   settled for 100ms), keeping the row that led the page on screen. The
   server renders 10.
-- A History date heading is a row, and never a page's last line: the
-  page breaks before it, so it leads the next page over its changes.
 - Never fewer than 3 rows (a window too short for three scrolls rather
   than break), never more than 50.
 - The pager (`ui/pagination.tsx`, over UI SDK's Pagination): Previous ·

@@ -84,6 +84,19 @@ run("the calls of sites deployed before 2026-12-03 still succeed", async () => {
   expect(day.rows.map((r) => r.id)).toContain("notes/compat");
   const span = await client.mutation(api.explorer.history, { from: today, to: today, offset: 0 });
   expect(span.rows.map((r) => r.id)).toContain("notes/compat");
+  // History's whole timeline, flat (a folder of periods since 2026-12-03: historyFolder), and a
+  // year flat: still answered for tabs opened before.
+  const flat = await client.mutation(api.explorer.history, { offset: 0 });
+  expect(flat.rows.map((r) => r.id)).toContain("notes/compat");
+  const year = today.slice(0, 4);
+  const yearFlat = await client.mutation(api.explorer.history, {
+    from: `${year}-01-01`,
+    to: `${year}-12-31`,
+    offset: 0,
+  });
+  expect(yearFlat.rows.map((r) => r.id)).toContain("notes/compat");
+  const folder = await client.mutation(api.explorer.historyFolder, { offset: 0 });
+  expect(folder.periods?.keys).toContain(year);
   const all = await client.mutation(api.explorer.history, { offset: 0 });
   expect("periods" in all && all.periods).toEqual({ unit: "year", keys: [today.slice(0, 4)] });
   const days = await client.mutation(api.explorer.historyPeriods, {

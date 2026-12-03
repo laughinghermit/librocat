@@ -409,17 +409,22 @@ person makes (access, billing, approvals).
   viewer is); a version opens the concept as it was (`?rev=N`) over what
   that version changed from the one before: each changed field from → to,
   and the body's lines removed and added (the same diff as a change
-  request's page). The explorer's History is one timeline, newest
-  first, paged, under date headings in the viewer's own days (`tz`,
-  their minutes behind UTC, in the address); `?from=&to=` narrows it to
-  a year, a month, a week or a day, by when each change was made
-  (`recordedAt`: an import's as it came). What
+  request's page). The explorer's History is its periods as folders,
+  as the tree files them, in the viewer's own days (`tz`, their minutes
+  behind UTC, in the address): History's years, a year's months, a
+  month's weeks, a week's days, each with its last change (and a week's
+  or a day's count, up to 100), and a day's changes, newest first,
+  paged (`?from=&to=`; another run of days goes to the period that
+  holds it), by when each change was made (`recordedAt`: an import's as
+  it came). What
   changed is computed on read from two adjacent revisions
   (`@librocat/core/history`); when the version before is no longer kept
   (each concept keeps its last 100, the library its plan's share), the
   entry says so. Readers see it too; emails only reach an Admin, as in
   `status` (anyone else reads names). Cost: a concept's versions come with
-  the concept's own call; History is one call a page (an indexed page of
+  the concept's own call; History is one call a screen (a period's
+  children: one index seek each, and for a week's or a day's row one
+  read of at most 101 index entries; a day's changes: an indexed page of
   `revisions` by library), only when opened.
 - **Settings**: Library (name, Approve changes and "Editors can approve
   too", export and import, the
@@ -1026,7 +1031,8 @@ NDA, personal vs employer), never to get a per-project view.
 The dashboard's Library reads like a file explorer: a search bar, and four
 roots. **Needs you** (what the person decides, in one list, its kinds in
 the tree, and what waits for an agent as a kind of its own), **Concepts** (folders and files), **Files** (the kept files,
-by kind), and **History** (one timeline). A folder is a concept id's part before a `/`, at
+by kind), and **History** (years, months, weeks and days as folders, a
+day holding its changes). A folder is a concept id's part before a `/`, at
 any depth; a file is a concept, and opening it shows its content
 (`dashboard.concept`). Concepts at the root are files in no folder.
 
@@ -1079,10 +1085,22 @@ allowed:
   gives older revisions their `_creationTime`, and History leaves out a
   revision without one until it has run); `from`/`to` (days, inclusive)
   narrow it to a span on that clock. Its first page also says which periods lie under the span
-  (`periods`: History's years, a year's months, a month's days). `day`:
+  (`periods`: History's years, a year's months, a month's days). The
+  dashboard reads a day here since 2026-12-03 (a year, a month and a week
+  through `historyFolder`); the whole timeline and a longer span, flat,
+  are kept for tabs opened before 2026-12-03. `day`:
   kept for tabs opened before 2026-12-02, that day alone (at most 300
   changes placed from it on), by when each was made; removed in a later
   release.
+- `historyFolder({ from?, to?, offset? })` (added 2026-12-03): one period
+  as a folder: History's years (no span), a year's months, a month's
+  weeks, a week's days (a run of days that is no period: the smallest
+  that holds it), with the keys found (`periods`, what the tree lists
+  under it) and each child's `facts`: `at`, when its last change was
+  made (the seek's own row, free), and for a week's or a day's row
+  `count` up to 100 (`more` past it; one read of at most 101 entries of
+  `by_workspace_recorded`), null for a year's or a month's. One counted
+  call; at most 60 seeks plus at most 7 counting reads.
 - `historyPeriods({ unit, of?, offset? })`: which years, a year's months
   (`of` "YYYY"), or a month's days (`of` "YYYY-MM") hold changes, newest
   first: one index seek a period found (the newest change before a

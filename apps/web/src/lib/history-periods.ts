@@ -222,3 +222,82 @@ export const unitUnder = (s?: Span): Unit | undefined => {
   const kind = spanKind(s);
   return kind === "year" ? "month" : kind === "month" ? "day" : undefined;
 };
+
+/**
+ * One period under another, as both the tree and the pane list it: its
+ * tree value, its name and its spoken label, its span, and whether it's a
+ * day (the leaf that holds changes; the others are folders).
+ */
+export type PeriodChild = { value: string; name: string; label: string; span: Span; day: boolean };
+
+/**
+ * The periods directly under `span` (none: History itself), newest first,
+ * from the keys a read found (convex/explorer.ts historyFolder and
+ * historyPeriods, history-periods' `Unit` of them): History's years, a
+ * year's months, a month's weeks (from its days), a week's days. The one
+ * list the tree's children and the pane's rows both come from (the
+ * timeline's order, the documented exception to A to Z). Pure.
+ */
+export function periodChildren(span: Span | undefined, keys: string[]): PeriodChild[] {
+  const kind = span ? spanKind(span) : "history";
+  const newest = [...new Set(keys)].sort().reverse();
+  if (kind === "history") {
+    return newest.map((y) => ({
+      value: `year:${y}`,
+      name: y,
+      label: y,
+      span: { from: firstDay(y), to: lastDay(y) },
+      day: false,
+    }));
+  }
+  if (kind === "year") {
+    return newest.map((m) => ({
+      value: `month:${m}`,
+      name: monthName(m),
+      label: `${monthName(m)} ${m.slice(0, 4)}`,
+      span: { from: firstDay(m), to: lastDay(m) },
+      day: false,
+    }));
+  }
+  if (kind === "month") {
+    return weeksOf(newest).map((w) => {
+      const name = weekName(w.start, w.end);
+      return {
+        value: `week:${w.start}`,
+        name,
+        label: `Week of ${name}, ${w.start.slice(0, 4)}`,
+        span: { from: w.start, to: w.end },
+        day: false,
+      };
+    });
+  }
+  if (kind === "week" && span) {
+    return newest
+      .filter((d) => d >= span.from && d <= span.to)
+      .map((d) => ({
+        value: `day:${d}`,
+        name: dayName(d),
+        label: dayName(d),
+        span: { from: d, to: d },
+        day: true,
+      }));
+  }
+  return [];
+}
+
+/**
+ * The period a History address shows: the span itself when it's History,
+ * a year, a month, a week or a day; a run of days that is none of them
+ * falls back to the smallest period that holds it (its week, month or
+ * year), else History (undefined). Pure.
+ */
+export function nearestPeriod(span: Span | undefined): Span | undefined {
+  if (!span || spanKind(span) !== "days") return span;
+  const w = weekOf(span.from);
+  if (span.to <= w.end) return { from: w.start, to: w.end };
+  const month = span.from.slice(0, 7);
+  if (span.to.slice(0, 7) === month) return { from: firstDay(month), to: lastDay(month) };
+  const year = span.from.slice(0, 4);
+  if (span.to.slice(0, 4) === year) return { from: firstDay(year), to: lastDay(year) };
+  return undefined;
+}

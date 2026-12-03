@@ -99,7 +99,7 @@ Anything else on the page is refused too. A refused step comes back with
    4 files"`), under Needs you its kinds (`"Change requests, 3 items"`;
    the items are rows of its list, step 4), under History its years (`"2026"`),
    then months (`"December 2026"`), weeks (`"Week of Dec 1 – 6, 2026"`)
-   and days (`"Dec 2, 2026"`); each narrows the timeline to it.
+   and days (`"Dec 2, 2026"`); each shows what's under it in the pane.
    Pressing a closed folder opens it, one level, in the tree and the
    pane; pressing an open one closes it (or `setOpen`). Landing on a
    concept's address opens just the folders above it. In the tree, a
@@ -119,9 +119,11 @@ Anything else on the page is refused too. A refused step comes back with
    no button to show them. A kept file opens the same way
    and isn't shown in the dashboard: its page has `"Open in browser"` (a
    new tab), `"Download"` and `"Delete"` under its title. A Needs-you item without a page is decided
-   on its row, in the Needs you list. History is one timeline, newest
-   first under date headings
-   (`/dashboard/history?from=2026-12-01&to=2026-12-06` is one week of it). A folder is its list; each concept is read on its own
+   on its row, in the Needs you list. History is folders, as in the tree:
+   its years, a year's months, a month's weeks, a week's days, each row
+   with its last change, and a day lists its changes, newest first
+   (`/dashboard/history?from=2026-12-01&to=2026-12-06` is one week: its
+   days). A folder is its list; each concept is read on its own
    page. Every place has an address you can read
    from the page (`/dashboard/folders/deploys/runbooks`; a concept's
    address is `/dashboard/concepts/<id>`).

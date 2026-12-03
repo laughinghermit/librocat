@@ -13,9 +13,10 @@
  *   /dashboard/files[/<kind>]          Files, one kind
  *   /dashboard/files/<kind>/<id>       a kept file, the file (`/files/all/<id>` when its kind
  *                                      isn't known: the page reads it and says)
- *   /dashboard/history                 History, one timeline (?from=&to=YYYY-MM-DD: a year, a month,
- *                                      a week or a day of it; ?tz= the viewer's minutes behind UTC;
- *                                      the old ?day= is a span of one day)
+ *   /dashboard/history                 History's years (?from=&to=YYYY-MM-DD: a year's months, a
+ *                                      month's weeks, a week's days, a day's changes; another run
+ *                                      of days goes to the period that holds it; ?tz= the viewer's
+ *                                      minutes behind UTC; the old ?day= is a span of one day)
  *   /dashboard/history/<day>/<rev>/<id>  a concept as that version left it
  *   /dashboard/search?q=               what a search found   (&ask=1: with Libro's answer)
  *
