@@ -130,12 +130,18 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   expect((await snapshot(browser)).find((c) => c.label === "Get Libro's answer")?.confirm).toBe(
     "Asks the person first: Ask Libro this question (one credit).",
   );
+  // Its press asks the person (agent-policy.ts library.ask), as the snapshot promised: the
+  // question shows before the press answers, and a press refused or run unasked says so here.
   const asked = act(browser, [{ ref: "Get Libro's answer", action: "press" }]);
-  await expect(
-    screen.getByText("Your agent wants to ask Libro this question (one credit)"),
-  ).toBeVisible({
-    timeout: 10_000,
-  });
+  const shown = expect(screen.getByText("Your agent wants to ask Libro this question (one credit)"))
+    .toBeVisible({ timeout: 10_000 })
+    .then(() => "asked the person");
+  shown.catch(() => {});
+  const first = await Promise.race([
+    shown,
+    asked.then((r) => `answered without asking: ${JSON.stringify(r)}`),
+  ]);
+  expect(first).toBe("asked the person");
   await screen.getByRole("button", "Don't allow").tap();
   expect((await asked).ok).toBe(false);
   await expect(browser).not.toHaveURL(/ask=1/);
