@@ -130,7 +130,7 @@ test("the explorer to a browser agent: its tree, rows and search; a root, a fold
   expect((await snapshot(browser)).find((c) => c.label === "Get Libro's answer")?.confirm).toBe(
     "Asks the person first: Ask Libro this question (one credit).",
   );
-  // Its press asks the person (agent-policy.ts library.ask), as the snapshot promised: the
+  // Its press asks the person (agent-policy.ts library.answer), as the snapshot promised: the
   // question shows before the press answers, and a press refused or run unasked says so here.
   const asked = act(browser, [{ ref: "Get Libro's answer", action: "press" }]);
   const shown = expect(screen.getByText("Your agent wants to ask Libro this question (one credit)"))
