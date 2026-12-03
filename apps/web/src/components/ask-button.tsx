@@ -9,7 +9,7 @@ import { agentMark } from "@/lib/agent-policy";
 import { askHref } from "@/lib/explorer";
 
 /**
- * "Ask Libro this", over a search's results: the same words, asked of Libro
+ * "Get Libro's answer", over a search's results: the same words, asked of Libro
  * as a question, its answer shown over the rows (Ask Libro beside the
  * header's field is the usual way to ask: header-search.tsx). One press, one credit; never
  * asked unasked. A browser agent's press asks the person first.
@@ -33,7 +33,7 @@ export function AskLibro({ q }: { q: string }) {
     >
       {pending && <Spinner />}
       <Sparkles />
-      Ask Libro this
+      Get Libro's answer
     </Button>
   );
 }

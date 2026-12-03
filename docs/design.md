@@ -731,10 +731,12 @@ ring turns green, its placeholder is "Ask Libro about this library",
 then offers four ready questions in a small list under it ("Where is…"
 only starts the sentence); choosing one asks it. The mode is never
 guessed from the words, and goes back to Search after asking and on any
-move, so nobody spends a credit by accident. Escape clears the field,
-then leaves it. A word search fills the pane with file rows, each with
-its folder in Where, under the heading "Search", and offers "Ask Libro
-this" above them; an asked question's heading is "Libro's answer"; asked
+move, so nobody spends a credit by accident. Pressing Ask Libro again,
+or Escape in the empty field, goes back to Search. Escape clears the
+field, then leaves it. A word search fills the pane with file rows, each
+with its folder in Where, under the heading "Search", and offers "Get
+Libro's answer" above them (a name that doesn't hold the header
+button's, so an agent can press either by name); an asked question's heading is "Libro's answer"; asked
 where something is,
 Libro takes the person there and a toast says so ("Libro: Rolling back
 a bad release is in deploys/runbooks"). The answer is the one calm block of the

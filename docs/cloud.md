@@ -495,7 +495,7 @@ without the person:
   from one step to the next. Needs you's decisions (one, or a change
   request's Approve and Reject on its row), a change request's
   Approve, Send back, Reject, Withdraw and Revert, Ask Libro (the search
-  pair's `submit` in Libro's mode, and "Ask Libro this": each spends a
+  pair's `submit` in Libro's mode, and "Get Libro's answer": each spends a
   credit; filling the field stays free), the library's name, Approve changes, Editors can approve too, Add,
   Import, Export, the invite link and who it's for, a member's role, your
   name, Libro's review by email, pay-as-you-go; and deleting your account,

@@ -43,7 +43,7 @@ const rowOf = (c: Found): ListRow => ({
  * What a search found (`/dashboard/search?q=`, the header's Search field):
  * the concepts whose words match, each with its folder, in one counted
  * call that costs no credit; its heading is "Search". Asked (Ask Libro in
- * the header, or "Ask Libro this" here: `&ask=1`, one call, one credit),
+ * the header, or "Get Libro's answer" here: `&ask=1`, one call, one credit),
  * the heading is "Libro's answer", over the rows that call brings too.
  */
 export async function SearchPane({

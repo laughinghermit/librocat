@@ -9,7 +9,14 @@ import { SearchBar, SearchField, SearchModeToggle } from "@/components/ui/search
 import { Kbd, useShortcut, useShortcutHint } from "@/components/ui/shortcut";
 import { Spinner } from "@/components/ui/spinner";
 import { agentMark } from "@/lib/agent-policy";
-import { type EntryMode, entryHref, PLACEHOLDER, READY } from "@/lib/ask-entry";
+import {
+  type EntryMode,
+  entryHref,
+  escapeOf,
+  PLACEHOLDER,
+  READY,
+  readyOpen,
+} from "@/lib/ask-entry";
 import { SEARCH } from "@/lib/explorer";
 
 /**
@@ -41,6 +48,10 @@ export function HeaderSearch() {
   useReportPending(pending && !asking);
   const input = useRef<HTMLInputElement>(null);
   const libro = mode === "libro";
+  // The mode in force now: the list's own open/close can arrive in the same step as a press
+  // of Ask Libro (the field takes focus), before this render's `mode` has changed.
+  const now = useRef<EntryMode>(mode);
+  now.current = mode;
 
   // A move anywhere: back to Search, the field as the new screen has it.
   const where = `${pathname}?${params.toString()}`;
@@ -117,8 +128,8 @@ export function HeaderSearch() {
             if (next) setOpen(false);
           }}
           // The ready questions: Libro's mode, nothing typed yet.
-          open={open && libro && !text}
-          onOpenChange={(next) => setOpen(next && libro && !text)}
+          open={readyOpen(open, mode, text)}
+          onOpenChange={(next) => setOpen(readyOpen(next, now.current, text))}
           onSubmit={go}
           onChoose={choose}
           suggestions={
@@ -147,11 +158,19 @@ export function HeaderSearch() {
             placeholder: PLACEHOLDER[mode],
             enterKeyHint: libro ? "send" : "search",
             onKeyDown: (e) => {
-              if (e.key !== "Escape" || (libro && !text && open)) return;
-              // Escape clears, then leaves the field (a phone's closes).
-              if (text) {
+              if (e.key !== "Escape") return;
+              // Escape clears; in Libro's mode it goes back to Search; then it leaves the
+              // field (a phone's closes).
+              const does = escapeOf(mode, text);
+              if (does === "clear") {
                 e.preventDefault();
                 setText("");
+                return;
+              }
+              if (does === "search") {
+                now.current = "search";
+                setMode("search");
+                setOpen(false);
                 return;
               }
               input.current?.blur();
@@ -165,8 +184,13 @@ export function HeaderSearch() {
           aria-label="Ask Libro"
           pressed={libro}
           onPressedChange={(next: boolean) => {
-            setMode(next ? "libro" : "search");
-            setOpen(false);
+            // The mode and the list change together: in Libro's mode the ready questions are
+            // the items, and the empty field shows them at once. The field's focus (which
+            // reports its own open) reads the new mode from `now`.
+            const to: EntryMode = next ? "libro" : "search";
+            now.current = to;
+            setMode(to);
+            setOpen(readyOpen(next, to, text));
             input.current?.focus();
           }}
           {...agentMark("library.mode")}
