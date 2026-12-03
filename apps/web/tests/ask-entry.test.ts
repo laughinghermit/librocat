@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { ENTRY_MAX, entryHref, PLACEHOLDER, READY } from "../src/lib/ask-entry";
+import {
+  ENTRY_MAX,
+  entryHref,
+  escapeOf,
+  PLACEHOLDER,
+  READY,
+  readyOpen,
+} from "../src/lib/ask-entry";
 
 describe("the header's search: a field and Ask Libro", () => {
   test("Enter goes by the mode the person chose, never by the words", () => {
@@ -43,5 +50,27 @@ describe("typing calls nothing", () => {
         /from "@\/lib\/librocat"|convex\/|fetch\(|"use server"|@\/app\/.*actions/,
       );
     }
+  });
+});
+
+describe("the ready questions and Escape", () => {
+  test("pressing Ask Libro shows the ready questions at once, in the empty field only", () => {
+    // The press sets the mode and asks for the list in one step.
+    expect(readyOpen(true, "libro", "")).toBe(true);
+    // The field's own focus, reported with the mode now in force, keeps it open.
+    expect(readyOpen(true, "libro", "")).toBe(true);
+    // Never in Search, whatever the list asks for; never over something typed.
+    expect(readyOpen(true, "search", "")).toBe(false);
+    expect(readyOpen(true, "libro", "rollback")).toBe(false);
+    // Pressed again (back to Search), or closed by the list itself.
+    expect(readyOpen(false, "search", "")).toBe(false);
+    expect(readyOpen(false, "libro", "")).toBe(false);
+  });
+
+  test("Escape clears, then goes back to Search, then leaves the field", () => {
+    expect(escapeOf("libro", "where is")).toBe("clear");
+    expect(escapeOf("search", "rollback")).toBe("clear");
+    expect(escapeOf("libro", "")).toBe("search");
+    expect(escapeOf("search", "")).toBe("leave");
   });
 });

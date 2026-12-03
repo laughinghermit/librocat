@@ -39,3 +39,22 @@ export const READY: Ready[] = [
   { text: "Who wrote the most this month?" },
   { text: "Where is…", fill: "Where is " },
 ];
+
+/**
+ * Whether the ready questions show: only in Libro's mode with nothing typed,
+ * and only when asked for (`want`: Ask Libro pressed, or the list's own
+ * open/close). The mode and the text are the ones in force now, not the ones
+ * a handler closed over, so pressing Ask Libro opens the list in the same step.
+ */
+export function readyOpen(want: boolean, mode: EntryMode, text: string): boolean {
+  return want && mode === "libro" && text === "";
+}
+
+/**
+ * What Escape does in the field, in order: Libro's mode with nothing typed goes
+ * back to Search; something typed is cleared; an empty Search field is left.
+ */
+export function escapeOf(mode: EntryMode, text: string): "search" | "clear" | "leave" {
+  if (text) return "clear";
+  return mode === "libro" ? "search" : "leave";
+}
