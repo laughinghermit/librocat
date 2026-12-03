@@ -52,6 +52,7 @@ const ASK = [
   "change.revert",
   "change.ask",
   "library.ask",
+  "library.answer",
   "library.editor-approvals",
   "library.rename",
   "library.approvals",
@@ -143,9 +144,11 @@ describe("default-deny", () => {
     ).toMatchObject({ run: false });
   });
 
-  test("an ask control reached without its mark is refused", () => {
-    expect(decide({ action: "press", control: "library.rename" })).toMatchObject({ run: false });
-    expect(decide({ action: "press", control: "library.delete" })).toMatchObject({ run: false });
+  test("an ask control reached without its mark asks the person: never run, never refused unasked", () => {
+    expect(decide({ action: "press", control: "library.rename" })).toEqual({
+      ask: "Rename this library",
+      control: "library.rename",
+    });
   });
 
   test("a step touching several marks asks about each", () => {
@@ -163,6 +166,34 @@ describe("default-deny", () => {
     expect(
       decide({ action: "press", control: "account.menu", confirm: confirmOf("account.sign-out") }),
     ).toMatchObject({ ask: "Sign out" });
+  });
+});
+
+describe("asking Libro from the results' button", () => {
+  test("its press asks the person: the pair's sentence, the button's own id", () => {
+    // The trap: it shared library.ask, which asks only on submit, so a press was refused.
+    expect(confirmOf("library.answer")).toBe(confirmOf("library.ask"));
+    expect(decide(stepOn("library.answer", "press"))).toEqual({
+      ask: "Ask Libro this question (one credit)",
+      control: "library.answer",
+    });
+  });
+});
+
+describe("a control that asks only on some actions", () => {
+  // Every id with `asksOn`, and the controls marked with it: the box's own action asks, and
+  // any other action on the box itself still asks rather than being refused or run.
+  const BOXES = (Object.keys(CONTROLS) as ControlId[]).filter(
+    (id) => (CONTROLS[id] as { asksOn?: readonly string[] }).asksOn,
+  );
+  test("only the search pair is one", () => {
+    expect(BOXES).toEqual(["library.ask"]);
+  });
+  test.each(BOXES)("%s: no action on it is refused or run unasked", (id) => {
+    for (const action of ["submit", "press", "setValue", "setPressed", "clear", "setOpen"]) {
+      expect(decide(stepOn(id, action)), action).toMatchObject({ control: id });
+      expect(decide(stepOn(id, action)), action).toHaveProperty("ask");
+    }
   });
 });
 
