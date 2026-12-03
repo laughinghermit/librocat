@@ -19,12 +19,12 @@
 @custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
 @custom-variant data-vertical (&:where([data-orientation="vertical"]));
 
-/* The one quiet scrollbar (the pane, the side tree, the side panel), as shadcn's
+/* The one quiet scrollbar (the pane, the side tree), as shadcn's
    ScrollArea looks: thin, a thumb in the border colour that darkens under the
    pointer, no track and no arrows, its room kept whether it shows or not, so
    nothing shifts. 8px wide: a container that scrolls takes `pr-2` where its
    other edge has `pl-4`, so both content edges sit 16px in. A popup that may
-   scroll (the palette's list, a menu, a dialog, the drawer) takes the same
+   scroll (the search's suggestions, a menu, a dialog, the drawer) takes the same
    bar without the kept room (`[scrollbar-gutter:auto]`): never the native one. */
 @utility scroll-quiet {
   scrollbar-gutter: stable;
@@ -229,14 +229,6 @@
   --font-mono: var(--font-mono);
   --font-heading: var(--font-sans);
   --font-serif: var(--font-serif);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -327,14 +319,6 @@
   /* shadcn/ui's radius: 10px controls and boxes (rounded-lg), 8px small
      controls (sm), 14px cards and dialogs (rounded-xl). */
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.5 0.1 160);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.5 0.1 160);
 }
 
 @layer base {
