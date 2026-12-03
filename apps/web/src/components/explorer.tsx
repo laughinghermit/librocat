@@ -143,13 +143,6 @@ type Explorer = {
 
 const ExplorerContext = createContext<Explorer | null>(null);
 
-/** Tell the tree where the screen is (a row opened in place), where there is a tree. */
-export function useSetHere(): Explorer["setHere"] {
-  const value = useContext(ExplorerContext);
-  return value?.setHere ?? noHere;
-}
-const noHere: Explorer["setHere"] = () => {};
-
 const useExplorer = () => {
   const value = useContext(ExplorerContext);
   if (!value) throw new Error("the explorer's parts need its shell");
