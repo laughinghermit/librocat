@@ -117,7 +117,9 @@ async function removeLibraryRows(ctx: MutationCtx, workspaceId: Id<"workspaces">
 /**
  * The emailed codes Better Auth keeps for an address (convex/email.ts): one
  * row per purpose, `<purpose>-otp-<email>`, left behind when a code is never
- * used. A change of address also names the new one after a dash.
+ * used. A change of address also names the new one: after the old address
+ * and a dash up to Better Auth 1.6, after the user id and a colon since 1.7
+ * (changeCodePrefix).
  */
 export function codeIdentifiers(email: string) {
   return {
@@ -125,6 +127,9 @@ export function codeIdentifiers(email: string) {
     prefix: `change-email-otp-${email}-`,
   };
 }
+
+/** A change of address's code since Better Auth 1.7: `change-email-otp-<userId>:<new email>`. */
+export const changeCodePrefix = (userId: string) => `change-email-otp-${userId}:`;
 
 /**
  * The identity, in the Better Auth component: every OAuth grant an agent
@@ -159,6 +164,10 @@ export async function removeIdentity(ctx: MutationCtx, userId: string) {
       where: [{ field: "identifier", value: codes.prefix, operator: "starts_with" }],
     });
   }
+  await deleteAll(ctx, {
+    model: "verification",
+    where: [{ field: "identifier", value: changeCodePrefix(userId), operator: "starts_with" }],
+  });
   await ctx.runMutation(components.betterAuth.adapter.deleteOne, {
     input: { model: "user", where: [{ field: "_id", value: userId }] },
   });

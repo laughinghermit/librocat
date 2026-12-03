@@ -594,7 +594,9 @@ async function grantClient(ctx: MutationCtx, userId: string, clientId: string, n
           clientId,
           name,
           redirectUris: ["http://127.0.0.1/callback"],
-          public: true,
+          // A public client, as an agent registers itself (Better Auth 1.7's fields).
+          tokenEndpointAuthMethod: "none",
+          applicationType: "native",
           createdAt: now,
           updatedAt: now,
         },
