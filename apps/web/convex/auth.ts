@@ -75,26 +75,6 @@ export const authComponent = createClient<DataModel, typeof authSchema>(componen
 export const { onCreate, onUpdate, onDelete } = authComponent.triggersApi();
 
 /**
- * Better Auth merges plugin endpoints by name, a later plugin winning. The
- * Convex plugin, the JWT plugin, and the OAuth provider share names
- * (getJwks, getToken, getOpenIdConfig) at different paths, and losing the
- * Convex plugin's /convex/token would sign the dashboard out. Renaming the
- * others keeps every path served; only the in-process `auth.api` names move.
- */
-function renameEndpoints<P extends { endpoints?: Record<string, unknown> }>(
-  plugin: P,
-  names: Record<string, string>,
-): P {
-  const endpoints = Object.fromEntries(
-    Object.entries(plugin.endpoints ?? {}).map(([name, endpoint]) => [
-      names[name] ?? name,
-      endpoint,
-    ]),
-  );
-  return { ...plugin, endpoints };
-}
-
-/**
  * The signing keys, with their dates as Dates. The Convex adapter reads
  * Better Auth dates back as numbers, and the JWT plugin picks the newest key
  * with `createdAt.getTime()`: harmless with one key, a TypeError on every
@@ -166,43 +146,47 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
       convex({ authConfig }),
       // Signs MCP access tokens. RS256, the one algorithm both Convex's
       // customJwt check and the Convex plugin accept, and the same key table.
-      renameEndpoints(
-        jwt({
-          jwt: { issuer: oauthIssuer() },
-          jwks: { keyPairConfig: { alg: "RS256" } },
-          adapter: jwksWithDates,
-        }),
-        { getJwks: "oauthJwks", getToken: "oauthSessionToken" },
-      ),
+      jwt({
+        jwt: { issuer: oauthIssuer() },
+        jwks: { keyPairConfig: { alg: "RS256" } },
+        adapter: jwksWithDates,
+      }),
       emailOTP({
         otpLength: 8,
         overrideDefaultEmailVerification: true,
         sendVerificationOnSignUp: verifyEmail,
         sendVerificationOTP: ({ email, otp, type }) => sendAuthCode(email, otp, type),
       }),
-      renameEndpoints(
-        oauthProvider({
-          loginPage: "/sign-in",
-          consentPage: "/consent",
-          // Access tokens requested for the MCP resource are JWTs with this `aud`.
-          // Keep it ONE audience: oauth-provider 1.6.x does not bind the RFC
-          // 8707 resource to the grant (GHSA-p2fr-6hmx-4528, fixed in 1.7,
-          // which @convex-dev/better-auth does not support yet). With a
-          // single allowed audience no token can be minted for another.
-          validAudiences: [mcpResource()],
-          // MCP clients register themselves (RFC 7591). Public clients, no
-          // secret: the security comes from PKCE and the user's consent.
-          allowDynamicClientRegistration: true,
-          allowUnauthenticatedClientRegistration: true,
-          // An agent acting for a signed-in user: no machine-to-machine grant.
-          grantTypes: ["authorization_code", "refresh_token"],
-          scopes: ["openid", "profile", "email", "offline_access"],
-          // The discovery documents are served at the site root by Next.js
-          // (src/app/.well-known), proxying the ones Better Auth serves here.
-          silenceWarnings: { oauthAuthServerConfig: true, openidConfig: true },
-        }),
-        { getOpenIdConfig: "oauthOpenIdConfig" },
-      ),
+      oauthProvider({
+        loginPage: "/sign-in",
+        consentPage: "/consent",
+        // The one protected resource: access tokens requested for it are JWTs
+        // with this `aud`, and a `resource` naming anything else is refused
+        // (invalid_target). Since 1.7 the resource is bound to the grant
+        // (RFC 8707; GHSA-p2fr-6hmx-4528, the audit's "unbound resource"), and
+        // keeping it ONE resource still means no token names another audience.
+        // Better Auth seeds it as an oauthResource row on first use.
+        resources: [mcpResource()],
+        // Seed it once per Convex isolate, not on every request (each request
+        // builds Better Auth with a new adapter).
+        resourceSeedScope: "process",
+        // Every client may ask for that one resource: there is nothing else to
+        // tell clients apart by, and clients registered before 1.7 have no
+        // oauthClientResource link, which per-client checks would require.
+        enforcePerClientResources: false,
+        // MCP clients register themselves (RFC 7591). Public clients
+        // (`token_endpoint_auth_method: "none"`), no secret: the security comes
+        // from PKCE and the user's consent.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        // Agents on the person's machine (Claude Code, Cursor, Codex) register
+        // a loopback or custom-scheme callback and often omit
+        // `application_type`; 1.7's default ("web") would refuse them.
+        clientRegistrationDefaultApplicationType: "infer",
+        // An agent acting for a signed-in user: no machine-to-machine grant.
+        grantTypes: ["authorization_code", "refresh_token"],
+        scopes: ["openid", "profile", "email", "offline_access"],
+      }),
     ],
   }) satisfies BetterAuthOptions;
 

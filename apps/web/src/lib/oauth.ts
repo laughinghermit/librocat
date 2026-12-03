@@ -10,7 +10,7 @@
  * access tokens Better Auth mints.
  */
 
-import { verifyAccessToken } from "better-auth/oauth2";
+import { verifyBearerToken } from "better-auth/oauth2";
 import { convexSiteUrl } from "./convex-urls";
 
 export const MCP_SCOPES = ["openid", "profile", "email", "offline_access"];
@@ -41,7 +41,7 @@ export async function verifyMcpToken(req: Request, token: string) {
   const jwks = jwksUrl();
   if (!jwks) return null;
   try {
-    return await verifyAccessToken(token, {
+    return await verifyBearerToken(token, {
       verifyOptions: { issuer: issuerOf(req), audience: resourceOf(req) },
       jwksUrl: jwks,
     });
