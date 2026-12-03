@@ -23,6 +23,7 @@ overrides:
   "vite@<8.2.4": "^8.2.4" # Dependabot #24 to #29
   "zod@<4.6.6": "^4.6.6" # Dependabot #31
   systeminformation: "^5.33.16" # Dependabot #42 to #44
+  "ws@<8.23.0": "^8.23.0" # Dependabot #52 (convex pins ws 8.21.0, its latest too)
 
 patchedDependencies:
   "@convex-dev/better-auth@0.12.6": patches/@convex-dev__better-auth@0.12.6.patch
