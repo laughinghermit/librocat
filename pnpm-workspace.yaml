@@ -25,9 +25,6 @@ overrides:
   systeminformation: "^5.33.16" # Dependabot #42 to #44
   "ws@<8.23.0": "^8.23.0" # Dependabot #52 (convex pins ws 8.21.0, its latest too)
 
-patchedDependencies:
-  "@convex-dev/better-auth@0.12.6": patches/@convex-dev__better-auth@0.12.6.patch
-
 # pnpm added these when UI SDK was pinned on the day beta.23 came out (it is
 # younger than pnpm's default minimum release age). Drop them once it is a
 # few days old, or when the pin moves.

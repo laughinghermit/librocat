@@ -19,7 +19,10 @@ import { serve } from "./files";
 
 const http = httpRouter();
 
-authComponent.registerRoutes(http, createAuth);
+// Lazy: Better Auth is built on the first auth request, not when the router
+// loads, so the OAuth provider doesn't try to seed its resource (a write) on
+// every HTTP action, the Stripe webhook's and the files' included.
+authComponent.registerRoutesLazy(http, createAuth);
 
 http.route({
   path: "/stripe/webhook",
