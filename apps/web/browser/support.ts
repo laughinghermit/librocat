@@ -63,8 +63,9 @@ export function emailedCode(email: string): string | null {
   const log = readFileSync(path, "utf8");
   const at = log.lastIndexOf(`[dev] email to ${email}:`);
   if (at < 0) return null;
-  // The code is on a line of its own (convex/email.ts codeEmail).
-  return /^(\d+)$/m.exec(log.slice(at, at + 400))?.[1] ?? null;
+  // The subject starts with the code (convex/email.ts codeEmail); the log
+  // may quote the entry and escape its line breaks, so read it from there.
+  return /: (\d+) is your librocat/.exec(log.slice(at, at + 400))?.[1] ?? null;
 }
 
 /** A new person on `plan`, signed in in this browser. */
