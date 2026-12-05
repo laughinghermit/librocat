@@ -151,6 +151,9 @@ function BetterAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               Enter it to continue.
             </FieldDescription>
             <CodeInput />
+            <FieldDescription>
+              No email after a minute? Check your junk or spam folder.
+            </FieldDescription>
           </Field>
           <Field>
             <Button type="submit" disabled={loading}>
