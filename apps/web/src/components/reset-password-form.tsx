@@ -80,6 +80,9 @@ function BetterAuthResetPasswordForm() {
               account, a code is on its way. Enter it with a new password.
             </FieldDescription>
             <CodeInput />
+            <FieldDescription>
+              No email after a minute? Check your junk or spam folder.
+            </FieldDescription>
           </Field>
           <Field>
             <FieldLabel>New password</FieldLabel>

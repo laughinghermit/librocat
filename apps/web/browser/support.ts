@@ -63,7 +63,8 @@ export function emailedCode(email: string): string | null {
   const log = readFileSync(path, "utf8");
   const at = log.lastIndexOf(`[dev] email to ${email}:`);
   if (at < 0) return null;
-  return /code is (\d+)/.exec(log.slice(at, at + 400))?.[1] ?? null;
+  // The code is on a line of its own (convex/email.ts codeEmail).
+  return /^(\d+)$/m.exec(log.slice(at, at + 400))?.[1] ?? null;
 }
 
 /** A new person on `plan`, signed in in this browser. */

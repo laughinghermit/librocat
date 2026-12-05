@@ -29,7 +29,7 @@ import type { DataModel } from "./_generated/dataModel";
 import { forgetAgent } from "./agents";
 import authConfig from "./auth.config";
 import authSchema from "./betterAuth/schema";
-import { sendAuthCode } from "./email";
+import { CODE_EXPIRES_IN_SECONDS, sendAuthCode } from "./email";
 import { ensureWorkspace } from "./membership";
 
 const siteUrl = process.env.SITE_URL ?? "http://localhost:3000";
@@ -153,6 +153,8 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
       }),
       emailOTP({
         otpLength: 8,
+        // The code emails state this, so it's set here, not left to the default.
+        expiresIn: CODE_EXPIRES_IN_SECONDS,
         overrideDefaultEmailVerification: true,
         sendVerificationOnSignUp: verifyEmail,
         sendVerificationOTP: ({ email, otp, type }) => sendAuthCode(email, otp, type),

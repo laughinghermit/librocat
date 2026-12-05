@@ -114,6 +114,16 @@ self-hosted installs skip it, and an agent's OAuth calls are never checked.
 
 - Access tokens: RS256 JWTs, `iss` = `SITE_URL/api/auth`, `aud` =
   `SITE_URL/mcp`, one hour. Refresh tokens rotate on use.
+- Code emails (`convex/email.ts` `codeEmail`: sign-up verification, sign-in,
+  password reset, change of email): eight digits that last 5 minutes
+  (`expiresIn` in `convex/auth.ts`). Each is text and HTML saying the same:
+  why it came, the code on its own line, when it expires, what to do if it
+  wasn't asked for, and who sent it, with the code first in the subject
+  ("12345678 is your librocat verification code") and Reply-To
+  support@librocat.com. A bare one-line code mail from a young domain is
+  what Outlook files as junk; plain HTML with no images, tracking, or hidden
+  links, and a mailbox that answers, are what the app can do about it. The
+  screens that wait for a code say to check the junk folder.
 - Cleanup (`convex/authCleanup.ts`, daily at 05:30 UTC): expired sessions,
   emailed codes, and tokens are deleted. OAuth clients stay, approved or
   not: an agent may come back with its registration any time. Registering
